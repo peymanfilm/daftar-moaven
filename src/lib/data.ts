@@ -1,6 +1,6 @@
 // داده‌های اولیه سازمانی (Seed) — نسبت به تاریخ امروز شمسی تولید می‌شود
 
-import type { Invitation, Meeting, Notif, Person, Settings } from "./types";
+import type { Invitation, Meeting, Mission, Notif, Person, Settings } from "./types";
 import { addDaysKey, dateToKey } from "./jalali";
 
 export const PEOPLE: Person[] = [
@@ -241,6 +241,50 @@ export function seedMeetings(): Meeting[] {
       note: "",
       createdAt: now() - 86400000,
     },
+    // ---- جلسات ماموریت استانی (پیوند با ms1) ----
+    {
+      id: "m12",
+      title: "دیدار با فرماندار و شورای برنامه‌ریزی استان",
+      dateKey: t2,
+      start: 10 * 60,
+      end: 11 * 60 + 30,
+      type: "guest",
+      owners: ["boss", "me"],
+      missionId: "ms1",
+      location: "فرمانداری اردبیل",
+      bufferBefore: 20,
+      bufferAfter: 10,
+      participants: [
+        { personId: "dg", status: "accepted" },
+        { personId: "fateme", status: "accepted" },
+      ],
+      checklist: [
+        { id: "c10", text: "پرونده طرح‌های نیمه‌تمام استان", done: false },
+        { id: "c11", text: "سوالات هتل و بلیت هیئت", done: true },
+      ],
+      note: "محور اصلی: رفع گلوگاه اعتبارات طرح‌های نیمه‌تمام.",
+      createdAt: now() - 86400000,
+    },
+    {
+      id: "m13",
+      title: "بازدید از شهرک صنعتی و جلسه با سرمایه‌گذاران",
+      dateKey: t3,
+      start: 9 * 60,
+      end: 11 * 60,
+      type: "internal",
+      owners: ["boss", "me"],
+      missionId: "ms1",
+      location: "شهرک صنعتی اردبیل",
+      bufferBefore: 30,
+      bufferAfter: 0,
+      participants: [
+        { personId: "ali", status: "accepted" },
+        { personId: "fateme", status: "pending" },
+      ],
+      checklist: [{ id: "c12", text: "لیست سرمایه‌گذاران مرتبط", done: false }],
+      note: "",
+      createdAt: now() - 43200000,
+    },
     {
       id: "m11",
       title: "دیدار ارباب‌رجوع: دانشگاه صنعتی شریف",
@@ -259,6 +303,26 @@ export function seedMeetings(): Meeting[] {
     },
   ];
   return list;
+}
+
+// ---------------- ماموریت اولیه (سفر استانی) ----------------
+
+export function seedMissions(): Mission[] {
+  const today = dateToKey(new Date());
+  const t2 = addDaysKey(today, 2);
+  const t3 = addDaysKey(today, 3);
+  return [
+    {
+      id: "ms1",
+      title: "سفر استانی اردبیل",
+      destination: "اردبیل",
+      startDateKey: t2,
+      endDateKey: t3,
+      note: "همراهی رئیس در سفر استانی؛ هتل و بلیت قطعی است. برنامه روز دوم با تاخیر احتمالی پرواز جابه‌جا می‌شود.",
+      closed: false,
+      createdAt: now() - 3600000 * 20,
+    },
+  ];
 }
 
 export function seedInvitations(): Invitation[] {

@@ -19,18 +19,28 @@ import {
   Send,
   Users,
   Check,
+  Plane,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp, conflictsFor, findCommonFreeSlot, newId } from "@/lib/store";
 import { PEOPLE, personById } from "@/lib/data";
 import { LOCATIONS, type Meeting, type Person } from "@/lib/types";
-import { dateToKey, fmtJFull } from "@/lib/jalali";
+import { dateToKey, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
 import { JalaliDatePicker, TimePickerSheet, Sheet } from "./Pickers";
 import { Avatar } from "./Avatar";
 
-export function CreateMeetingScreen({ onDone, editId }: { onDone: () => void; editId?: string }) {
+export function CreateMeetingScreen({
+  onDone,
+  editId,
+  initialMissionId,
+}: {
+  onDone: () => void;
+  editId?: string;
+  initialMissionId?: string;
+}) {
   const meetings = useApp((s) => s.meetings);
+  const missions = useApp((s) => s.missions);
   const settings = useApp((s) => s.settings);
   const addMeeting = useApp((s) => s.addMeeting);
   const updateMeeting = useApp((s) => s.updateMeeting);
@@ -43,6 +53,7 @@ export function CreateMeetingScreen({ onDone, editId }: { onDone: () => void; ed
   const [end, setEnd] = useState(editing?.end ?? 11 * 60 + 30);
   const [participants, setParticipants] = useState<string[]>(editing?.participants.map((p) => p.personId) ?? ["dg", "ali"]);
   const [location, setLocation] = useState(editing?.location ?? LOCATIONS[0]);
+  const [missionId, setMissionId] = useState(editing?.missionId ?? initialMissionId ?? "");
   const [buffer, setBuffer] = useState((editing?.bufferBefore ?? 15) > 0);
   const [checklist, setChecklist] = useState(editing?.checklist ?? []);
   const [checkText, setCheckText] = useState("");
@@ -52,6 +63,9 @@ export function CreateMeetingScreen({ onDone, editId }: { onDone: () => void; ed
   const [pickEnd, setPickEnd] = useState(false);
   const [pickLoc, setPickLoc] = useState(false);
   const [pickPeople, setPickPeople] = useState(false);
+  const [pickMission, setPickMission] = useState(false);
+
+  const selectedMission = missions.find((m) => m.id === missionId);
 
   const duration = Math.max(15, end - start);
 
@@ -118,6 +132,7 @@ export function CreateMeetingScreen({ onDone, editId }: { onDone: () => void; ed
       ],
       checklist,
       note: editing?.note ?? "",
+      missionId: missionId || undefined,
       createdAt: Date.now(),
     };
     if (editing) {
@@ -125,7 +140,10 @@ export function CreateMeetingScreen({ onDone, editId }: { onDone: () => void; ed
       toast.success("جلسه ویرایش و اطلاع‌رسانی شد");
     } else {
       addMeeting(payload);
-      toast.success("جلسه ثبت شد", { description: "دعوت‌نامه‌ها برای شرکت‌کنندگان ارسال شد." });
+      toast.success(
+        missionId ? "جلسه ثبت و به ماموریت پیوند خورد" : "جلسه ثبت شد",
+        { description: missionId ? "در برنامه سفر قرار گرفت و دعوت‌نامه‌ها ارسال شد." : "دعوت‌نامه‌ها برای شرکت‌کنندگان ارسال شد." },
+      );
     }
     onDone();
   };
@@ -321,6 +339,29 @@ export function CreateMeetingScreen({ onDone, editId }: { onDone: () => void; ed
           </button>
         </section>
 
+        {/* ماموریت مرتبط (سفر استانی / خارج از شهر) */}
+        <section className="glass-card px-4 py-3.5">
+          <label className="mb-2 flex items-center gap-2 text-[12.5px] font-bold">
+            <Plane size={15} style={{ color: "var(--violet)" }} />
+            ماموریت مرتبط
+          </label>
+          <button
+            onClick={() => setPickMission(true)}
+            className="flex w-full items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
+          >
+            <span className="flex min-w-0 items-center gap-2 text-[13px] font-semibold">
+              <Plane size={15} className="shrink-0" style={{ color: selectedMission ? "var(--violet)" : "var(--muted)" }} />
+              <span className="truncate">
+                {selectedMission ? `${selectedMission.title} — ${selectedMission.destination}` : "بدون ماموریت"}
+              </span>
+            </span>
+            <ChevronDown size={16} className="shrink-0 text-cmuted" />
+          </button>
+          <p className="mt-2 text-[10px] font-bold leading-4 text-cmuted">
+            اگر این جلسه بخشی از یک سفر کاری است، به ماموریت پیوند بزنید تا در برنامه همان سفر دیده شود.
+          </p>
+        </section>
+
         {/* مهلت تنفس */}
         <section className="glass-card flex items-center justify-between px-4 py-3.5">
           <div className="flex items-center gap-3">
@@ -429,6 +470,57 @@ export function CreateMeetingScreen({ onDone, editId }: { onDone: () => void; ed
                 {l}
               </span>
               {l === location && <CheckCircle2 size={16} />}
+            </button>
+          ))}
+        </div>
+      </Sheet>
+
+      <Sheet open={pickMission} onClose={() => setPickMission(false)} title="ماموریت مرتبط جلسه">
+        <div className="space-y-2">
+          <button
+            onClick={() => {
+              setMissionId("");
+              setPickMission(false);
+            }}
+            className={
+              "flex w-full items-center justify-between rounded-xl border px-4 py-3 text-[13px] font-semibold transition-colors " +
+              (missionId === ""
+                ? "border-cprimary bg-cprimary-soft text-cprimary"
+                : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
+            }
+          >
+            <span className="flex items-center gap-2">
+              <X size={15} />
+              بدون ماموریت
+            </span>
+            {missionId === "" && <CheckCircle2 size={16} />}
+          </button>
+          {missions.length === 0 && (
+            <p className="rounded-xl border border-dashed border-cborder px-4 py-4 text-center text-[11px] font-bold text-cmuted">
+              هنوز ماموریتی ثبت نشده — از کاشی «ماموریت‌ها» می‌توانید سفر جدید ثبت کنید.
+            </p>
+          )}
+          {missions.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => {
+                setMissionId(m.id);
+                setPickMission(false);
+              }}
+              className={
+                "flex w-full items-center justify-between rounded-xl border px-4 py-3 text-right transition-colors " +
+                (m.id === missionId
+                  ? "border-cprimary bg-cprimary-soft text-cprimary"
+                  : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
+              }
+            >
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-bold">{m.title}</span>
+                <span className="num mt-0.5 block truncate text-[10px] text-cmuted">
+                  {m.destination} — {fmtJDate(m.startDateKey, { withYear: false })} تا {fmtJDate(m.endDateKey, { withYear: false })}
+                </span>
+              </span>
+              {m.id === missionId && <CheckCircle2 size={16} />}
             </button>
           ))}
         </div>

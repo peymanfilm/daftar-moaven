@@ -29,6 +29,7 @@ export interface Meeting {
   end: number;
   type: MeetingType;
   owners: CalendarOwner[]; // در تقویم چه کسی دیده شود
+  missionId?: string; // اگر جزو برنامه یک ماموریت است
   location: string;
   bufferBefore: number;
   bufferAfter: number;
@@ -73,6 +74,29 @@ export interface Settings {
   autoSync: boolean;
 }
 
+// ---------------- ماموریت‌ها (سفرهای استانی و خارج از شهر) ----------------
+
+/** ماموریت: بازه زمانی سفر؛ جلسات و تکالیف می‌توانند به آن پیوند بخورند */
+export interface Mission {
+  id: string;
+  title: string; // مثال: «سفر استانی اردبیل»
+  destination: string; // شهر / استان
+  startDateKey: string;
+  endDateKey: string;
+  note: string;
+  closed: boolean; // پایان‌یافته توسط کاربر
+  createdAt: number;
+}
+
+export const MISSION_STATUS = {
+  ongoing: "در حال انجام",
+  upcoming: "پیش‌رو",
+  past: "پایان‌یافته",
+  closed: "بسته‌شده",
+} as const;
+
+export type MissionStatusKey = keyof typeof MISSION_STATUS;
+
 // ---------------- تکالیف و مصوبات (مدیریت پیگیری دستورات) ----------------
 
 export type DocType = "verbal" | "note" | "council"; // دستور شفاهی رئیس / پی‌نوشت نامه وارده / مصوبه جلسه شورا
@@ -101,6 +125,7 @@ export interface Assignment {
   progress: number; // 0..100 گام ۱۰
   lastAction: string;
   status: AssignmentStatus;
+  missionId?: string; // اگر جزو برنامه یک ماموریت است
   createdAt: number;
   updatedAt: number;
   extRequest?: ExtRequest;
@@ -124,6 +149,7 @@ export interface NewAssignmentInput {
   deadlineDateKey: string;
   deadlineMin: number;
   expectedAction: string;
+  missionId?: string;
 }
 
 export const DOC_TYPE_LABEL: Record<DocType, string> = {

@@ -12,6 +12,7 @@ import { LoginScreen } from "./LoginScreen";
 import { HomeScreen } from "./HomeScreen";
 import { DashboardScreen } from "./DashboardScreen";
 import { CreateMeetingScreen } from "./CreateMeetingScreen";
+import { MissionsScreen } from "./MissionsScreen";
 import { MeetingDetailScreen } from "./MeetingDetailScreen";
 import { AssignmentsScreen } from "@/components/assignments/AssignmentsScreen";
 import { NewAssignmentOverlay } from "@/components/assignments/NewAssignmentOverlay";
@@ -25,7 +26,7 @@ import { initAndroidBack, initKeyboardFix, syncStatusBar, isNative, type ThemeNa
 
 type Overlay =
   | null
-  | { kind: "create"; editId?: string }
+  | { kind: "create"; editId?: string; missionId?: string }
   | { kind: "detail"; meetingId: string }
   | { kind: "assignment-new" }
   | { kind: "assignment-detail"; assignmentId: string };
@@ -172,7 +173,6 @@ function MainApp({
   );
   const openNewAssignment = useCallback(() => setOverlay({ kind: "assignment-new" }), [setOverlay]);
   const openSettings = useCallback(() => setTab("settings"), [setTab]);
-  const openAssignments = useCallback(() => setTab("assignments"), [setTab]);
 
   return (
     <PhoneFrame>
@@ -183,11 +183,17 @@ function MainApp({
             onOpenMeeting={openMeeting}
             onCreate={openCreate}
             onSettings={openSettings}
-            onOpenAssignments={openAssignments}
           />
         )}
         {tab === "assignments" && (
           <AssignmentsScreen onNew={openNewAssignment} onOpenDetail={openAssignment} />
+        )}
+        {tab === "missions" && (
+          <MissionsScreen
+            onOpenMeeting={openMeeting}
+            onOpenAssignment={openAssignment}
+            onCreateInMission={(missionId) => setOverlay({ kind: "create", missionId })}
+          />
         )}
         {tab === "invitations" && <InvitationsScreen />}
         {tab === "notifications" && <NotificationsScreen />}
@@ -202,6 +208,7 @@ function MainApp({
         <div className="absolute inset-0 z-40 bg-cbg">
           <CreateMeetingScreen
             editId={overlay.editId}
+            initialMissionId={overlay.missionId}
             onDone={() => setOverlay(null)}
           />
         </div>

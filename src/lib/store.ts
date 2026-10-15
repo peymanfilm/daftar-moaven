@@ -9,6 +9,7 @@ import type {
   ExtRequest,
   Invitation,
   Meeting,
+  Mission,
   NewAssignmentInput,
   Notif,
   Settings,
@@ -19,9 +20,10 @@ import {
   personById,
   seedInvitations,
   seedMeetings,
+  seedMissions,
   seedNotifs,
 } from "./data";
-import { addDaysKey, dateToKey, diffDaysKeys } from "./jalali";
+import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "./jalali";
 
 export interface AppState {
   hydrated: boolean;
@@ -30,6 +32,7 @@ export interface AppState {
   meetings: Meeting[];
   invitations: Invitation[];
   assignments: Assignment[];
+  missions: Mission[];
   notifs: Notif[];
   settings: Settings;
   lastSyncAt: number;
@@ -50,6 +53,12 @@ export interface AppState {
     action: "accepted" | "rejected" | "rescheduled",
     alt?: { dateKey: string; start: number },
   ) => void;
+
+  // ---- ماموریت‌ها (سفرهای استانی و خارج از شهر) ----
+  addMission: (input: Omit<Mission, "id" | "createdAt" | "closed">) => void;
+  updateMission: (id: string, patch: Partial<Mission>) => void;
+  removeMission: (id: string) => void;
+  setAssignmentMission: (assignmentId: string, missionId: string | undefined) => void;
 
   // ---- تکالیف و مصوبات (مدیریت پیگیری دستورات) ----
   addAssignment: (input: NewAssignmentInput) => void;
@@ -75,6 +84,11 @@ export interface AppState {
 let uid = 0;
 export const newId = (prefix: string) => `${prefix}-${Date.now()}-${uid++}`;
 
+/** قالب بازه تاریخ شمسی «۲۵ مهر تا ۲۷ مهر ۱۴۰۴» برای نوتیفیکیشن ماموریت */
+function fmtRange(a: string, b: string): string {
+  return `${fmtJDate(a, { withYear: false })} تا ${fmtJDate(b)}`;
+}
+
 export const useApp = create<AppState>()(
   persist(
     (set, get) => ({
@@ -84,6 +98,7 @@ export const useApp = create<AppState>()(
       meetings: [],
       invitations: [],
       assignments: [],
+      missions: [],
       notifs: [],
       settings: DEFAULT_SETTINGS,
       lastSyncAt: 0,
@@ -94,6 +109,7 @@ export const useApp = create<AppState>()(
         const cur = get();
         const empty = cur.meetings.length === 0;
         const emptyA = cur.assignments.length === 0;
+        const emptyM = cur.missions.length === 0;
         const stale = cur.seedDay !== today;
         if (empty) {
           // اولین اجرا: داده‌های اولیه سازمانی
@@ -102,13 +118,19 @@ export const useApp = create<AppState>()(
             invitations: seedInvitations(),
             notifs: seedNotifs(),
             ...(emptyA ? { assignments: seedAssignments() } : {}),
+            ...(emptyM ? { missions: seedMissions() } : {}),
             seedDay: today,
             hydrated: true,
             lastSyncAt: Date.now(),
           });
-        } else if (emptyA) {
-          // جلسات موجود است ولی تکالیف خالی است: فقط تکالیف تولید می‌شود
-          set({ assignments: seedAssignments(), hydrated: true, lastSyncAt: Date.now() });
+        } else if (emptyA || emptyM) {
+          // جلسات موجود است ولی تکالیف یا ماموریت‌ها خالی است: فقط همان‌ها تولید می‌شود
+          set({
+            ...(emptyA ? { assignments: seedAssignments() } : {}),
+            ...(emptyM ? { missions: seedMissions() } : {}),
+            hydrated: true,
+            lastSyncAt: Date.now(),
+          });
         } else if (stale) {
           // روز جدید: جلسات و دعوت‌نامه‌های امروز بازتولید می‌شود تا میزکار زنده بماند
           set({
@@ -225,6 +247,42 @@ export const useApp = create<AppState>()(
           });
         }
       },
+
+      // ---------------- ماموریت‌ها ----------------
+
+      addMission: (input) => {
+        const m: Mission = { ...input, id: newId("ms"), closed: false, createdAt: Date.now() };
+        set((s) => ({ missions: [m, ...s.missions], lastSyncAt: Date.now() }));
+        get().pushNotif({
+          kind: "info",
+          title: "ماموریت جدید ثبت شد",
+          body: `«${m.title}» — ${m.destination} (${fmtRange(m.startDateKey, m.endDateKey)}).`,
+        });
+      },
+
+      updateMission: (id, patch) =>
+        set((s) => ({
+          missions: s.missions.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+          lastSyncAt: Date.now(),
+        })),
+
+      removeMission: (id) => {
+        set((s) => ({
+          missions: s.missions.filter((m) => m.id !== id),
+          // پیوند جلسات و تکالیف این ماموریت باز می‌شود
+          meetings: s.meetings.map((m) => (m.missionId === id ? { ...m, missionId: undefined } : m)),
+          assignments: s.assignments.map((a) => (a.missionId === id ? { ...a, missionId: undefined } : a)),
+          lastSyncAt: Date.now(),
+        }));
+      },
+
+      setAssignmentMission: (assignmentId, missionId) =>
+        set((s) => ({
+          assignments: s.assignments.map((a) =>
+            a.id === assignmentId ? { ...a, missionId, updatedAt: Date.now() } : a,
+          ),
+          lastSyncAt: Date.now(),
+        })),
 
       // ---------------- تکالیف و مصوبات ----------------
 
@@ -424,6 +482,7 @@ export const useApp = create<AppState>()(
         meetings: s.meetings,
         invitations: s.invitations,
         assignments: s.assignments,
+        missions: s.missions,
         notifs: s.notifs,
         settings: s.settings,
         lastSyncAt: s.lastSyncAt,

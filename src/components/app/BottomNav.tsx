@@ -9,6 +9,7 @@ export type Tab =
   | "home"
   | "dashboard"
   | "assignments"
+  | "missions"
   | "invitations"
   | "notifications"
   | "status"

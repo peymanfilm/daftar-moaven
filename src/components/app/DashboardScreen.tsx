@@ -18,11 +18,9 @@ import {
   Plus,
   Search,
   Settings,
-  ClipboardList,
 } from "lucide-react";
 import { useApp } from "@/lib/store";
 import type { Meeting } from "@/lib/types";
-import type { Assignment } from "@/lib/types";
 import {
   addDaysKey,
   dateToKey,
@@ -35,7 +33,6 @@ import {
   J_WEEKDAYS,
 } from "@/lib/jalali";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
-import { deadlineChipClass, deadlineInfo } from "@/components/assignments/ActivePane";
 import { JalaliDatePicker } from "./Pickers";
 import { SearchScreen } from "./SearchScreen";
 import { DayChips } from "@/components/dashboard/DayChips";
@@ -50,12 +47,10 @@ export function DashboardScreen({
   onOpenMeeting,
   onCreate,
   onSettings,
-  onOpenAssignments,
 }: {
   onOpenMeeting: (id: string) => void;
   onCreate: () => void;
   onSettings: () => void;
-  onOpenAssignments: () => void;
 }) {
   const meetings = useApp((s) => s.meetings);
   const settings = useApp((s) => s.settings);
@@ -136,32 +131,6 @@ export function DashboardScreen({
     () => dayAll.filter((m) => filter === "all" || m.owners.includes(filter)).sort((a, b) => a.start - b.start),
     [dayAll, filter],
   );
-
-  // خلاصهٔ تک‌ردیفی: تعداد، اولین جلسه، بعدی (امروز) یا آخرین (سایر روزها)
-  const summary = useMemo(() => {
-    const real = dayMeetings.filter((m) => m.type !== "prayer");
-    const first = real[0];
-    const last = real[real.length - 1];
-    const next = isToday ? real.find((m) => m.end > nowMin) : undefined;
-    return {
-      count: real.length,
-      first: first?.start,
-      next: isToday ? next?.start : last?.end,
-    };
-  }, [dayMeetings, nowMin, isToday]);
-
-  // برترین تکالیف زنده (اول تاخیردار) برای میان‌بر «تکالیف و مصوبات»
-  const assignments = useApp((s) => s.assignments);
-  const liveAssignments = useMemo(
-    () => assignments.filter((a: Assignment) => a.status !== "archived"),
-    [assignments],
-  );
-  const briefAssignments = useMemo(() => {
-    const over = (a: Assignment) =>
-      diffDaysKeys(a.deadlineDateKey, dateToKey(now)) * 1440 +
-      (a.deadlineMin - (now.getHours() * 60 + now.getMinutes()));
-    return [...liveAssignments].sort((a, b) => over(a) - over(b)).slice(0, 3);
-  }, [liveAssignments, now]);
 
   return (
     <div className="flex h-full flex-col">
@@ -251,23 +220,8 @@ export function DashboardScreen({
           </div>
         )}
 
-        {/* خلاصهٔ در یک نگاه — در روز: آمار روز؛ در هفته: آمار کل هفته */}
-        {view === "day" ? (
-          <div className="glass-card mt-3 grid grid-cols-3 overflow-hidden">
-            <Stat value={toFa(summary.count)} label="تعداد جلسات" className="border-e border-cborder" />
-            <Stat
-              value={summary.first !== undefined ? fmtTime(summary.first) : "—"}
-              label="اولین جلسه"
-              className="border-e border-cborder"
-            />
-            <Stat
-              value={summary.next !== undefined ? fmtTime(summary.next) : "—"}
-              label={isToday ? "جلسه بعدی" : "آخرین جلسه"}
-              tone="var(--primary)"
-              pulse={isToday && summary.next !== undefined}
-            />
-          </div>
-        ) : (
+        {/* خلاصهٔ هفته — فقط در نمای هفته (خلاصهٔ روز و کارتابل تکالیف به صفحه اصلی منتقل شد) */}
+        {view === "week" && (
           <div className="glass-card mt-3 grid grid-cols-3 overflow-hidden">
             <Stat value={toFa(weekStats.count)} label="جلسات هفته" className="border-e border-cborder" />
             <Stat value={fmtDuration(weekStats.totalMin)} label="مجموع زمان" className="border-e border-cborder" />
@@ -276,41 +230,6 @@ export function DashboardScreen({
               label="پرکارترین روز"
               tone="var(--primary)"
             />
-          </div>
-        )}
-
-        {/* تکالیف و مصوبات — میان‌بر کارتابل تکالیف (برترین تکالیف زنده، اول تاخیردار) */}
-        {briefAssignments.length > 0 && (
-          <div className="glass-card mt-3 px-4 py-3.5">
-            <div className="mb-1 flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-[13px] font-extrabold text-ctext">
-                <ClipboardList size={15} className="text-cprimary" />
-                تکالیف و مصوبات
-              </h2>
-              <span className="num text-[11px] font-bold text-cmuted">{toFa(liveAssignments.length)} فعال</span>
-            </div>
-            <div>
-              {briefAssignments.map((a) => {
-                const dli = deadlineInfo(a, now);
-                return (
-                  <div key={a.id} className="flex items-center gap-2 border-b border-cborder/50 py-1.5 last:border-b-0">
-                    <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold">{a.title}</span>
-                    <span
-                      className={"num shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-bold " + deadlineChipClass(dli.tone)}
-                    >
-                      {dli.text}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-            <button
-              onClick={onOpenAssignments}
-              className="mt-2.5 flex w-full items-center justify-center gap-1 rounded-xl bg-cprimary-soft py-2 text-[11.5px] font-extrabold text-cprimary transition-transform active:scale-[0.98]"
-            >
-              مشاهده کارتابل تکالیف
-              <ChevronLeft size={14} aria-hidden />
-            </button>
           </div>
         )}
 
