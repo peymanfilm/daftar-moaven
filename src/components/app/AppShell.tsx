@@ -12,6 +12,9 @@ import { LoginScreen } from "./LoginScreen";
 import { DashboardScreen } from "./DashboardScreen";
 import { CreateMeetingScreen } from "./CreateMeetingScreen";
 import { MeetingDetailScreen } from "./MeetingDetailScreen";
+import { AssignmentsScreen } from "@/components/assignments/AssignmentsScreen";
+import { NewAssignmentOverlay } from "@/components/assignments/NewAssignmentOverlay";
+import { AssignmentDetailOverlay } from "@/components/assignments/AssignmentDetailOverlay";
 import { InvitationsScreen } from "./InvitationsScreen";
 import { NotificationsScreen } from "./NotificationsScreen";
 import { StatusScreen } from "./StatusScreen";
@@ -21,7 +24,9 @@ import { dateToKey } from "@/lib/jalali";
 type Overlay =
   | null
   | { kind: "create"; editId?: string }
-  | { kind: "detail"; meetingId: string };
+  | { kind: "detail"; meetingId: string }
+  | { kind: "assignment-new" }
+  | { kind: "assignment-detail"; assignmentId: string };
 
 export function AppShell() {
   const hydrated = useApp((s) => s.hydrated);
@@ -127,13 +132,27 @@ function MainApp({
 
   const openMeeting = useCallback((id: string) => setOverlay({ kind: "detail", meetingId: id }), [setOverlay]);
   const openCreate = useCallback(() => setOverlay({ kind: "create" }), [setOverlay]);
+  const openAssignment = useCallback(
+    (id: string) => setOverlay({ kind: "assignment-detail", assignmentId: id }),
+    [setOverlay],
+  );
+  const openNewAssignment = useCallback(() => setOverlay({ kind: "assignment-new" }), [setOverlay]);
   const openSettings = useCallback(() => setTab("settings"), [setTab]);
+  const openAssignments = useCallback(() => setTab("assignments"), [setTab]);
 
   return (
     <PhoneFrame>
       <div key={tab} className="screen-in min-h-0 flex-1 overflow-hidden">
         {tab === "dashboard" && (
-          <DashboardScreen onOpenMeeting={openMeeting} onCreate={openCreate} onSettings={openSettings} />
+          <DashboardScreen
+            onOpenMeeting={openMeeting}
+            onCreate={openCreate}
+            onSettings={openSettings}
+            onOpenAssignments={openAssignments}
+          />
+        )}
+        {tab === "assignments" && (
+          <AssignmentsScreen onNew={openNewAssignment} onOpenDetail={openAssignment} />
         )}
         {tab === "invitations" && <InvitationsScreen />}
         {tab === "notifications" && <NotificationsScreen />}
@@ -158,6 +177,19 @@ function MainApp({
             meetingId={overlay.meetingId}
             onDone={() => setOverlay(null)}
             onEdit={(id) => setOverlay({ kind: "create", editId: id })}
+          />
+        </div>
+      )}
+      {overlay?.kind === "assignment-new" && (
+        <div className="absolute inset-0 z-40 bg-cbg">
+          <NewAssignmentOverlay onDone={() => setOverlay(null)} />
+        </div>
+      )}
+      {overlay?.kind === "assignment-detail" && (
+        <div className="absolute inset-0 z-40 bg-cbg">
+          <AssignmentDetailOverlay
+            assignmentId={overlay.assignmentId}
+            onDone={() => setOverlay(null)}
           />
         </div>
       )}

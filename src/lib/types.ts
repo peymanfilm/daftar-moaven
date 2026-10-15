@@ -73,6 +73,78 @@ export interface Settings {
   autoSync: boolean;
 }
 
+// ---------------- تکالیف و مصوبات (مدیریت پیگیری دستورات) ----------------
+
+export type DocType = "verbal" | "note" | "council"; // دستور شفاهی رئیس / پی‌نوشت نامه وارده / مصوبه جلسه شورا
+export type Importance = "normal" | "urgent" | "critical"; // عادی / فوری / آنی و حائز اهمیت
+export type AssignmentStatus = "active" | "awaiting_ext" | "awaiting_closure" | "archived";
+
+export interface ExtRequest {
+  newDateKey: string; // تاریخ پیشنهادی جدید
+  newMin: number; // دقیقه پایان مهلت پیشنهادی
+  reason: string; // دلیل درخواست تمدید
+  requestedAt: number; // epoch ms
+}
+
+export interface Assignment {
+  id: string;
+  docType: DocType;
+  letterNo: string; // شماره نامه / اندیکاتور
+  regDateKey: string; // تاریخ ثبت
+  title: string; // موضوع کوتاه
+  mainDgId: string; // مدیرکل مجری اصلی (پاسخگو) — از PEOPLE (kind==="director")
+  ccDgIds: string[]; // ادارات کل همکار / رونوشت
+  importance: Importance;
+  deadlineDateKey: string; // تاریخ مهلت اقدام
+  deadlineMin: number; // دقیقه پایان مهلت
+  expectedAction: string;
+  progress: number; // 0..100 گام ۱۰
+  lastAction: string;
+  status: AssignmentStatus;
+  createdAt: number;
+  updatedAt: number;
+  extRequest?: ExtRequest;
+  extRejectedReason?: string;
+  defectNote?: string; // نقص ذکرشده هنگام رد اختتام
+  remindersSent: number;
+  closedDateKey?: string;
+  finalApprover?: "deputy" | "office";
+  delayDays?: number; // منفی=تعجیل، مثبت=تاخیر
+}
+
+/** ورودی فرم «ثبت و ارجاع دستور جدید» — بقیهٔ فیلدها در addAssignment ساخته می‌شود */
+export interface NewAssignmentInput {
+  docType: DocType;
+  letterNo: string;
+  regDateKey: string;
+  title: string;
+  mainDgId: string;
+  ccDgIds: string[];
+  importance: Importance;
+  deadlineDateKey: string;
+  deadlineMin: number;
+  expectedAction: string;
+}
+
+export const DOC_TYPE_LABEL: Record<DocType, string> = {
+  verbal: "دستور شفاهی رئیس",
+  note: "پی‌نوشت نامه وارده",
+  council: "مصوبه جلسه شورا",
+};
+
+export const IMPORTANCE_LABEL: Record<Importance, string> = {
+  normal: "عادی",
+  urgent: "فوری",
+  critical: "آنی و حائز اهمیت",
+};
+
+export const ASSIGNMENT_STATUS_LABEL: Record<AssignmentStatus, string> = {
+  active: "در حال اقدام",
+  awaiting_ext: "در انتظار تمدید",
+  awaiting_closure: "در انتظار اختتام",
+  archived: "خاتمه‌یافته و بایگانی‌شده",
+};
+
 export const LOCATIONS = [
   "اتاق جلسات اختصاصی معاونت",
   "دفتر مدیرکل",
