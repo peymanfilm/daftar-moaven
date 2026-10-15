@@ -1,0 +1,49 @@
+name: ساخت APK اندروید
+
+# با هر پوش به main و همچنین اجرای دستی، خروجی APK ساخته می‌شود
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: دریافت کد از مخزن
+        uses: actions/checkout@v4
+
+      - name: نصب Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: نصب JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: نصب وابستگی‌ها
+        run: npm ci
+
+      - name: ساخت نسخه استاتیک وب
+        run: npm run build:static
+
+      - name: همگام‌سازی Capacitor با اندروید
+        run: npx cap sync android
+
+      - name: ساخت APK (اشکال‌زدایی)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: آپلود خروجی APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DaftarMoaven-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 90
+          if-no-files-found: error
