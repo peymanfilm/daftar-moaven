@@ -4,7 +4,7 @@
 // جستجو در: عنوان، مکان، نوع جلسه و نام اعضا + بازه‌های سریع (آینده/این هفته/این ماه/گذشته/همه)
 // طراحی تخت هماهنگ با میزکار: بدون گرادیان، بدون سایه
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowRight, CalendarX2, MapPin, Search } from "lucide-react";
 import type { Meeting } from "@/lib/types";
 import { MEETING_TYPE_LABEL } from "@/lib/types";
@@ -19,6 +19,7 @@ import {
   parseJKey,
 } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
+import { TYPE_STYLE } from "@/lib/constants";
 
 type Scope = "future" | "week" | "month" | "past" | "all";
 
@@ -29,14 +30,6 @@ const SCOPES: { key: Scope; label: string }[] = [
   { key: "past", label: "گذشته" },
   { key: "all", label: "همه" },
 ];
-
-// رنگ تخت نوع جلسه — همان پالت میزکار
-const TYPE_COLOR: Record<string, string> = {
-  urgent: "#dc2626",
-  internal: "#2563eb",
-  guest: "#0f766e",
-  prayer: "#15803d",
-};
 
 /** یکسان‌سازی متن فارسی برای جستجو: ي/ی، ك/ک، نیم‌فاصله→فاصله، حروف کوچک */
 function norm(s: string): string {
@@ -64,13 +57,15 @@ export function SearchScreen({
   const [q, setQ] = useState("");
   const [scope, setScope] = useState<Scope>("future");
 
-  // با هر بار باز شدن، از حالت پاک شروع می‌شود
-  useEffect(() => {
+  // با هر بار باز شدن، از حالت پاک شروع می‌شود (تنظیم وضعیت هنگام تغییر پراپ — الگوی رسمی ری‌اکت، بدون افکت)
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (open) {
       setQ("");
       setScope("future");
     }
-  }, [open]);
+  }
 
   // فیلتر + جستجو + گروه‌بندی بر اساس روز
   const groups = useMemo(() => {
@@ -196,7 +191,7 @@ export function SearchScreen({
                     <span className="h-px flex-1 bg-[var(--card-border)]" />
                   </div>
                   {g.items.map((m) => {
-                    const color = TYPE_COLOR[m.type] ?? TYPE_COLOR.internal;
+                    const color = (TYPE_STYLE[m.type] ?? TYPE_STYLE.internal).solid;
                     return (
                       <button
                         key={m.id}

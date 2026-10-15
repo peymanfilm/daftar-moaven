@@ -89,7 +89,7 @@ cd android && ./gradlew assembleRelease   # خروجی: android/app/build/output
 src/
 ├─ app/                 # روت اپ (layout با dir=rtl و lang=fa)
 ├─ components/app/      # ۸ صفحهٔ اپلیکیشن + کامپوننت‌های مشترک
-│   ├─ DashboardScreen    میزکار و تقویم اجرایی (خط زمانی)
+│   ├─ DashboardScreen    میزکار و تقویم اجرایی (هماهنگ‌کنندهٔ صفحات میزکار)
 │   ├─ CreateMeetingScreen ثبت جلسه + پیشنهاد ساعت خالی
 │   ├─ MeetingDetailScreen جزئیات جلسه
 │   ├─ InvitationsScreen   دعوت‌نامه‌ها
@@ -97,11 +97,19 @@ src/
 │   ├─ StatusScreen        وضعیت مدیران
 │   ├─ SettingsScreen      تنظیمات
 │   └─ LoginScreen         ورود
-├─ components/ui/       # اجزای shadcn/ui
+├─ components/dashboard/ # اجزای نمایشی میزکار (جدا از هماهنگ‌کننده)
+│   ├─ ScrollRow           ردیف افقی کشیدنی با دست
+│   ├─ DayChips / FilterBar  نوار روزها و چیپ‌های فیلتر
+│   ├─ TimelineRow         خط زمانی روز (ردیف ساعت/ریل + بلوک وقت آزاد)
+│   ├─ MeetingCard         کارت جلسه + پشتهٔ آواتار + شیت اعضا
+│   ├─ WeekView            نمای هفته (۷ بخش روزانه + ناوبری)
+│   └─ Stat / EmptyDay     سلول آمار و حالت خالی روز
+├─ components/ui/       # فقط اجزای استفاده‌شده (toast)
 └─ lib/
     ├─ jalali.ts        # تبدیل و قالب‌بندی تقویم شمسی
     ├─ store.ts         # Zustand (جلسات، تنظیمات، منطق تداخل)
     ├─ types.ts         # تایپ‌ها (Meeting، Person، ...)
+    ├─ constants.ts     # ثابت‌های مشترک صفحات (رنگ/برچسب نوع جلسه، کلاس ساعت محور)
     └─ data.ts          # دادهٔ اولیهٔ نمایشی
 public/
 ├─ fonts/               # وزیرمتن (woff2)
