@@ -18,8 +18,8 @@ export function PhoneFrame({ children }: { children: React.ReactNode }) {
         />
       </div>
 
-      {/* قاب گوشی: سایهٔ bezel فقط روی دسکتاپ (خارج از viewport اپ — ماکاپ گوشی) */}
-      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-cbg lg:my-6 lg:h-[calc(100dvh-48px)] lg:rounded-[2.2rem] lg:border lg:border-cborder lg:shadow-[0_40px_120px_-30px_rgba(2,10,30,.9)] lg:overflow-hidden">
+      {/* قاب گوشی: تخت و بدون سایه — فقط border (مطابق زبان طراحی Flat) */}
+      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-cbg lg:my-6 lg:h-[calc(100dvh-48px)] lg:rounded-[2.2rem] lg:border lg:border-cborder lg:overflow-hidden">
         {children}
       </div>
     </div>
