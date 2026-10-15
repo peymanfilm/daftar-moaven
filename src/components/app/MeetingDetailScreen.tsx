@@ -30,9 +30,9 @@ import { fmtTime, fmtDuration, fmtCountdown, toFa } from "@/lib/format";
 import { Avatar } from "./Avatar";
 
 const STATUS_META: Record<ParticipantStatus, { label: string; color: string; icon: React.ElementType; bg: string }> = {
-  accepted: { label: "حاضر", color: "var(--success)", icon: CheckCircle2, bg: "rgba(34,197,94,.1)" },
-  pending: { label: "منتظر پاسخ", color: "var(--warn)", icon: Clock3, bg: "rgba(245,165,36,.1)" },
-  declined: { label: "عذرخواهی کرده", color: "var(--danger)", icon: XCircle, bg: "rgba(240,71,71,.1)" },
+  accepted: { label: "حاضر", color: "var(--success)", icon: CheckCircle2, bg: "color-mix(in srgb, var(--success) 10%, transparent)" },
+  pending: { label: "منتظر پاسخ", color: "var(--warn)", icon: Clock3, bg: "color-mix(in srgb, var(--warn) 10%, transparent)" },
+  declined: { label: "عذرخواهی کرده", color: "var(--danger)", icon: XCircle, bg: "color-mix(in srgb, var(--danger) 10%, transparent)" },
 };
 
 export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: string; onDone: () => void; onEdit: (id: string) => void }) {
@@ -158,7 +158,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
             </div>
             <span
               className={"flex h-14 w-14 items-center justify-center rounded-full border-2 " + (!started ? "ring-pulse" : "")}
-              style={{ borderColor: "var(--primary)", background: "rgba(47,125,246,.12)" }}
+              style={{ borderColor: "var(--primary)", background: "color-mix(in srgb, var(--primary) 12%, transparent)" }}
             >
               <Clock size={26} className="text-cprimary" />
             </span>
@@ -210,7 +210,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
         </section>
 
         {/* یادداشت محرمانه */}
-        <section className="glass-card border-cwarn/30 px-4 py-4" style={{ borderColor: "rgba(245,165,36,.35)" }}>
+        <section className="glass-card border-cwarn/30 px-4 py-4" style={{ borderColor: "color-mix(in srgb, var(--warn) 35%, transparent)" }}>
           <h3 className="flex items-start gap-2 text-[12.5px] font-extrabold leading-5" style={{ color: "var(--warn)" }}>
             <Lock size={16} className="mt-0.5 shrink-0" />
             یادداشت اختصاصی و محرمانه مسئول دفتر
@@ -286,7 +286,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
             toast.info("یادداشت فوری", { description: "در کادر یادداشت محرمانه بنویسید." });
           }}
           className="flex flex-col items-center gap-1.5 rounded-2xl py-3 text-white transition-transform active:scale-95"
-          style={{ background: "#8b5cf6" }}
+          style={{ background: "var(--violet)" }}
         >
           <StickyNote size={18} />
           <span className="text-[10.5px] font-bold">یادداشت فوری</span>

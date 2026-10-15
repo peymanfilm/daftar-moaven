@@ -2,7 +2,7 @@
 
 // پوسته اصلی اپلیکیشن: مدیریت ناوبری، صفحات، موتور یادآوری و تم
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useApp, newId } from "@/lib/store";
 import type { Tab } from "./BottomNav";
@@ -20,6 +20,7 @@ import { NotificationsScreen } from "./NotificationsScreen";
 import { StatusScreen } from "./StatusScreen";
 import { SettingsScreen, playChime } from "./SettingsScreen";
 import { dateToKey } from "@/lib/jalali";
+import { initAndroidBack, initKeyboardFix, syncStatusBar, isNative, type ThemeName } from "@/lib/native";
 
 type Overlay =
   | null
@@ -128,7 +129,39 @@ function MainApp({
     document.documentElement.classList.toggle("dark", settings.theme === "dark");
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", settings.theme === "dark" ? "#040d1d" : "#eef2f9");
+    // نوار وضعیت اندروید هم‌رنگ تم برنامه (فقط روی پلتفرم نیتیو)
+    syncStatusBar(settings.theme as ThemeName);
   }, [settings.theme]);
+
+  // ---- قابلیت‌های نیتیو: کیبورد + دکمه بازگشت اندروید (روی وب بی‌اثر) ----
+  // همگام‌سازی refها در افکت (نه در رندر) برای دسترسی امن در رویداد back اندروید
+  const overlayRef = useRef(overlay);
+  const tabRef = useRef(tab);
+  useEffect(() => {
+    overlayRef.current = overlay;
+    tabRef.current = tab;
+  }, [overlay, tab]);
+
+  useEffect(() => {
+    if (!isNative()) return;
+    const cleanupKb = initKeyboardFix();
+    // اولویت بازگشت: ۱) پنل/برگهٔ باز (پشته) ۲) صفحهٔ تمام‌صفحه ۳) تب غیرمیزکار → میزکار ۴) خروج
+    const cleanupBack = initAndroidBack(() => {
+      if (overlayRef.current) {
+        setOverlay(null);
+        return true;
+      }
+      if (tabRef.current !== "dashboard") {
+        setTab("dashboard");
+        return true;
+      }
+      return false;
+    });
+    return () => {
+      cleanupKb();
+      cleanupBack();
+    };
+  }, []);
 
   const openMeeting = useCallback((id: string) => setOverlay({ kind: "detail", meetingId: id }), [setOverlay]);
   const openCreate = useCallback(() => setOverlay({ kind: "create" }), [setOverlay]);

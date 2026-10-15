@@ -59,8 +59,8 @@ export function RoomArt({ busy, size = 64 }: { busy: boolean; size?: number }) {
         width: size,
         height: size,
         background: busy
-          ? "rgba(240,71,71,.12)" /* تخت — بدون گرادیان */
-          : "rgba(34,197,94,.12)",
+          ? "color-mix(in srgb, var(--danger) 12%, transparent)" /* تخت — بدون گرادیان */
+          : "color-mix(in srgb, var(--success) 12%, transparent)",
         borderColor: "var(--card-border)",
       }}
       aria-hidden

@@ -78,7 +78,7 @@ export function SettingsScreen() {
 
         {/* هشدار صوتی */}
         <section className="glass-card flex items-center gap-3.5 px-4 py-4">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "#8b5cf6" }}>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "var(--violet)" }}>
             <Volume2 size={19} />
           </span>
           <div className="min-w-0 flex-1">
@@ -129,7 +129,7 @@ export function SettingsScreen() {
         {/* حالت نمایش */}
         <section className="glass-card px-4 py-4">
           <div className="flex items-center gap-3.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "#4f6ef7" }}>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "var(--indigo)" }}>
               {settings.theme === "dark" ? <Moon size={19} /> : <Sun size={19} />}
             </span>
             <div className="min-w-0 flex-1">

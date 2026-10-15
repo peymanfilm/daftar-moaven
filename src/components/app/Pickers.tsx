@@ -4,6 +4,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, ChevronLeft, X, Check, Clock } from "lucide-react";
+import { pushBackHandler } from "@/lib/back-handler";
 import {
   J_MONTHS,
   J_WEEKDAYS_SHORT,
@@ -28,6 +29,15 @@ export function Sheet({
   title: string;
   children: React.ReactNode;
 }) {
+  // دکمه بازگشت اندروید: برگهٔ باز اول بسته می‌شود (فقط نیتیو مصرف می‌شود)
+  useEffect(() => {
+    if (!open) return;
+    return pushBackHandler(() => {
+      onClose();
+      return true;
+    });
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
     <div className="absolute inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal>

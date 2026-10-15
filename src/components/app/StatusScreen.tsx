@@ -124,10 +124,10 @@ export function StatusScreen({ onSettings }: { onSettings: () => void }) {
               const st = managerState(p.id);
               const pill =
                 st.state === "meeting"
-                  ? { bg: "rgba(240,71,71,.14)", color: "var(--danger)", dot: "bg-cdanger", label: "در جلسه" }
+                  ? { bg: "color-mix(in srgb, var(--danger) 14%, transparent)", color: "var(--danger)", dot: "bg-cdanger", label: "در جلسه" }
                   : st.state === "free"
-                    ? { bg: "rgba(34,197,94,.14)", color: "var(--success)", dot: "bg-csuccess", label: "آزاد" }
-                    : { bg: "rgba(126,148,180,.14)", color: "var(--muted)", dot: "bg-cmuted", label: "خارج از سازمان" };
+                    ? { bg: "color-mix(in srgb, var(--success) 14%, transparent)", color: "var(--success)", dot: "bg-csuccess", label: "آزاد" }
+                    : { bg: "color-mix(in srgb, var(--muted) 14%, transparent)", color: "var(--muted)", dot: "bg-cmuted", label: "خارج از سازمان" };
               return (
                 <article key={p.id} className="glass-card flex items-center gap-3 px-3.5 py-3">
                   <div className="relative">
@@ -177,7 +177,7 @@ export function StatusScreen({ onSettings }: { onSettings: () => void }) {
                   <span
                     className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[10.5px] font-extrabold"
                     style={{
-                      background: isBusy ? "rgba(240,71,71,.14)" : "rgba(34,197,94,.14)",
+                      background: isBusy ? "color-mix(in srgb, var(--danger) 14%, transparent)" : "color-mix(in srgb, var(--success) 14%, transparent)",
                       color: isBusy ? "var(--danger)" : "var(--success)",
                     }}
                   >

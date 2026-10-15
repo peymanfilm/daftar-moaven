@@ -72,3 +72,4 @@ server.log
 /examples/
 /tests/
 tool-results/
+scripts/*.png

@@ -21,13 +21,13 @@ import type { NotifKind } from "@/lib/types";
 import { fmtStamp, toFa } from "@/lib/format";
 
 const KIND_META: Record<NotifKind, { icon: React.ElementType; color: string; bg: string }> = {
-  reminder: { icon: Clock, color: "#3b82f6", bg: "rgba(59,130,246,.18)" },
-  moved: { icon: CalendarDays, color: "#f5a524", bg: "rgba(245,165,36,.18)" },
-  invite: { icon: UserPlus, color: "#22c55e", bg: "rgba(34,197,94,.18)" },
-  accepted: { icon: CheckCircle2, color: "#22c55e", bg: "rgba(34,197,94,.18)" },
-  rejected: { icon: XIcon, color: "#f04747", bg: "rgba(240,71,71,.18)" },
-  cancel: { icon: BellOff, color: "#8b5cf6", bg: "rgba(139,92,246,.18)" },
-  info: { icon: FileText, color: "#06b6d4", bg: "rgba(6,182,212,.18)" },
+  reminder: { icon: Clock, color: "var(--primary)", bg: "color-mix(in srgb, var(--primary) 18%, transparent)" },
+  moved: { icon: CalendarDays, color: "var(--warn)", bg: "color-mix(in srgb, var(--warn) 18%, transparent)" },
+  invite: { icon: UserPlus, color: "var(--success)", bg: "color-mix(in srgb, var(--success) 18%, transparent)" },
+  accepted: { icon: CheckCircle2, color: "var(--success)", bg: "color-mix(in srgb, var(--success) 18%, transparent)" },
+  rejected: { icon: XIcon, color: "var(--danger)", bg: "color-mix(in srgb, var(--danger) 18%, transparent)" },
+  cancel: { icon: BellOff, color: "var(--violet)", bg: "color-mix(in srgb, var(--violet) 18%, transparent)" },
+  info: { icon: FileText, color: "var(--cyan)", bg: "color-mix(in srgb, var(--cyan) 18%, transparent)" },
 };
 
 function XIcon(props: React.SVGProps<SVGSVGElement>) {

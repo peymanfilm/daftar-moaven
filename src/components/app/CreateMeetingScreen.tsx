@@ -220,7 +220,7 @@ export function CreateMeetingScreen({ onDone, editId }: { onDone: () => void; ed
           <div className="flex flex-wrap items-center gap-2">
             {/* رئیس همیشه حاضر */}
             <span className="flex items-center gap-2 rounded-full border border-cprimary/40 bg-cprimary-soft py-1 pl-1.5 pr-3">
-              <Avatar name="مهندس رحیمی" color="#2f7df6" src="/avatars/boss.jpg" size={26} />
+              <Avatar name="مهندس رحیمی" color="var(--primary)" src="/avatars/boss.jpg" size={26} />
               <span className="text-[11.5px] font-bold">رئیس (معاون)</span>
               <span className="rounded-full bg-cprimary/20 px-1.5 py-0.5 text-[9px] font-bold text-cprimary">ثابت</span>
             </span>

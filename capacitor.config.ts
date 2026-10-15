@@ -14,9 +14,20 @@ const config: CapacitorConfig = {
     captureInput: true,
     webContentsDebuggingEnabled: false,
     backgroundColor: "#040D1D",
+    // اندروید ۱۵ (edge-to-edge اجباری): حاشیه‌ها خودکار برای جلوگیری از
+    // هم‌پوشانی محتوا با نوار وضعیت و نوار ناوبری سیستم تنظیم می‌شود
+    adjustMarginsForEdgeToEdge: "auto",
   },
   server: {
     androidScheme: "https",
+  },
+  plugins: {
+    // کیبورد: WebView با باز شدن کیبورد کوچک می‌شود تا فیلد فعال و
+    // دکمه‌های چسبان پایین فرم‌ها همیشه قابل دسترس بمانند
+    Keyboard: {
+      resize: "native",
+      resizeOnFullScreen: true,
+    },
   },
 };
 
