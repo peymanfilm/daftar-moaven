@@ -4,8 +4,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
   CalendarDays,
+  ChevronRight,
   Clock,
   Timer,
   MapPin,
@@ -76,7 +76,6 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
     <div className="slide-in flex h-full flex-col bg-cbg">
       {/* هدر */}
       <header className="relative flex items-center justify-between border-b border-cborder px-4 py-3.5">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-16" style={{ background: "radial-gradient(50% 100% at 50% 0%, var(--header-glow), transparent)" }} />
         <h1 className="text-[15px] font-extrabold">جزئیات جلسه</h1>
         <div className="flex items-center gap-2">
           <button
@@ -98,7 +97,8 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
             aria-label="بازگشت"
           >
-            <ArrowRight size={18} className="rotate-180" />
+            {/* RTL: بازگشت به سمت راست */}
+            <ChevronRight size={18} />
           </button>
         </div>
       </header>
@@ -108,7 +108,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
         <section className="glass-card relative overflow-hidden px-4 py-4">
           <div className="pointer-events-none absolute -left-8 -top-8 h-28 w-28 rounded-full bg-cprimary/10 blur-2xl" />
           <div className="flex items-start gap-3.5">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white shadow-[0_10px_24px_-8px_rgba(47,125,246,.8)]">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white">
               <CalendarDays size={22} />
             </span>
             <div className="flex-1">
@@ -130,8 +130,8 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
         <section
           className="glass-card relative overflow-hidden px-4 py-4"
           style={{
-            background:
-              "linear-gradient(135deg, rgba(47,125,246,.24), var(--card))",
+            /* تینت تخت سازمانی — بدون گرادیان */
+            background: "color-mix(in srgb, var(--primary) 9%, var(--card))",
           }}
         >
           <div className="flex items-center justify-between">
@@ -140,11 +140,10 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
                 {isTodayMeeting ? (ended ? "این جلسه برگزار شد" : started ? "جلسه در حال برگزاری است" : "زمان مانده تا شروع جلسه") : "زمان جلسه"}
               </div>
               <div
+                dir="auto"
                 className="num mt-1 text-[34px] font-extrabold leading-none tracking-wide"
                 style={{
                   color: started && !ended ? "var(--success)" : "var(--primary)",
-                  textShadow: "0 0 24px rgba(47,125,246,.45)",
-                  direction: "ltr",
                 }}
               >
                 {ended ? "۰۰:۰۰:۰۰" : started ? "در جریان" : fmtCountdown(remaining)}
@@ -269,14 +268,14 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
       <div className="absolute inset-x-0 bottom-0 grid grid-cols-3 gap-2 border-t border-cborder bg-cbg/95 px-4 pb-5 pt-3 backdrop-blur-xl" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}>
         <button
           onClick={() => toast.info("در حال برقراری تماس با مسئول جلسه...", { description: "خط ویژه سازمانی — داخلی ۲۴۰" })}
-          className="flex flex-col items-center gap-1.5 rounded-2xl bg-cprimary py-3 text-white shadow-[0_10px_26px_-10px_rgba(47,125,246,.8)] transition-transform active:scale-95"
+          className="flex flex-col items-center gap-1.5 rounded-2xl bg-cprimary py-3 text-white transition-transform active:scale-95"
         >
           <Phone size={18} />
           <span className="text-[10.5px] font-bold">تماس تلفنی سریع</span>
         </button>
         <button
           onClick={() => toast.success("پیامک هماهنگی ارسال شد", { description: "به همه شرکت‌کنندگان جلسه" })}
-          className="flex flex-col items-center gap-1.5 rounded-2xl bg-csuccess py-3 text-white shadow-[0_10px_26px_-10px_rgba(34,197,94,.7)] transition-transform active:scale-95"
+          className="flex flex-col items-center gap-1.5 rounded-2xl bg-csuccess py-3 text-white transition-transform active:scale-95"
         >
           <MessageSquareText size={18} />
           <span className="text-[10.5px] font-bold">پیامک هماهنگی</span>
@@ -286,7 +285,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
             noteRef.current?.focus();
             toast.info("یادداشت فوری", { description: "در کادر یادداشت محرمانه بنویسید." });
           }}
-          className="flex flex-col items-center gap-1.5 rounded-2xl py-3 text-white shadow-[0_10px_26px_-10px_rgba(139,92,246,.7)] transition-transform active:scale-95"
+          className="flex flex-col items-center gap-1.5 rounded-2xl py-3 text-white transition-transform active:scale-95"
           style={{ background: "#8b5cf6" }}
         >
           <StickyNote size={18} />

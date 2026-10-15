@@ -5,7 +5,7 @@
 // طراحی تخت: بدون گرادیان و بدون سایه — فقط توکن‌های تم + رنگ‌های معنایی تخت
 
 import { useState } from "react";
-import { CalendarClock, CalendarDays, CheckCircle2, Info, User } from "lucide-react";
+import { ArrowLeft, CalendarClock, CalendarDays, CheckCircle2, Info, User } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { personById } from "@/lib/data";
@@ -113,7 +113,10 @@ export function ApprovalsPane() {
                   <div className="flex items-center gap-1.5 text-[11.5px] text-csoft">
                     <CalendarDays size={13} className="shrink-0 text-cmuted" aria-hidden />
                     <span className="num">
-                      مهلت فعلی: {jD(a.deadlineDateKey)} <span aria-hidden>←</span> مهلت درخواستی:{" "}
+                      مهلت فعلی: {jD(a.deadlineDateKey)}
+                      {/* RTL: فلش پیشروی به سمت چپ (مطابق طرح) */}
+                      <ArrowLeft size={12} aria-hidden className="mx-0.5 inline-block align-middle text-cmuted" />{" "}
+                      مهلت درخواستی:{" "}
                       <span className="font-bold text-cwarn">{jD(req.newDateKey)}</span>
                     </span>
                   </div>
@@ -154,7 +157,7 @@ export function ApprovalsPane() {
               <div key={a.id} className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
                 <h3 className="text-[14px] font-bold leading-6">{a.title}</h3>
 
-                {/* نوار پیشرفت ۱۰۰٪ */}
+                {/* نوار پیشرفت ٪۱۰۰ */}
                 <div className="mt-2 flex items-center gap-2">
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-cmuted/20">
                     <span className="block h-full w-full rounded-full bg-emerald-600" />

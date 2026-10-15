@@ -56,7 +56,6 @@
   --danger: #e5484d;
   --success: #12b76a;
   --warn: #f59e0b;
-  --header-glow: rgba(47, 125, 246, 0.08);
   /* بازه‌های آزاد (گپ) — سبزِ پرکنتراست در تم روشن */
   --free: #15803d;
   --free-soft: rgba(21, 128, 61, 0.08);
@@ -78,7 +77,6 @@
   --danger: #f04747;
   --success: #22c55e;
   --warn: #f5a524;
-  --header-glow: rgba(59, 130, 246, 0.12);
   /* بازه‌های آزاد (گپ) — سبزِ روشن و خوانا در تم تیره */
   --free: #4ade80;
   --free-soft: rgba(74, 222, 128, 0.09);
@@ -192,19 +190,29 @@ body {
   animation: pulse-dot 1.6s ease-in-out infinite;
 }
 
+/* حلقهٔ پالس تخت — بدون box-shadow (ممنوعیت سایه): حلقهٔ border با scale/opacity */
 @keyframes ring-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.45);
+    transform: scale(1);
+    opacity: 0.65;
   }
-  70% {
-    box-shadow: 0 0 0 14px rgba(59, 130, 246, 0);
-  }
+  70%,
   100% {
-    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+    transform: scale(1.9);
+    opacity: 0;
   }
 }
 .ring-pulse {
+  position: relative;
+}
+.ring-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--primary);
   animation: ring-pulse 1.8s ease-out infinite;
+  pointer-events: none;
 }
 
 @keyframes scan-line {
@@ -219,15 +227,9 @@ body {
   }
 }
 
-/* خط زمانی */
+/* خط زمانی — رنگ تخت (بدون گرادیان) */
 .timeline-rail {
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    var(--accent-line) 4%,
-    var(--accent-line) 96%,
-    transparent
-  );
+  background: var(--accent-line);
 }
 
 input,

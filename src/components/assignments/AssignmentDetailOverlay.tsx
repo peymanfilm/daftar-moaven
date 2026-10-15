@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Archive,
+  ArrowLeft,
   CalendarClock,
   CalendarDays,
   Check,
@@ -38,7 +39,8 @@ function MetaRow({ label, children }: { label: string; children: React.ReactNode
   return (
     <div className="flex items-center justify-between gap-3 border-b border-cborder/60 py-2 last:border-b-0">
       <span className="shrink-0 text-[11px] text-cmuted">{label}</span>
-      <span className="text-left text-[12.5px] font-semibold">{children}</span>
+      {/* RTL: تراز پیش‌فرض (راست) — بدون text-left تا متن چندخطی فارسی درست بپیچد */}
+      <span className="text-[12.5px] font-semibold">{children}</span>
     </div>
   );
 }
@@ -411,8 +413,8 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
                   aria-label="درصد پیشرفت اقدام"
                 />
                 <div className="num mt-1 flex justify-between text-[9px] text-cmuted">
-                  <span>۰٪</span>
-                  <span>۱۰۰٪</span>
+                  <span>٪۰</span>
+                  <span>٪۱۰۰</span>
                 </div>
                 <div className="mt-2.5 flex justify-center">
                   <button
@@ -467,7 +469,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
               </button>
               {!canDeclareEnd && (
                 <p className="-mt-1.5 text-center text-[10px] text-cmuted">
-                  برای اعلام پایان، پیشرفت را ۱۰۰٪ کنید
+                  برای اعلام پایان، پیشرفت را ٪۱۰۰ کنید
                 </p>
               )}
             </div>
@@ -506,7 +508,10 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
                       درخواست‌کننده: <span className="font-semibold">{main.name}</span>
                     </p>
                     <p className="num">
-                      مهلت فعلی: {jD(a.deadlineDateKey)} <span aria-hidden>←</span> مهلت درخواستی:{" "}
+                      مهلت فعلی: {jD(a.deadlineDateKey)}
+                      {/* RTL: فلش پیشروی به سمت چپ (مطابق طرح) */}
+                      <ArrowLeft size={12} aria-hidden className="mx-0.5 inline-block align-middle text-cmuted" />{" "}
+                      مهلت درخواستی:{" "}
                       <span className="font-bold text-cwarn">{jD(a.extRequest.newDateKey)}</span>
                     </p>
                     <p>علت: {a.extRequest.reason}</p>

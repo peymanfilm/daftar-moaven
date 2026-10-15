@@ -37,7 +37,14 @@ export default function RootLayout({
     <html lang="fa" dir="rtl" className="dark" suppressHydrationWarning>
       <body className="antialiased bg-cbg-deep text-ctext">
         {children}
-        <Toaster position="top-center" dir="rtl" richColors closeButton />
+        {/* toastOptions: صفر سایه روی توست‌ها (الزام طراحی تخت) */}
+        <Toaster
+          position="top-center"
+          dir="rtl"
+          richColors
+          closeButton
+          toastOptions={{ style: { boxShadow: "none" } }}
+        />
       </body>
     </html>
   );

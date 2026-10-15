@@ -33,9 +33,9 @@ export function Sheet({
     <div className="absolute inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal>
       <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onClick={onClose} />
       <div
-        className="relative mx-auto w-full max-w-[430px] rounded-t-[1.6rem] border-t border-cborder pb-6 shadow-2xl"
+        className="relative mx-auto w-full max-w-[430px] rounded-t-[1.6rem] border border-b-0 border-cborder pb-6"
         style={{
-          background: "linear-gradient(180deg, color-mix(in srgb, var(--card) 96%, transparent), var(--bg))",
+          background: "var(--card)",
           animation: "screen-in .22s ease-out",
         }}
       >
@@ -138,7 +138,7 @@ export function JalaliDatePicker({
               className={
                 "num relative flex h-10 items-center justify-center rounded-xl text-[13px] font-semibold transition-all active:scale-90 " +
                 (isSel
-                  ? "bg-cprimary text-white shadow-lg shadow-cprimary/30"
+                  ? "bg-cprimary text-white"
                   : isToday
                     ? "border border-cprimary/60 text-cprimary"
                     : dow === 6
@@ -270,10 +270,6 @@ function Wheel({
           onPointerDown={stopProgrammatic}
           onWheel={stopProgrammatic}
           className="no-scrollbar relative h-[220px] snap-y snap-mandatory overflow-y-auto overscroll-contain outline-none"
-          style={{
-            maskImage: "linear-gradient(to bottom, transparent, black 22%, black 78%, transparent)",
-            WebkitMaskImage: "linear-gradient(to bottom, transparent, black 22%, black 78%, transparent)",
-          }}
         >
           <div aria-hidden className="h-[88px] shrink-0" />
           {items.map((it, i) => {
@@ -473,7 +469,7 @@ export function AltTimeSheet({
               onSubmit(dateKey, start);
               onClose();
             }}
-            className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-cprimary py-3 text-sm font-bold text-white shadow-lg shadow-cprimary/30 transition-transform active:scale-[0.98]"
+            className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-cprimary py-3 text-sm font-bold text-white transition-transform active:scale-[0.98]"
           >
             <Check size={16} />
             ارسال پیشنهاد به فرستنده

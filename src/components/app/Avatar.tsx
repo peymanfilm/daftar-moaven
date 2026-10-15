@@ -59,8 +59,8 @@ export function RoomArt({ busy, size = 64 }: { busy: boolean; size?: number }) {
         width: size,
         height: size,
         background: busy
-          ? "linear-gradient(140deg, rgba(240,71,71,.18), rgba(120,30,40,.12))"
-          : "linear-gradient(140deg, rgba(34,197,94,.16), rgba(16,80,60,.12))",
+          ? "rgba(240,71,71,.12)" /* تخت — بدون گرادیان */
+          : "rgba(34,197,94,.12)",
         borderColor: "var(--card-border)",
       }}
       aria-hidden

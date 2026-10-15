@@ -52,7 +52,6 @@ export function SettingsScreen() {
     <div className="flex h-full flex-col">
       {/* هدر */}
       <header className="relative flex items-center justify-between border-b border-cborder px-4 py-3.5">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-16" style={{ background: "radial-gradient(50% 100% at 50% 0%, var(--header-glow), transparent)" }} />
         <h1 className="text-[15px] font-extrabold">تنظیمات دفتر و دسترسی‌ها</h1>
         <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
@@ -65,7 +64,7 @@ export function SettingsScreen() {
       <div className="slim-scroll flex-1 space-y-3 overflow-y-auto px-4 pb-28 pt-3">
         {/* ساعات کاری */}
         <button onClick={() => setHoursOpen(true)} className="glass-card flex w-full items-center gap-3.5 px-4 py-4 text-right transition-colors hover:border-cprimary/40">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white shadow-[0_10px_24px_-8px_rgba(47,125,246,.7)]">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white">
             <CalendarDays size={19} />
           </span>
           <div className="min-w-0 flex-1">
@@ -79,7 +78,7 @@ export function SettingsScreen() {
 
         {/* هشدار صوتی */}
         <section className="glass-card flex items-center gap-3.5 px-4 py-4">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "#8b5cf6", boxShadow: "0 10px 24px -8px rgba(139,92,246,.6)" }}>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "#8b5cf6" }}>
             <Volume2 size={19} />
           </span>
           <div className="min-w-0 flex-1">
@@ -98,7 +97,7 @@ export function SettingsScreen() {
 
         {/* وضعیت سرور */}
         <section className="glass-card flex items-center gap-3.5 px-4 py-4">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-csuccess text-white shadow-[0_10px_24px_-8px_rgba(34,197,94,.6)]">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-csuccess text-white">
             <Server size={19} />
           </span>
           <div className="min-w-0 flex-1">
@@ -130,7 +129,7 @@ export function SettingsScreen() {
         {/* حالت نمایش */}
         <section className="glass-card px-4 py-4">
           <div className="flex items-center gap-3.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "#4f6ef7", boxShadow: "0 10px 24px -8px rgba(79,110,247,.6)" }}>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "#4f6ef7" }}>
               {settings.theme === "dark" ? <Moon size={19} /> : <Sun size={19} />}
             </span>
             <div className="min-w-0 flex-1">
@@ -280,7 +279,7 @@ function WorkHoursEditor({
           toast.success("ساعات کاری ذخیره شد");
           onClose();
         }}
-        className="w-full rounded-xl bg-cprimary py-3 text-[13.5px] font-extrabold text-white shadow-[0_12px_30px_-10px_rgba(47,125,246,.7)] transition-transform active:scale-[0.98]"
+        className="w-full rounded-xl bg-cprimary py-3 text-[13.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
       >
         ذخیره تنظیمات
       </button>

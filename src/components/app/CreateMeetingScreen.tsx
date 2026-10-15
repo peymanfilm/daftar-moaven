@@ -4,10 +4,10 @@
 
 import { useMemo, useState } from "react";
 import {
-  ArrowRight,
   CalendarDays,
-  Clock,
   ChevronDown,
+  ChevronRight,
+  Clock,
   FileText,
   UserPlus,
   X,
@@ -134,14 +134,14 @@ export function CreateMeetingScreen({ onDone, editId }: { onDone: () => void; ed
     <div className="slide-in flex h-full flex-col bg-cbg">
       {/* هدر */}
       <header className="relative flex items-center justify-between border-b border-cborder px-4 py-3.5">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-16" style={{ background: "radial-gradient(50% 100% at 50% 0%, var(--header-glow), transparent)" }} />
         <h1 className="text-[15px] font-extrabold">ثبت و تنظیم جلسه جدید</h1>
         <button
           onClick={onDone}
           className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
           aria-label="بازگشت"
         >
-          <ArrowRight size={18} className="rotate-180" />
+          {/* RTL: بازگشت به سمت راست */}
+          <ChevronRight size={18} />
         </button>
       </header>
 
@@ -396,7 +396,7 @@ export function CreateMeetingScreen({ onDone, editId }: { onDone: () => void; ed
       <div className="absolute inset-x-0 bottom-0 border-t border-cborder bg-cbg/95 px-4 pb-5 pt-3 backdrop-blur-xl" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}>
         <button
           onClick={submit}
-          className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-cprimary py-3.5 text-[15px] font-extrabold text-white shadow-[0_14px_34px_-10px_rgba(47,125,246,.7)] transition-transform active:scale-[0.98]"
+          className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-cprimary py-3.5 text-[15px] font-extrabold text-white transition-transform active:scale-[0.98]"
         >
           <Send size={17} className="-scale-x-100" />
           {editing ? "ذخیره تغییرات و اطلاع‌رسانی" : "ثبت و ارسال دعوت‌نامه‌ها"}
@@ -493,9 +493,10 @@ export function Switch({ checked, onChange }: { checked: boolean; onChange: (v: 
       }
       style={{ height: 26, width: 44 }}
     >
+      {/* RTL: حالت خاموش = گوی سمت راست (ابتدای خواندن)، روشن = حرکت به چپ */}
       <span
-        className="absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-white shadow transition-all"
-        style={{ right: checked ? 3 : 21 }}
+        className="absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-white transition-all"
+        style={{ right: checked ? 21 : 3 }}
       />
     </button>
   );

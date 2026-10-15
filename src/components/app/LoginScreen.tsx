@@ -22,22 +22,13 @@ import { toEnDigits, toFa } from "@/lib/format";
 import { LoginDecor } from "./PhoneFrame";
 
 function Logo({ size = 84 }: { size?: number }) {
+  // لوگوی تخت — بدون گرادیان (رنگ‌های تخت سازمانی)
   return (
     <svg width={size} height={size} viewBox="0 0 128 128" aria-hidden>
-      <defs>
-        <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5ea2ff" />
-          <stop offset="1" stopColor="#1d5fe0" />
-        </linearGradient>
-        <linearGradient id="lg2" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stopColor="#1e63e8" />
-          <stop offset="1" stopColor="#79b0ff" />
-        </linearGradient>
-      </defs>
-      <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#lg1)" opacity="0.14" />
-      <rect x="38" y="66" width="12" height="26" rx="3" fill="url(#lg1)" />
-      <rect x="56" y="54" width="12" height="38" rx="3" fill="url(#lg2)" />
-      <rect x="74" y="42" width="12" height="50" rx="3" fill="url(#lg1)" />
+      <rect x="8" y="8" width="112" height="112" rx="28" fill="#2f7df6" opacity="0.14" />
+      <rect x="38" y="66" width="12" height="26" rx="3" fill="#5ea2ff" />
+      <rect x="56" y="54" width="12" height="38" rx="3" fill="#2f7df6" />
+      <rect x="74" y="42" width="12" height="50" rx="3" fill="#5ea2ff" />
       <path
         d="M60 62 L76 80 L100 50"
         fill="none"
@@ -208,7 +199,7 @@ export function LoginScreen() {
           {/* دکمه ورود */}
           <button
             onClick={submit}
-            className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-2xl bg-cprimary py-3.5 text-[15px] font-bold text-white shadow-[0_14px_34px_-10px_rgba(47,125,246,.65)] transition-transform active:scale-[0.98]"
+            className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-2xl bg-cprimary py-3.5 text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
           >
             <LogIn size={18} className="order-first" />
             ورود

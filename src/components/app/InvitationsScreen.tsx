@@ -56,7 +56,6 @@ export function InvitationsScreen() {
     <div className="flex h-full flex-col">
       {/* هدر */}
       <header className="relative flex items-center justify-between border-b border-cborder px-4 py-3.5">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-16" style={{ background: "radial-gradient(50% 100% at 50% 0%, var(--header-glow), transparent)" }} />
         <button className="flex h-10 w-10 items-center justify-center rounded-xl text-csoft transition-colors hover:text-cprimary" aria-label="منو">
           <Menu size={20} />
         </button>
@@ -77,7 +76,7 @@ export function InvitationsScreen() {
                 <span className="rounded-full border border-cprimary/35 bg-cprimary-soft px-2.5 py-1 text-[9.5px] font-bold text-cprimary">
                   {inv.senderLabel}
                 </span>
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white shadow-[0_10px_24px_-8px_rgba(47,125,246,.7)]">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white">
                   <Icon size={20} />
                 </span>
               </div>
@@ -106,14 +105,14 @@ export function InvitationsScreen() {
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   <button
                     onClick={() => act(inv, "accepted")}
-                    className="flex items-center justify-center gap-1.5 rounded-xl bg-csuccess py-2.5 text-[11.5px] font-extrabold text-white shadow-[0_8px_20px_-8px_rgba(34,197,94,.7)] transition-transform active:scale-95"
+                    className="flex items-center justify-center gap-1.5 rounded-xl bg-csuccess py-2.5 text-[11.5px] font-extrabold text-white transition-transform active:scale-95"
                   >
                     <Check size={15} strokeWidth={3} />
                     تایید جلسه
                   </button>
                   <button
                     onClick={() => act(inv, "rejected")}
-                    className="flex items-center justify-center gap-1.5 rounded-xl bg-cdanger py-2.5 text-[11.5px] font-extrabold text-white shadow-[0_8px_20px_-8px_rgba(240,71,71,.6)] transition-transform active:scale-95"
+                    className="flex items-center justify-center gap-1.5 rounded-xl bg-cdanger py-2.5 text-[11.5px] font-extrabold text-white transition-transform active:scale-95"
                   >
                     <X size={15} strokeWidth={3} />
                     رد

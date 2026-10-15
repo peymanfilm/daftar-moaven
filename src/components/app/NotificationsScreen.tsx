@@ -61,7 +61,6 @@ export function NotificationsScreen() {
     <div className="flex h-full flex-col">
       {/* هدر */}
       <header className="relative flex items-center justify-between border-b border-cborder px-4 py-3.5">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-16" style={{ background: "radial-gradient(50% 100% at 50% 0%, var(--header-glow), transparent)" }} />
         <button className="flex h-10 w-10 items-center justify-center rounded-xl text-csoft transition-colors hover:text-cprimary" aria-label="منو">
           <Menu size={20} />
         </button>
@@ -81,7 +80,7 @@ export function NotificationsScreen() {
             onClick={() => setTab("new")}
             className={
               "relative flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12.5px] font-bold transition-all " +
-              (tab === "new" ? "bg-cprimary text-white shadow-[0_8px_20px_-8px_rgba(47,125,246,.8)]" : "text-cmuted")
+              (tab === "new" ? "bg-cprimary text-white" : "text-cmuted")
             }
           >
             اعلان‌های جدید
@@ -95,7 +94,7 @@ export function NotificationsScreen() {
             onClick={() => setTab("history")}
             className={
               "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12.5px] font-bold transition-all " +
-              (tab === "history" ? "bg-cprimary text-white shadow-[0_8px_20px_-8px_rgba(47,125,246,.8)]" : "text-cmuted")
+              (tab === "history" ? "bg-cprimary text-white" : "text-cmuted")
             }
           >
             <Clock3 size={14} />

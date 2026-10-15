@@ -109,7 +109,7 @@ export function StatusScreen({ onSettings }: { onSettings: () => void }) {
               onClick={() => setTab(t.key)}
               className={
                 "flex-1 rounded-xl py-2.5 text-[12.5px] font-bold transition-all " +
-                (tab === t.key ? "bg-cprimary text-white shadow-[0_8px_20px_-8px_rgba(47,125,246,.8)]" : "text-cmuted")
+                (tab === t.key ? "bg-cprimary text-white" : "text-cmuted")
               }
             >
               {t.label}

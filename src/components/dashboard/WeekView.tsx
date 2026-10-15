@@ -102,9 +102,9 @@ export function WeekView({
           </div>
         );
       })}
-      {/* راهنمای پرش به روز */}
+      {/* راهنمای پرش به روز — هم‌جهت با نشان هدر روزها (چپ = جلو در RTL) */}
       <div className="flex items-center justify-center gap-1 pt-1 text-[10.5px] font-bold text-cmuted">
-        <ChevronRight size={12} />
+        <ChevronLeft size={12} />
         برای برنامهٔ کامل هر روز، روی عنوان همان روز بزنید
       </div>
     </div>
