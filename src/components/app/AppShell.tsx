@@ -9,6 +9,7 @@ import type { Tab } from "./BottomNav";
 import { BottomNav } from "./BottomNav";
 import { PhoneFrame } from "./PhoneFrame";
 import { LoginScreen } from "./LoginScreen";
+import { HomeScreen } from "./HomeScreen";
 import { DashboardScreen } from "./DashboardScreen";
 import { CreateMeetingScreen } from "./CreateMeetingScreen";
 import { MeetingDetailScreen } from "./MeetingDetailScreen";
@@ -33,7 +34,7 @@ export function AppShell() {
   const hydrated = useApp((s) => s.hydrated);
   const loggedIn = useApp((s) => s.loggedIn);
   const seed = useApp((s) => s.seed);
-  const [tab, setTab] = useState<Tab>("dashboard");
+  const [tab, setTab] = useState<Tab>("home");
   const [overlay, setOverlay] = useState<Overlay>(null);
 
   useEffect(() => {
@@ -145,14 +146,14 @@ function MainApp({
   useEffect(() => {
     if (!isNative()) return;
     const cleanupKb = initKeyboardFix();
-    // اولویت بازگشت: ۱) پنل/برگهٔ باز (پشته) ۲) صفحهٔ تمام‌صفحه ۳) تب غیرمیزکار → میزکار ۴) خروج
+    // اولویت بازگشت: ۱) پنل/برگهٔ باز (پشته) ۲) صفحهٔ تمام‌صفحه ۳) تب غیرخانه → خانه ۴) خروج
     const cleanupBack = initAndroidBack(() => {
       if (overlayRef.current) {
         setOverlay(null);
         return true;
       }
-      if (tabRef.current !== "dashboard") {
-        setTab("dashboard");
+      if (tabRef.current !== "home") {
+        setTab("home");
         return true;
       }
       return false;
@@ -176,6 +177,7 @@ function MainApp({
   return (
     <PhoneFrame>
       <div key={tab} className="screen-in min-h-0 flex-1 overflow-hidden">
+        {tab === "home" && <HomeScreen onOpen={setTab} />}
         {tab === "dashboard" && (
           <DashboardScreen
             onOpenMeeting={openMeeting}

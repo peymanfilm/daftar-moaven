@@ -1,11 +1,12 @@
 "use client";
 
-// ناوبری پایین اپلیکیشن (سبک اندروید، RTL) — ۶ تب
+// ناوبری پایین اپلیکیشن (سبک اندروید، RTL) — ۶ تب (تنظیمات از کاشی صفحه اصلی و چرخ‌دنده صفحات در دسترس است)
 
-import { Bell, CalendarClock, ClipboardList, MailPlus, Settings, Users } from "lucide-react";
+import { Bell, CalendarClock, ClipboardList, LayoutGrid, MailPlus, Users } from "lucide-react";
 import { useApp } from "@/lib/store";
 
 export type Tab =
+  | "home"
   | "dashboard"
   | "assignments"
   | "invitations"
@@ -14,12 +15,12 @@ export type Tab =
   | "settings";
 
 const ITEMS: { key: Tab; label: string; icon: React.ElementType }[] = [
+  { key: "home", label: "خانه", icon: LayoutGrid },
   { key: "dashboard", label: "میزکار", icon: CalendarClock },
   { key: "assignments", label: "تکالیف", icon: ClipboardList },
   { key: "invitations", label: "دعوت‌نامه‌ها", icon: MailPlus },
   { key: "notifications", label: "اعلان‌ها", icon: Bell },
   { key: "status", label: "مدیران", icon: Users },
-  { key: "settings", label: "تنظیمات", icon: Settings },
 ];
 
 export function BottomNav({
