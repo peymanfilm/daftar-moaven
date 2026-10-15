@@ -21,7 +21,7 @@ export function Avatar({
         style={{ width: size, height: size, border: ring ? `2px solid ${ring}` : "none" }}
         aria-hidden
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
+        { }
         <img src={src} alt="" className="h-full w-full object-cover" draggable={false} />
       </div>
     );
