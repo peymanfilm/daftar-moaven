@@ -8,6 +8,7 @@ import { personById } from "@/lib/data";
 import { Avatar } from "@/components/app/Avatar";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
 import { TYPE_STYLE } from "@/lib/constants";
+import { PrayerMark } from "./PrayerMark";
 
 // وضعیت اعضای جلسه (مطابق صفحهٔ جزئیات)
 const P_STATUS: Record<ParticipantStatus, { label: string; color: string }> = {
@@ -30,6 +31,7 @@ export function MeetingCard({
   onShowMembers: (m: Meeting) => void;
 }) {
   const st = TYPE_STYLE[m.type] ?? TYPE_STYLE.internal;
+  const isPrayer = m.type === "prayer";
   const ongoing = isToday && m.start <= nowMin && nowMin < m.end;
   const past = isToday && m.end <= nowMin;
 
@@ -41,7 +43,14 @@ export function MeetingCard({
         (past ? "opacity-55 saturate-[.5] " : "") +
         (ongoing ? "" : "border-cborder")
       }
-      style={ongoing ? { borderColor: st.solid } : undefined}
+      style={
+        ongoing
+          ? { borderColor: st.solid }
+          : isPrayer
+            ? // نشانگر خاص نماز: حاشیهٔ خط‌چین سبز + زمینهٔ سبز کم‌رنگ (هم‌زبان با بلوک‌های وقت آزاد)
+              { borderColor: "var(--free-border)", background: "var(--free-soft)" }
+            : undefined
+      }
       aria-label={m.title}
     >
       {/* نوار رنگی نوع جلسه — لبهٔ راست (شروع در RTL) */}
@@ -60,6 +69,15 @@ export function MeetingCard({
             <span className="pulse-dot h-1 w-1 rounded-full bg-white" />
             در جریان
           </span>
+        ) : isPrayer ? (
+          // چیپ اختصاصی نماز با آیکن ماه و ستاره
+          <span
+            className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-[3px] text-[9.5px] font-extrabold leading-none text-white"
+            style={{ background: st.solid }}
+          >
+            <PrayerMark size={10} color="currentColor" />
+            {st.short}
+          </span>
         ) : (
           <span
             className="shrink-0 rounded-md px-1.5 py-[3px] text-[9.5px] font-extrabold leading-none text-white"
@@ -70,8 +88,11 @@ export function MeetingCard({
         )}
       </div>
 
-      {/* عنوان — کنتراست بالا روی کارت روشن */}
-      <div className="mt-1 truncate text-[14px] font-bold leading-6 text-ctext">{m.title}</div>
+      {/* عنوان — کنتراست بالا روی کارت روشن؛ نماز نشان ماه و ستاره دارد */}
+      <div className="mt-1 flex items-center gap-1.5">
+        {isPrayer && <PrayerMark size={13} />}
+        <div className="min-w-0 truncate text-[14px] font-bold leading-6 text-ctext">{m.title}</div>
+      </div>
 
       {/* محل، مدت و آواتار اعضا */}
       <div className="mt-1.5 flex items-center gap-2 text-[10.5px] font-semibold text-cmuted">

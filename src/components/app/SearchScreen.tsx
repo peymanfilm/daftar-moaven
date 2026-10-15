@@ -20,6 +20,7 @@ import {
 } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { TYPE_STYLE } from "@/lib/constants";
+import { PrayerMark } from "@/components/dashboard/PrayerMark";
 
 type Scope = "future" | "week" | "month" | "past" | "all";
 
@@ -206,7 +207,10 @@ export function SearchScreen({
                         </span>
                         <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: color }} />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[12.5px] font-bold leading-5 text-ctext">{m.title}</span>
+                          <span className="flex items-center gap-1.5">
+                            {m.type === "prayer" && <PrayerMark size={11} />}
+                            <span className="min-w-0 truncate text-[12.5px] font-bold leading-5 text-ctext">{m.title}</span>
+                          </span>
                           {m.location && (
                             <span className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-cmuted">
                               <MapPin size={10} className="shrink-0" />

@@ -22,7 +22,8 @@ import { dateToKey, diffDaysKeys, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { fmtNow, fmtTime, toFa } from "@/lib/format";
 import { deadlineChipClass, deadlineInfo } from "@/components/assignments/ActivePane";
 import { Stat } from "@/components/dashboard/Stat";
-import type { Assignment, Mission } from "@/lib/types";
+import { PrayerMark } from "@/components/dashboard/PrayerMark";
+import type { Assignment, Meeting, Mission } from "@/lib/types";
 import type { Tab } from "./BottomNav";
 
 /** برچسب وقت بخشی از روز برای سلام‌وتعارف */
@@ -118,6 +119,17 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
   const firstMeeting = todayMeetings[0];
   const nextMeeting = todayMeetings.find((m) => m.end > nowMin);
 
+  // ---------- نشانگر خاص نماز: اوقات نماز امروز (جدا از جلسات اداری) ----------
+  const todayPrayers = useMemo(
+    () =>
+      meetings
+        .filter((m: Meeting) => m.dateKey === todayKey && m.type === "prayer")
+        .sort((a, b) => a.start - b.start),
+    [meetings, todayKey],
+  );
+  // نماز جاری یا بعدی؛ اگر همه گذشت، آخرین مورد
+  const prayer = todayPrayers.find((m) => m.end > nowMin) ?? todayPrayers[todayPrayers.length - 1];
+
   // ---------- وضعیت تکالیف و مصوبات (منتقل‌شده از میزکار + آخرین نتایج) ----------
   const liveAssignments = useMemo(
     () => assignments.filter((a: Assignment) => a.status !== "archived"),
@@ -206,8 +218,8 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
             </button>
           </div>
           {todayMeetings.length === 0 ? (
-            <p className="py-2 text-center text-[11px] font-bold text-cmuted">
-              امروز جلسه‌ای ثبت نشده است
+            <p className={"py-2 text-center text-[11px] font-bold text-cmuted" + (prayer ? " pb-1.5" : "")}>
+              {prayer ? "امروز جلسه اداری ثبت نشده است" : "امروز جلسه‌ای ثبت نشده است"}
             </p>
           ) : (
             <div className="grid grid-cols-3">
@@ -224,6 +236,32 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
                 pulse={!!nextMeeting}
               />
             </div>
+          )}
+          {/* ---------- نوار نشانگر نماز و اذان — همیشه جدا از جلسات اداری ---------- */}
+          {prayer && (
+            <button
+              onClick={() => onOpen("dashboard")}
+              className="mt-2 flex w-full items-center gap-2.5 rounded-xl border border-dashed px-3 py-2 text-right transition-transform active:scale-[0.98]"
+              style={{ borderColor: "var(--free-border)", background: "var(--free-soft)" }}
+              aria-label={"نماز و اذان، " + prayer.title}
+            >
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                style={{
+                  background: "color-mix(in srgb, var(--free) 14%, transparent)",
+                  color: "var(--free)",
+                }}
+              >
+                <PrayerMark size={15} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[11.5px] font-extrabold text-ctext">{prayer.title}</span>
+                <span className="num mt-0.5 block text-[9.5px] font-bold" style={{ color: "var(--free)" }}>
+                  نماز و اذان · {fmtTime(prayer.start)} تا {fmtTime(prayer.end)}
+                </span>
+              </span>
+              <ChevronLeft size={13} className="shrink-0 text-cmuted/60" aria-hidden />
+            </button>
           )}
         </section>
 

@@ -32,6 +32,7 @@ import {
 import { dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { JalaliDatePicker, Sheet } from "./Pickers";
+import { PrayerMark } from "@/components/dashboard/PrayerMark";
 
 /** وضعیت ماموریت نسبت به امروز */
 function missionStatus(m: Mission, todayKey: string): MissionStatusKey {
@@ -274,7 +275,10 @@ export function MissionsScreen({
                     </span>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12.5px] font-extrabold text-ctext">{m.title}</span>
+                    <span className="flex items-center gap-1.5">
+                      {m.type === "prayer" && <PrayerMark size={11} />}
+                      <span className="min-w-0 truncate text-[12.5px] font-extrabold text-ctext">{m.title}</span>
+                    </span>
                     <span className="mt-0.5 block truncate text-[10px] font-bold text-cmuted">
                       {fmtTime(m.start)} تا {fmtTime(m.end)} — {m.location}
                     </span>

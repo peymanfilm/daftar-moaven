@@ -21,6 +21,7 @@ import {
   Pencil,
   ListChecks,
 } from "lucide-react";
+import { PrayerMark } from "@/components/dashboard/PrayerMark";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { personById } from "@/lib/data";
@@ -108,8 +109,22 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
         <section className="glass-card relative overflow-hidden px-4 py-4">
           <div className="pointer-events-none absolute -left-8 -top-8 h-28 w-28 rounded-full bg-cprimary/10 blur-2xl" />
           <div className="flex items-start gap-3.5">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white">
-              <CalendarDays size={22} />
+            <span
+              className={
+                "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl " +
+                (meeting.type === "prayer" ? "" : "bg-cprimary text-white")
+              }
+              style={
+                meeting.type === "prayer"
+                  ? // نشانگر خاص نماز: چیپ سبز با آیکن ماه و ستاره به‌جای آبی تقویم
+                    {
+                      background: "color-mix(in srgb, var(--free) 14%, transparent)",
+                      color: "var(--free)",
+                    }
+                  : undefined
+              }
+            >
+              {meeting.type === "prayer" ? <PrayerMark size={22} /> : <CalendarDays size={22} />}
             </span>
             <div className="flex-1">
               <h2 className="text-[15px] font-extrabold leading-6">{meeting.title}</h2>

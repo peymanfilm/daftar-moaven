@@ -7,6 +7,7 @@ import type { Meeting } from "@/lib/types";
 import { jalaliDow, keyToDate, parseJKey, J_MONTHS, J_WEEKDAYS } from "@/lib/jalali";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
 import { TYPE_STYLE } from "@/lib/constants";
+import { PrayerMark } from "./PrayerMark";
 
 export function WeekView({
   byDay,
@@ -84,6 +85,7 @@ export function WeekView({
                       <span className="h-6 w-1 shrink-0 rounded-full" style={{ background: st.solid }} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">
+                          {m.type === "prayer" && <PrayerMark size={11} />}
                           <span className="truncate text-[12.5px] font-bold leading-5 text-ctext">{m.title}</span>
                           {ongoing && <span className="pulse-dot h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: st.solid }} />}
                         </span>
