@@ -1,0 +1,168 @@
+"use client";
+
+// پوسته اصلی اپلیکیشن: مدیریت ناوبری، صفحات، موتور یادآوری و تم
+
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { useApp, newId } from "@/lib/store";
+import type { Tab } from "./BottomNav";
+import { BottomNav } from "./BottomNav";
+import { PhoneFrame } from "./PhoneFrame";
+import { LoginScreen } from "./LoginScreen";
+import { DashboardScreen } from "./DashboardScreen";
+import { CreateMeetingScreen } from "./CreateMeetingScreen";
+import { MeetingDetailScreen } from "./MeetingDetailScreen";
+import { InvitationsScreen } from "./InvitationsScreen";
+import { NotificationsScreen } from "./NotificationsScreen";
+import { StatusScreen } from "./StatusScreen";
+import { SettingsScreen, playChime } from "./SettingsScreen";
+import { dateToKey } from "@/lib/jalali";
+
+type Overlay =
+  | null
+  | { kind: "create"; editId?: string }
+  | { kind: "detail"; meetingId: string };
+
+export function AppShell() {
+  const hydrated = useApp((s) => s.hydrated);
+  const loggedIn = useApp((s) => s.loggedIn);
+  const seed = useApp((s) => s.seed);
+  const [tab, setTab] = useState<Tab>("dashboard");
+  const [overlay, setOverlay] = useState<Overlay>(null);
+
+  useEffect(() => {
+    // هیدریشن دستی سازگار با SSR + تولید داده‌های امروز
+    useApp.persist.rehydrate();
+    seed();
+  }, [seed]);
+
+  if (!hydrated) {
+    return (
+      <PhoneFrame>
+        <div className="flex h-full flex-col items-center justify-center gap-4 bg-cbg">
+          <div className="ring-pulse rounded-full p-6 text-cprimary">
+            <svg width="52" height="52" viewBox="0 0 128 128" aria-hidden>
+              <rect x="38" y="66" width="12" height="26" rx="3" fill="currentColor" opacity=".8" />
+              <rect x="56" y="54" width="12" height="38" rx="3" fill="currentColor" />
+              <rect x="74" y="42" width="12" height="50" rx="3" fill="currentColor" opacity=".8" />
+              <path d="M60 62 L76 80 L100 50" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+          <p className="text-[12px] font-bold text-cmuted">در حال بارگذاری میزکار...</p>
+        </div>
+      </PhoneFrame>
+    );
+  }
+
+  if (!loggedIn) {
+    return <LoginScreen />;
+  }
+
+  return <MainApp tab={tab} setTab={setTab} overlay={overlay} setOverlay={setOverlay} />;
+}
+
+function MainApp({
+  tab,
+  setTab,
+  overlay,
+  setOverlay,
+}: {
+  tab: Tab;
+  setTab: (t: Tab) => void;
+  overlay: Overlay;
+  setOverlay: (o: Overlay) => void;
+}) {
+  // ---- موتور یادآوری جلسات (۱۵ دقیقه قبل + شروع جلسه) ----
+  const settings = useApp((s) => s.settings);
+
+  useEffect(() => {
+    const fa = (n: number | string) => String(n).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+    const check = () => {
+      const { meetings, settings: st, firedReminders, pushNotif: push, markReminderFired: mark } = useApp.getState();
+      const now = new Date();
+      const todayKey = dateToKey(now);
+      const nowMs = now.getTime();
+      for (const m of meetings) {
+        if (m.dateKey !== todayKey || m.type === "prayer") continue;
+        const startMs = new Date(now);
+        startMs.setHours(Math.floor(m.start / 60), m.start % 60, 0, 0);
+        const pre15 = `pre15-${m.id}-${m.dateKey}`;
+        const onStart = `start-${m.id}-${m.dateKey}`;
+        if (
+          nowMs >= startMs.getTime() - 15 * 60000 &&
+          nowMs < startMs.getTime() &&
+          !firedReminders.includes(pre15)
+        ) {
+          mark(pre15);
+          push({
+            kind: "reminder",
+            title: "یادآوری ۱۵ دقیقه تا شروع جلسه",
+            body: `${m.title} ساعت ${fa(Math.floor(m.start / 60))}:${fa(String(m.start % 60).padStart(2, "0"))} آغاز می‌شود.`,
+          });
+          if (m.type === "urgent" && st.specialAlert) playChime();
+          toast.warning("۱۵ دقیقه تا شروع جلسه", { description: m.title });
+        }
+        if (
+          nowMs >= startMs.getTime() &&
+          nowMs < startMs.getTime() + 60000 &&
+          !firedReminders.includes(onStart)
+        ) {
+          mark(onStart);
+          push({ kind: "reminder", title: "شروع جلسه", body: `${m.title} — ${m.location}` });
+          if (m.type === "urgent" && st.specialAlert) playChime();
+        }
+      }
+    };
+    check();
+    const t = setInterval(check, 20000);
+    return () => clearInterval(t);
+  }, []);
+
+  // ---- اعمال تم ----
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", settings.theme === "dark");
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", settings.theme === "dark" ? "#040d1d" : "#eef2f9");
+  }, [settings.theme]);
+
+  const openMeeting = useCallback((id: string) => setOverlay({ kind: "detail", meetingId: id }), [setOverlay]);
+  const openCreate = useCallback(() => setOverlay({ kind: "create" }), [setOverlay]);
+  const openSettings = useCallback(() => setTab("settings"), [setTab]);
+
+  return (
+    <PhoneFrame>
+      <div key={tab} className="screen-in min-h-0 flex-1 overflow-hidden">
+        {tab === "dashboard" && (
+          <DashboardScreen onOpenMeeting={openMeeting} onCreate={openCreate} onSettings={openSettings} />
+        )}
+        {tab === "invitations" && <InvitationsScreen />}
+        {tab === "notifications" && <NotificationsScreen />}
+        {tab === "status" && <StatusScreen onSettings={openSettings} />}
+        {tab === "settings" && <SettingsScreen />}
+      </div>
+
+      <BottomNav active={tab} onChange={setTab} />
+
+      {/* صفحات تمام‌صفحه روی پوسته */}
+      {overlay?.kind === "create" && (
+        <div className="absolute inset-0 z-40 bg-cbg">
+          <CreateMeetingScreen
+            editId={overlay.editId}
+            onDone={() => setOverlay(null)}
+          />
+        </div>
+      )}
+      {overlay?.kind === "detail" && (
+        <div className="absolute inset-0 z-40 bg-cbg">
+          <MeetingDetailScreen
+            meetingId={overlay.meetingId}
+            onDone={() => setOverlay(null)}
+            onEdit={(id) => setOverlay({ kind: "create", editId: id })}
+          />
+        </div>
+      )}
+    </PhoneFrame>
+  );
+}
+
+export { newId };

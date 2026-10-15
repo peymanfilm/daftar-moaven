@@ -1,0 +1,244 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ---------- فونت وزیرمتن (لوکال، مناسب APK) ---------- */
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-ExtraBold.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---------- توکن‌های تم (تیره = پیش‌فرض سازمانی) ---------- */
+:root {
+  --bg: #eef2f9;
+  --bg-deep: #e3e9f4;
+  --card: #ffffff;
+  --card-2: #f2f6fd;
+  --card-border: rgba(23, 62, 129, 0.12);
+  --text: #0c1c33;
+  --text-soft: #43597a;
+  --muted: #7c90ad;
+  --primary: #2f7df6;
+  --primary-soft: rgba(47, 125, 246, 0.12);
+  --accent-line: rgba(23, 62, 129, 0.08);
+  --danger: #e5484d;
+  --success: #12b76a;
+  --warn: #f59e0b;
+  --header-glow: rgba(47, 125, 246, 0.08);
+  /* بازه‌های آزاد (گپ) — سبزِ پرکنتراست در تم روشن */
+  --free: #15803d;
+  --free-soft: rgba(21, 128, 61, 0.08);
+  --free-border: rgba(21, 128, 61, 0.45);
+}
+
+.dark {
+  --bg: #040d1d;
+  --bg-deep: #02070f;
+  --card: rgba(15, 34, 60, 0.72);
+  --card-2: rgba(23, 48, 84, 0.55);
+  --card-border: rgba(110, 168, 254, 0.14);
+  --text: #eaf1fb;
+  --text-soft: #b7c7de;
+  --muted: #7e94b4;
+  --primary: #3b82f6;
+  --primary-soft: rgba(59, 130, 246, 0.16);
+  --accent-line: rgba(110, 168, 254, 0.1);
+  --danger: #f04747;
+  --success: #22c55e;
+  --warn: #f5a524;
+  --header-glow: rgba(59, 130, 246, 0.12);
+  /* بازه‌های آزاد (گپ) — سبزِ روشن و خوانا در تم تیره */
+  --free: #4ade80;
+  --free-soft: rgba(74, 222, 128, 0.09);
+  --free-border: rgba(74, 222, 128, 0.4);
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --font-sans: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  --color-cbg: var(--bg);
+  --color-cbg-deep: var(--bg-deep);
+  --color-ccard: var(--card);
+  --color-ccard2: var(--card-2);
+  --color-cborder: var(--card-border);
+  --color-ctext: var(--text);
+  --color-csoft: var(--text-soft);
+  --color-cmuted: var(--muted);
+  --color-cprimary: var(--primary);
+  --color-cprimary-soft: var(--primary-soft);
+  --color-cdanger: var(--danger);
+  --color-csuccess: var(--success);
+  --color-cwarn: var(--warn);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  background: var(--bg-deep);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* اعداد فارسی: ss01 + tnum (عرض یکسان ارقام → ساعت‌ها زیر هم دقیقاً یکدست می‌شوند) */
+.num {
+  font-feature-settings: "ss01" 1, "tnum" 1;
+  letter-spacing: 0.02em;
+}
+
+/* اسکرول‌بار باریک موبایلی */
+.slim-scroll::-webkit-scrollbar {
+  height: 4px;
+  width: 4px;
+}
+.slim-scroll::-webkit-scrollbar-thumb {
+  background: var(--primary-soft);
+  border-radius: 999px;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* کارت شیشه‌ای سازمانی */
+.glass-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  backdrop-filter: blur(10px);
+  border-radius: 1.1rem;
+}
+
+/* انیمیشن‌ها */
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.screen-in {
+  animation: screen-in 0.28s ease-out both;
+}
+
+@keyframes slide-in-rtl {
+  from {
+    opacity: 0.6;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.slide-in {
+  animation: slide-in-rtl 0.26s ease-out both;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.8);
+  }
+}
+.pulse-dot {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+@keyframes ring-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 14px rgba(59, 130, 246, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+  }
+}
+.ring-pulse {
+  animation: ring-pulse 1.8s ease-out infinite;
+}
+
+@keyframes scan-line {
+  0% {
+    top: 6%;
+  }
+  50% {
+    top: 92%;
+  }
+  100% {
+    top: 6%;
+  }
+}
+
+/* خط زمانی */
+.timeline-rail {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--accent-line) 4%,
+    var(--accent-line) 96%,
+    transparent
+  );
+}
+
+input,
+textarea,
+select,
+button {
+  font-family: inherit;
+}
+
+/* انتخاب متن آبی سازمانی */
+::selection {
+  background: var(--primary);
+  color: #fff;
+}

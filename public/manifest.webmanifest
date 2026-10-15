@@ -1,0 +1,21 @@
+{
+  "name": "مدیریت زمان مدیران — معاونت اجرایی",
+  "short_name": "زمان مدیران",
+  "description": "سامانه مدیریت جلسات و تقویم هوشمند معاونت اجرایی",
+  "dir": "rtl",
+  "lang": "fa",
+  "display": "standalone",
+  "orientation": "portrait",
+  "start_url": "/",
+  "scope": "/",
+  "background_color": "#040d1d",
+  "theme_color": "#040d1d",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
