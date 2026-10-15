@@ -71,3 +71,4 @@ server.log
 *.pdf
 /examples/
 /tests/
+tool-results/

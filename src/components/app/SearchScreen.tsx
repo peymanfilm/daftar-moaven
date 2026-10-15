@@ -1,0 +1,233 @@
+"use client";
+
+// جستجوی سراسری جلسات — اورلی تمام‌صفحه از میزکار
+// جستجو در: عنوان، مکان، نوع جلسه و نام اعضا + بازه‌های سریع (آینده/این هفته/این ماه/گذشته/همه)
+// طراحی تخت هماهنگ با میزکار: بدون گرادیان، بدون سایه
+
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, CalendarX2, MapPin, Search } from "lucide-react";
+import type { Meeting } from "@/lib/types";
+import { MEETING_TYPE_LABEL } from "@/lib/types";
+import { personById } from "@/lib/data";
+import {
+  addDaysKey,
+  diffDaysKeys,
+  fmtJDate,
+  jalaliDow,
+  J_WEEKDAYS,
+  keyToDate,
+  parseJKey,
+} from "@/lib/jalali";
+import { fmtTime, toFa } from "@/lib/format";
+
+type Scope = "future" | "week" | "month" | "past" | "all";
+
+const SCOPES: { key: Scope; label: string }[] = [
+  { key: "future", label: "آینده" },
+  { key: "week", label: "این هفته" },
+  { key: "month", label: "این ماه" },
+  { key: "past", label: "گذشته" },
+  { key: "all", label: "همه" },
+];
+
+// رنگ تخت نوع جلسه — همان پالت میزکار
+const TYPE_COLOR: Record<string, string> = {
+  urgent: "#dc2626",
+  internal: "#2563eb",
+  guest: "#0f766e",
+  prayer: "#15803d",
+};
+
+/** یکسان‌سازی متن فارسی برای جستجو: ي/ی، ك/ک، نیم‌فاصله→فاصله، حروف کوچک */
+function norm(s: string): string {
+  return s
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/\u200c/g, " ")
+    .toLowerCase()
+    .trim();
+}
+
+export function SearchScreen({
+  open,
+  meetings,
+  todayKey,
+  onClose,
+  onOpenMeeting,
+}: {
+  open: boolean;
+  meetings: Meeting[];
+  todayKey: string;
+  onClose: () => void;
+  onOpenMeeting: (id: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [scope, setScope] = useState<Scope>("future");
+
+  // با هر بار باز شدن، از حالت پاک شروع می‌شود
+  useEffect(() => {
+    if (open) {
+      setQ("");
+      setScope("future");
+    }
+  }, [open]);
+
+  // فیلتر + جستجو + گروه‌بندی بر اساس روز
+  const groups = useMemo(() => {
+    let list = meetings.slice();
+
+    if (scope === "future") list = list.filter((m) => m.dateKey >= todayKey);
+    else if (scope === "past") list = list.filter((m) => m.dateKey < todayKey);
+    else if (scope === "week") {
+      const ws = addDaysKey(todayKey, -jalaliDow(keyToDate(todayKey)));
+      const we = addDaysKey(ws, 6);
+      list = list.filter((m) => m.dateKey >= ws && m.dateKey <= we);
+    } else if (scope === "month") {
+      const j = parseJKey(todayKey);
+      const pre = `${j.jy}-${String(j.jm).padStart(2, "0")}-`;
+      list = list.filter((m) => m.dateKey.startsWith(pre));
+    }
+
+    const nq = norm(q);
+    if (nq) {
+      list = list.filter((m) => {
+        const hay = norm(
+          [
+            m.title,
+            m.location,
+            MEETING_TYPE_LABEL[m.type],
+            ...m.participants.map((p) => personById(p.personId)?.name ?? ""),
+          ].join(" · "),
+        );
+        return hay.includes(nq);
+      });
+    }
+
+    list.sort((a, b) => (a.dateKey === b.dateKey ? a.start - b.start : a.dateKey < b.dateKey ? -1 : 1));
+
+    const out: { key: string; items: Meeting[] }[] = [];
+    for (const m of list) {
+      const g = out[out.length - 1];
+      if (g && g.key === m.dateKey) g.items.push(m);
+      else out.push({ key: m.dateKey, items: [m] });
+    }
+    return out;
+  }, [meetings, q, scope, todayKey]);
+
+  if (!open) return null;
+
+  const total = groups.reduce((n, g) => n + g.items.length, 0);
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-[var(--bg)]" role="dialog" aria-modal="true" aria-label="جستجوی جلسات">
+      {/* هدر: بازگشت + ورودی جستجو + بازه‌های سریع */}
+      <div className="border-b border-cborder px-4 pb-3 pt-4">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onClose}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
+            aria-label="بازگشت"
+          >
+            <ArrowRight size={19} />
+          </button>
+          <div className="relative min-w-0 flex-1">
+            <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-cmuted" />
+            <input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") onClose();
+              }}
+              placeholder="عنوان، مکان یا نام اعضا…"
+              className="h-10 w-full rounded-xl border border-cborder bg-ccard2 pe-3 ps-9 text-[13px] font-bold text-ctext outline-none transition-colors placeholder:font-semibold placeholder:text-cmuted focus:border-cprimary"
+            />
+          </div>
+        </div>
+        <div className="no-scrollbar mt-2.5 flex gap-2 overflow-x-auto">
+          {SCOPES.map((s) => {
+            const sel = scope === s.key;
+            return (
+              <button
+                key={s.key}
+                onClick={() => setScope(s.key)}
+                className={
+                  "shrink-0 rounded-full border px-3.5 py-1.5 text-[12px] font-bold transition-all active:scale-95 " +
+                  (sel ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
+                }
+              >
+                {s.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* نتایج گروه‌بندی‌شده بر اساس روز */}
+      <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-3">
+        {groups.length === 0 ? (
+          <div className="mt-14 flex flex-col items-center gap-2 px-6 text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-cprimary-soft text-cprimary">
+              <CalendarX2 size={26} />
+            </span>
+            <div className="mt-1 text-[14px] font-extrabold text-ctext">چیزی پیدا نشد</div>
+            <p className="max-w-[260px] text-[11px] leading-5 text-cmuted">
+              {q.trim()
+                ? `برای «${q.trim()}» در بازهٔ انتخابی جلسه‌ای نیست. عبارت دیگری را امتحان کنید یا بازه را روی «همه» بگذارید.`
+                : "در این بازه جلسه‌ای ثبت نشده است. بازهٔ دیگری را انتخاب کنید."}
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="mb-1 flex items-baseline justify-between">
+              <span className="text-[12px] font-extrabold text-ctext">
+                {q.trim() ? `نتایج «${q.trim()}»` : "جلسات پیش‌رو"}
+              </span>
+              <span className="num text-[11px] font-bold text-cmuted">{toFa(total)} جلسه</span>
+            </div>
+            {groups.map((g) => {
+              const rel = diffDaysKeys(g.key, todayKey);
+              const relLabel = rel === 0 ? "امروز" : rel === 1 ? "فردا" : rel === -1 ? "دیروز" : J_WEEKDAYS[jalaliDow(keyToDate(g.key))];
+              return (
+                <section key={g.key}>
+                  <div className="flex items-center gap-2 pb-0.5 pt-3">
+                    <span className={"text-[11.5px] font-extrabold " + (rel === 0 ? "text-cprimary" : "text-ctext")}>{relLabel}</span>
+                    <span className="num text-[10.5px] font-bold text-cmuted">{fmtJDate(g.key, { withYear: false })}</span>
+                    <span className="h-px flex-1 bg-[var(--card-border)]" />
+                  </div>
+                  {g.items.map((m) => {
+                    const color = TYPE_COLOR[m.type] ?? TYPE_COLOR.internal;
+                    return (
+                      <button
+                        key={m.id}
+                        onClick={() => {
+                          onOpenMeeting(m.id);
+                          onClose();
+                        }}
+                        className="flex w-full items-center gap-2.5 border-b border-cborder py-2.5 text-right transition-opacity active:opacity-60"
+                      >
+                        <span className="num w-[92px] shrink-0 text-[11px] font-extrabold leading-[17px] text-ctext">
+                          {fmtTime(m.start)}–{fmtTime(m.end)}
+                        </span>
+                        <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: color }} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[12.5px] font-bold leading-5 text-ctext">{m.title}</span>
+                          {m.location && (
+                            <span className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-cmuted">
+                              <MapPin size={10} className="shrink-0" />
+                              <span className="truncate">{m.location}</span>
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </section>
+              );
+            })}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

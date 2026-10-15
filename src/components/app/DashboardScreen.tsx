@@ -7,16 +7,19 @@
 //  ۳) عنوان جلسات با کنتراست بالا: متن تیره روی کارت روشن (در تم تیره برعکس)
 //  ۴) گپ‌های آزاد: بلوک سبزِ خط‌چین با «بازهٔ ساعتی درشت» → در یک نگاه مشخص است
 //  ۵) همهٔ ساعت‌های محور دقیقاً یک سایز/یک وزن/یک ارتفاع خط (حتی «الان» و انتهای روز)
-//  ۶) چیدمان خلوت: نوار روز → فیلتر → نوار خلاصهٔ تک‌ردیفی → خط زمانی
+//  ۶) چیدمان خلوت: نوار روز → فیلتر → سوییچ روز/هفته → نوار خلاصهٔ تک‌ردیفی → خط زمانی
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   CalendarX2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Coffee,
   MapPin,
   Plus,
+  Search,
   Settings,
   X,
 } from "lucide-react";
@@ -33,9 +36,11 @@ import {
   keyToDate,
   parseJKey,
   J_MONTHS,
+  J_WEEKDAYS,
 } from "@/lib/jalali";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
 import { JalaliDatePicker } from "./Pickers";
+import { SearchScreen } from "./SearchScreen";
 
 type Filter = "boss" | "dg" | "me" | "all";
 
@@ -164,6 +169,9 @@ export function DashboardScreen({
   const [now, setNow] = useState(() => new Date());
   const [pickDate, setPickDate] = useState(false);
   const [membersOf, setMembersOf] = useState<Meeting | null>(null);
+  const [view, setView] = useState<"day" | "week">("day");
+  const [weekOffset, setWeekOffset] = useState(0); // ۰ = هفتهٔ جاری
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 30000);
@@ -204,6 +212,59 @@ export function DashboardScreen({
     return days;
   }, [todayKey]);
 
+  // ---------- نمای هفته: محاسبهٔ هفتهٔ جلالی (شنبه تا جمعه) ----------
+  const todayWeekStart = useMemo(() => addDaysKey(todayKey, -jalaliDow(keyToDate(todayKey))), [todayKey]);
+  const weekStartKey = useMemo(() => addDaysKey(todayWeekStart, weekOffset * 7), [todayWeekStart, weekOffset]);
+  const weekDayKeys = useMemo(() => Array.from({ length: 7 }, (_, i) => addDaysKey(weekStartKey, i)), [weekStartKey]);
+
+  // جلسات هر روز هفته با فیلتر فعلی
+  const weekByDay = useMemo(() => {
+    const map: Record<string, Meeting[]> = {};
+    for (const k of weekDayKeys) map[k] = [];
+    for (const m of meetings) {
+      if (map[m.dateKey] && (filter === "all" || m.owners.includes(filter))) map[m.dateKey].push(m);
+    }
+    for (const k of weekDayKeys) map[k].sort((a, b) => a.start - b.start);
+    return map;
+  }, [meetings, weekDayKeys, filter]);
+
+  // آمار هفته (بدون نماز، هماهنگ با خلاصهٔ روز)
+  const weekStats = useMemo(() => {
+    const real = Object.values(weekByDay).flat().filter((m) => m.type !== "prayer");
+    const totalMin = real.reduce((n, m) => n + (m.end - m.start), 0);
+    let busiest: string | null = null;
+    let best = -1;
+    for (const k of weekDayKeys) {
+      const mins = (weekByDay[k] ?? [])
+        .filter((m) => m.type !== "prayer")
+        .reduce((n, m) => n + (m.end - m.start), 0);
+      if (mins > best) {
+        best = mins;
+        busiest = k;
+      }
+    }
+    return { count: real.length, totalMin, busiest: best > 0 ? busiest : null };
+  }, [weekByDay, weekDayKeys]);
+
+  // عنوان بازهٔ هفته، مثال: «۲۵ مهر تا ۱ آبان ۱۴۰۴»
+  const weekTitle = useMemo(() => {
+    const s = parseJKey(weekStartKey);
+    const e = parseJKey(addDaysKey(weekStartKey, 6));
+    const tail = ` ${toFa(e.jy)}`;
+    if (s.jy !== e.jy) return `${toFa(s.jd)} ${J_MONTHS[s.jm - 1]} ${toFa(s.jy)} تا ${toFa(e.jd)} ${J_MONTHS[e.jm - 1]}${tail}`;
+    if (s.jm !== e.jm) return `${toFa(s.jd)} ${J_MONTHS[s.jm - 1]} تا ${toFa(e.jd)} ${J_MONTHS[e.jm - 1]}${tail}`;
+    return `${toFa(s.jd)} تا ${toFa(e.jd)} ${J_MONTHS[s.jm - 1]}${tail}`;
+  }, [weekStartKey]);
+
+  // سوییچ نمای روز/هفته — هنگام ورود به هفته، هفتهٔ روز انتخاب‌شده نمایش داده شود
+  const selectView = (v: "day" | "week") => {
+    if (v === "week") {
+      const targetWeek = addDaysKey(selectedDate, -jalaliDow(keyToDate(selectedDate)));
+      setWeekOffset(Math.round(diffDaysKeys(targetWeek, todayWeekStart) / 7));
+    }
+    setView(v);
+  };
+
   const dayAll = useMemo(() => meetings.filter((m) => m.dateKey === selectedDate), [meetings, selectedDate]);
 
   const dayMeetings = useMemo(
@@ -227,22 +288,31 @@ export function DashboardScreen({
   return (
     <div className="flex h-full flex-col">
       {/* هدر ساده — بدون هاله و گرادیان */}
-      <header className="flex items-center justify-between px-4 pb-2 pt-4">
+      <header className="flex items-center gap-2 px-4 pb-2 pt-4">
         <button
           onClick={onSettings}
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
           aria-label="تنظیمات"
         >
           <Settings size={19} />
         </button>
-        <h1 className="text-[15px] font-extrabold">میزکار و تقویم اجرایی معاونت</h1>
-        <button
-          onClick={() => setPickDate(true)}
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
-          aria-label="انتخاب تاریخ"
-        >
-          <CalendarDays size={19} />
-        </button>
+        <h1 className="min-w-0 flex-1 truncate text-center text-[15px] font-extrabold">میزکار و تقویم اجرایی معاونت</h1>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            onClick={() => setSearchOpen(true)}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
+            aria-label="جستجوی جلسات"
+          >
+            <Search size={19} />
+          </button>
+          <button
+            onClick={() => setPickDate(true)}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
+            aria-label="انتخاب تاریخ"
+          >
+            <CalendarDays size={19} />
+          </button>
+        </div>
       </header>
 
       <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-1">
@@ -291,24 +361,99 @@ export function DashboardScreen({
           })}
         </ScrollRow>
 
-        {/* خلاصهٔ در یک نگاه — یک نوار باریک تک‌ردیفی به‌جای شبکهٔ ۲×۲ */}
-        <div className="glass-card mt-3 grid grid-cols-3 overflow-hidden">
-          <Stat value={toFa(summary.count)} label="تعداد جلسات" className="border-e border-cborder" />
-          <Stat
-            value={summary.first !== undefined ? fmtTime(summary.first) : "—"}
-            label="اولین جلسه"
-            className="border-e border-cborder"
-          />
-          <Stat
-            value={summary.next !== undefined ? fmtTime(summary.next) : "—"}
-            label={isToday ? "جلسه بعدی" : "آخرین جلسه"}
-            tone="var(--primary)"
-            pulse={isToday && summary.next !== undefined}
-          />
+        {/* سوییچ نمای روز/هفته + عنوان بازهٔ هفته */}
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <div className="flex rounded-xl border border-cborder bg-ccard2 p-0.5" role="tablist" aria-label="نوع نمایش تقویم">
+            {(["day", "week"] as const).map((v) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => selectView(v)}
+                className={
+                  "rounded-[10px] px-4 py-1.5 text-[12px] font-extrabold transition-all active:scale-95 " +
+                  (view === v ? "bg-cprimary text-white" : "text-csoft")
+                }
+              >
+                {v === "day" ? "روز" : "هفته"}
+              </button>
+            ))}
+          </div>
+          {view === "week" && <span className="num truncate text-[11px] font-bold text-cmuted">{weekTitle}</span>}
         </div>
 
-        {/* خط زمانی یا حالت خالی */}
-        {dayMeetings.length === 0 ? (
+        {/* ناوبری هفته — فقط در نمای هفته */}
+        {view === "week" && (
+          <div className="mt-2.5 flex items-center justify-between">
+            <button
+              onClick={() => setWeekOffset((o) => o - 1)}
+              className="flex items-center gap-0.5 rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[11.5px] font-bold text-csoft transition-all active:scale-95"
+            >
+              <ChevronRight size={14} />
+              هفتهٔ قبل
+            </button>
+            <button
+              onClick={() => setWeekOffset(0)}
+              disabled={weekOffset === 0}
+              className={
+                "rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[11.5px] font-bold transition-all active:scale-95 " +
+                (weekOffset === 0 ? "text-cmuted opacity-40" : "text-cprimary")
+              }
+            >
+              این هفته
+            </button>
+            <button
+              onClick={() => setWeekOffset((o) => o + 1)}
+              className="flex items-center gap-0.5 rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[11.5px] font-bold text-csoft transition-all active:scale-95"
+            >
+              هفتهٔ بعد
+              <ChevronLeft size={14} />
+            </button>
+          </div>
+        )}
+
+        {/* خلاصهٔ در یک نگاه — در روز: آمار روز؛ در هفته: آمار کل هفته */}
+        {view === "day" ? (
+          <div className="glass-card mt-3 grid grid-cols-3 overflow-hidden">
+            <Stat value={toFa(summary.count)} label="تعداد جلسات" className="border-e border-cborder" />
+            <Stat
+              value={summary.first !== undefined ? fmtTime(summary.first) : "—"}
+              label="اولین جلسه"
+              className="border-e border-cborder"
+            />
+            <Stat
+              value={summary.next !== undefined ? fmtTime(summary.next) : "—"}
+              label={isToday ? "جلسه بعدی" : "آخرین جلسه"}
+              tone="var(--primary)"
+              pulse={isToday && summary.next !== undefined}
+            />
+          </div>
+        ) : (
+          <div className="glass-card mt-3 grid grid-cols-3 overflow-hidden">
+            <Stat value={toFa(weekStats.count)} label="جلسات هفته" className="border-e border-cborder" />
+            <Stat value={fmtDuration(weekStats.totalMin)} label="مجموع زمان" className="border-e border-cborder" />
+            <Stat
+              value={weekStats.busiest ? J_WEEKDAYS[jalaliDow(keyToDate(weekStats.busiest))] : "—"}
+              label="پرکارترین روز"
+              tone="var(--primary)"
+            />
+          </div>
+        )}
+
+        {/* محتوا: خط زمانی روز یا بخش‌های هفته */}
+        {view === "week" ? (
+          <WeekView
+            byDay={weekByDay}
+            weekDayKeys={weekDayKeys}
+            todayKey={todayKey}
+            nowMin={nowMin}
+            onOpenMeeting={onOpenMeeting}
+            onPickDay={(k) => {
+              setSelectedDate(k);
+              setView("day");
+            }}
+          />
+        ) : dayMeetings.length === 0 ? (
           <EmptyDay
             filteredOut={dayAll.length > 0}
             dateLabel={fmtJDate(selectedDate, { withYear: false, withWeekday: true })}
@@ -344,6 +489,15 @@ export function DashboardScreen({
 
       <JalaliDatePicker open={pickDate} onClose={() => setPickDate(false)} value={selectedDate} onChange={setSelectedDate} />
 
+      {/* جستجوی سراسری جلسات */}
+      <SearchScreen
+        open={searchOpen}
+        meetings={meetings}
+        todayKey={todayKey}
+        onClose={() => setSearchOpen(false)}
+        onOpenMeeting={onOpenMeeting}
+      />
+
       {/* شیت اعضای جلسه — با لمس علامت + روی کارت */}
       <MemberSheet meeting={membersOf} onClose={() => setMembersOf(null)} />
     </div>
@@ -372,6 +526,111 @@ function Stat({
         <span className="truncate">{value}</span>
       </span>
       <span className="truncate text-[10px] font-bold text-cmuted">{label}</span>
+    </div>
+  );
+}
+
+// ---------------- نمای هفته: ۷ بخش روزانه با جلسات فشرده ----------------
+
+function WeekView({
+  byDay,
+  weekDayKeys,
+  todayKey,
+  nowMin,
+  onOpenMeeting,
+  onPickDay,
+}: {
+  byDay: Record<string, Meeting[]>;
+  weekDayKeys: string[];
+  todayKey: string;
+  nowMin: number;
+  onOpenMeeting: (id: string) => void;
+  onPickDay: (key: string) => void;
+}) {
+  return (
+    <div className="mt-3 flex flex-col gap-2.5 pb-1">
+      {weekDayKeys.map((k) => {
+        const list = byDay[k] ?? [];
+        const j = parseJKey(k);
+        const wd = jalaliDow(keyToDate(k));
+        const isToday = k === todayKey;
+        const real = list.filter((m) => m.type !== "prayer");
+        const dayMin = real.reduce((n, m) => n + (m.end - m.start), 0);
+        return (
+          <div key={k} className="glass-card overflow-hidden" style={isToday ? { borderColor: "var(--primary)" } : undefined}>
+            {/* هدر روز — لمس: پرش به نمای روز */}
+            <button
+              onClick={() => onPickDay(k)}
+              className="flex w-full items-center gap-2 px-3.5 py-2.5 text-right transition-colors"
+              aria-label={"نمایش روز " + J_WEEKDAYS[wd]}
+            >
+              <span className={"text-[13px] font-extrabold " + (isToday ? "text-cprimary" : "text-ctext")}>{J_WEEKDAYS[wd]}</span>
+              <span className="num text-[11px] font-bold text-cmuted">
+                {toFa(j.jd)} {J_MONTHS[j.jm - 1]}
+              </span>
+              {isToday && (
+                <span className="flex items-center gap-1 rounded-md bg-cprimary-soft px-1.5 py-0.5 text-[9.5px] font-extrabold text-cprimary">
+                  <span className="pulse-dot h-1 w-1 rounded-full bg-cprimary" />
+                  امروز
+                </span>
+              )}
+              <span className="flex-1" />
+              {real.length > 0 ? (
+                <>
+                  <span className="num text-[10.5px] font-bold text-cmuted">
+                    {toFa(real.length)} جلسه · {fmtDuration(dayMin)}
+                  </span>
+                  <ChevronLeft size={14} className="shrink-0 text-cmuted" />
+                </>
+              ) : (
+                <span className="text-[10.5px] font-bold text-cmuted">{wd === 6 ? "تعطیل" : "بدون جلسه"}</span>
+              )}
+            </button>
+            {/* ردیف‌های فشردهٔ جلسات */}
+            {list.length > 0 && (
+              <div className="border-t border-cborder px-3.5 py-1">
+                {list.map((m) => {
+                  const st = TYPE_STYLE[m.type] ?? TYPE_STYLE.internal;
+                  const ongoing = isToday && m.start <= nowMin && nowMin < m.end;
+                  const past = isToday && m.end <= nowMin;
+                  return (
+                    <button
+                      key={m.id}
+                      onClick={() => onOpenMeeting(m.id)}
+                      className={
+                        "flex w-full items-center gap-2.5 border-b border-cborder py-2 text-right transition-opacity last:border-b-0 active:opacity-60 " +
+                        (past ? "opacity-55 saturate-[.5] " : "")
+                      }
+                    >
+                      <span className="num w-[92px] shrink-0 text-[11px] font-extrabold leading-[17px] text-ctext">
+                        {fmtTime(m.start)}–{fmtTime(m.end)}
+                      </span>
+                      <span className="h-6 w-1 shrink-0 rounded-full" style={{ background: st.solid }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate text-[12.5px] font-bold leading-5 text-ctext">{m.title}</span>
+                          {ongoing && <span className="pulse-dot h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: st.solid }} />}
+                        </span>
+                        {m.location && (
+                          <span className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-cmuted">
+                            <MapPin size={10} className="shrink-0" />
+                            <span className="truncate">{m.location}</span>
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {/* راهنمای پرش به روز */}
+      <div className="flex items-center justify-center gap-1 pt-1 text-[10.5px] font-bold text-cmuted">
+        <ChevronRight size={12} />
+        برای برنامهٔ کامل هر روز، روی عنوان همان روز بزنید
+      </div>
     </div>
   );
 }
