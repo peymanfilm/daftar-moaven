@@ -1,6 +1,6 @@
 // ثابت‌های مشترک بین صفحات — رنگ/برچسب نوع جلسه و کلاس یکدست ساعت‌های محور
 
-import type { Importance, MeetingType, ParticipantStatus } from "@/lib/types";
+import type { DocType, Importance, MeetingType, ParticipantStatus } from "@/lib/types";
 
 export const PARTICIPANT_STATUS_META: Record<ParticipantStatus, { label: string; colorVar: string }> = {
   accepted: { label: "حاضر", colorVar: "var(--success)" },
@@ -27,6 +27,56 @@ export const TYPE_STYLE: Record<MeetingType, { solid: string; short: string }> =
 
 // کلاس یکدست «همهٔ» ساعت‌های خط زمانی: یک سایز، یک وزن، یک ارتفاع خط، ارقام هم‌عرض
 export const AXIS_TIME_CLASS = "num whitespace-nowrap text-[13px] font-extrabold leading-[19px] ltr";
+
+// آیتم‌های اختصاصی هر نوع سند در فرم «ثبت و ارجاع دستور» — شماره/تاریخ/زمینه بسته به نوع سند فرق می‌کند
+export const DOC_FIELD: Record<
+  DocType,
+  {
+    hasNum: boolean; // آیا شماره دارد؟ (دستور شفاهی ندارد)
+    numLabel: string; // برچسب شماره در شیت خلاصه و شناسنامه
+    numPlaceholder: string;
+    dateLabel: string; // برچسب تاریخ در شیت خلاصه و شناسنامه
+    hint: string; // راهنمای زیر فیلد تاریخ
+    ctxLabel?: string; // برچسب فیلد زمینه (فرستنده/محل/عنوان جلسه) — برای ابلاغیه وجود ندارد
+    ctxPlaceholder?: string;
+    ctxOptions?: string[]; // اگر داشته باشد، به‌جای متن آزاد گزینه‌چینی نمایش داده می‌شود
+  }
+> = {
+  note: {
+    hasNum: true,
+    numLabel: "شماره نامه",
+    numPlaceholder: "شماره نامه / اندیکاتور",
+    dateLabel: "تاریخ وصول نامه",
+    hint: "تاریخ ثبت، همان روز وصول نامه در دبیرخانه است",
+    ctxLabel: "فرستنده نامه",
+    ctxPlaceholder: "اداره کل / ارگان فرستنده",
+  },
+  verbal: {
+    hasNum: false,
+    numLabel: "",
+    numPlaceholder: "",
+    dateLabel: "تاریخ دستور",
+    hint: "تاریخ و ساعت، لحظهٔ اعلام شفاهی دستور توسط رئیس است",
+    ctxLabel: "محل و بستر دستور",
+    ctxPlaceholder: "مثال: حاشیه جلسه صبحگاهی دفتر معاونت",
+  },
+  council: {
+    hasNum: true,
+    numLabel: "شماره مصوبه",
+    numPlaceholder: "شماره مصوبه (مثال: ۱۲/شورا)",
+    dateLabel: "تاریخ جلسه شورا",
+    hint: "تاریخ، روز برگزاری جلسهٔ شوراست",
+    ctxLabel: "عنوان جلسه",
+    ctxPlaceholder: "مثال: جلسه عادی شورای پژوهش",
+  },
+  memo: {
+    hasNum: true,
+    numLabel: "شماره ابلاغیه",
+    numPlaceholder: "شماره ابلاغیه",
+    dateLabel: "تاریخ ابلاغ",
+    hint: "تاریخ، روز صدور ابلاغیه است",
+  },
+};
 
 // ---------------- تکالیف و مصوبات ----------------
 

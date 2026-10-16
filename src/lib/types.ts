@@ -113,7 +113,7 @@ export type MissionStatusKey = keyof typeof MISSION_STATUS;
 
 // ---------------- تکالیف و مصوبات (مدیریت پیگیری دستورات) ----------------
 
-export type DocType = "verbal" | "note" | "council" | "memo"; // دستور شفاهی رئیس / پی‌نوشت نامه وارده / مصوبه جلسه شورا / ابلاغیه نامه اداری
+export type DocType = "verbal" | "note" | "council" | "memo"; // دستور شفاهی / نامه / مصوبه / ابلاغیه
 export type Importance = "normal" | "urgent" | "critical"; // عادی / فوری / آنی و حائز اهمیت
 export type AssignmentStatus = "active" | "awaiting_ext" | "awaiting_closure" | "archived";
 
@@ -151,6 +151,8 @@ export interface Assignment {
   delayDays?: number; // منفی=تعجیل، مثبت=تاخیر
   followUpDateKey?: string; // تاریخ معین برای پیگیری / پاسخ مورد انتظار
   followUpLabel?: string; // لیبل پیگیری (مثلاً «پاسخ تا ۱۴۰۴-۰۵-۲۰»)
+  docContext?: string; // زمینهٔ اختصاصی نوع سند (فرستنده نامه / محل دستور / عنوان جلسه / صادرکننده ابلاغیه)
+  orderMin?: number; // ساعت دستور شفاهی — فقط برای «دستور شفاهی»
 }
 
 /** ورودی فرم «ثبت و ارجاع دستور جدید» — بقیهٔ فیلدها در addAssignment ساخته می‌شود */
@@ -168,13 +170,15 @@ export interface NewAssignmentInput {
   missionId?: string;
   followUpDateKey?: string; // تاریخ معین برای پیگیری / پاسخ مورد انتظار
   followUpLabel?: string; // لیبل پیگیری (مثلاً «پاسخ تا ۱۴۰۴-۰۵-۲۰»)
+  docContext?: string; // زمینهٔ اختصاصی نوع سند (فرستنده نامه / محل دستور / عنوان جلسه / صادرکننده ابلاغیه)
+  orderMin?: number; // ساعت دستور شفاهی — فقط برای «دستور شفاهی»
 }
 
 export const DOC_TYPE_LABEL: Record<DocType, string> = {
-  verbal: "دستور شفاهی رئیس",
-  note: "پی‌نوشت نامه وارده",
-  council: "مصوبه جلسه شورا",
-  memo: "ابلاغیه نامه اداری",
+  verbal: "دستور شفاهی",
+  note: "نامه",
+  council: "مصوبه",
+  memo: "ابلاغیه",
 };
 
 export const IMPORTANCE_LABEL: Record<Importance, string> = {

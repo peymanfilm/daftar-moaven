@@ -22,7 +22,7 @@ import {
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { ASSIGNMENT_STATUS_LABEL, DOC_TYPE_LABEL, type Assignment } from "@/lib/types";
-import { IMPORTANCE_STYLE } from "@/lib/constants";
+import { DOC_FIELD, IMPORTANCE_STYLE } from "@/lib/constants";
 import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { personById } from "@/lib/data";
@@ -258,8 +258,15 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
           <h2 className="mt-2 text-[16.5px] font-extrabold leading-7">{a.title}</h2>
           <div className="num mt-1 flex items-center gap-1.5 text-[10.5px] text-cmuted">
             <StickyNote size={12} />
-            شماره نامه: {a.letterNo}
+            {a.docType === "verbal"
+              ? `دستور شفاهی${a.orderMin != null ? ` — ساعت ${fmtTime(a.orderMin)}` : ""}`
+              : `${DOC_FIELD[a.docType].numLabel}: ${a.letterNo}`}
           </div>
+          {a.docContext && (
+            <div className="flex items-center gap-1.5 text-[10.5px] text-cmuted">
+              {DOC_FIELD[a.docType].ctxLabel}: {a.docContext}
+            </div>
+          )}
         </section>
 
         {/* شمارشگر معکوس مهلت / اطلاعات خاتمه */}
@@ -289,7 +296,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
 
         {/* مشخصات */}
         <section className="glass-card px-4 py-2.5">
-          <MetaRow label="تاریخ ثبت">
+          <MetaRow label={DOC_FIELD[a.docType].dateLabel}>
             <span className="num">{fmtJDate(a.regDateKey)}</span>
           </MetaRow>
           <MetaRow label="مجری اصلی (پاسخگو)">

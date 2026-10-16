@@ -32,17 +32,17 @@ import {
   type Importance,
   type NewAssignmentInput,
 } from "@/lib/types";
-import { IMPORTANCE_STYLE } from "@/lib/constants";
+import { DOC_FIELD, IMPORTANCE_STYLE } from "@/lib/constants";
 import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { JalaliDatePicker, Sheet, TimePickerSheet } from "@/components/app/Pickers";
 import { Avatar } from "@/components/app/Avatar";
 
 const DOC_TYPES: { key: DocType; label: string; icon: React.ElementType }[] = [
-  { key: "note", label: "پی‌نوشت نامه وارده", icon: StickyNote },
-  { key: "verbal", label: "دستور شفاهی رئیس", icon: Mic },
-  { key: "council", label: "مصوبه جلسه شورا", icon: Gavel },
-  { key: "memo", label: "ابلاغیه نامه اداری", icon: MessageCircle },
+  { key: "note", label: "نامه", icon: StickyNote },
+  { key: "verbal", label: "دستور شفاهی", icon: Mic },
+  { key: "council", label: "مصوبه", icon: Gavel },
+  { key: "memo", label: "ابلاغیه", icon: MessageCircle },
 ];
 
 function ImportanceBadge({ importance }: { importance: Importance }) {
@@ -74,16 +74,21 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
   const [deadlineMin, setDeadlineMin] = useState(12 * 60);
   const [followUpDateKey, setFollowUpDateKey] = useState(defaultFollowUp);
   const [expectedAction, setExpectedAction] = useState("");
+  const [docContext, setDocContext] = useState(""); // زمینهٔ اختصاصی نوع سند انتخاب‌شده
+  const [orderMin, setOrderMin] = useState(10 * 60); // ساعت دستور شفاهی (فقط verbal)
 
   const [pickRegDate, setPickRegDate] = useState(false);
   const [pickDeadlineDate, setPickDeadlineDate] = useState(false);
   const [pickDeadlineTime, setPickDeadlineTime] = useState(false);
   const [pickFollowUpDate, setPickFollowUpDate] = useState(false);
+  const [pickOrderTime, setPickOrderTime] = useState(false);
   const [pickMainDg, setPickMainDg] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
 
   const mainDg = directors.find((p) => p.id === mainDgId);
   const ccCandidates = directors.filter((p) => p.id !== mainDgId);
+  const field = DOC_FIELD[docType];
+  const TypeIcon = DOC_TYPES.find((d) => d.key === docType)?.icon ?? FileText;
 
   const toggleCc = (id: string) =>
     setCcDgIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -109,7 +114,7 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
   const confirmSend = () => {
     const input: NewAssignmentInput = {
       docType,
-      letterNo: letterNo.trim() || "—",
+      letterNo: DOC_FIELD[docType].hasNum ? letterNo.trim() || "—" : "—",
       regDateKey,
       title: title.trim(),
       mainDgId,
@@ -118,6 +123,8 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
       deadlineDateKey,
       deadlineMin,
       expectedAction: expectedAction.trim(),
+      ...(docContext.trim() ? { docContext: docContext.trim() } : {}),
+      ...(docType === "verbal" ? { orderMin } : {}),
       ...(followUpDateKey ? { followUpDateKey, followUpLabel: `پاسخ تا ${fmtJDate(followUpDateKey)}` } : {}),
     };
 
@@ -147,7 +154,7 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
         </button>
         <div className="min-w-0">
           <h1 className="truncate text-[15px] font-extrabold">ثبت و ارجاع دستور جدید</h1>
-          <p className="truncate text-[10px] text-cmuted">فرم ثبت و صدور دستور / پی‌نوشت نامه</p>
+          <p className="truncate text-[10px] text-cmuted">فرم ثبت و صدور دستور / نامه</p>
         </div>
       </header>
 
@@ -161,7 +168,12 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
               return (
                 <button
                   key={t.key}
-                  onClick={() => setDocType(t.key)}
+                  onClick={() => {
+                    if (t.key === docType) return;
+                    setDocType(t.key);
+                    setLetterNo("");
+                    setDocContext("");
+                  }}
                   className={
                     "flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11.5px] font-bold transition-all active:scale-95 " +
                     (sel
@@ -192,30 +204,81 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
           />
         </section>
 
-        {/* شماره نامه / اندیکاتور + تاریخ ثبت */}
+        {/* مشخصات اختصاصی هر نوع سند — شماره/تاریخ/ساعت/زمینه */}
         <section className="glass-card px-4 py-3.5">
           <label className="mb-2 flex items-center gap-2 text-[12.5px] font-bold">
-            <StickyNote size={15} className="text-cprimary" />
-            مشخصات نامه
+            <TypeIcon size={15} className="text-cprimary" />
+            مشخصات {DOC_TYPE_LABEL[docType]}
           </label>
-          <div className="flex items-center overflow-hidden rounded-xl border border-cborder bg-ccard2">
-            <input
-              value={letterNo}
-              onChange={(e) => setLetterNo(e.target.value)}
-              className="num min-w-0 flex-1 bg-transparent px-3.5 py-3 text-[13px] font-semibold outline-none placeholder:text-cmuted"
-              placeholder="شماره نامه / اندیکاتور"
-            />
-            <span className="h-7 w-px bg-cborder" aria-hidden />
-            <button
-              onClick={() => setPickRegDate(true)}
-              className="flex shrink-0 items-center gap-1.5 px-3 py-3 text-[11.5px] font-bold text-csoft transition-colors hover:text-cprimary"
-              aria-label="انتخاب تاریخ ثبت"
-            >
-              <CalendarDays size={14} className="text-cprimary" />
-              <span className="num">{fmtJDate(regDateKey)}</span>
-            </button>
-          </div>
-          <p className="mt-1.5 text-[9.5px] text-cmuted">تاریخ ثبت: روز دریافت دستور یا وصول نامه</p>
+          {field.hasNum ? (
+            <div className="flex items-center overflow-hidden rounded-xl border border-cborder bg-ccard2">
+              <input
+                value={letterNo}
+                onChange={(e) => setLetterNo(e.target.value)}
+                className="num min-w-0 flex-1 bg-transparent px-3.5 py-3 text-[13px] font-semibold outline-none placeholder:text-cmuted"
+                placeholder={field.numPlaceholder}
+              />
+              <span className="h-7 w-px bg-cborder" aria-hidden />
+              <button
+                onClick={() => setPickRegDate(true)}
+                className="flex shrink-0 items-center gap-1.5 px-3 py-3 text-[11.5px] font-bold text-csoft transition-colors hover:text-cprimary"
+                aria-label="انتخاب تاریخ"
+              >
+                <CalendarDays size={14} className="text-cprimary" />
+                <span className="num">{fmtJDate(regDateKey)}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => setPickRegDate(true)}
+                className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[12px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              >
+                <CalendarDays size={14} className="text-cprimary" />
+                {fmtJDate(regDateKey)}
+              </button>
+              <button
+                onClick={() => setPickOrderTime(true)}
+                className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[12px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              >
+                <Clock size={14} className="text-cprimary" />
+                ساعت {fmtTime(orderMin)}
+              </button>
+            </div>
+          )}
+          <p className="mt-1.5 text-[9.5px] text-cmuted">{field.hint}</p>
+
+          {field.ctxLabel && (
+            <>
+              <label className="mb-1.5 mt-3 block text-[11.5px] font-bold text-csoft">{field.ctxLabel}</label>
+              {field.ctxOptions ? (
+                <div className="flex flex-wrap gap-2">
+                  {field.ctxOptions.map((opt) => {
+                    const sel = docContext === opt;
+                    return (
+                      <button
+                        key={opt}
+                        onClick={() => setDocContext(sel ? "" : opt)}
+                        className={
+                          "rounded-full border px-3.5 py-2 text-[11.5px] font-bold transition-all active:scale-95 " +
+                          (sel ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
+                        }
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <input
+                  value={docContext}
+                  onChange={(e) => setDocContext(e.target.value)}
+                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[13px] font-semibold outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
+                  placeholder={field.ctxPlaceholder}
+                />
+              )}
+            </>
+          )}
         </section>
 
         {/* مدیرکل مجری اصلی */}
@@ -413,6 +476,12 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
         value={followUpDateKey}
         onChange={setFollowUpDateKey}
       />
+      <TimePickerSheet
+        open={pickOrderTime}
+        onClose={() => setPickOrderTime(false)}
+        value={orderMin}
+        onChange={setOrderMin}
+      />
 
       {/* انتخاب مدیرکل مجری اصلی */}
       <Sheet open={pickMainDg} onClose={() => setPickMainDg(false)} title="مدیرکل مجری اصلی (پاسخگو)">
@@ -466,18 +535,32 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
               <ImportanceBadge importance={importance} />
             </div>
             <div className="grid grid-cols-2 gap-2 text-[11px]">
+              {field.hasNum && (
+                <div className="rounded-xl bg-cbg px-3 py-2">
+                  <div className="text-cmuted">{field.numLabel}</div>
+                  <div className="num font-bold">{letterNo.trim() || "—"}</div>
+                </div>
+              )}
               <div className="rounded-xl bg-cbg px-3 py-2">
-                <div className="text-cmuted">شماره</div>
-                <div className="num font-bold">{letterNo.trim() || "—"}</div>
-              </div>
-              <div className="rounded-xl bg-cbg px-3 py-2">
-                <div className="text-cmuted">تاریخ ثبت</div>
+                <div className="text-cmuted">{field.dateLabel}</div>
                 <div className="num font-bold">{fmtJDate(regDateKey)}</div>
               </div>
+              {docType === "verbal" && (
+                <div className="rounded-xl bg-cbg px-3 py-2">
+                  <div className="text-cmuted">ساعت دستور</div>
+                  <div className="num font-bold">{fmtTime(orderMin)}</div>
+                </div>
+              )}
               <div className="rounded-xl bg-cbg px-3 py-2">
                 <div className="text-cmuted">مهلت پاسخ</div>
                 <div className="num font-bold">{fmtJDate(deadlineDateKey)} — ساعت {fmtTime(deadlineMin)}</div>
               </div>
+              {docContext.trim() && (
+                <div className="rounded-xl bg-cbg px-3 py-2">
+                  <div className="text-cmuted">{field.ctxLabel}</div>
+                  <div className="font-bold">{docContext.trim()}</div>
+                </div>
+              )}
               {followUpDateKey && (
                 <div className="rounded-xl bg-cbg px-3 py-2">
                   <div className="text-cmuted">پیگیری</div>
