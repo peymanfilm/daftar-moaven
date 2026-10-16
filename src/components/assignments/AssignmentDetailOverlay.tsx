@@ -97,15 +97,18 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
   // پیش‌نمایش نقش (دمو): پیش‌فرض نمای مسئول دفتر
   const [role, setRole] = useState<Role>("office");
 
-  // اسلایدر پیشرفت + خلاصه اقدام — همگام با استور (افکت، نه setState وسط رندر)
+  // اسلایدر پیشرفت + خلاصه اقدام — همگام با استور (الگوی رسمی ری‌اکت: تنظیم state هنگام رندر)
   const [slider, setSlider] = useState(a.progress);
   const [lastActionDraft, setLastActionDraft] = useState(a.lastAction);
-  useEffect(() => {
+  const [synced, setSynced] = useState(() => ({ progress: a.progress, lastAction: a.lastAction }));
+  if (synced.progress !== a.progress) {
+    setSynced((s) => ({ ...s, progress: a.progress }));
     setSlider(a.progress);
-  }, [a.progress]);
-  useEffect(() => {
+  }
+  if (synced.lastAction !== a.lastAction) {
+    setSynced((s) => ({ ...s, lastAction: a.lastAction }));
     setLastActionDraft(a.lastAction);
-  }, [a.lastAction]);
+  }
 
   // شیت درخواست تمدید
   const [extOpen, setExtOpen] = useState(false);

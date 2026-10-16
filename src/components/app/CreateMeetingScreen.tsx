@@ -89,11 +89,6 @@ export function CreateMeetingScreen({
   const [pickClass, setPickClass] = useState(false); // class picker for teaching
   const [pickRecurring, setPickRecurring] = useState(false); // recurring config sheet
 
-  // وقتی نوع جلسه تدریس است، شیت انتخاب کلاس باز شود
-  useEffect(() => {
-    if (meetingType === "teaching") setPickClass(true);
-  }, [meetingType, setPickClass]);
-
   const selectedMission = missions.find((m) => m.id === missionId);
 
   // ---------- conflict check ----------
@@ -193,7 +188,11 @@ export function CreateMeetingScreen({
               {(["internal","teaching","council","headship","guest","urgent","prayer"] as MeetingType[]).map((t) => {
                 const isSel = meetingType === t;
                 return (
-                  <button key={t} onClick={() => setMeetingType(t)}
+                  <button key={t} onClick={() => {
+                    setMeetingType(t);
+                    // با انتخاب نوع «تدریس»، شیت انتخاب کلاس بلافاصله باز شود
+                    if (t === "teaching") setPickClass(true);
+                  }}
                     className={"flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-[10px] font-medium transition-colors whitespace-nowrap " +
                       (isSel ? `border-${TYPE_STYLE[t].solid.replace('#','')} bg-cprimary-soft text-cprimary` : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")}>
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: TYPE_STYLE[t].solid }}></span>

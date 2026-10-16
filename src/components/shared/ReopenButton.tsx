@@ -2,8 +2,8 @@
 
 // دکمهٔ بازگشایی دو-مرحله‌ای: تپ اول فعال‌سازی، تپ دوم اجرا — ریست با blur یا ۴ ثانیه
 // استفاده شده در AssignmentDetailOverlay و ArchivePane
-import { useRef, useState } from "react";
-import { Archive, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Archive } from "lucide-react";
 
 export interface ReopenButtonProps {
   onConfirm: () => void;
@@ -26,11 +26,8 @@ export function ReopenButton({
     setArmed(false);
   };
 
-  // cleanup timer on unmount
-  // eslint-disable-next-line react-hooks/rules-of-hooks — runs once per instance
-  // useEffect is fine here since it's a client component
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const __cleanup = () => window.clearTimeout(timerRef.current);
+  // پاک‌سازی تایمر هنگام جدا شدن از DOM — جلوگیری از نشت حافظه
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
   return (
     <button
