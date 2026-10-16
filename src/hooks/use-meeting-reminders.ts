@@ -68,6 +68,5 @@ export function useMeetingReminders(playChime: () => void): void {
     check();
     const t = setInterval(check, CHECK_MS);
     return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }
