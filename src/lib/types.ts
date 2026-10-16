@@ -1,7 +1,7 @@
 // مدل داده‌های سامانه مدیریت زمان مدیران
 
-export type MeetingType = "urgent" | "internal" | "guest" | "prayer";
-export type CalendarOwner = "boss" | "dg" | "me";
+export type MeetingType = "urgent" | "internal" | "guest" | "prayer" | "teaching" | "council" | "headship";
+export type CalendarOwner = string;
 export type ParticipantStatus = "accepted" | "pending" | "declined";
 export type InvitationStatus = "pending" | "accepted" | "rejected" | "rescheduled";
 
@@ -30,6 +30,20 @@ export interface Meeting {
   type: MeetingType;
   owners: CalendarOwner[]; // در تقویم چه کسی دیده شود
   missionId?: string; // اگر جزو برنامه یک ماموریت است
+  term?: string; // ترم تدریسی (مثلاً «۱۴۰۴-۲») — فقط برای نوع تدریس
+  courseName?: string; // نام درس — فقط برای نوع تدریس
+  className?: string; // کلاس/رشته (مثلاً «دهم ریاضی») — فقط برای نوع تدریس
+  sessionNumber?: number; // شماره جلسه در ترم — فقط برای نوع تدریس
+  recurring?: { // تنظیمات تکرار شونده — برای شورا، هیئت، تدریس roles
+    pattern: "weekly" | "monthly";
+    daysOfWeek?: number[]; // 0=شنبه ... 6=جمعه (برای weekly)
+    dayOfMonth?: number; // 1..31 (برای monthly)
+    endDateKey?: string; // تاریخ پایان تکرار
+    occurrences?: number; // تعداد دفعات
+  };
+  isInvitation?: boolean; // آیا این جلسه از طریق دعوت'enregistrement شده است
+  invitedBy?: string; // کسی که دعوت کرده است (مثلاً رئیس)
+  requiredParticipants?: string[]; // présencе اجباری (مثلاً معاونین)
   location: string;
   bufferBefore: number;
   bufferAfter: number;
@@ -99,7 +113,7 @@ export type MissionStatusKey = keyof typeof MISSION_STATUS;
 
 // ---------------- تکالیف و مصوبات (مدیریت پیگیری دستورات) ----------------
 
-export type DocType = "verbal" | "note" | "council"; // دستور شفاهی رئیس / پی‌نوشت نامه وارده / مصوبه جلسه شورا
+export type DocType = "verbal" | "note" | "council" | "memo"; // دستور شفاهی رئیس / پی‌نوشت نامه وارده / مصوبه جلسه شورا / ابلاغیه نامه اداری
 export type Importance = "normal" | "urgent" | "critical"; // عادی / فوری / آنی و حائز اهمیت
 export type AssignmentStatus = "active" | "awaiting_ext" | "awaiting_closure" | "archived";
 
@@ -135,6 +149,8 @@ export interface Assignment {
   closedDateKey?: string;
   finalApprover?: "deputy" | "office";
   delayDays?: number; // منفی=تعجیل، مثبت=تاخیر
+  followUpDateKey?: string; // تاریخ معین برای پیگیری / پاسخ مورد انتظار
+  followUpLabel?: string; // لیبل پیگیری (مثلاً «پاسخ تا ۱۴۰۴-۰۵-۲۰»)
 }
 
 /** ورودی فرم «ثبت و ارجاع دستور جدید» — بقیهٔ فیلدها در addAssignment ساخته می‌شود */
@@ -150,12 +166,15 @@ export interface NewAssignmentInput {
   deadlineMin: number;
   expectedAction: string;
   missionId?: string;
+  followUpDateKey?: string; // تاریخ معین برای پیگیری / پاسخ مورد انتظار
+  followUpLabel?: string; // لیبل پیگیری (مثلاً «پاسخ تا ۱۴۰۴-۰۵-۲۰»)
 }
 
 export const DOC_TYPE_LABEL: Record<DocType, string> = {
   verbal: "دستور شفاهی رئیس",
   note: "پی‌نوشت نامه وارده",
   council: "مصوبه جلسه شورا",
+  memo: "ابلاغیه نامه اداری",
 };
 
 export const IMPORTANCE_LABEL: Record<Importance, string> = {
@@ -183,4 +202,7 @@ export const MEETING_TYPE_LABEL: Record<MeetingType, string> = {
   internal: "جلسه داخلی",
   guest: "ملاقات ارباب‌رجوع",
   prayer: "نماز و استراحت",
+  teaching: "تدریس / درس شرکتی",
+  council: "شورای المصطفی",
+  headship: "هیئت ریاسه",
 };

@@ -28,10 +28,9 @@ import { fmtTime, toFa } from "@/lib/format";
 import { personById } from "@/lib/data";
 import { Avatar } from "@/components/app/Avatar";
 import { JalaliDatePicker, Sheet } from "@/components/app/Pickers";
-import { deadlineChipClass, deadlineInfo } from "./ActivePane";
-
-/** تاریخ شمسی کوتاه «۳ آبان» */
-const jD = (key: string) => fmtJDate(key, { withYear: false });
+import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
+import { jD } from "@/lib/persian";
+import { ReopenButton } from "@/components/shared/ReopenButton";
 
 type Role = "office" | "dg";
 
@@ -98,19 +97,15 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
   // پیش‌نمایش نقش (دمو): پیش‌فرض نمای مسئول دفتر
   const [role, setRole] = useState<Role>("office");
 
-  // اسلایدر پیشرفت + خلاصه اقدام — همگام با استور (الگوی «تنظیم وضعیت هنگام رندر»)
+  // اسلایدر پیشرفت + خلاصه اقدام — همگام با استور (افکت، نه setState وسط رندر)
   const [slider, setSlider] = useState(a.progress);
-  const [prevProgress, setPrevProgress] = useState(a.progress);
-  if (prevProgress !== a.progress) {
-    setPrevProgress(a.progress);
-    setSlider(a.progress);
-  }
   const [lastActionDraft, setLastActionDraft] = useState(a.lastAction);
-  const [prevLast, setPrevLast] = useState(a.lastAction);
-  if (prevLast !== a.lastAction) {
-    setPrevLast(a.lastAction);
+  useEffect(() => {
+    setSlider(a.progress);
+  }, [a.progress]);
+  useEffect(() => {
     setLastActionDraft(a.lastAction);
-  }
+  }, [a.lastAction]);
 
   // شیت درخواست تمدید
   const [extOpen, setExtOpen] = useState(false);
@@ -629,38 +624,4 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
   );
 }
 
-/** دکمهٔ بازگشایی دو-مرحله‌ای: تپ اول فعال‌سازی، تپ دوم اجرا — ریست با blur یا ۴ ثانیه */
-function ReopenButton({ onConfirm }: { onConfirm: () => void }) {
-  const [armed, setArmed] = useState(false);
-  const timerRef = useRef<number | undefined>(undefined);
 
-  const reset = () => {
-    window.clearTimeout(timerRef.current);
-    setArmed(false);
-  };
-
-  useEffect(() => () => window.clearTimeout(timerRef.current), []);
-
-  return (
-    <button
-      onClick={() => {
-        if (armed) {
-          reset();
-          onConfirm();
-          return;
-        }
-        setArmed(true);
-        window.clearTimeout(timerRef.current);
-        timerRef.current = window.setTimeout(reset, 4000);
-      }}
-      onBlur={reset}
-      className={
-        "flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[12px] font-extrabold transition-all active:scale-[0.98] " +
-        (armed ? "bg-amber-600 text-white" : "border border-amber-600/50 text-amber-600")
-      }
-    >
-      <Archive size={14} aria-hidden />
-      {armed ? "تایید بازگشایی تکلیف؟" : "بازگشایی مجدد و احیای تکلیف"}
-    </button>
-  );
-}

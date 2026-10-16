@@ -18,12 +18,13 @@ import {
   DEFAULT_SETTINGS,
   PEOPLE,
   personById,
+  seedAssignments,
   seedInvitations,
   seedMeetings,
   seedMissions,
   seedNotifs,
 } from "./data";
-import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "./jalali";
+import { dateToKey, diffDaysKeys, fmtJDate } from "./jalali";
 
 export interface AppState {
   hydrated: boolean;
@@ -81,8 +82,12 @@ export interface AppState {
   syncNow: () => void;
 }
 
+// شناسه یکتای محلی — newId(prefix)‎ مثل قبل، بدون تغییر رفتار
 let uid = 0;
-export const newId = (prefix: string) => `${prefix}-${Date.now()}-${uid++}`;
+export function newId(prefix: string): string {
+  uid += 1;
+  return `${prefix}-${Date.now()}-${uid}`;
+}
 
 /** قالب بازه تاریخ شمسی «۲۵ مهر تا ۲۷ مهر ۱۴۰۴» برای نوتیفیکیشن ماموریت */
 function fmtRange(a: string, b: string): string {
@@ -496,347 +501,11 @@ export const useApp = create<AppState>()(
   ),
 );
 
-// ---------------- داده اولیه تکالیف (نسبت به امروز — دموی زنده) ----------------
 
-/** ۱۲ تکلیف واقع‌گرایانه: ۵ فعال / ۲ در انتظار تمدید / ۲ در انتظار اختتام / ۳ بایگانی */
-function seedAssignments(): Assignment[] {
-  const today = dateToKey(new Date());
-  const now = Date.now();
-  const d = (n: number) => addDaysKey(today, n);
-  const h = (n: number) => now - n * 86400000;
-
-  const base = {
-    ccDgIds: [] as string[],
-    remindersSent: 0,
-    expectedAction: "",
-  };
-  const list: Assignment[] = [
-    // ---- فعال (۵) ----
-    {
-      ...base,
-      id: "as1",
-      title: "بررسی فرآیند ارتقای رتبه کارکنان",
-      docType: "note",
-      letterNo: "۱۴۰۴/۰۴۵۲",
-      regDateKey: d(-6),
-      mainDgId: "dg",
-      importance: "normal",
-      deadlineDateKey: d(10),
-      deadlineMin: 14 * 60,
-      expectedAction: "بازنگری ضوابط ارتقای رتبه و ارائه گزارش پیشنهادی به معاونت حداکثر ظرف ده روز کاری.",
-      progress: 20,
-      lastAction: "ارسال فرم خوداظهاری به واحدهای تابعه",
-      status: "active",
-      createdAt: h(6),
-      updatedAt: h(1),
-    },
-    {
-      ...base,
-      id: "as2",
-      title: "گزارش نهایی بودجه ۱۴۰۴",
-      docType: "note",
-      letterNo: "۱۴۰۴/۰۴۶۱",
-      regDateKey: d(-12),
-      mainDgId: "maryam",
-      importance: "urgent",
-      deadlineDateKey: d(1), // فردا موعد است
-      deadlineMin: 10 * 60,
-      expectedAction: "تطبیق ردیف اعتبارات پیشنهادی با سند بودجه و ارسال نسخه نهایی برای جلسه هیئت‌مدیره.",
-      progress: 40,
-      lastAction: "تطبیق ردیف اعتبارات با سازمان برنامه",
-      status: "active",
-      remindersSent: 1,
-      createdAt: h(12),
-      updatedAt: h(0.5),
-    },
-    {
-      ...base,
-      id: "as3",
-      title: "آیین‌نامه پیشنهادی استخدامی",
-      docType: "note",
-      letterNo: "۱۴۰۴/۰۴۳۳",
-      regDateKey: d(-18),
-      mainDgId: "dg",
-      importance: "normal",
-      deadlineDateKey: d(14),
-      deadlineMin: 12 * 60,
-      expectedAction: "نهایی‌سازی متن آیین‌نامه پس از اعمال اظهارنظر واحد حقوقی و ارسال به دبیرخانه.",
-      progress: 60,
-      lastAction: "اعمال اظهارنظر حقوقی در متن آیین‌نامه",
-      status: "active",
-      createdAt: h(18),
-      updatedAt: h(2),
-    },
-    {
-      ...base,
-      id: "as4",
-      title: "پیگیری مصوبات شورای فناوری",
-      docType: "council",
-      letterNo: "مصوبه ۱۲/شورا",
-      regDateKey: d(-21),
-      mainDgId: "ali",
-      ccDgIds: ["hossein", "fateme"],
-      importance: "critical",
-      deadlineDateKey: d(-2), // دو روز تاخیر — آنی و حائز اهمیت
-      deadlineMin: 14 * 60,
-      expectedAction: "اجرایی‌سازی سه مصوبه شورا و اعلام درصد پیشرفت هر محور به‌صورت هفتگی.",
-      progress: 80,
-      lastAction: "دریافت گزارش پیشرفت از پارک فناوری",
-      status: "active",
-      remindersSent: 2,
-      createdAt: h(21),
-      updatedAt: h(0.2),
-    },
-    {
-      ...base,
-      id: "as5",
-      title: "تدارکات جشنواره نوآوری و شکوفایی",
-      docType: "verbal",
-      letterNo: "—",
-      regDateKey: d(-3),
-      mainDgId: "fateme",
-      ccDgIds: ["ali"],
-      importance: "normal",
-      deadlineDateKey: d(5),
-      deadlineMin: 15 * 60,
-      expectedAction: "هماهنگی غرفه معاونت، فهرست نمایشگاه‌های فناورانه و تدارک پذیرایی هیئت‌های دعوت‌شده.",
-      progress: 90,
-      lastAction: "توزیع دستورالعمل اجرایی بین کمیته‌ها",
-      status: "active",
-      createdAt: h(3),
-      updatedAt: h(0.8),
-    },
-    // ---- در انتظار تمدید (۲) ----
-    {
-      ...base,
-      id: "as6",
-      title: "سامانه یکپارچه مکاتبات اداری",
-      docType: "note",
-      letterNo: "۱۴۰۴/۰۴۷۹",
-      regDateKey: d(-15),
-      mainDgId: "hossein",
-      importance: "normal",
-      deadlineDateKey: d(4),
-      deadlineMin: 12 * 60,
-      expectedAction: "ارائه طرح فنی یکپارچه‌سازی سامانه‌های مکاتبات با درگاه ملی خدمات دولت هوشمند.",
-      progress: 50,
-      lastAction: "تکمیل استعلام‌های فنی از سه اداره کل",
-      status: "awaiting_ext",
-      extRequest: {
-        newDateKey: d(11),
-        newMin: 12 * 60,
-        reason: "حجم بالای استعلامات سازمانی",
-        requestedAt: h(2),
-      },
-      createdAt: h(15),
-      updatedAt: h(2),
-    },
-    {
-      ...base,
-      id: "as7",
-      title: "گزارش جامع حسابرسی مالی سالانه",
-      docType: "note",
-      letterNo: "۱۴۰۴/۰۴۵۸",
-      regDateKey: d(-25),
-      mainDgId: "maryam",
-      ccDgIds: ["dg"],
-      importance: "urgent",
-      deadlineDateKey: d(2),
-      deadlineMin: 9 * 60 + 30,
-      expectedAction: "تطبیق صورت‌های مالی با حسابرس مستقل و مستندسازی پاسخ به یافته‌های کنترلی.",
-      progress: 70,
-      lastAction: "ارسال مستندات به حسابرس مستقل",
-      status: "awaiting_ext",
-      extRequest: {
-        newDateKey: d(9),
-        newMin: 9 * 60 + 30,
-        reason: "همزمانی با ممیزی داخلی",
-        requestedAt: h(1),
-      },
-      remindersSent: 1,
-      createdAt: h(25),
-      updatedAt: h(1),
-    },
-    // ---- در انتظار اختتام (۲) ----
-    {
-      ...base,
-      id: "as8",
-      title: "پیوست فرهنگی سفرهای استانی",
-      docType: "verbal",
-      letterNo: "—",
-      regDateKey: d(-9),
-      mainDgId: "fateme",
-      importance: "normal",
-      deadlineDateKey: d(3),
-      deadlineMin: 13 * 60,
-      expectedAction: "تهیه پیوست فرهنگی و اجتماعی سفرهای استانی سال جاری برای ارائه به هیئت وزیران.",
-      progress: 100,
-      lastAction: "ارسال گزارش پایانی به دبیرخانه معاونت",
-      status: "awaiting_closure",
-      createdAt: h(9),
-      updatedAt: h(0.4),
-    },
-    {
-      ...base,
-      id: "as9",
-      title: "طرح هوشمندسازی انبار اموال",
-      docType: "council",
-      letterNo: "مصوبه ۰۹/شورا",
-      regDateKey: d(-16),
-      mainDgId: "ali",
-      ccDgIds: ["hossein"],
-      importance: "normal",
-      deadlineDateKey: d(1),
-      deadlineMin: 11 * 60,
-      expectedAction: "تحویل سامانه ردیابی هوشمند اموال به بهره‌برداری و آموزش کاربران شاهد.",
-      progress: 100,
-      lastAction: "تحویل سامانه به بهره‌برداری",
-      status: "awaiting_closure",
-      createdAt: h(16),
-      updatedAt: h(0.3),
-    },
-    // ---- بایگانی (۳) ----
-    {
-      ...base,
-      id: "as10",
-      title: "بازنگری چارت سازمانی معاونت",
-      docType: "note",
-      letterNo: "۱۴۰۴/۰۳۸۷",
-      regDateKey: d(-30),
-      mainDgId: "dg",
-      ccDgIds: ["maryam"],
-      importance: "normal",
-      deadlineDateKey: d(-10),
-      deadlineMin: 14 * 60,
-      expectedAction: "بازنگری ساختار واحدها و ارائه چارت پیشنهادی برای تصویب معاونت.",
-      progress: 100,
-      lastAction: "ابلاغ چارت جدید به واحدها",
-      status: "archived",
-      closedDateKey: d(-7), // سه روز تاخیر
-      finalApprover: "office",
-      delayDays: 3,
-      createdAt: h(30),
-      updatedAt: h(7),
-    },
-    {
-      ...base,
-      id: "as11",
-      title: "گزارش تحلیلی نیروی انسانی سالانه",
-      docType: "note",
-      letterNo: "۱۴۰۴/۰۴۰۱",
-      regDateKey: d(-28),
-      mainDgId: "maryam",
-      importance: "normal",
-      deadlineDateKey: d(-8),
-      deadlineMin: 10 * 60,
-      expectedAction: "تحلیل ترکیب نیروی انسانی، ریزش و جایگزینی و ارائه گزارش به هیئت ارزیابی.",
-      progress: 100,
-      lastAction: "ارائه گزارش به هیئت ارزیابی",
-      status: "archived",
-      closedDateKey: d(-11), // سه روز زودتر — تعجیل
-      finalApprover: "deputy",
-      delayDays: -3,
-      createdAt: h(28),
-      updatedAt: h(11),
-    },
-    {
-      ...base,
-      id: "as12",
-      title: "مصوبه سفرهای خارجی هیئت‌های تجاری",
-      docType: "council",
-      letterNo: "مصوبه ۱۴/شورا",
-      regDateKey: d(-26),
-      mainDgId: "fateme",
-      ccDgIds: ["ali"],
-      importance: "urgent",
-      deadlineDateKey: d(-5),
-      deadlineMin: 13 * 60,
-      expectedAction: "صدور بخشنامه هماهنگی سفرهای خارجی مطابق مصوبه کمیسیون اقتصاد.",
-      progress: 100,
-      lastAction: "صدور بخشنامه هماهنگی سفرها",
-      status: "archived",
-      closedDateKey: d(-5), // دقیقاً در موعد
-      finalApprover: "deputy",
-      delayDays: 0,
-      remindersSent: 1,
-      createdAt: h(26),
-      updatedAt: h(5),
-    },
-  ];
-  return list;
-}
-
-// ---------------- منطق تداخل و وقت آزاد ----------------
-
-export interface ConflictInfo {
-  personId: string;
-  meeting: Meeting;
-}
-
-/** جلسات همپوشان یک شخص در تاریخ مشخص (با احتساب بافر) */
-export function conflictsFor(
-  meetings: Meeting[],
-  personId: string,
-  dateKey: string,
-  start: number,
-  end: number,
-  bufferBefore = 0,
-  bufferAfter = 0,
-): Meeting[] {
-  const s = start - bufferBefore;
-  const e = end + bufferAfter;
-  return meetings.filter((m) => {
-    if (m.dateKey !== dateKey) return false;
-    const involves =
-      m.participants.some((p) => p.personId === personId) ||
-      (personId === "boss" && m.owners.includes("boss")) ||
-      (personId === "dg" && m.owners.includes("dg")) ||
-      (personId === "me" && m.owners.includes("me"));
-    if (!involves) return false;
-    const ms = m.start - m.bufferBefore;
-    const me = m.end + m.bufferAfter;
-    return s < me && e > ms;
-  });
-}
-
-/** اولین بازه خالی مشترک برای افراد انتخابی در طول روز کاری */
-export function findCommonFreeSlot(
-  meetings: Meeting[],
-  personIds: string[],
-  dateKey: string,
-  duration: number,
-  workStart: number,
-  workEnd: number,
-): { start: number; end: number } | null {
-  const busy = meetings
-    .filter((m) => m.dateKey === dateKey)
-    .filter((m) =>
-      personIds.some(
-        (pid) =>
-          m.participants.some((p) => p.personId === pid) ||
-          (pid === "boss" && m.owners.includes("boss")) ||
-          (pid === "dg" && m.owners.includes("dg")) ||
-          (pid === "me" && m.owners.includes("me")),
-      ),
-    )
-    .map((m) => ({ s: m.start - m.bufferBefore, e: m.end + m.bufferAfter }))
-    .sort((a, b) => a.s - b.s);
-
-  const merged: { s: number; e: number }[] = [];
-  for (const b of busy) {
-    const last = merged[merged.length - 1];
-    if (last && b.s <= last.e) last.e = Math.max(last.e, b.e);
-    else merged.push({ ...b });
-  }
-
-  let cursor = workStart;
-  for (const b of merged) {
-    if (b.s - cursor >= duration) return { start: cursor, end: cursor + duration };
-    cursor = Math.max(cursor, b.e);
-  }
-  if (workEnd - cursor >= duration) return { start: cursor, end: cursor + duration };
-  return null;
-}
+// ---------------- منطق تداخل و وقت آزاد (تفکیک از store — لایه دامنه) ----------------
+// به lib/scheduling.ts منتقل شد؛ این re-export فقط برای سازگاری با ایمپورت‌های قبلی است.
+export { conflictsFor, findCommonFreeSlot } from "./scheduling";
+export type { ConflictInfo } from "./scheduling";
 
 export function busyLabel(pid: string): string {
   return personById(pid).name;

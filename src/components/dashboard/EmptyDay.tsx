@@ -14,7 +14,7 @@ export function EmptyDay({
   onCreate: () => void;
 }) {
   return (
-    <div className="glass-card mt-4 flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+    <div className="bg-ccard border border-cborder mt-4 flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-cprimary-soft text-cprimary">
         <CalendarX2 size={26} />
       </span>

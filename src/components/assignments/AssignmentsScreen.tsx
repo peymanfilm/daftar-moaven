@@ -7,6 +7,8 @@
 import { useState } from "react";
 import { Archive, BarChart3, Plus } from "lucide-react";
 import { useApp } from "@/lib/store";
+import { needsDecision } from "@/lib/deadlines";
+import { toFaDigits } from "@/lib/digits";
 import { ActivePane } from "./ActivePane";
 import { ApprovalsPane } from "./ApprovalsPane";
 import { AnalyticsPane } from "./AnalyticsPane";
@@ -30,12 +32,7 @@ export function AssignmentsScreen({
 }) {
   const [pane, setPane] = useState<Pane>("active");
   // تکالیف نیازمند تصمیم (تمدید/اختتام) — نشان روی چیپ «تاییدات»
-  const approvalsCount = useApp(
-    (s) =>
-      s.assignments.filter(
-        (a) => a.status === "awaiting_ext" || a.status === "awaiting_closure",
-      ).length,
-  );
+  const approvalsCount = useApp((s) => s.assignments.filter((a) => needsDecision(a.status)).length);
 
   return (
     <div className="relative flex h-full flex-col">
@@ -94,7 +91,7 @@ export function AssignmentsScreen({
                     (sel ? "bg-white/25 text-white" : "bg-cdanger text-white")
                   }
                 >
-                  {String(approvalsCount).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)])}
+                  {toFaDigits(approvalsCount)}
                 </span>
               )}
             </button>

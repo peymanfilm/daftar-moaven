@@ -61,7 +61,6 @@
   --free-soft: rgba(21, 128, 61, 0.08);
   --free-border: rgba(21, 128, 61, 0.45);
   /* رنگ‌های تأکیدی ثابت (دسته‌بندی اعلان‌ها/آواتارها) — یکسان در هر دو تم */
-  --violet: #8b5cf6;
   --indigo: #4f6ef7;
   --cyan: #06b6d4;
 }
@@ -86,7 +85,6 @@
   --free-soft: rgba(74, 222, 128, 0.09);
   --free-border: rgba(74, 222, 128, 0.4);
   /* رنگ‌های تأکیدی ثابت (دسته‌بندی اعلان‌ها/آواتارها) — یکسان در هر دو تم */
-  --violet: #8b5cf6;
   --indigo: #4f6ef7;
   --cyan: #06b6d4;
 }
@@ -146,12 +144,10 @@ body {
   scrollbar-width: none;
 }
 
-/* کارت شیشه‌ای سازمانی */
+/* کارت تخت سازمانی — بدون blur (Taste: glass panels banned) */
 .glass-card {
   background: var(--card);
   border: 1px solid var(--card-border);
-  backdrop-filter: blur(10px);
-  border-radius: 1.1rem;
 }
 
 /* انیمیشن‌ها */

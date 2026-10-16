@@ -4,14 +4,12 @@
 
 import { ScrollRow } from "./ScrollRow";
 
-export type Filter = "boss" | "dg" | "me" | "all";
+export type Filter = "boss" | "me";
 
 // فیلترها بدون آیکون — خلوت‌تر و خواناتر
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "boss", label: "جلسات رئیس" },
-  { key: "dg", label: "جلسات مدیرکل" },
   { key: "me", label: "تقویم من" },
-  { key: "all", label: "همه جلسات" },
 ];
 
 export function FilterBar({ value, onChange }: { value: Filter; onChange: (f: Filter) => void }) {

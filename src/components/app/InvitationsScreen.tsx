@@ -25,7 +25,7 @@ import type { Invitation } from "@/lib/types";
 import { fmtJFull } from "@/lib/jalali";
 import { fmtTime, fmtDuration, fmtStamp, toFa } from "@/lib/format";
 import { AltTimeSheet } from "./Pickers";
-import { Switch } from "./CreateMeetingScreen";
+import { Switch } from "@/components/shared/Switch";
 
 const CARD_ICONS = [Users, FileText, UserRound];
 

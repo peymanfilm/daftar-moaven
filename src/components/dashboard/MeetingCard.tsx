@@ -2,20 +2,16 @@
 
 // کارت جلسه (تخت، کنتراست بالا) + شیت اعضای جلسه — میزکار
 
+import { useEffect } from "react";
 import { Clock, MapPin, X } from "lucide-react";
-import type { Meeting, ParticipantStatus } from "@/lib/types";
+import type { Meeting } from "@/lib/types";
 import { personById } from "@/lib/data";
 import { Avatar } from "@/components/app/Avatar";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
-import { TYPE_STYLE } from "@/lib/constants";
+import { TYPE_STYLE, CARD_PARTICIPANT_STATUS as P_STATUS } from "@/lib/constants";
 import { PrayerMark } from "./PrayerMark";
-
-// وضعیت اعضای جلسه (مطابق صفحهٔ جزئیات)
-const P_STATUS: Record<ParticipantStatus, { label: string; color: string }> = {
-  accepted: { label: "تأیید کرده", color: "var(--success)" },
-  pending: { label: "در انتظار پاسخ", color: "var(--warn)" },
-  declined: { label: "اعلام عدم حضور", color: "var(--danger)" },
-};
+import { pushBackHandler } from "@/lib/back-handler";
+import { useMeetingStatus } from "@/hooks/use-meeting-status";
 
 export function MeetingCard({
   m,
@@ -31,9 +27,7 @@ export function MeetingCard({
   onShowMembers: (m: Meeting) => void;
 }) {
   const st = TYPE_STYLE[m.type] ?? TYPE_STYLE.internal;
-  const isPrayer = m.type === "prayer";
-  const ongoing = isToday && m.start <= nowMin && nowMin < m.end;
-  const past = isToday && m.end <= nowMin;
+  const { isPrayer, ongoing, past } = useMeetingStatus(m, nowMin, isToday);
 
   return (
     <button
@@ -61,37 +55,18 @@ export function MeetingCard({
         <span className={"num whitespace-nowrap text-[12px] font-extrabold leading-[18px] text-ctext"}>
           {fmtTime(m.start)} تا {fmtTime(m.end)}
         </span>
-        {ongoing ? (
-          <span
-            className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-[3px] text-[9.5px] font-extrabold leading-none text-white"
-            style={{ background: st.solid }}
-          >
-            <span className="pulse-dot h-1 w-1 rounded-full bg-white" />
-            در جریان
-          </span>
-        ) : isPrayer ? (
-          // چیپ اختصاصی نماز با آیکن ماه و ستاره
-          <span
-            className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-[3px] text-[9.5px] font-extrabold leading-none text-white"
-            style={{ background: st.solid }}
-          >
-            <PrayerMark size={10} color="currentColor" />
-            {st.short}
-          </span>
-        ) : (
-          <span
-            className="shrink-0 rounded-md px-1.5 py-[3px] text-[9.5px] font-extrabold leading-none text-white"
-            style={{ background: st.solid }}
-          >
-            {st.short}
-          </span>
-        )}
+        <StatusChip ongoing={ongoing} isPrayer={isPrayer} solid={st.solid} short={st.short} />
       </div>
 
       {/* عنوان — کنتراست بالا روی کارت روشن؛ نماز نشان ماه و ستاره دارد */}
       <div className="mt-1 flex items-center gap-1.5">
         {isPrayer && <PrayerMark size={13} />}
         <div className="min-w-0 truncate text-[14px] font-bold leading-6 text-ctext">{m.title}</div>
+        {m.owners.includes("boss") && (
+          <span className="text-[9px] font-bold text-cdanger bg-cdanger/10 rounded-full px-2 py-0.5 whitespace-nowrap border border-cdanger/20 flex-shrink-0">
+            با رئیس
+          </span>
+        )}
       </div>
 
       {/* محل، مدت و آواتار اعضا */}
@@ -151,7 +126,43 @@ export function MeetingCard({
 
 // ---------------- شیت اعضای جلسه (لمس علامت +) ----------------
 
+// چیپ وضعیت کارت: «در جریان» / «نماز» / برچسب نوع جلسه — استخراج‌شده برای خوانایی
+function StatusChip({ ongoing, isPrayer, solid, short }: { ongoing: boolean; isPrayer: boolean; solid: string; short: string }) {
+  const cls = "shrink-0 rounded-md px-1.5 py-[3px] text-[9.5px] font-extrabold leading-none text-white";
+  if (ongoing) {
+    return (
+      <span className={"flex items-center gap-1 " + cls} style={{ background: solid }}>
+        <span className="pulse-dot h-1 w-1 rounded-full bg-white" />
+        در جریان
+      </span>
+    );
+  }
+  if (isPrayer) {
+    // چیپ اختصاصی نماز با آیکن ماه و ستاره
+    return (
+      <span className={"flex items-center gap-1 " + cls} style={{ background: solid }}>
+        <PrayerMark size={10} color="currentColor" />
+        {short}
+      </span>
+    );
+  }
+  return (
+    <span className={cls} style={{ background: solid }}>
+      {short}
+    </span>
+  );
+}
+
 export function MemberSheet({ meeting, onClose }: { meeting: Meeting | null; onClose: () => void }) {
+  // دکمه بازگشت اندروید: شیت باز اول بسته می‌شود (الگوی مشترک Sheet)
+  useEffect(() => {
+    if (!meeting) return;
+    return pushBackHandler(() => {
+      onClose();
+      return true;
+    });
+  }, [meeting, onClose]);
+
   if (!meeting) return null;
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">

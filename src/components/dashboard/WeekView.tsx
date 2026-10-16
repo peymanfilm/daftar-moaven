@@ -34,7 +34,7 @@ export function WeekView({
         const real = list.filter((m) => m.type !== "prayer");
         const dayMin = real.reduce((n, m) => n + (m.end - m.start), 0);
         return (
-          <div key={k} className="glass-card overflow-hidden" style={isToday ? { borderColor: "var(--primary)" } : undefined}>
+          <div key={k} className="bg-ccard border border-cborder overflow-hidden" style={isToday ? { borderColor: "var(--primary)" } : undefined}>
             {/* هدر روز — لمس: پرش به نمای روز */}
             <button
               onClick={() => onPickDay(k)}

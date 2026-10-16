@@ -86,9 +86,11 @@ export function TimelineView({
           return (
             <TimelineRow
               key={it.m.id}
-              label={<span className={AXIS_TIME_CLASS + " text-csoft"}>{fmtTime(it.m.start)}</span>}
+              label={<span className={AXIS_TIME_CLASS + " text-ctext"}>{fmtTime(it.m.start)}</span>}
               dot={<span className="block h-[9px] w-[9px] rounded-full" style={{ background: st.solid }} />}
-              railTop={first ? 20 : 0}
+              railTop={0}
+              labelTop={10}
+              dotTop={10}
             >
               <MeetingCard m={it.m} isToday={isToday} nowMin={nowMin} onOpen={onOpenMeeting} onShowMembers={onShowMembers} />
             </TimelineRow>
@@ -105,7 +107,9 @@ export function TimelineView({
                   style={{ borderColor: "var(--free)" }}
                 />
               }
-              railTop={first ? 20 : 0}
+              railTop={0}
+              labelTop={10}
+              dotTop={10}
             >
               <FreeGap start={it.start} end={it.end} />
             </TimelineRow>
@@ -117,11 +121,13 @@ export function TimelineView({
             key="now"
             label={<span className={AXIS_TIME_CLASS + " text-cdanger"}>الان</span>}
             dot={<span className="pulse-dot block h-[9px] w-[9px] rounded-full bg-cdanger" />}
-            railTop={first ? 20 : 0}
+            railTop={0}
+            labelTop={10}
+            dotTop={10}
           >
             <div className="flex h-6 items-center gap-2">
               <span className="h-[2px] flex-1 rounded-full bg-cdanger/60" />
-              <span className={"num text-[12px] font-extrabold leading-[18px] text-cdanger"}>{fmtTime(nowMin)}</span>
+              <span className={AXIS_TIME_CLASS + " text-cdanger"}>{fmtTime(nowMin)}</span>
             </div>
           </TimelineRow>
         );
@@ -130,7 +136,7 @@ export function TimelineView({
       {/* انتهای روز */}
       <div className="flex items-stretch">
         <div className="flex w-12 shrink-0 items-start justify-start pt-[10px]">
-          <span className={AXIS_TIME_CLASS + " text-csoft"}>{fmtTime(endLabel)}</span>
+          <span className={AXIS_TIME_CLASS + " text-ctext"}>{fmtTime(endLabel)}</span>
         </div>
         <div className="relative w-4 shrink-0">
           <span
@@ -196,7 +202,7 @@ export function FreeGap({ start, end }: { start: number; end: number }) {
     >
       <Coffee size={16} className="shrink-0" style={{ color: "var(--free)" }} />
       <div className="min-w-0">
-        <div className={"num whitespace-nowrap text-[12px] font-extrabold leading-[18px]"} style={{ color: "var(--free)" }}>
+        <div className={AXIS_TIME_CLASS} style={{ color: "var(--free)" }}>
           {fmtTime(start)} تا {fmtTime(end)}
         </div>
         <div className="mt-0.5 truncate text-[10.5px] font-bold text-cmuted">{fmtDuration(end - start)} فرصت آزاد</div>

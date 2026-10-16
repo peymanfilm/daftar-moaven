@@ -21,6 +21,7 @@ import {
 import { fmtTime, toFa } from "@/lib/format";
 import { TYPE_STYLE } from "@/lib/constants";
 import { PrayerMark } from "@/components/dashboard/PrayerMark";
+import { norm } from "@/lib/persian";
 
 type Scope = "future" | "week" | "month" | "past" | "all";
 
@@ -31,16 +32,6 @@ const SCOPES: { key: Scope; label: string }[] = [
   { key: "past", label: "گذشته" },
   { key: "all", label: "همه" },
 ];
-
-/** یکسان‌سازی متن فارسی برای جستجو: ي/ی، ك/ک، نیم‌فاصله→فاصله، حروف کوچک */
-function norm(s: string): string {
-  return s
-    .replace(/[يى]/g, "ی")
-    .replace(/ك/g, "ک")
-    .replace(/\u200c/g, " ")
-    .toLowerCase()
-    .trim();
-}
 
 export function SearchScreen({
   open,

@@ -4,6 +4,7 @@
 
 import { Bell, CalendarClock, ClipboardList, LayoutGrid, MailPlus, Users } from "lucide-react";
 import { useApp } from "@/lib/store";
+import { toFaDigits } from "@/lib/digits";
 
 export type Tab =
   | "home"
@@ -17,7 +18,7 @@ export type Tab =
 
 const ITEMS: { key: Tab; label: string; icon: React.ElementType }[] = [
   { key: "home", label: "خانه", icon: LayoutGrid },
-  { key: "dashboard", label: "میزکار", icon: CalendarClock },
+  { key: "dashboard", label: "تقویم من", icon: CalendarClock },
   { key: "assignments", label: "تکالیف", icon: ClipboardList },
   { key: "invitations", label: "دعوت‌نامه‌ها", icon: MailPlus },
   { key: "notifications", label: "اعلان‌ها", icon: Bell },
@@ -31,15 +32,19 @@ export function BottomNav({
   active: Tab;
   onChange: (t: Tab) => void;
 }) {
-  const pendingInvites = useApp((s) => s.invitations.filter((i) => i.status === "pending").length);
-  const unread = useApp((s) => s.notifs.filter((n) => !n.read).length);
-  // تکالیف نیازمند تصمیم دبیرخانه: درخواست تمدید + درخواست اختتام
-  const pendingAssignments = useApp(
-    (s) =>
-      s.assignments.filter(
-        (a) => a.status === "awaiting_ext" || a.status === "awaiting_closure",
-      ).length,
-  );
+  // هر فیلد جدا — بدون شیء جدید در هر رندر (جلوگیری از infinite loop)
+  const invitations = useApp((s) => s.invitations);
+  const notifs = useApp((s) => s.notifs);
+  const assignments = useApp((s) => s.assignments);
+
+  const badgeFor = (key: Tab): number =>
+    key === "invitations"
+      ? invitations.filter((i) => i.status === "pending").length
+      : key === "notifications"
+        ? notifs.filter((n) => !n.read).length
+        : key === "assignments"
+          ? assignments.filter((a) => a.status === "awaiting_ext" || a.status === "awaiting_closure").length
+          : 0;
 
   return (
     <nav
@@ -51,14 +56,7 @@ export function BottomNav({
       <div className="mx-auto flex max-w-[430px] items-stretch justify-around gap-0.5 px-1 pt-1.5 pb-1.5">
         {ITEMS.map((it) => {
           const isActive = active === it.key;
-          const badge =
-            it.key === "invitations"
-              ? pendingInvites
-              : it.key === "notifications"
-                ? unread
-                : it.key === "assignments"
-                  ? pendingAssignments
-                  : 0;
+          const badge = badgeFor(it.key);
           const Icon = it.icon;
           return (
             <button
@@ -76,7 +74,7 @@ export function BottomNav({
                 <Icon size={20} strokeWidth={isActive ? 2.2 : 1.8} />
                 {badge > 0 && (
                   <span className="num absolute -top-0.5 left-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-cdanger px-1 text-[9px] font-bold text-white">
-                    {badge > 9 ? "۹+" : String(badge).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)])}
+                    {badge > 9 ? "۹+" : toFaDigits(badge)}
                   </span>
                 )}
               </span>

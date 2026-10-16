@@ -2,7 +2,7 @@
 
 // صفحه ۴: شناسنامه و اتاق وضعیت جلسه (Meeting Detail & Action)
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronRight,
@@ -29,6 +29,7 @@ import type { ParticipantStatus } from "@/lib/types";
 import { dateToKey, fmtJFull } from "@/lib/jalali";
 import { fmtTime, fmtDuration, fmtCountdown, toFa } from "@/lib/format";
 import { Avatar } from "./Avatar";
+import { useNow } from "@/hooks/use-now";
 
 const STATUS_META: Record<ParticipantStatus, { label: string; color: string; icon: React.ElementType; bg: string }> = {
   accepted: { label: "حاضر", color: "var(--success)", icon: CheckCircle2, bg: "color-mix(in srgb, var(--success) 10%, transparent)" },
@@ -43,14 +44,9 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
   const cancelMeeting = useApp((s) => s.cancelMeeting);
   const settings = useApp((s) => s.settings);
 
-  const [now, setNow] = useState(() => Date.now());
+  const now = useNow();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   const groups = useMemo(() => {
     const g: Record<ParticipantStatus, { personId: string; status: ParticipantStatus }[]> = {
@@ -301,7 +297,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
             toast.info("یادداشت فوری", { description: "در کادر یادداشت محرمانه بنویسید." });
           }}
           className="flex flex-col items-center gap-1.5 rounded-2xl py-3 text-white transition-transform active:scale-95"
-          style={{ background: "var(--violet)" }}
+          style={{ background: "var(--indigo)" }}
         >
           <StickyNote size={18} />
           <span className="text-[10.5px] font-bold">یادداشت فوری</span>

@@ -19,28 +19,50 @@ import {
   StickyNote,
   UserPlus,
   UserCheck,
+  MessageCircle,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { PEOPLE } from "@/lib/data";
-import { DOC_TYPE_LABEL, IMPORTANCE_LABEL, type DocType, type Importance } from "@/lib/types";
+import {
+  DOC_TYPE_LABEL,
+  IMPORTANCE_LABEL,
+  type DocType,
+  type Importance,
+  type NewAssignmentInput,
+} from "@/lib/types";
 import { IMPORTANCE_STYLE } from "@/lib/constants";
 import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { JalaliDatePicker, Sheet, TimePickerSheet } from "@/components/app/Pickers";
 import { Avatar } from "@/components/app/Avatar";
 
-const DOC_TYPES: { key: DocType; icon: React.ElementType }[] = [
-  { key: "note", icon: StickyNote },
-  { key: "verbal", icon: Mic },
-  { key: "council", icon: Gavel },
+const DOC_TYPES: { key: DocType; label: string; icon: React.ElementType }[] = [
+  { key: "note", label: "پی‌نوشت نامه وارده", icon: StickyNote },
+  { key: "verbal", label: "دستور شفاهی رئیس", icon: Mic },
+  { key: "council", label: "مصوبه جلسه شورا", icon: Gavel },
+  { key: "memo", label: "ابلاغیه نامه اداری", icon: MessageCircle },
 ];
+
+function ImportanceBadge({ importance }: { importance: Importance }) {
+  const st = IMPORTANCE_STYLE[importance];
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-bold border-cborder/40`} style={{ color: st.color, background: st.soft }}>
+      {IMPORTANCE_LABEL[importance]}
+    </span>
+  );
+}
 
 export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
   const addAssignment = useApp((s) => s.addAssignment);
+  const pushNotif = useApp((s) => s.pushNotif);
   const directors = PEOPLE.filter((p) => p.kind === "director");
+  const boss = PEOPLE.find((p) => p.kind === "boss");
 
   const todayKey = dateToKey(new Date());
+  const defaultFollowUp = addDaysKey(todayKey, 3);
+
   const [docType, setDocType] = useState<DocType>("note");
   const [title, setTitle] = useState("");
   const [letterNo, setLetterNo] = useState("");
@@ -50,12 +72,15 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
   const [importance, setImportance] = useState<Importance>("normal");
   const [deadlineDateKey, setDeadlineDateKey] = useState(addDaysKey(todayKey, 7));
   const [deadlineMin, setDeadlineMin] = useState(12 * 60);
+  const [followUpDateKey, setFollowUpDateKey] = useState(defaultFollowUp);
   const [expectedAction, setExpectedAction] = useState("");
 
   const [pickRegDate, setPickRegDate] = useState(false);
   const [pickDeadlineDate, setPickDeadlineDate] = useState(false);
   const [pickDeadlineTime, setPickDeadlineTime] = useState(false);
+  const [pickFollowUpDate, setPickFollowUpDate] = useState(false);
   const [pickMainDg, setPickMainDg] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
 
   const mainDg = directors.find((p) => p.id === mainDgId);
   const ccCandidates = directors.filter((p) => p.id !== mainDgId);
@@ -76,7 +101,13 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
       toast.error("شرح اقدام مورد انتظار را وارد کنید");
       return;
     }
-    addAssignment({
+    setSummaryOpen(true);
+  };
+
+  const canSubmit = Boolean(title.trim() && mainDgId && expectedAction.trim());
+
+  const confirmSend = () => {
+    const input: NewAssignmentInput = {
       docType,
       letterNo: letterNo.trim() || "—",
       regDateKey,
@@ -87,8 +118,19 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
       deadlineDateKey,
       deadlineMin,
       expectedAction: expectedAction.trim(),
-    });
+      ...(followUpDateKey ? { followUpDateKey, followUpLabel: `پاسخ تا ${fmtJDate(followUpDateKey)}` } : {}),
+    };
+
+    addAssignment(input);
     toast.success("دستور به کارتابل مدیرکل ابلاغ شد", { description: title.trim() });
+    if (mainDg) {
+      pushNotif({
+        kind: "info",
+        title: "دستور جدید ابلاغ شد",
+        body: `${DOC_TYPE_LABEL[docType]}: "${title.trim()}" — پاسخ تا ${fmtJDate(deadlineDateKey)}${followUpDateKey ? ` (پیگیری تا ${fmtJDate(followUpDateKey)})` : ""}`,
+      });
+    }
+
     onDone();
   };
 
@@ -286,6 +328,32 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
           </div>
         </section>
 
+        {/* تاریخ پیگیری خاص */}
+        <section className="glass-card px-4 py-3.5">
+          <label className="mb-2.5 flex items-center gap-2 text-[12.5px] font-bold">
+            <CalendarDays size={15} className="text-cprimary" />
+            تاریخ پیگیری خاص:
+            <span className="mr-auto text-[9.5px] font-bold text-cmuted">برای اقدام فوری</span>
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setPickFollowUpDate(true)}
+              className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[12px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+            >
+              <CalendarDays size={14} className="text-cprimary" />
+              {fmtJDate(followUpDateKey)}
+            </button>
+            {followUpDateKey && (
+              <button
+                onClick={() => setFollowUpDateKey("")}
+                className="rounded-full border border-cborder px-3 py-2 text-[11px] font-bold text-cmuted transition-colors hover:text-cdanger"
+              >
+                حذف
+              </button>
+            )}
+          </div>
+        </section>
+
         {/* شرح اقدام مورد انتظار */}
         <section className="glass-card px-4 py-3.5">
           <label className="mb-2 flex items-center gap-2 text-[12.5px] font-bold">
@@ -309,7 +377,11 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
       >
         <button
           onClick={submit}
-          className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-cprimary py-3.5 text-[14px] font-extrabold text-white transition-transform active:scale-[0.98]"
+          disabled={!canSubmit}
+          className={
+            "flex w-full items-center justify-center gap-2.5 rounded-2xl py-3.5 text-[14px] font-extrabold text-white transition-transform active:scale-[0.98] " +
+            (canSubmit ? "bg-cprimary" : "cursor-not-allowed bg-cmuted/40")
+          }
         >
           <Send size={17} className="-scale-x-100" />
           ثبت و ابلاغ دستور به کارتابل مدیران
@@ -334,6 +406,12 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
         onClose={() => setPickDeadlineTime(false)}
         value={deadlineMin}
         onChange={setDeadlineMin}
+      />
+      <JalaliDatePicker
+        open={pickFollowUpDate}
+        onClose={() => setPickFollowUpDate(false)}
+        value={followUpDateKey}
+        onChange={setFollowUpDateKey}
       />
 
       {/* انتخاب مدیرکل مجری اصلی */}
@@ -372,6 +450,96 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
               </button>
             );
           })}
+        </div>
+      </Sheet>
+
+      {/* برگه پیش‌نمایش پیش از ارسال */}
+      <Sheet open={summaryOpen} onClose={() => setSummaryOpen(false)} title="پیش‌نمایش ارسال دستور">
+        <div className="space-y-3 pb-2">
+          {/* کارت خلاصه دستور */}
+          <div className="rounded-2xl border border-cborder bg-ccard2 p-4">
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div>
+                <div className="text-[10px] font-bold text-cmuted">{DOC_TYPE_LABEL[docType]}</div>
+                <div className="mt-1 text-[14px] font-extrabold leading-6">{title.trim() || "بدون موضوع"}</div>
+              </div>
+              <ImportanceBadge importance={importance} />
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <div className="rounded-xl bg-cbg px-3 py-2">
+                <div className="text-cmuted">شماره</div>
+                <div className="num font-bold">{letterNo.trim() || "—"}</div>
+              </div>
+              <div className="rounded-xl bg-cbg px-3 py-2">
+                <div className="text-cmuted">تاریخ ثبت</div>
+                <div className="num font-bold">{fmtJDate(regDateKey)}</div>
+              </div>
+              <div className="rounded-xl bg-cbg px-3 py-2">
+                <div className="text-cmuted">مهلت پاسخ</div>
+                <div className="num font-bold">{fmtJDate(deadlineDateKey)} — ساعت {fmtTime(deadlineMin)}</div>
+              </div>
+              {followUpDateKey && (
+                <div className="rounded-xl bg-cbg px-3 py-2">
+                  <div className="text-cmuted">پیگیری</div>
+                  <div className="num font-bold">{fmtJDate(followUpDateKey)}</div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* گیرنده اصلی و رونوشت */}
+          <div className="rounded-2xl border border-cborder bg-ccard2 p-4">
+            <div className="mb-2 flex items-center gap-2 text-[11.5px] font-extrabold">
+              <UserCheck size={14} className="text-cprimary" />
+              گیرنده اصلی
+            </div>
+            {mainDg ? (
+              <div className="flex items-center gap-3">
+                <Avatar name={mainDg.name} color={mainDg.color} src={mainDg.photo} size={36} />
+                <div>
+                  <div className="text-[12.5px] font-bold">{mainDg.name}</div>
+                  <div className="text-[10px] text-cmuted">{mainDg.role}</div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-[11.5px] text-cmuted">انتخاب نشده</div>
+            )}
+            {ccDgIds.length > 0 && (
+              <div className="mt-2 border-t border-cborder pt-2 text-[10.5px] text-cmuted">
+                رونوشت: {ccDgIds.map((id) => PEOPLE.find((p) => p.id === id)?.name).filter(Boolean).join("، ")}
+              </div>
+            )}
+          </div>
+
+          {/* اقدام مورد انتظار */}
+          <div className="rounded-2xl border border-cborder bg-ccard2 p-4">
+            <div className="mb-2 flex items-center gap-2 text-[11.5px] font-extrabold">
+              <ListChecks size={14} className="text-cprimary" />
+              اقدام مورد انتظار
+            </div>
+            <p className="text-[12px] leading-6 text-csoft">{expectedAction.trim()}</p>
+          </div>
+
+          {/* پیش‌نمایش پیام اعلان */}
+          <div className="rounded-2xl border border-cprimary/30 bg-cprimary-soft p-4">
+            <div className="mb-1.5 flex items-center gap-2 text-[11.5px] font-extrabold text-cprimary">
+              <ShieldCheck size={14} />
+              پیش‌نمایش پیام اعلان
+            </div>
+            <p className="text-[11.5px] leading-6 text-csoft">
+              {DOC_TYPE_LABEL[docType]}: &quot;{title.trim()}&quot; — پاسخ تا {fmtJDate(deadlineDateKey)}
+              {followUpDateKey ? ` (پیگیری تا ${fmtJDate(followUpDateKey)})` : ""}
+              {boss ? ` — ارجاع از ${boss.name}` : ""}
+            </p>
+          </div>
+
+          <button
+            onClick={confirmSend}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-cprimary py-3.5 text-[13.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
+          >
+            <Send size={16} className="-scale-x-100" />
+            تایید و ابلاغ نهایی
+          </button>
         </div>
       </Sheet>
     </div>

@@ -9,21 +9,10 @@ import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { personById } from "@/lib/data";
 import { dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
-import { toEnDigits, toFa } from "@/lib/format";
+import { toFa } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/app/Pickers";
-
-/** تاریخ شمسی کوتاه «۳ آبان» */
-const jD = (key: string) => fmtJDate(key, { withYear: false });
-
-/** نرمال‌سازی جستجو: ارقام فارسی/عربی → انگلیسی، ي/ك فارسی، حذف نیم‌فاصله، حروف کوچک */
-function norm(s: string): string {
-  return toEnDigits(s)
-    .replace(/ي/g, "ی")
-    .replace(/ك/g, "ک")
-    .replace(/\u200c/g, " ")
-    .toLowerCase()
-    .trim();
-}
+import { jD, norm } from "@/lib/persian";
+import { ReopenButton } from "@/components/shared/ReopenButton";
 
 export function ArchivePane() {
   const assignments = useApp((s) => s.assignments);
@@ -166,6 +155,7 @@ export function ArchivePane() {
 
               {/* بازگشایی دو-مرحله‌ای */}
               <ReopenButton
+                icon={RotateCcw}
                 onConfirm={() => {
                   reopenAssignment(a.id);
                   toast.success("تکلیف به چرخه اقدام بازگشت");
@@ -204,38 +194,4 @@ export function ArchivePane() {
 
 
 
-/** دکمهٔ بازگشایی دو-مرحله‌ای: تپ اول فعال‌سازی، تپ دوم اجرا — ریست با blur یا ۴ ثانیه */
-function ReopenButton({ onConfirm }: { onConfirm: () => void }) {
-  const [armed, setArmed] = useState(false);
-  const timerRef = useRef<number | undefined>(undefined);
 
-  const reset = () => {
-    window.clearTimeout(timerRef.current);
-    setArmed(false);
-  };
-
-  useEffect(() => () => window.clearTimeout(timerRef.current), []);
-
-  return (
-    <button
-      onClick={() => {
-        if (armed) {
-          reset();
-          onConfirm();
-          return;
-        }
-        setArmed(true);
-        window.clearTimeout(timerRef.current);
-        timerRef.current = window.setTimeout(reset, 4000);
-      }}
-      onBlur={reset}
-      className={
-        "mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[12px] font-extrabold transition-all active:scale-[0.98] " +
-        (armed ? "bg-amber-600 text-white" : "border border-amber-600/50 text-amber-600")
-      }
-    >
-      <RotateCcw size={14} aria-hidden />
-      {armed ? "تایید بازگشایی تکلیف؟" : "بازگشایی مجدد و احیای تکلیف"}
-    </button>
-  );
-}

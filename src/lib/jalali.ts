@@ -3,6 +3,8 @@
 // الگوریتم استاندارد تبدیل جلالی <-> میلادی
 // ---------------------------------------------
 
+import { toFaDigits as faDigits } from "./digits";
+
 export interface JDate {
   jy: number;
   jm: number; // 1..12
@@ -63,12 +65,6 @@ function d2g(jdn: number): { gy: number; gm: number; gd: number } {
   const gm = mod(div(i, 153), 12) + 1;
   const gy = div(j, 1461) - 100100 + div(8 - gm, 6);
   return { gy, gm, gd };
-}
-
-/** تبدیل ارقام لاتین به فارسی (محلی، برای جلوگیری از وابستگی چرخه‌ای) */
-function faDigits(input: number | string): string {
-  const fa = "۰۱۲۳۴۵۶۷۸۹";
-  return String(input).replace(/[0-9]/g, (d) => fa[Number(d)]);
 }
 
 export function toJalali(date: Date): JDate {

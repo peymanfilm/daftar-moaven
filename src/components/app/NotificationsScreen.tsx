@@ -26,7 +26,7 @@ const KIND_META: Record<NotifKind, { icon: React.ElementType; color: string; bg:
   invite: { icon: UserPlus, color: "var(--success)", bg: "color-mix(in srgb, var(--success) 18%, transparent)" },
   accepted: { icon: CheckCircle2, color: "var(--success)", bg: "color-mix(in srgb, var(--success) 18%, transparent)" },
   rejected: { icon: XIcon, color: "var(--danger)", bg: "color-mix(in srgb, var(--danger) 18%, transparent)" },
-  cancel: { icon: BellOff, color: "var(--violet)", bg: "color-mix(in srgb, var(--violet) 18%, transparent)" },
+  cancel: { icon: BellOff, color: "var(--indigo)", bg: "color-mix(in srgb, var(--indigo) 18%, transparent)" },
   info: { icon: FileText, color: "var(--cyan)", bg: "color-mix(in srgb, var(--cyan) 18%, transparent)" },
 };
 

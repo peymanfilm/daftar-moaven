@@ -9,12 +9,9 @@ import { ArrowLeft, CalendarClock, CalendarDays, CheckCircle2, Info, User } from
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { personById } from "@/lib/data";
-import { fmtJDate } from "@/lib/jalali";
+import { jD } from "@/lib/persian";
 import { toFa } from "@/lib/format";
 import { Sheet } from "@/components/app/Pickers";
-
-/** تاریخ شمسی کوتاه «۳ آبان» */
-const jD = (key: string) => fmtJDate(key, { withYear: false });
 
 type Seg = "ext" | "closure";
 

@@ -193,7 +193,7 @@ export function MissionsScreen({
               <div className="min-w-0">
                 <h2 className="text-[15px] font-extrabold leading-6 text-ctext">{selected.title}</h2>
                 <p className="mt-1 flex items-center gap-1.5 text-[11.5px] font-bold text-cmuted">
-                  <MapPin size={13} className="shrink-0" style={{ color: "var(--violet)" }} />
+                  <MapPin size={13} className="shrink-0" style={{ color: "var(--indigo)" }} />
                   {selected.destination}
                 </p>
               </div>
@@ -244,7 +244,7 @@ export function MissionsScreen({
           {/* جلسات ماموریت */}
           <h3 className="mb-2 mt-5 flex items-center justify-between px-0.5 text-[13px] font-extrabold text-ctext">
             <span className="flex items-center gap-2">
-              <Plane size={15} style={{ color: "var(--violet)" }} />
+              <Plane size={15} style={{ color: "var(--indigo)" }} />
               برنامه جلسات سفر
             </span>
             <span className="num text-[10.5px] font-bold text-cmuted">{toFa(mMeetings.length)} جلسه</span>
@@ -265,8 +265,8 @@ export function MissionsScreen({
                   <span
                     className="num flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl"
                     style={{
-                      background: "color-mix(in srgb, var(--violet) 13%, transparent)",
-                      color: "var(--violet)",
+                      background: "color-mix(in srgb, var(--indigo) 13%, transparent)",
+                      color: "var(--indigo)",
                     }}
                   >
                     <span className="text-[9px] font-bold leading-3">{fmtJDate(m.dateKey, { withYear: false })}</span>
@@ -371,8 +371,8 @@ export function MissionsScreen({
             <span
               className="flex h-14 w-14 items-center justify-center rounded-2xl"
               style={{
-                background: "color-mix(in srgb, var(--violet) 13%, transparent)",
-                color: "var(--violet)",
+                background: "color-mix(in srgb, var(--indigo) 13%, transparent)",
+                color: "var(--indigo)",
               }}
             >
               <Plane size={26} strokeWidth={1.8} />
@@ -408,7 +408,7 @@ export function MissionsScreen({
                     <div className="min-w-0">
                       <h2 className="truncate text-[13.5px] font-extrabold text-ctext">{m.title}</h2>
                       <p className="mt-1 flex items-center gap-1.5 text-[11px] font-bold text-cmuted">
-                        <MapPin size={12} className="shrink-0" style={{ color: "var(--violet)" }} />
+                        <MapPin size={12} className="shrink-0" style={{ color: "var(--indigo)" }} />
                         {m.destination}
                         <span className="num">· {fmtJDate(m.startDateKey, { withYear: false })} تا {fmtJDate(m.endDateKey, { withYear: false })}</span>
                       </p>
@@ -422,7 +422,7 @@ export function MissionsScreen({
                   </div>
                   <div className="mt-2.5 flex items-center gap-2">
                     <span className="num flex items-center gap-1 rounded-full border border-cborder bg-ccard2 px-2 py-0.5 text-[9.5px] font-bold text-csoft">
-                      <Plane size={10} style={{ color: "var(--violet)" }} />
+                      <Plane size={10} style={{ color: "var(--indigo)" }} />
                       {toFa(mc)} جلسه
                     </span>
                     <span className="num flex items-center gap-1 rounded-full border border-cborder bg-ccard2 px-2 py-0.5 text-[9.5px] font-bold text-csoft">

@@ -1,17 +1,10 @@
 // ابزارهای قالب‌بندی فارسی: اعداد، زمان، مدت
 
 import { toJalali } from "./jalali";
+import { toFaDigits, toEnDigits } from "./digits";
 
-export function toFa(input: number | string): string {
-  const fa = "۰۱۲۳۴۵۶۷۸۹";
-  return String(input).replace(/[0-9]/g, (d) => fa[Number(d)]);
-}
-
-export function toEnDigits(input: string): string {
-  return input
-    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-}
+export const toFa = toFaDigits;
+export { toEnDigits };
 
 /** دقیقه از نیمه‌شب -> ۱۰:۳۰ */
 export function fmtTime(min: number): string {

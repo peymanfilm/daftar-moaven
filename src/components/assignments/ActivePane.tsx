@@ -2,48 +2,19 @@
 
 // پنل «فعال» کارتابل تکالیف — فهرست زنده با فیلتر و کارت‌های اولویت‌دار (فاز ۱)
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Hourglass, Inbox } from "lucide-react";
 import { useApp } from "@/lib/store";
 import type { Assignment } from "@/lib/types";
 import { ASSIGNMENT_STATUS_LABEL } from "@/lib/types";
 import { IMPORTANCE_STYLE } from "@/lib/constants";
-import { dateToKey, diffDaysKeys } from "@/lib/jalali";
+import { minutesToDeadline } from "@/lib/deadlines";
+import { deadlineInfo, deadlineChipClass } from "@/lib/deadlines";
+export type { DeadlineTone } from "@/lib/deadlines";
 import { toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
 import { personById } from "@/lib/data";
-
-export type DeadlineTone = "ok" | "soon" | "late";
-
-/** برچسب فارسی مهلت: «۳ روز و ۴ ساعت مانده» / «۱۴ ساعت مانده» / «۲ روز تاخیر» */
-export function deadlineInfo(
-  a: Assignment,
-  now: Date,
-): { text: string; tone: DeadlineTone } {
-  const diffDays = diffDaysKeys(a.deadlineDateKey, dateToKey(now)); // مثبت = در آینده
-  const diffMin = diffDays * 1440 + (a.deadlineMin - (now.getHours() * 60 + now.getMinutes()));
-  if (diffMin < 0) {
-    const over = -diffMin;
-    // تاخیر: روزِ جاریِ تاخیر شمرده می‌شود (سقف) — مثال: «۲ روز تاخیر»
-    if (over >= 1440) return { text: `${toFa(Math.ceil(over / 1440))} روز تاخیر`, tone: "late" };
-    return { text: `${toFa(Math.max(1, Math.ceil(over / 60)))} ساعت تاخیر`, tone: "late" };
-  }
-  const days = Math.floor(diffMin / 1440);
-  const hours = Math.floor((diffMin % 1440) / 60);
-  if (days >= 1) {
-    return {
-      text: hours >= 1 ? `${toFa(days)} روز و ${toFa(hours)} ساعت مانده` : `${toFa(days)} روز مانده`,
-      tone: "ok",
-    };
-  }
-  return { text: `${toFa(Math.max(1, hours))} ساعت مانده`, tone: "soon" };
-}
-
-export function deadlineChipClass(tone: DeadlineTone): string {
-  if (tone === "late") return "bg-cdanger/10 text-cdanger";
-  if (tone === "soon") return "bg-cwarn/10 text-cwarn";
-  return "bg-csuccess/10 text-csuccess";
-}
+import { useNow } from "@/hooks/use-now";
 
 type AFilter = "all" | "important" | "overdue" | "awaiting";
 
@@ -57,19 +28,13 @@ const FILTERS: { key: AFilter; label: string }[] = [
 export function ActivePane({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
   const assignments = useApp((s) => s.assignments);
   const [filter, setFilter] = useState<AFilter>("all");
-  const [now, setNow] = useState(() => new Date());
-
-  // به‌روزرسانی چیپ‌های مهلت هر ۳۰ ثانیه
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(t);
-  }, []);
+  // به‌روزرسانی چیپ‌های مهلت هر ۳۰ ثانیه — هوک مشترک
+  const nowMs = useNow(30000);
+  const now = useMemo(() => new Date(nowMs), [nowMs]);
 
   const list = useMemo(() => {
     const live = assignments.filter((a) => a.status !== "archived");
-    const overdueOf = (a: Assignment) =>
-      diffDaysKeys(a.deadlineDateKey, dateToKey(now)) * 1440 +
-      (a.deadlineMin - (now.getHours() * 60 + now.getMinutes()));
+    const overdueOf = (a: Assignment) => minutesToDeadline(a, now);
     const filtered = live.filter((a) => {
       if (filter === "important") return a.importance === "urgent" || a.importance === "critical";
       if (filter === "overdue") return a.status === "active" && overdueOf(a) < 0;

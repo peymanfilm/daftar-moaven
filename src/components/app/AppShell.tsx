@@ -3,8 +3,8 @@
 // پوسته اصلی اپلیکیشن: مدیریت ناوبری، صفحات، موتور یادآوری و تم
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useApp, newId } from "@/lib/store";
+import { useMeetingReminders } from "@/hooks/use-meeting-reminders";
 import type { Tab } from "./BottomNav";
 import { BottomNav } from "./BottomNav";
 import { PhoneFrame } from "./PhoneFrame";
@@ -21,7 +21,6 @@ import { InvitationsScreen } from "./InvitationsScreen";
 import { NotificationsScreen } from "./NotificationsScreen";
 import { StatusScreen } from "./StatusScreen";
 import { SettingsScreen, playChime } from "./SettingsScreen";
-import { dateToKey } from "@/lib/jalali";
 import { initAndroidBack, initKeyboardFix, syncStatusBar, isNative, type ThemeName } from "@/lib/native";
 
 type Overlay =
@@ -35,6 +34,9 @@ export function AppShell() {
   const hydrated = useApp((s) => s.hydrated);
   const loggedIn = useApp((s) => s.loggedIn);
   const seed = useApp((s) => s.seed);
+  // حالت توسعه: بدون نیاز به یوزرنیم/پسورد مستقیم وارد میزکار می‌شویم.
+  // در بیلد پروداکشن (NODE_ENV=production) لاگین همچنان اجباری است.
+  const skipAuth = process.env.NODE_ENV !== "production";
   const [tab, setTab] = useState<Tab>("home");
   const [overlay, setOverlay] = useState<Overlay>(null);
 
@@ -62,7 +64,7 @@ export function AppShell() {
     );
   }
 
-  if (!loggedIn) {
+  if (!loggedIn && !skipAuth) {
     return <LoginScreen />;
   }
 
@@ -80,51 +82,9 @@ function MainApp({
   overlay: Overlay;
   setOverlay: (o: Overlay) => void;
 }) {
-  // ---- موتور یادآوری جلسات (۱۵ دقیقه قبل + شروع جلسه) ----
+  // ---- موتور یادآوری جلسات (۱۵ دقیقه قبل + شروع جلسه) — منطق در هوک مشترک ----
   const settings = useApp((s) => s.settings);
-
-  useEffect(() => {
-    const fa = (n: number | string) => String(n).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
-    const check = () => {
-      const { meetings, settings: st, firedReminders, pushNotif: push, markReminderFired: mark } = useApp.getState();
-      const now = new Date();
-      const todayKey = dateToKey(now);
-      const nowMs = now.getTime();
-      for (const m of meetings) {
-        if (m.dateKey !== todayKey || m.type === "prayer") continue;
-        const startMs = new Date(now);
-        startMs.setHours(Math.floor(m.start / 60), m.start % 60, 0, 0);
-        const pre15 = `pre15-${m.id}-${m.dateKey}`;
-        const onStart = `start-${m.id}-${m.dateKey}`;
-        if (
-          nowMs >= startMs.getTime() - 15 * 60000 &&
-          nowMs < startMs.getTime() &&
-          !firedReminders.includes(pre15)
-        ) {
-          mark(pre15);
-          push({
-            kind: "reminder",
-            title: "یادآوری ۱۵ دقیقه تا شروع جلسه",
-            body: `${m.title} ساعت ${fa(Math.floor(m.start / 60))}:${fa(String(m.start % 60).padStart(2, "0"))} آغاز می‌شود.`,
-          });
-          if (m.type === "urgent" && st.specialAlert) playChime();
-          toast.warning("۱۵ دقیقه تا شروع جلسه", { description: m.title });
-        }
-        if (
-          nowMs >= startMs.getTime() &&
-          nowMs < startMs.getTime() + 60000 &&
-          !firedReminders.includes(onStart)
-        ) {
-          mark(onStart);
-          push({ kind: "reminder", title: "شروع جلسه", body: `${m.title} — ${m.location}` });
-          if (m.type === "urgent" && st.specialAlert) playChime();
-        }
-      }
-    };
-    check();
-    const t = setInterval(check, 20000);
-    return () => clearInterval(t);
-  }, []);
+  useMeetingReminders(playChime);
 
   // ---- اعمال تم ----
   useEffect(() => {

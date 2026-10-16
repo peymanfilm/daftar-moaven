@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { J_WEEKDAYS } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
-import { Switch } from "./CreateMeetingScreen";
+import { Switch } from "@/components/shared/Switch";
 import { Sheet, TimePickerSheet } from "./Pickers";
 
 export function SettingsScreen() {
@@ -78,7 +78,7 @@ export function SettingsScreen() {
 
         {/* هشدار صوتی */}
         <section className="glass-card flex items-center gap-3.5 px-4 py-4">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "var(--violet)" }}>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "var(--indigo)" }}>
             <Volume2 size={19} />
           </span>
           <div className="min-w-0 flex-1">

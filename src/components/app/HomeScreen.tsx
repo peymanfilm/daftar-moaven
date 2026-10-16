@@ -20,31 +20,13 @@ import {
 import { useApp } from "@/lib/store";
 import { dateToKey, diffDaysKeys, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { fmtNow, fmtTime, toFa } from "@/lib/format";
-import { deadlineChipClass, deadlineInfo } from "@/components/assignments/ActivePane";
+import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
 import { Stat } from "@/components/dashboard/Stat";
 import { PrayerMark } from "@/components/dashboard/PrayerMark";
+import { useGreeting } from "@/hooks/use-greeting";
+import { useMissionBanner } from "@/hooks/use-mission-banner";
 import type { Assignment, Meeting, Mission } from "@/lib/types";
 import type { Tab } from "./BottomNav";
-
-/** برچسب وقت بخشی از روز برای سلام‌وتعارف */
-function greetingByHour(h: number): string {
-  if (h < 12) return "صبح بخیر";
-  if (h < 17) return "وقت بخیر";
-  return "شب بخیر";
-}
-
-/** نزدیک‌ترین ماموریت جاری یا پیش‌رو (برای بنر وضعیت) */
-function nextMission(ms: Mission[], todayKey: string): Mission | undefined {
-  return (
-    [...ms]
-      .filter((m) => !m.closed && m.endDateKey >= todayKey)
-      .sort((a, b) => {
-        const ao = a.startDateKey <= todayKey ? 0 : 1; // در حال انجام مقدم است
-        const bo = b.startDateKey <= todayKey ? 0 : 1;
-        return ao !== bo ? ao - bo : a.startDateKey.localeCompare(b.startDateKey);
-      })[0] ?? undefined
-  );
-}
 
 /** کاشی فشرده لانچر — فقط نشان و عنوان، با نشان تعداد روی گوشه آیکن */
 function Tile({
@@ -107,6 +89,7 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
 
   const todayKey = dateToKey(now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
+  const greeting = useGreeting();
 
   // ---------- وضعیت جلسات امروز (منتقل‌شده از میزکار) ----------
   const todayMeetings = useMemo(
@@ -144,7 +127,7 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
   const unread = notifs.filter((n) => !n.read).length;
 
   // ---------- ماموریت جاری یا پیش‌رو ----------
-  const mission = nextMission(missions, todayKey);
+  const mission = useMissionBanner(missions);
   const missionMeetings = mission ? meetings.filter((m) => m.missionId === mission.id).length : 0;
   const missionAssignments = mission
     ? assignments.filter((a) => a.missionId === mission.id && a.status !== "archived").length
@@ -188,7 +171,7 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
         {/* ---------- خوشامد فشرده + ساعت زنده (بدون کارت) ---------- */}
         <section className="mt-4 flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10.5px] font-bold text-cmuted">{greetingByHour(now.getHours())}،</p>
+            <p className="text-[10.5px] font-bold text-cmuted">{greeting}،</p>
             <h1 className="mt-0.5 text-[15px] font-extrabold leading-6 text-ctext">
               مسئول دفتر معاونت
             </h1>
@@ -211,9 +194,9 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
             <button
               onClick={() => onOpen("dashboard")}
               className="flex items-center gap-0.5 text-[10.5px] font-extrabold text-cprimary"
-              aria-label="ورود به میزکار"
+              aria-label="ورود به تقویم من"
             >
-              میزکار
+              تقویم من
               <ChevronLeft size={13} aria-hidden />
             </button>
           </div>
@@ -334,8 +317,8 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
           <span
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
             style={{
-              background: "color-mix(in srgb, var(--violet) 13%, transparent)",
-              color: "var(--violet)",
+              background: "color-mix(in srgb, var(--indigo) 13%, transparent)",
+              color: "var(--indigo)",
             }}
           >
             <Plane size={19} strokeWidth={1.9} />
@@ -365,8 +348,8 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
             <span
               className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-extrabold"
               style={{
-                background: "color-mix(in srgb, var(--violet) 12%, transparent)",
-                color: "var(--violet)",
+                background: "color-mix(in srgb, var(--indigo) 12%, transparent)",
+                color: "var(--indigo)",
               }}
             >
               {mission.startDateKey <= todayKey ? "در حال انجام" : "پیش‌رو"}
@@ -384,7 +367,7 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
         {/* ---------- کاشی‌های فشرده لانچر (۳ستونه) ---------- */}
         <div className="grid grid-cols-3 gap-2.5">
           <Tile
-            title="میزکار"
+            title="تقویم من"
             icon={LayoutGrid}
             accent="--primary"
             onClick={() => onOpen("dashboard")}
@@ -399,7 +382,7 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
           <Tile
             title="ماموریت‌ها"
             icon={Plane}
-            accent="--violet"
+            accent="--indigo"
             onClick={() => onOpen("missions")}
           />
           <Tile
