@@ -1,0 +1,22 @@
+{
+	"appId": "ir.deputyship.executivetime",
+	"appName": "زمان مدیران",
+	"webDir": "out",
+	"bundledWebRuntime": false,
+	"android": {
+		"allowMixedContent": false,
+		"captureInput": true,
+		"webContentsDebuggingEnabled": false,
+		"backgroundColor": "#040D1D",
+		"adjustMarginsForEdgeToEdge": "auto"
+	},
+	"server": {
+		"androidScheme": "https"
+	},
+	"plugins": {
+		"Keyboard": {
+			"resize": "native",
+			"resizeOnFullScreen": true
+		}
+	}
+}
