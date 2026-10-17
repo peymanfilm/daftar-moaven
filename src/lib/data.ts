@@ -1,6 +1,6 @@
 // داده‌های اولیه سازمانی (Seed) — نسبت به تاریخ امروز شمسی تولید می‌شود
 
-import type { Assignment, Invitation, Meeting, Mission, Notif, Person, Settings } from "./types";
+import type { Assignment, Meeting, Mission, Notif, Person, Settings } from "./types";
 import { addDaysKey, dateToKey } from "./jalali";
 
 export const PEOPLE: Person[] = [
@@ -24,7 +24,6 @@ export const DEFAULT_SETTINGS: Settings = {
   workStart: 8 * 60,
   workEnd: 15 * 60,
   specialAlert: true,
-  proxyApproval: true,
   theme: "dark",
   autoSync: true,
 };
@@ -325,50 +324,6 @@ export function seedMissions(): Mission[] {
   ];
 }
 
-export function seedInvitations(): Invitation[] {
-  const today = dateToKey(new Date());
-  const t1 = addDaysKey(today, 1);
-  const t2 = addDaysKey(today, 2);
-  return [
-    {
-      id: "inv1",
-      title: "جلسه هم‌اندیشی بودجه سالانه",
-      senderLabel: "ارسال شده توسط معاونت سازمان",
-      proposerName: "مدیرکل سازمان",
-      dateKey: t1,
-      start: 10 * 60,
-      end: 11 * 60 + 30,
-      location: "اتاق جلسات هیئت‌مدیره",
-      status: "pending",
-      receivedAt: now() - 3600000 * 5,
-    },
-    {
-      id: "inv2",
-      title: "بررسی پیشرفت پروژه‌های عمرانی",
-      senderLabel: "ارسال شده توسط معاونت برنامه‌ریزی",
-      proposerName: "مدیرکل برنامه‌ریزی",
-      dateKey: t2,
-      start: 14 * 60 + 30,
-      end: 16 * 60,
-      location: "سالن کنفرانس مرکزی",
-      status: "pending",
-      receivedAt: now() - 3600000 * 26,
-    },
-    {
-      id: "inv3",
-      title: "جلسه ارزیابی عملکرد واحدها",
-      senderLabel: "ارسال شده توسط مدیرکل",
-      proposerName: "مدیرکل توسعه و مدیریت",
-      dateKey: t2,
-      start: 9 * 60,
-      end: 10 * 60 + 15,
-      location: "دفتر مدیرکل",
-      status: "pending",
-      receivedAt: now() - 3600000 * 50,
-    },
-  ];
-}
-
 export function seedNotifs(): Notif[] {
   return [
     {
@@ -389,9 +344,9 @@ export function seedNotifs(): Notif[] {
     },
     {
       id: "n3",
-      kind: "invite",
-      title: "دعوت‌نامه جدید از مدیرکل دریافت شد",
-      body: "برای جلسه ارزیابی عملکرد واحدها.",
+      kind: "info",
+      title: "دستور جدید هیئت ریاسه",
+      body: "برنامه امروز دبیرخانه معاونت به‌روزرسانی شد.",
       at: now() - 1000 * 60 * 95,
       read: false,
     },

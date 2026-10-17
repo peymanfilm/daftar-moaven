@@ -3,7 +3,6 @@
 export type MeetingType = "urgent" | "internal" | "guest" | "prayer" | "teaching" | "council" | "headship";
 export type CalendarOwner = string;
 export type ParticipantStatus = "accepted" | "pending" | "declined";
-export type InvitationStatus = "pending" | "accepted" | "rejected" | "rescheduled";
 
 export interface Person {
   id: string;
@@ -41,9 +40,7 @@ export interface Meeting {
     endDateKey?: string; // تاریخ پایان تکرار
     occurrences?: number; // تعداد دفعات
   };
-  isInvitation?: boolean; // آیا این جلسه از طریق دعوت'enregistrement شده است
-  invitedBy?: string; // کسی که دعوت کرده است (مثلاً رئیس)
-  requiredParticipants?: string[]; // présencе اجباری (مثلاً معاونین)
+  requiredParticipants?: string[]; // حضور اجباری (مثلاً معاونین)
   location: string;
   bufferBefore: number;
   bufferAfter: number;
@@ -51,20 +48,6 @@ export interface Meeting {
   checklist: ChecklistItem[];
   note: string; // یادداشت محرمانه
   createdAt: number;
-}
-
-export interface Invitation {
-  id: string;
-  title: string;
-  senderLabel: string; // «ارسال شده توسط معاونت سازمان»
-  proposerName: string;
-  dateKey: string;
-  start: number;
-  end: number;
-  location: string;
-  status: InvitationStatus;
-  receivedAt: number;
-  proposedAlt?: { dateKey: string; start: number };
 }
 
 export type NotifKind = "reminder" | "moved" | "invite" | "cancel" | "info" | "accepted" | "rejected";
@@ -83,7 +66,6 @@ export interface Settings {
   workStart: number; // دقیقه
   workEnd: number;
   specialAlert: boolean;
-  proxyApproval: boolean;
   theme: "dark" | "light";
   autoSync: boolean;
 }
