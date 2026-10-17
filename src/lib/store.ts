@@ -7,7 +7,6 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import type {
   Assignment,
   ExtRequest,
-  Invitation,
   Meeting,
   Mission,
   NewAssignmentInput,
@@ -19,7 +18,6 @@ import {
   PEOPLE,
   personById,
   seedAssignments,
-  seedInvitations,
   seedMeetings,
   seedMissions,
   seedNotifs,
@@ -31,7 +29,6 @@ export interface AppState {
   loggedIn: boolean;
   seedDay: string;
   meetings: Meeting[];
-  invitations: Invitation[];
   assignments: Assignment[];
   missions: Mission[];
   notifs: Notif[];
@@ -48,12 +45,6 @@ export interface AppState {
   cancelMeeting: (id: string, reason?: string) => void;
   toggleChecklist: (meetingId: string, itemId: string) => void;
   setNote: (meetingId: string, note: string) => void;
-
-  respondInvitation: (
-    id: string,
-    action: "accepted" | "rejected" | "rescheduled",
-    alt?: { dateKey: string; start: number },
-  ) => void;
 
   // ---- ماموریت‌ها (سفرهای استانی و خارج از شهر) ----
   addMission: (input: Omit<Mission, "id" | "createdAt" | "closed">) => void;
@@ -101,7 +92,6 @@ export const useApp = create<AppState>()(
       loggedIn: false,
       seedDay: "",
       meetings: [],
-      invitations: [],
       assignments: [],
       missions: [],
       notifs: [],
@@ -120,7 +110,6 @@ export const useApp = create<AppState>()(
           // اولین اجرا: داده‌های اولیه سازمانی
           set({
             meetings: seedMeetings(),
-            invitations: seedInvitations(),
             notifs: seedNotifs(),
             ...(emptyA ? { assignments: seedAssignments() } : {}),
             ...(emptyM ? { missions: seedMissions() } : {}),
@@ -137,10 +126,9 @@ export const useApp = create<AppState>()(
             lastSyncAt: Date.now(),
           });
         } else if (stale) {
-          // روز جدید: جلسات و دعوت‌نامه‌های امروز بازتولید می‌شود تا میزکار زنده بماند
+          // روز جدید: جلسات امروز بازتولید می‌شود تا میزکار زنده بماند
           set({
             meetings: seedMeetings(),
-            invitations: seedInvitations(),
             seedDay: today,
             hydrated: true,
             lastSyncAt: Date.now(),
@@ -157,7 +145,7 @@ export const useApp = create<AppState>()(
         set((s) => ({ meetings: [...s.meetings, m], lastSyncAt: Date.now() }));
         get().pushNotif({
           kind: "invite",
-          title: "جلسه جدید ثبت و دعوت‌نامه‌ها ارسال شد",
+          title: "جلسه جدید ثبت شد",
           body: `${m.title} — ${m.location}`,
         });
       },
@@ -198,60 +186,6 @@ export const useApp = create<AppState>()(
         set((s) => ({
           meetings: s.meetings.map((m) => (m.id === meetingId ? { ...m, note } : m)),
         })),
-
-      respondInvitation: (id, action, alt) => {
-        const inv = get().invitations.find((i) => i.id === id);
-        set((s) => ({
-          invitations: s.invitations.map((i) =>
-            i.id === id
-              ? {
-                  ...i,
-                  status: action,
-                  proposedAlt: alt,
-                }
-              : i,
-          ),
-          lastSyncAt: Date.now(),
-        }));
-        if (!inv) return;
-        if (action === "accepted") {
-          // اضافه شدن به تقویم
-          const m: Meeting = {
-            id: newId("m"),
-            title: inv.title,
-            dateKey: inv.dateKey,
-            start: inv.start,
-            end: inv.end,
-            type: "internal",
-            owners: ["boss", "me"],
-            location: inv.location,
-            bufferBefore: 15,
-            bufferAfter: 0,
-            participants: [{ personId: "boss", status: "accepted" }],
-            checklist: [],
-            note: "",
-            createdAt: Date.now(),
-          };
-          set((s) => ({ meetings: [...s.meetings, m] }));
-          get().pushNotif({
-            kind: "accepted",
-            title: "دعوت‌نامه تایید شد",
-            body: `${inv.title} به تقویم رئیس اضافه شد${get().settings.proxyApproval ? " (تایید از طرف رئیس)" : ""}.`,
-          });
-        } else if (action === "rejected") {
-          get().pushNotif({
-            kind: "rejected",
-            title: "دعوت‌نامه رد شد",
-            body: `${inv.title} رد و به فرستنده اطلاع داده شد.`,
-          });
-        } else {
-          get().pushNotif({
-            kind: "moved",
-            title: "ساعت جایگزین پیشنهاد شد",
-            body: `${inv.title} — پیشنهاد ساعت جدید برای فرستنده ارسال شد.`,
-          });
-        }
-      },
 
       // ---------------- ماموریت‌ها ----------------
 
@@ -485,7 +419,6 @@ export const useApp = create<AppState>()(
         loggedIn: s.loggedIn,
         seedDay: s.seedDay,
         meetings: s.meetings,
-        invitations: s.invitations,
         assignments: s.assignments,
         missions: s.missions,
         notifs: s.notifs,

@@ -65,9 +65,7 @@ export function CreateMeetingScreen({
   const [courseName, setCourseName] = useState(editing?.courseName ?? "");
   const [className, setClassName] = useState(editing?.className ?? "");
 
-  // invitation / required participants
-  const [isInvitation, setIsInvitation] = useState(editing?.isInvitation ?? false);
-  const [invitedBy, setInvitedBy] = useState(editing?.invitedBy ?? "");
+  // required participants (حضور اجباری)
   const [requiredParticipants, setRequiredParticipants] = useState<string[]>(editing?.requiredParticipants ?? []);
 
   // recurring
@@ -152,7 +150,6 @@ export function CreateMeetingScreen({
       note: "",
       createdAt: Date.now(),
       ...(isRecurring ? { recurring: recurringConfig } : {}),
-      ...(isInvitation ? { isInvitation: true, invitedBy: invitedBy || undefined } : {}),
       ...(requiredParticipants.length > 0 ? { requiredParticipants } : {}),
     };
 
@@ -167,7 +164,7 @@ export function CreateMeetingScreen({
   }, [title, dateKey, start, end, participants, location, missionId, buffer,
     checklist, meetingType, term, courseName, className,
     isTeaching, conflicts, editing, newId, addMeeting, updateMeeting, onDone,
-    buffer, isRecurring, recurringConfig, isInvitation, invitedBy, requiredParticipants, recurEndDateKey]);
+    buffer, isRecurring, recurringConfig, requiredParticipants, recurEndDateKey]);
 
 // ==PART2==
 

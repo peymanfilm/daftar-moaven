@@ -1,17 +1,19 @@
 "use client";
 
-// ناوبری پایین اپلیکیشن (سبک اندروید، RTL) — ۶ تب (تنظیمات از کاشی صفحه اصلی و چرخ‌دنده صفحات در دسترس است)
+// ناوبری پایین اپلیکیشن (سبک اندروید، RTL) — ۶ تب
+// ماژول دعوت‌نامه‌ها حذف شده است؛ مرکز اعلان‌ها از نشان بالای صفحه اصلی در دسترس است
 
-import { Bell, CalendarClock, ClipboardList, LayoutGrid, MailPlus, Users } from "lucide-react";
+import { CalendarClock, ClipboardList, LayoutGrid, ListChecks, Settings, Users } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { toFaDigits } from "@/lib/digits";
+import { minutesToDeadline } from "@/lib/deadlines";
 
 export type Tab =
   | "home"
   | "dashboard"
   | "assignments"
+  | "followups"
   | "missions"
-  | "invitations"
   | "notifications"
   | "status"
   | "settings";
@@ -20,9 +22,9 @@ const ITEMS: { key: Tab; label: string; icon: React.ElementType }[] = [
   { key: "home", label: "خانه", icon: LayoutGrid },
   { key: "dashboard", label: "تقویم من", icon: CalendarClock },
   { key: "assignments", label: "تکالیف", icon: ClipboardList },
-  { key: "invitations", label: "دعوت‌نامه‌ها", icon: MailPlus },
-  { key: "notifications", label: "اعلان‌ها", icon: Bell },
+  { key: "followups", label: "پیگیری‌ها", icon: ListChecks },
   { key: "status", label: "مدیران", icon: Users },
+  { key: "settings", label: "تنظیمات", icon: Settings },
 ];
 
 export function BottomNav({
@@ -33,17 +35,22 @@ export function BottomNav({
   onChange: (t: Tab) => void;
 }) {
   // هر فیلد جدا — بدون شیء جدید در هر رندر (جلوگیری از infinite loop)
-  const invitations = useApp((s) => s.invitations);
   const notifs = useApp((s) => s.notifs);
   const assignments = useApp((s) => s.assignments);
 
+  // پیگیری‌ها: تاخیردارهای فعال + موارد در انتظار تصمیم دبیرخانه (تمدید/اختتام)
+  const followupsCount = assignments.filter((a) => {
+    if (a.status === "awaiting_ext" || a.status === "awaiting_closure") return true;
+    return a.status === "active" && minutesToDeadline(a, new Date()) < 0;
+  }).length;
+
   const badgeFor = (key: Tab): number =>
-    key === "invitations"
-      ? invitations.filter((i) => i.status === "pending").length
-      : key === "notifications"
-        ? notifs.filter((n) => !n.read).length
-        : key === "assignments"
-          ? assignments.filter((a) => a.status === "awaiting_ext" || a.status === "awaiting_closure").length
+    key === "followups"
+      ? followupsCount
+      : key === "assignments"
+        ? assignments.filter((a) => a.status === "awaiting_ext" || a.status === "awaiting_closure").length
+        : key === "notifications"
+          ? notifs.filter((n) => !n.read).length
           : 0;
 
   return (

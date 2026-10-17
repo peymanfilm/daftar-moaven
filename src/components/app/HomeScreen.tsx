@@ -10,7 +10,7 @@ import {
   ChevronLeft,
   ClipboardList,
   LayoutGrid,
-  MailPlus,
+  ListChecks,
   Moon,
   Plane,
   Settings,
@@ -75,7 +75,6 @@ function Tile({
 export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
   const meetings = useApp((s) => s.meetings);
   const assignments = useApp((s) => s.assignments);
-  const invitations = useApp((s) => s.invitations);
   const notifs = useApp((s) => s.notifs);
   const missions = useApp((s) => s.missions);
   const theme = useApp((s) => s.settings.theme);
@@ -123,7 +122,17 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
       diffDaysKeys(a.deadlineDateKey, todayKey) * 1440 + (a.deadlineMin - nowMin);
     return [...liveAssignments].sort((a, b) => over(a) - over(b)).slice(0, 3);
   }, [liveAssignments, todayKey, nowMin]);
-  const pendingInvites = invitations.filter((i) => i.status === "pending").length;
+  const followupCount = useMemo(
+    () =>
+      assignments.filter((a: Assignment) => {
+        if (a.status === "awaiting_ext" || a.status === "awaiting_closure") return true;
+        return (
+          a.status === "active" &&
+          diffDaysKeys(a.deadlineDateKey, todayKey) * 1440 + (a.deadlineMin - nowMin) < 0
+        );
+      }).length,
+    [assignments, todayKey, nowMin],
+  );
   const unread = notifs.filter((n) => !n.read).length;
 
   // ---------- ماموریت جاری یا پیش‌رو ----------
@@ -136,7 +145,7 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
   return (
     <div className="screen-in h-full overflow-y-auto pb-24" dir="rtl">
       <div className="mx-auto flex max-w-[430px] flex-col px-4 pt-4">
-        {/* ---------- هدر: نشان برنامه + تغییر سریع تم ---------- */}
+        {/* ---------- هدر: نشان برنامه + نشان اعلان‌ها + تغییر سریع تم ---------- */}
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span
@@ -159,13 +168,31 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
             </span>
             <span className="text-[12.5px] font-extrabold text-ctext">دفتر معاونت</span>
           </div>
-          <button
-            onClick={() => updateSettings({ theme: theme === "dark" ? "light" : "dark" })}
-            className="flex h-8 w-8 items-center justify-center rounded-[0.7rem] border border-cborder bg-ccard text-cmuted transition-transform active:scale-95"
-            aria-label={theme === "dark" ? "پوسته روشن" : "پوسته تیره"}
-          >
-            {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
+          <div className="flex items-center gap-2">
+            {/* نشان اعلان‌ها — ورود به مرکز اعلان‌ها از بالای صفحه */}
+            <button
+              onClick={() => onOpen("notifications")}
+              className="relative flex h-8 w-8 items-center justify-center rounded-[0.7rem] border border-cborder bg-ccard text-cmuted transition-transform active:scale-95"
+              aria-label="اعلان‌ها"
+            >
+              <Bell size={15} />
+              {unread > 0 && (
+                <span
+                  className="num absolute -top-1.5 -left-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full px-1 text-[8.5px] font-extrabold text-white"
+                  style={{ background: "var(--danger)" }}
+                >
+                  {toFa(unread > 9 ? "۹+" : unread)}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => updateSettings({ theme: theme === "dark" ? "light" : "dark" })}
+              className="flex h-8 w-8 items-center justify-center rounded-[0.7rem] border border-cborder bg-ccard text-cmuted transition-transform active:scale-95"
+              aria-label={theme === "dark" ? "پوسته روشن" : "پوسته تیره"}
+            >
+              {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+          </div>
         </header>
 
         {/* ---------- خوشامد فشرده + ساعت زنده (بدون کارت) ---------- */}
@@ -386,11 +413,11 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
             onClick={() => onOpen("missions")}
           />
           <Tile
-            title="دعوت‌نامه‌ها"
-            icon={MailPlus}
+            title="پیگیری‌ها"
+            icon={ListChecks}
             accent="--warn"
-            badge={pendingInvites}
-            onClick={() => onOpen("invitations")}
+            badge={followupCount}
+            onClick={() => onOpen("followups")}
           />
           <Tile
             title="اعلان‌ها"

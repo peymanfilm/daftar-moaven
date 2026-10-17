@@ -5,7 +5,6 @@
 import { useMemo, useState } from "react";
 import {
   Bell,
-  Menu,
   Clock,
   CalendarDays,
   UserPlus,
@@ -60,10 +59,7 @@ export function NotificationsScreen() {
   return (
     <div className="flex h-full flex-col">
       {/* هدر */}
-      <header className="relative flex items-center justify-between border-b border-cborder px-4 py-3.5">
-        <button className="flex h-10 w-10 items-center justify-center rounded-xl text-csoft transition-colors hover:text-cprimary" aria-label="منو">
-          <Menu size={20} />
-        </button>
+      <header className="flex items-center justify-between border-b border-cborder px-4 py-3">
         <h1 className="text-[15px] font-extrabold">مرکز اعلان‌ها</h1>
         <button className="relative flex h-10 w-10 items-center justify-center rounded-xl text-csoft transition-colors hover:text-cprimary" aria-label="اعلان‌ها">
           <Bell size={20} />

@@ -17,7 +17,7 @@ import { MeetingDetailScreen } from "./MeetingDetailScreen";
 import { AssignmentsScreen } from "@/components/assignments/AssignmentsScreen";
 import { NewAssignmentOverlay } from "@/components/assignments/NewAssignmentOverlay";
 import { AssignmentDetailOverlay } from "@/components/assignments/AssignmentDetailOverlay";
-import { InvitationsScreen } from "./InvitationsScreen";
+import { FollowUpsScreen } from "./FollowUpsScreen";
 import { NotificationsScreen } from "./NotificationsScreen";
 import { StatusScreen } from "./StatusScreen";
 import { SettingsScreen, playChime } from "./SettingsScreen";
@@ -155,7 +155,7 @@ function MainApp({
             onCreateInMission={(missionId) => setOverlay({ kind: "create", missionId })}
           />
         )}
-        {tab === "invitations" && <InvitationsScreen />}
+        {tab === "followups" && <FollowUpsScreen onOpenDetail={openAssignment} />}
         {tab === "notifications" && <NotificationsScreen />}
         {tab === "status" && <StatusScreen onSettings={openSettings} />}
         {tab === "settings" && <SettingsScreen />}
