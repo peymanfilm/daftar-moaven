@@ -40,27 +40,12 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: امضای ثابت APK (zipalign + apksigner)
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KS_PASS: ${{ secrets.ANDROID_KS_PASS }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+      - name: تأیید امضای ثابت APK
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/daftar.jks"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
           BT="${BT%/}"
           echo "build-tools: $BT"
-          SRC=android/app/build/outputs/apk/debug/app-debug.apk
-          "$BT/zipalign" -f 4 "$SRC" "$RUNNER_TEMP/app-aligned.apk"
-          "$BT/apksigner" sign \
-            --ks "$RUNNER_TEMP/daftar.jks" \
-            --ks-pass "pass:$ANDROID_KS_PASS" \
-            --ks-key-alias "$ANDROID_KEY_ALIAS" \
-            --key-pass "pass:$ANDROID_KEY_PASS" \
-            --out "$SRC" "$RUNNER_TEMP/app-aligned.apk"
-          "$BT/apksigner" verify "$SRC"
-          rm -f "$RUNNER_TEMP/daftar.jks" "$RUNNER_TEMP/app-aligned.apk"
+          "$BT/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | head -4
 
       - name: آپلود خروجی APK
         uses: actions/upload-artifact@v4
