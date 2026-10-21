@@ -3,7 +3,7 @@
 // پوسته اصلی اپلیکیشن: مدیریت ناوبری، صفحات، موتور یادآوری و تم
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useApp, newId } from "@/lib/store";
+import { useApp, newId, POLL_MS } from "@/lib/store";
 import { useMeetingReminders } from "@/hooks/use-meeting-reminders";
 import type { Tab } from "./BottomNav";
 import { BottomNav } from "./BottomNav";
@@ -34,16 +34,13 @@ export function AppShell() {
   const hydrated = useApp((s) => s.hydrated);
   const loggedIn = useApp((s) => s.loggedIn);
   const seed = useApp((s) => s.seed);
-  // حالت توسعه: بدون نیاز به یوزرنیم/پسورد مستقیم وارد میزکار می‌شویم.
-  // در بیلد پروداکشن (NODE_ENV=production) لاگین همچنان اجباری است.
-  const skipAuth = process.env.NODE_ENV !== "production";
   const [tab, setTab] = useState<Tab>("home");
   const [overlay, setOverlay] = useState<Overlay>(null);
 
   useEffect(() => {
-    // هیدریشن دستی سازگار با SSR + تولید داده‌های امروز
+    // هیدریشن دستی سازگار با SSR، سپس بازیابی نشست و بارگذاری داده از سرور
     useApp.persist.rehydrate();
-    seed();
+    void seed();
   }, [seed]);
 
   if (!hydrated) {
@@ -64,7 +61,7 @@ export function AppShell() {
     );
   }
 
-  if (!loggedIn && !skipAuth) {
+  if (!loggedIn) {
     return <LoginScreen />;
   }
 
@@ -84,7 +81,26 @@ function MainApp({
 }) {
   // ---- موتور یادآوری جلسات (۱۵ دقیقه قبل + شروع جلسه) — منطق در هوک مشترک ----
   const settings = useApp((s) => s.settings);
+  const autoSync = useApp((s) => s.settings.autoSync);
+  const refresh = useApp((s) => s.refresh);
   useMeetingReminders(playChime);
+
+  // ---- به‌روزرسانی زندهٔ داده‌ها بین کاربران (polling) ----
+  useEffect(() => {
+    if (!autoSync) return;
+    // همگام‌سازی هنگام بازگشت به تب و پس از هر بازهٔ POLL_MS
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh({ silent: true });
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh({ silent: true });
+    }, POLL_MS);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(t);
+    };
+  }, [autoSync, refresh]);
 
   // ---- اعمال تم ----
   useEffect(() => {

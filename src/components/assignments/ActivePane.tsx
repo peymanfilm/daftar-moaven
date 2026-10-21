@@ -13,7 +13,7 @@ import { deadlineInfo, deadlineChipClass } from "@/lib/deadlines";
 export type { DeadlineTone } from "@/lib/deadlines";
 import { toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
-import { personById } from "@/lib/data";
+import { usePersonLookup } from "@/hooks/use-people";
 import { useNow } from "@/hooks/use-now";
 
 type AFilter = "all" | "important" | "overdue" | "awaiting";
@@ -27,6 +27,7 @@ const FILTERS: { key: AFilter; label: string }[] = [
 
 export function ActivePane({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
   const assignments = useApp((s) => s.assignments);
+  const personById = usePersonLookup();
   const [filter, setFilter] = useState<AFilter>("all");
   // به‌روزرسانی چیپ‌های مهلت هر ۳۰ ثانیه — هوک مشترک
   const nowMs = useNow(30000);

@@ -21,7 +21,7 @@ import { deadlineChipClass, deadlineInfo, minutesToDeadline } from "@/lib/deadli
 import { fmtJDate } from "@/lib/jalali";
 import { fmtStamp, toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
-import { personById } from "@/lib/data";
+import { usePersonLookup } from "@/hooks/use-people";
 import { useNow } from "@/hooks/use-now";
 
 /** بخش‌بندی صفحه پیگیری — تاخیردار / در انتظار تصمیم / موعد مشخص */
@@ -81,6 +81,7 @@ function FollowUpCard({
   onOpenDetail: (id: string) => void;
   onRemind: (a: Assignment) => void;
 }) {
+  const personById = usePersonLookup();
   const imp = IMPORTANCE_STYLE[a.importance];
   const dl = deadlineInfo(a, now);
   const main = personById(a.mainDgId);
@@ -179,6 +180,7 @@ function FollowUpCard({
 export function FollowUpsScreen({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
   const assignments = useApp((s) => s.assignments);
   const sendReminder = useApp((s) => s.sendReminder);
+  const personById = usePersonLookup();
 
   // به‌روزرسانی چیپ‌های مهلت هر ۳۰ ثانیه — هوک مشترک با کارتابل تکالیف
   const nowMs = useNow(30000);

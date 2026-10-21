@@ -98,9 +98,8 @@ npx capacitor-assets generate --android
 | ۲ | میزکار و تقویم هوشمند | `src/components/app/DashboardScreen.tsx` |
 | ۳ | ثبت و تنظیم جلسه | `src/components/app/CreateMeetingScreen.tsx` |
 | ۴ | شناسنامه جلسه | `src/components/app/MeetingDetailScreen.tsx` |
-| ۵ | کارتابل دعوت‌نامه‌ها | `src/components/app/InvitationsScreen.tsx` |
-| ۶ | مرکز اعلان‌ها | `src/components/app/NotificationsScreen.tsx` |
-| ۷ | وضعیت زنده مدیران و اتاق‌ها | `src/components/app/StatusScreen.tsx` |
-| ۸ | تنظیمات دفتر | `src/components/app/SettingsScreen.tsx` |
+| ۵ | مرکز اعلان‌ها | `src/components/app/NotificationsScreen.tsx` |
+| ۶ | وضعیت زنده مدیران و اتاق‌ها | `src/components/app/StatusScreen.tsx` |
+| ۷ | تنظیمات دفتر | `src/components/app/SettingsScreen.tsx` |
 
 تقویم شمسی: `src/lib/jalali.ts` — اعداد فارسی: `src/lib/format.ts` — حالت کلی: `src/lib/store.ts`

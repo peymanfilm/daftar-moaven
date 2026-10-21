@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { ArrowRight, CalendarX2, MapPin, Search } from "lucide-react";
 import type { Meeting } from "@/lib/types";
 import { MEETING_TYPE_LABEL } from "@/lib/types";
-import { personById } from "@/lib/data";
+import { usePersonLookup } from "@/hooks/use-people";
 import {
   addDaysKey,
   diffDaysKeys,
@@ -46,6 +46,7 @@ export function SearchScreen({
   onClose: () => void;
   onOpenMeeting: (id: string) => void;
 }) {
+  const personById = usePersonLookup();
   const [q, setQ] = useState("");
   const [scope, setScope] = useState<Scope>("future");
 
@@ -99,7 +100,7 @@ export function SearchScreen({
       else out.push({ key: m.dateKey, items: [m] });
     }
     return out;
-  }, [meetings, q, scope, todayKey]);
+  }, [meetings, q, scope, todayKey, personById]);
 
   if (!open) return null;
 

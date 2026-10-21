@@ -10,7 +10,7 @@ export interface Person {
   role: string;
   color: string; // رنگ آواتار
   photo?: string; // مسیر عکس (public/avatars) — اگر نبود حروف اول نام
-  kind: "boss" | "director" | "expert";
+  kind: "boss" | "director" | "expert" | "secretary";
   outOfOffice?: boolean;
 }
 
@@ -47,6 +47,10 @@ export interface Meeting {
   participants: { personId: string; status: ParticipantStatus }[];
   checklist: ChecklistItem[];
   note: string; // یادداشت محرمانه
+  /** وضعیت جلسه در سرور — `cancelled` یعنی لغو نرم (حذف فیزیکی وجود ندارد) */
+  status?: "scheduled" | "cancelled";
+  /** دلیل لغو — فقط برای جلسات لغوشده */
+  cancelReason?: string | null;
   createdAt: number;
 }
 

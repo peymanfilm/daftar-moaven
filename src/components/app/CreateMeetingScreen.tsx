@@ -18,7 +18,7 @@ import {
 import { toast } from "sonner";
 import { useApp, newId } from "@/lib/store";
 import { conflictsFor } from "@/lib/scheduling";
-import { PEOPLE, personById } from "@/lib/data";
+import { usePeople, usePersonLookup } from "@/hooks/use-people";
 import { LOCATIONS, MEETING_TYPE_LABEL, type Meeting, type MeetingType, type Person } from "@/lib/types";
 import { TYPE_STYLE } from "@/lib/constants";
 import { dateToKey, fmtJDate, fmtJFull } from "@/lib/jalali";
@@ -42,6 +42,8 @@ export function CreateMeetingScreen({
   const settings = useApp((s) => s.settings);
   const addMeeting = useApp((s) => s.addMeeting);
   const updateMeeting = useApp((s) => s.updateMeeting);
+  const people = usePeople();
+  const personById = usePersonLookup();
 
   const editing = editId ? meetings.find((m) => m.id === editId) : undefined;
 
@@ -103,7 +105,7 @@ export function CreateMeetingScreen({
     workEnd: settings.workEnd,
   });
 
-  const selectable: Person[] = PEOPLE.filter((p) => p.kind !== "boss" || participants.includes(p.id));
+  const selectable: Person[] = people.filter((p) => p.kind !== "boss" || participants.includes(p.id));
 
   const meetingTypeStyle = TYPE_STYLE[meetingType];
   const isTeaching = meetingType === "teaching";

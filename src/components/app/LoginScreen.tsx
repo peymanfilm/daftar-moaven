@@ -1,7 +1,9 @@
 "use client";
 
 // صفحه ۱: ورود و امنیت سازمانی
-// ورود با شماره همراه (رمز عبور سازمانی یا کد یکبارمصرف) + ورود سریع با اثر انگشت
+// ورود با «نام کاربری» و «رمز عبور سازمانی».
+// ورود با کد یکبارمصرف پیامکی برای فازهای بعدی (اتصال پنل پیامک) نگه داشته شده
+// است و در UI فعلی نمایش داده نمی‌شود.
 
 import { useState } from "react";
 import {
@@ -9,16 +11,14 @@ import {
   Eye,
   EyeOff,
   Lock,
-  Smartphone,
-  ChevronDown,
+  User,
   LogIn,
   ShieldCheck,
   Loader2,
-  KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
-import { toEnDigits, toFa } from "@/lib/format";
+import { errorMessage } from "@/lib/api";
 import { LoginDecor } from "./PhoneFrame";
 
 function Logo({ size = 84 }: { size?: number }) {
@@ -49,69 +49,42 @@ function Logo({ size = 84 }: { size?: number }) {
   );
 }
 
-function IranFlag() {
-  return (
-    <svg width="20" height="15" viewBox="0 0 20 15" className="rounded-[3px]" aria-hidden>
-      <rect width="20" height="5" fill="#239f40" />
-      <rect y="5" width="20" height="5" fill="#fff" />
-      <rect y="10" width="20" height="5" fill="#da0000" />
-    </svg>
-  );
-}
-
 export function LoginScreen() {
   const login = useApp((s) => s.login);
-  const [phone, setPhone] = useState("");
-  const [secret, setSecret] = useState("");
-  const [mode, setMode] = useState<"password" | "otp">("password");
-  const [otpSent, setOtpSent] = useState<number | null>(null);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [showSecret, setShowSecret] = useState(false);
-  const [bio, setBio] = useState(false);
-
-  const doLogin = (greeting: string) => {
-    login();
-    toast.success(greeting, { description: "میزکار امروز شما آماده است." });
-  };
+  const [busy, setBusy] = useState(false);
 
   const submit = () => {
-    const p = toEnDigits(phone).replace(/\D/g, "");
-    if (p.length < 10) {
-      toast.error("شماره همراه معتبر نیست", { description: "مثال: ۹۱۲ ۳۴۵ ۶۷۸۹" });
+    const u = username.trim().toLowerCase();
+    if (u.length < 3) {
+      toast.error("نام کاربری را وارد کنید", { description: "نام کاربری سازمانی خود را وارد کنید." });
       return;
     }
-    if (mode === "password") {
-      if (secret.trim().length < 4) {
-        toast.error("رمز عبور سازمانی حداقل ۴ کاراکتر است");
-        return;
-      }
-      doLogin("ورود با موفقیت انجام شد");
-    } else {
-      const code = toEnDigits(secret).replace(/\D/g, "");
-      if (otpSent && code === String(otpSent)) doLogin("هویت شما تایید شد");
-      else toast.error("کد یکبارمصرف صحیح نیست");
+    if (password.length < 4) {
+      toast.error("رمز عبور سازمانی حداقل ۴ کاراکتر است");
+      return;
     }
+    void doLogin({ username: u, password });
   };
 
-  const sendOtp = () => {
-    const p = toEnDigits(phone).replace(/\D/g, "");
-    if (p.length < 10) {
-      toast.error("ابتدا شماره همراه را وارد کنید");
-      return;
+  const doLogin = async (input: { username: string; password: string }) => {
+    setBusy(true);
+    try {
+      await login(input);
+      toast.success("ورود با موفقیت انجام شد", { description: "میزکار امروز شما آماده است." });
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setBusy(false);
     }
-    const code = Math.floor(10000 + Math.random() * 90000);
-    setOtpSent(code);
-    setSecret(String(code)); // در نسخه دمو کد به‌صورت خودکار درج می‌شود
-    toast.info(`کد تایید پیامک شد: ${toFa(code)}`, {
-      description: "در نسخه سازمانی، کد فقط به شماره رئیس ارسال می‌شود.",
-    });
   };
 
   const biometric = () => {
-    setBio(true);
-    setTimeout(() => {
-      setBio(false);
-      doLogin("ورود سریع با اثر انگشت انجام شد");
-    }, 1500);
+    toast.info("ورود بیومتریک هنوز فعال نشده است", {
+      description: "پس از استقرار روی اندروید، اثر انگشت فعال می‌شود.",
+    });
   };
 
   return (
@@ -134,75 +107,60 @@ export function LoginScreen() {
         <div className="glass-card px-5 py-6">
           <h2 className="text-center text-[16px] font-bold">ورود به سامانه</h2>
           <p className="mt-1.5 text-center text-[11.5px] leading-5 text-cmuted">
-            برای ادامه، شماره موبایل و {mode === "password" ? "رمز عبور" : "کد یکبارمصرف"} خود را وارد کنید
+            برای ادامه، نام کاربری و رمز عبور سازمانی خود را وارد کنید
           </p>
 
-          {/* شماره همراه */}
+          {/* نام کاربری */}
           <div className="mt-5">
             <div className="flex items-center gap-2 rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors focus-within:border-cprimary/60">
-              <Smartphone size={18} className="shrink-0 text-cmuted" />
-              <div dir="ltr" className="flex flex-1 items-center gap-2">
-                <span className="num text-[15px] font-semibold text-csoft">+98</span>
-                <IranFlag />
-                <input
-                  inputMode="numeric"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="912 345 6789"
-                  className="num w-full bg-transparent text-left text-[15px] font-semibold text-ctext outline-none placeholder:text-cmuted/70"
-                  aria-label="شماره همراه"
-                />
-              </div>
-              <ChevronDown size={16} className="shrink-0 text-cmuted" />
+              <User size={18} className="shrink-0 text-cmuted" />
+              <input
+                dir="ltr"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && submit()}
+                placeholder="username"
+                className="w-full bg-transparent text-left text-[15px] font-semibold text-ctext outline-none placeholder:text-cmuted/70"
+                aria-label="نام کاربری"
+              />
             </div>
           </div>
 
-          {/* رمز عبور / کد یکبارمصرف */}
+          {/* رمز عبور */}
           <div className="mt-3">
             <div className="flex items-center gap-2 rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors focus-within:border-cprimary/60">
-              {mode === "password" ? (
-                <Lock size={18} className="shrink-0 text-cmuted" />
-              ) : (
-                <KeyRound size={18} className="shrink-0 text-cmuted" />
-              )}
+              <Lock size={18} className="shrink-0 text-cmuted" />
               <input
-                type={mode === "password" && !showSecret ? "password" : "text"}
-                inputMode={mode === "otp" ? "numeric" : "text"}
-                value={secret}
-                onChange={(e) => setSecret(e.target.value)}
+                type={showSecret ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && submit()}
-                placeholder={
-                  mode === "password" ? "رمز عبور یا کد تایید" : "کد یکبارمصرف پیامک‌شده"
-                }
-                className="num w-full bg-transparent text-[14px] font-semibold text-ctext outline-none placeholder:text-cmuted/70"
-                aria-label={mode === "password" ? "رمز عبور" : "کد یکبارمصرف"}
+                placeholder="رمز عبور سازمانی"
+                className="w-full bg-transparent text-[14px] font-semibold text-ctext outline-none placeholder:text-cmuted/70"
+                aria-label="رمز عبور"
               />
-              {mode === "password" ? (
-                <button
-                  onClick={() => setShowSecret((v) => !v)}
-                  className="shrink-0 text-cmuted transition-colors hover:text-csoft"
-                  aria-label="نمایش رمز"
-                >
-                  {showSecret ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              ) : (
-                <button
-                  onClick={sendOtp}
-                  className="num shrink-0 rounded-lg bg-cprimary-soft px-2.5 py-1 text-[11px] font-bold text-cprimary transition-transform active:scale-95"
-                >
-                  {otpSent ? "ارسال مجدد" : "ارسال کد"}
-                </button>
-              )}
+              <button
+                onClick={() => setShowSecret((v) => !v)}
+                className="shrink-0 text-cmuted transition-colors hover:text-csoft"
+                aria-label="نمایش رمز"
+              >
+                {showSecret ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
             </div>
           </div>
 
           {/* دکمه ورود */}
           <button
             onClick={submit}
-            className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-2xl bg-cprimary py-3.5 text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
+            disabled={busy}
+            className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-2xl bg-cprimary py-3.5 text-[15px] font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-60"
           >
-            <LogIn size={18} className="order-first" />
-            ورود
+            {busy ? <Loader2 size={18} className="order-first animate-spin" /> : <LogIn size={18} className="order-first" />}
+            {busy ? "در حال ورود..." : "ورود"}
           </button>
 
           <div className="my-5 flex items-center gap-3 text-[11px] text-cmuted">
@@ -223,19 +181,6 @@ export function LoginScreen() {
             جهت باز شدن آنی برنامه، ورود بیومتریک فقط برای رئیس فعال است.
           </p>
 
-          {/* تغییر روش ورود */}
-          <button
-            onClick={() => {
-              setMode(mode === "password" ? "otp" : "password");
-              setSecret("");
-              setOtpSent(null);
-            }}
-            className="mt-4 w-full text-center text-[11.5px] font-semibold text-cprimary/90 transition-colors hover:text-cprimary"
-          >
-            {mode === "password"
-              ? "ورود با کد یکبارمصرف پیامکی"
-              : "ورود با رمز عبور سازمانی"}
-          </button>
         </div>
 
         {/* امنیت */}
@@ -245,19 +190,6 @@ export function LoginScreen() {
         </div>
       </div>
 
-      {/* پوشش بیومتریک */}
-      {bio && (
-        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/75 backdrop-blur-sm">
-          <div className="pulse-dot rounded-full bg-cprimary-soft p-8">
-            <Fingerprint size={64} className="text-cprimary" />
-          </div>
-          <p className="mt-5 flex items-center gap-2 text-sm font-bold text-ctext">
-            <Loader2 size={15} className="animate-spin text-cprimary" />
-            در حال تایید هویت با اثر انگشت...
-          </p>
-          <p className="mt-1.5 text-[11px] text-cmuted">دسترسی ویژه: رئیس معاونت</p>
-        </div>
-      )}
     </div>
   );
 }

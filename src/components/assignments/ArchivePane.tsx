@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, CalendarDays, CheckCircle2, RotateCcw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
-import { personById } from "@/lib/data";
+import { usePersonLookup } from "@/hooks/use-people";
 import { dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/app/Pickers";
@@ -17,6 +17,7 @@ import { ReopenButton } from "@/components/shared/ReopenButton";
 export function ArchivePane() {
   const assignments = useApp((s) => s.assignments);
   const reopenAssignment = useApp((s) => s.reopenAssignment);
+  const personById = usePersonLookup();
 
   const [q, setQ] = useState("");
   const [fromKey, setFromKey] = useState<string | null>(null);
@@ -52,7 +53,7 @@ export function ArchivePane() {
         return hay.includes(nq);
       })
       .sort((a, b) => (b.closedDateKey ?? "").localeCompare(a.closedDateKey ?? ""));
-  }, [assignments, q, fromKey, toKey]);
+  }, [assignments, q, fromKey, toKey, personById]);
 
   return (
     <div>

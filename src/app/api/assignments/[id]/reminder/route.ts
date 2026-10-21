@@ -1,0 +1,17 @@
+// POST /api/assignments/:id/reminder — ارسال تذکر پیگیری
+
+import { handler, ok } from "@/server/http";
+import { sendReminder } from "@/server/services/assignments";
+import { requireUser } from "@/server/auth";
+import { serializeAssignment } from "@/server/serializers";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+export const POST = handler(async (_req: Request, { params }: Params) => {
+  const user = await requireUser();
+  const { id } = await params;
+  return ok({ assignment: serializeAssignment(await sendReminder(id, user)) });
+});
