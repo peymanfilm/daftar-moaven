@@ -1,0 +1,339 @@
+// نقطه‌های پایانی API — تنها جایی که شکل «قرارداد سرور» به «مدل کلاینت» ترجمه می‌شود
+//
+// کلاینت با نام‌های خودش کار می‌کند (`dateKey`, `ccDgIds`, `owners`, `personId`) و
+// این لایه آن‌ها را به نام‌های سرویس (Prisma/API) تبدیل می‌کند تا کامپوننت‌ها
+// هرگز درگیر جزئیات سرور نشوند.
+
+import { apiDelete, apiGet, apiPatch, apiPost } from "./api";
+import type {
+  Assignment,
+  ExtRequest,
+  Meeting,
+  Mission,
+  NewAssignmentInput,
+  Notif,
+  Person,
+  Settings,
+} from "./types";
+
+// ---------------- کاربران (سرور) ----------------
+
+export type ServerRole = "boss" | "director" | "expert" | "secretary";
+
+export interface ServerUser {
+  id: string;
+  name: string;
+  roleTitle: string;
+  userRole: ServerRole;
+  /** نام کاربری ورود — فقط برای رئیس/مسئول دفتر برگردانده می‌شود */
+  username?: string;
+  /** فقط برای رئیس/مسئول دفتر برگردانده می‌شود */
+  phone?: string;
+  color: string;
+  photo: string | null;
+  outOfOffice: boolean;
+  isActive?: boolean;
+}
+
+/** نقش سازمانی سرور → نوع نمایشی کلاینت (`kind`) */
+const ROLE_TO_KIND: Record<ServerRole, Person["kind"]> = {
+  boss: "boss",
+  director: "director",
+  expert: "expert",
+  secretary: "secretary",
+};
+
+export function toPerson(u: ServerUser): Person {
+  return {
+    id: u.id,
+    name: u.name,
+    role: u.roleTitle,
+    color: u.color,
+    photo: u.photo ?? undefined,
+    kind: ROLE_TO_KIND[u.userRole],
+    outOfOffice: u.outOfOffice,
+  };
+}
+
+export interface UsersResult {
+  users: ServerUser[];
+  /** کاربر جاری — از /api/auth/me */
+  me: ServerUser | null;
+}
+
+export async function fetchUsers(): Promise<ServerUser[]> {
+  const data = await apiGet<{ users: ServerUser[] }>("/api/users");
+  return data.users;
+}
+
+export async function fetchMe(): Promise<ServerUser | null> {
+  const data = await apiGet<{ user: ServerUser | null }>("/api/auth/me");
+  return data.user;
+}
+
+// ---------------- احراز هویت ----------------
+
+/** درخواست کد یکبارمصرف — برای فازهای بعدی (پنل پیامک) نگه داشته شده است */
+export async function requestOtp(phone: string): Promise<{ sent: boolean; devCode: string | null }> {
+  return apiPost<{ sent: boolean; devCode: string | null }>("/api/auth/otp", { phone });
+}
+
+/** ورود اصلی سامانه: نام کاربری + رمز عبور */
+export async function loginWithCredentials(input: {
+  username: string;
+  password: string;
+}): Promise<ServerUser> {
+  const data = await apiPost<{ user: ServerUser }>("/api/auth/verify", input);
+  return data.user;
+}
+
+export async function logoutSession(): Promise<void> {
+  await apiPost<{ loggedOut: boolean }>("/api/auth/logout");
+}
+
+// ---------------- جلسات ----------------
+
+export async function fetchMeetings(): Promise<Meeting[]> {
+  const data = await apiGet<{ meetings: Meeting[] }>("/api/meetings");
+  return data.meetings;
+}
+
+/** مدل کلاینت → بدنهٔ POST/PATCH سرور */
+function meetingPayload(m: Partial<Meeting>) {
+  return {
+    ...(m.title !== undefined ? { title: m.title } : {}),
+    ...(m.dateKey !== undefined ? { date: m.dateKey } : {}),
+    ...(m.start !== undefined ? { start: m.start } : {}),
+    ...(m.end !== undefined ? { end: m.end } : {}),
+    ...(m.type !== undefined ? { type: m.type } : {}),
+    ...(m.location !== undefined ? { location: m.location } : {}),
+    ...(m.bufferBefore !== undefined ? { bufferBefore: m.bufferBefore } : {}),
+    ...(m.bufferAfter !== undefined ? { bufferAfter: m.bufferAfter } : {}),
+    ...(m.note !== undefined ? { note: m.note } : {}),
+    ...(m.owners !== undefined ? { owners: m.owners } : {}),
+    ...(m.participants !== undefined ? { participants: m.participants } : {}),
+    ...(m.checklist !== undefined
+      ? { checklist: m.checklist.map((c) => ({ text: c.text, isDone: c.done })) }
+      : {}),
+    ...(m.requiredParticipants !== undefined ? { required: m.requiredParticipants } : {}),
+    ...(m.missionId !== undefined ? { missionId: m.missionId ?? null } : {}),
+    ...(m.term !== undefined ? { term: m.term ?? null } : {}),
+    ...(m.courseName !== undefined ? { courseName: m.courseName ?? null } : {}),
+    ...(m.className !== undefined ? { className: m.className ?? null } : {}),
+    ...(m.sessionNumber !== undefined ? { sessionNumber: m.sessionNumber ?? null } : {}),
+    ...(m.recurring !== undefined
+      ? {
+          recurrence: m.recurring
+            ? {
+                pattern: m.recurring.pattern,
+                daysOfWeek: m.recurring.daysOfWeek,
+                dayOfMonth: m.recurring.dayOfMonth,
+                endDate: m.recurring.endDateKey,
+                occurrences: m.recurring.occurrences,
+              }
+            : null,
+        }
+      : {}),
+  };
+}
+
+export async function createMeeting(m: Omit<Meeting, "id" | "createdAt">): Promise<Meeting> {
+  const data = await apiPost<{ meeting: Meeting }>("/api/meetings", meetingPayload(m));
+  return data.meeting;
+}
+
+export async function patchMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting> {
+  const data = await apiPatch<{ meeting: Meeting }>(`/api/meetings/${id}`, meetingPayload(patch));
+  return data.meeting;
+}
+
+export async function cancelMeeting(id: string, reason?: string): Promise<Meeting> {
+  const data = await apiDelete<{ meeting: Meeting }>(`/api/meetings/${id}`, {
+    body: reason ? { reason } : {},
+  });
+  return data.meeting;
+}
+
+export async function restoreMeeting(id: string): Promise<Meeting> {
+  const data = await apiPost<{ meeting: Meeting }>(`/api/meetings/${id}/restore`);
+  return data.meeting;
+}
+
+export async function setChecklistItem(
+  meetingId: string,
+  itemId: string,
+  isDone: boolean,
+): Promise<Meeting> {
+  const data = await apiPatch<{ meeting: Meeting }>(`/api/meetings/${meetingId}/checklist`, {
+    itemId,
+    isDone,
+  });
+  return data.meeting;
+}
+
+export async function respondToMeeting(
+  meetingId: string,
+  status: "accepted" | "pending" | "declined",
+): Promise<Meeting> {
+  const data = await apiPost<{ meeting: Meeting }>(`/api/meetings/${meetingId}/response`, { status });
+  return data.meeting;
+}
+
+// ---------------- ماموریت‌ها ----------------
+
+export async function fetchMissions(): Promise<Mission[]> {
+  const data = await apiGet<{ missions: Mission[] }>("/api/missions");
+  return data.missions;
+}
+
+export async function createMission(
+  input: Omit<Mission, "id" | "createdAt" | "closed">,
+): Promise<Mission> {
+  const data = await apiPost<{ mission: Mission }>("/api/missions", {
+    title: input.title,
+    destination: input.destination,
+    startDate: input.startDateKey,
+    endDate: input.endDateKey,
+    note: input.note,
+  });
+  return data.mission;
+}
+
+export async function patchMission(id: string, patch: Partial<Mission>): Promise<Mission> {
+  const data = await apiPatch<{ mission: Mission }>(`/api/missions/${id}`, {
+    ...(patch.title !== undefined ? { title: patch.title } : {}),
+    ...(patch.destination !== undefined ? { destination: patch.destination } : {}),
+    ...(patch.startDateKey !== undefined ? { startDate: patch.startDateKey } : {}),
+    ...(patch.endDateKey !== undefined ? { endDate: patch.endDateKey } : {}),
+    ...(patch.note !== undefined ? { note: patch.note } : {}),
+    ...(patch.closed !== undefined ? { isClosed: patch.closed } : {}),
+  });
+  return data.mission;
+}
+
+export async function deleteMission(id: string): Promise<void> {
+  await apiDelete<{ deleted: boolean }>(`/api/missions/${id}`);
+}
+
+// ---------------- تکالیف ----------------
+
+export async function fetchAssignments(): Promise<Assignment[]> {
+  const data = await apiGet<{ assignments: Assignment[] }>("/api/assignments");
+  return data.assignments;
+}
+
+export async function createAssignment(input: NewAssignmentInput): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>("/api/assignments", {
+    docType: input.docType,
+    letterNo: input.letterNo,
+    regDate: input.regDateKey,
+    title: input.title,
+    mainDgId: input.mainDgId,
+    cc: input.ccDgIds,
+    importance: input.importance,
+    deadlineDate: input.deadlineDateKey,
+    deadlineMin: input.deadlineMin,
+    expectedAction: input.expectedAction,
+    ...(input.missionId ? { missionId: input.missionId } : {}),
+    ...(input.followUpDateKey ? { followUpDate: input.followUpDateKey } : {}),
+    ...(input.followUpLabel ? { followUpLabel: input.followUpLabel } : {}),
+    ...(input.docContext ? { docContext: input.docContext } : {}),
+    ...(input.orderMin !== undefined ? { orderMin: input.orderMin } : {}),
+  });
+  return data.assignment;
+}
+
+export async function recordAssignmentProgress(
+  id: string,
+  progress: number,
+  lastAction: string,
+): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/progress`, {
+    progress,
+    lastAction,
+  });
+  return data.assignment;
+}
+
+export async function requestAssignmentExtension(id: string, req: ExtRequest): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/extension`, {
+    newDate: req.newDateKey,
+    newMin: req.newMin,
+    reason: req.reason,
+  });
+  return data.assignment;
+}
+
+export async function resolveAssignmentExtension(id: string, approve: boolean): Promise<Assignment> {
+  const data = await apiPatch<{ assignment: Assignment }>(`/api/assignments/${id}/extension`, {
+    approve,
+  });
+  return data.assignment;
+}
+
+export async function submitAssignmentClosure(id: string): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/closure`, {});
+  return data.assignment;
+}
+
+export async function resolveAssignmentClosure(
+  id: string,
+  approve: boolean,
+  defectNote?: string,
+): Promise<Assignment> {
+  const data = await apiPatch<{ assignment: Assignment }>(`/api/assignments/${id}/closure`, {
+    approve,
+    ...(defectNote ? { defectNote } : {}),
+  });
+  return data.assignment;
+}
+
+export async function terminateAssignment(id: string): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/terminate`);
+  return data.assignment;
+}
+
+export async function reopenAssignment(id: string): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/reopen`);
+  return data.assignment;
+}
+
+export async function sendAssignmentReminder(id: string): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/reminder`);
+  return data.assignment;
+}
+
+export async function linkAssignmentMission(
+  id: string,
+  missionId: string | null,
+): Promise<Assignment> {
+  const data = await apiPatch<{ assignment: Assignment }>(`/api/assignments/${id}/mission`, {
+    missionId,
+  });
+  return data.assignment;
+}
+
+// ---------------- اعلان‌ها و تنظیمات ----------------
+
+export async function fetchNotifs(): Promise<Notif[]> {
+  const data = await apiGet<{ notifs: Notif[] }>("/api/notifs");
+  return data.notifs;
+}
+
+export async function markNotifsRead(ids: string[]): Promise<void> {
+  await apiPost<{ marked: number }>("/api/notifs/read", { ids });
+}
+
+export async function markAllNotifsRead(): Promise<void> {
+  await apiPost<{ marked: number }>("/api/notifs/read", { all: true });
+}
+
+export async function fetchSettings(): Promise<Settings> {
+  const data = await apiGet<{ settings: Settings }>("/api/settings");
+  return data.settings;
+}
+
+export async function patchSettings(patch: Partial<Settings>): Promise<Settings> {
+  const data = await apiPatch<{ settings: Settings }>("/api/settings", patch);
+  return data.settings;
+}

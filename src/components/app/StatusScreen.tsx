@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Settings, ChevronLeft, RefreshCw } from "lucide-react";
 import { useApp } from "@/lib/store";
-import { PEOPLE } from "@/lib/data";
+import { usePeople } from "@/hooks/use-people";
 import type { Meeting } from "@/lib/types";
 import { fmtTime, fmtNow, toFa } from "@/lib/format";
 import { dateToKey } from "@/lib/jalali";
@@ -17,6 +17,7 @@ const ROOMS = ["اتاق جلسات اختصاصی معاونت", "دفتر مد
 
 export function StatusScreen({ onSettings }: { onSettings: () => void }) {
   const meetings = useApp((s) => s.meetings);
+  const people = usePeople();
   const lastSyncAt = useApp((s) => s.lastSyncAt);
   const syncNow = useApp((s) => s.syncNow);
   const [tab, setTab] = useState<StateTab>("all");
@@ -37,7 +38,7 @@ export function StatusScreen({ onSettings }: { onSettings: () => void }) {
   );
 
   const managerState = (personId: string) => {
-    const person = PEOPLE.find((p) => p.id === personId);
+    const person = people.find((p) => p.id === personId);
     if (person?.outOfOffice) return { state: "out" as const, text: "خارج از سازمان" };
     const current = todayMeetings.find(
       (m) => nowMin >= m.start && nowMin < m.end && (m.participants.some((p) => p.personId === personId) || (personId === "boss" && m.owners.includes("boss"))),
@@ -59,7 +60,7 @@ export function StatusScreen({ onSettings }: { onSettings: () => void }) {
     };
   };
 
-  const directors = PEOPLE.filter((p) => p.kind === "boss" || p.kind === "director");
+  const directors = people.filter((p) => p.kind === "boss" || p.kind === "director");
   const showManagers = tab !== "rooms";
   const showRooms = tab !== "managers";
 

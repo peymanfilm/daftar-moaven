@@ -1,0 +1,255 @@
+"use client";
+
+// تب تنظیمات دفتر — ساعات کاری، روزهای کاری، هشدار صوتی و همگام‌سازی
+//
+// تنظیمات «سینگلتون سطح سازمان» است و بین همهٔ کاربران مشترک می‌باشد.
+
+import { useEffect, useState } from "react";
+import { Clock, Bell, RefreshCw, Save, Moon, Sun, CalendarDays } from "lucide-react";
+import { toast } from "sonner";
+import { fetchSettings, updateSettings, type AdminSettings } from "@/lib/admin-api";
+import { errorMessage } from "@/lib/api";
+import { J_WEEKDAYS } from "@/lib/jalali";
+import { fmtTime } from "@/lib/format";
+import { Switch } from "@/components/shared/Switch";
+import { AdminButton, AdminCard, CardHeader, EmptyState } from "../ui";
+
+const PRESETS: { label: string; days: number[] }[] = [
+  { label: "شنبه تا چهارشنبه", days: [0, 1, 2, 3] },
+  { label: "شنبه تا پنجشنبه", days: [0, 1, 2, 3, 4] },
+  { label: "همهٔ روزها", days: [0, 1, 2, 3, 4, 5, 6] },
+];
+
+export function SettingsTab() {
+  const [settings, setSettings] = useState<AdminSettings | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        setSettings(await fetchSettings());
+      } catch (error) {
+        toast.error(errorMessage(error));
+      }
+    })();
+  }, []);
+
+  const patch = (p: Partial<AdminSettings>) => {
+    setSettings((s) => (s ? { ...s, ...p } : s));
+    setDirty(true);
+  };
+
+  const save = async () => {
+    if (!settings) return;
+    setBusy(true);
+    try {
+      const updated = await updateSettings({
+        workDays: [...settings.workDays].sort(),
+        workStart: settings.workStart,
+        workEnd: settings.workEnd,
+        specialAlert: settings.specialAlert,
+        theme: settings.theme,
+        autoSync: settings.autoSync,
+      });
+      setSettings(updated);
+      setDirty(false);
+      toast.success("تنظیمات دفتر ذخیره شد");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!settings) {
+    return (
+      <AdminCard>
+        <EmptyState icon={<CalendarDays size={20} />} title="در حال بارگذاری تنظیمات..." />
+      </AdminCard>
+    );
+  }
+
+  const toggleDay = (day: number) => {
+    const has = settings.workDays.includes(day);
+    const next = has ? settings.workDays.filter((d) => d !== day) : [...settings.workDays, day];
+    if (next.length === 0) {
+      toast.error("حداقل یک روز کاری لازم است");
+      return;
+    }
+    patch({ workDays: next });
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <AdminCard>
+        <CardHeader title="روزهای کاری" subtitle="روزهایی که دفتر فعال است و هشدارها ارسال می‌شود" />
+        <div className="flex flex-wrap gap-2 px-4 py-4">
+          {J_WEEKDAYS.map((label, day) => {
+            const active = settings.workDays.includes(day);
+            return (
+              <button
+                key={day}
+                onClick={() => toggleDay(day)}
+                aria-pressed={active}
+                className={
+                  "rounded-xl border px-3.5 py-2 text-[12px] font-bold transition-colors " +
+                  (active
+                    ? "border-cprimary bg-cprimary-soft text-cprimary"
+                    : "border-cborder bg-ccard2 text-cmuted hover:text-csoft")
+                }
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap gap-2 border-t border-cborder px-4 py-3">
+          <span className="text-[11px] font-bold text-cmuted">پیش‌تنظیم:</span>
+          {PRESETS.map((p) => (
+            <button
+              key={p.label}
+              onClick={() => patch({ workDays: p.days })}
+              className="rounded-lg border border-cborder bg-ccard2 px-2.5 py-1 text-[11px] font-bold text-csoft transition-colors hover:text-cprimary"
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </AdminCard>
+
+      <AdminCard>
+        <CardHeader title="ساعات کاری" subtitle="بازهٔ رسمی فعالیت دفتر معاونت" />
+        <div className="grid gap-3 px-4 py-4 sm:grid-cols-2">
+          <TimeField
+            label="ساعت شروع"
+            value={settings.workStart}
+            onChange={(min) => patch({ workStart: min })}
+          />
+          <TimeField
+            label="ساعت پایان"
+            value={settings.workEnd}
+            onChange={(min) => patch({ workEnd: min })}
+          />
+        </div>
+      </AdminCard>
+
+      <AdminCard>
+        <CardHeader title="ترجیحات سامانه" />
+        <ul className="divide-y divide-cborder/60">
+          <ToggleRow
+            icon={<Bell size={17} />}
+            title="هشدار صوتی یادآوری"
+            hint="پخش صدای هشدار پیش از شروع جلسات"
+            checked={settings.specialAlert}
+            onChange={(v) => patch({ specialAlert: v })}
+          />
+          <ToggleRow
+            icon={<RefreshCw size={17} />}
+            title="همگام‌سازی خودکار"
+            hint="به‌روزرسانی زندهٔ داده‌ها بین کاربران"
+            checked={settings.autoSync}
+            onChange={(v) => patch({ autoSync: v })}
+          />
+          <li className="flex items-center justify-between gap-3 px-4 py-3.5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary">
+                {settings.theme === "dark" ? <Moon size={17} /> : <Sun size={17} />}
+              </span>
+              <div>
+                <p className="text-[12.5px] font-bold">تم پیش‌فرض سامانه</p>
+                <p className="text-[10.5px] text-cmuted">تم تیره یا روشن برای کاربران</p>
+              </div>
+            </div>
+            <div className="flex gap-1.5">
+              {(["dark", "light"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => patch({ theme: t })}
+                  className={
+                    "rounded-lg border px-3 py-1.5 text-[11px] font-bold transition-colors " +
+                    (settings.theme === t
+                      ? "border-cprimary bg-cprimary-soft text-cprimary"
+                      : "border-cborder bg-ccard2 text-cmuted")
+                  }
+                >
+                  {t === "dark" ? "تیره" : "روشن"}
+                </button>
+              ))}
+            </div>
+          </li>
+        </ul>
+      </AdminCard>
+
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-cborder bg-ccard px-4 py-3">
+        <p className="text-[11.5px] text-cmuted">
+          {dirty ? "تغییرات ذخیره‌نشده دارید" : "همهٔ تغییرات ذخیره شده است"}
+        </p>
+        <AdminButton tone="primary" busy={busy} disabled={!dirty} onClick={() => void save()}>
+          <Save size={14} />
+          ذخیرهٔ تنظیمات
+        </AdminButton>
+      </div>
+    </div>
+  );
+}
+
+function TimeField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (min: number) => void;
+}) {
+  const clock = `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-[11px] font-bold text-csoft">{label}</span>
+      <div className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
+        <Clock size={15} className="shrink-0 text-cmuted" />
+        <input
+          type="time"
+          dir="ltr"
+          value={clock}
+          onChange={(e) => {
+            const [h, m] = e.target.value.split(":").map(Number);
+            onChange(h * 60 + (m || 0));
+          }}
+          className="num w-full bg-transparent text-left text-[13px] font-semibold outline-none"
+        />
+        <span className="num shrink-0 text-[11px] text-cmuted">{fmtTime(value)}</span>
+      </div>
+    </label>
+  );
+}
+
+function ToggleRow({
+  icon,
+  title,
+  hint,
+  checked,
+  onChange,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  hint: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <li className="flex items-center justify-between gap-3 px-4 py-3.5">
+      <div className="flex items-center gap-3">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary">
+          {icon}
+        </span>
+        <div>
+          <p className="text-[12.5px] font-bold">{title}</p>
+          <p className="text-[10.5px] text-cmuted">{hint}</p>
+        </div>
+      </div>
+      <Switch checked={checked} onChange={onChange} />
+    </li>
+  );
+}
