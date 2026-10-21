@@ -51,8 +51,9 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
   const dayMeetings = weekByDay[selectedDate] || [];
 
   return (
-    <div className="bg-cbg min-h-screen p-4">
-      <div className="mb-4 flex items-center justify-between">
+    // الگوی اسکرول صفحه‌ها: ارتفاع کامل + اسکرول داخلی — هدر ثابت می‌ماند و لیست پایین اسکرول می‌شود
+    <div className="flex h-full flex-col bg-cbg">
+      <div className="flex items-center justify-between px-4 pb-1 pt-4">
         <button
           onClick={onBack}
           className="flex h-10 w-10 items-center justify-center rounded-xl border border-cborder bg-ccard text-ctext transition-transform active:scale-95"
@@ -66,6 +67,7 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
+      <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-3">
       {/* کارت‌های ۴ مدیرکل — هر کدام با عکس و نام */}
       <div className="grid grid-cols-2 gap-2.5 mb-4">
         {activeDirectors.map((dir) => {
@@ -148,6 +150,7 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
             onShowMembers={() => {}}
           />
         )}
+      </div>
       </div>
     </div>
   );
