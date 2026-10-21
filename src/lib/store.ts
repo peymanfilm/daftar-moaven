@@ -12,6 +12,7 @@ import type {
   NewAssignmentInput,
   Notif,
   Settings,
+  TripStop,
 } from "./types";
 import {
   DEFAULT_SETTINGS,
@@ -50,6 +51,8 @@ export interface AppState {
   addMission: (input: Omit<Mission, "id" | "createdAt" | "closed">) => void;
   updateMission: (id: string, patch: Partial<Mission>) => void;
   removeMission: (id: string) => void;
+  addTripStop: (missionId: string, stop: Omit<TripStop, "id">) => void;
+  removeTripStop: (missionId: string, stopId: string) => void;
   setAssignmentMission: (assignmentId: string, missionId: string | undefined) => void;
 
   // ---- تکالیف و مصوبات (مدیریت پیگیری دستورات) ----
@@ -219,6 +222,36 @@ export const useApp = create<AppState>()(
         set((s) => ({
           assignments: s.assignments.map((a) =>
             a.id === assignmentId ? { ...a, missionId, updatedAt: Date.now() } : a,
+          ),
+          lastSyncAt: Date.now(),
+        })),
+
+      // ---------------- حالت سفر: برنامه ساعتی سفر ----------------
+
+      addTripStop: (missionId, stop) => {
+        const st = get().missions.find((m) => m.id === missionId);
+        const item: TripStop = { ...stop, id: newId("ts") };
+        set((s) => ({
+          missions: s.missions.map((m) =>
+            m.id === missionId
+              ? { ...m, stops: [...(m.stops ?? []), item] }
+              : m,
+          ),
+          lastSyncAt: Date.now(),
+        }));
+        get().pushNotif({
+          kind: "info",
+          title: "برنامه سفر به‌روزرسانی شد",
+          body: `${item.title} در برنامه سفر «${st?.title ?? "سفر"}» ثبت شد.`,
+        });
+      },
+
+      removeTripStop: (missionId, stopId) =>
+        set((s) => ({
+          missions: s.missions.map((m) =>
+            m.id === missionId
+              ? { ...m, stops: (m.stops ?? []).filter((x) => x.id !== stopId) }
+              : m,
           ),
           lastSyncAt: Date.now(),
         })),

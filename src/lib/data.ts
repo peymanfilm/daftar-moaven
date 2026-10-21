@@ -26,6 +26,10 @@ export const DEFAULT_SETTINGS: Settings = {
   specialAlert: true,
   theme: "dark",
   autoSync: true,
+  sysReminders: true, // یادآور سیستمی اندروید (حتی با اپ بسته)
+  reminderLead: 15, // ۱۵ دقیقه قبل از جلسه
+  morningDigest: true, // خلاصه برنامه صبح
+  digestMin: 8 * 60, // ساعت ۰۸:۰۰
 };
 
 const now = () => Date.now();
@@ -320,6 +324,79 @@ export function seedMissions(): Mission[] {
       note: "همراهی رئیس در سفر استانی؛ هتل و بلیت قطعی است. برنامه روز دوم با تاخیر احتمالی پرواز جابه‌جا می‌شود.",
       closed: false,
       createdAt: now() - 3600000 * 20,
+      companions: ["boss", "ali", "sara"],
+      contactFrom: 18 * 60, // پنجره دسترس‌پذیری: ۱۸:۰۰
+      contactTo: 21 * 60, // تا ۲۱:۰۰
+      stops: [
+        // ---- روز اول ----
+        {
+          id: "ts1",
+          kind: "flight",
+          title: "پرواز تهران – اردبیل",
+          location: "فرودگاه مهرآباد، ترمینال ۲",
+          dateKey: t2,
+          startMin: 7 * 60 + 30,
+          endMin: 8 * 60 + 45,
+          note: "پرواز شماره ۳۴۲؛ بلیت‌ها در دبیرخانه است.",
+        },
+        {
+          id: "ts2",
+          kind: "checkin",
+          title: "اسکان در هتل",
+          location: "هتل بین‌المللی اردبیل",
+          dateKey: t2,
+          startMin: 9 * 60 + 30,
+          endMin: 10 * 60 + 15,
+        },
+        {
+          id: "ts3",
+          kind: "visit",
+          title: "بازدید از مجتمع صنعتی سبلان",
+          location: "شهرک صنعتی اردبیل",
+          dateKey: t2,
+          startMin: 11 * 60,
+          endMin: 12 * 60 + 30,
+        },
+        {
+          id: "ts4",
+          kind: "rest",
+          title: "نماز و ناهار",
+          location: "رستوران هتل",
+          dateKey: t2,
+          startMin: 12 * 60 + 45,
+          endMin: 14 * 60,
+        },
+        {
+          id: "ts5",
+          kind: "meeting",
+          title: "جلسه شورای هماهنگی استان",
+          location: "فرمانداری اردبیل",
+          dateKey: t2,
+          startMin: 14 * 60 + 30,
+          endMin: 16 * 60 + 30,
+          note: "با حضور استاندار؛ گزارش پیشرفت پروژه‌ها ارائه شود.",
+        },
+        // ---- روز دوم: جلسه در قطار (مهم‌ترین نیازمندی حالت سفر) ----
+        {
+          id: "ts6",
+          kind: "train",
+          title: "حرکت با قطار به تهران",
+          location: "ایستگاه اردبیل",
+          dateKey: t3,
+          startMin: 8 * 60 + 30,
+          endMin: 14 * 60 + 30,
+        },
+        {
+          id: "ts7",
+          kind: "meeting",
+          title: "کارسوزی برنامه همکاری استانی",
+          location: "قطار اردبیل – تهران، واگن کنفرانس",
+          dateKey: t3,
+          startMin: 9 * 60,
+          endMin: 10 * 60 + 30,
+          note: "جلسه در مسیر قطار؛ صورتجلسه همان‌جا تنظیم شود.",
+        },
+      ],
     },
   ];
 }
