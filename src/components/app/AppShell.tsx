@@ -21,14 +21,17 @@ import { FollowUpsScreen } from "./FollowUpsScreen";
 import { NotificationsScreen } from "./NotificationsScreen";
 import { StatusScreen } from "./StatusScreen";
 import { SettingsScreen, playChime } from "./SettingsScreen";
+import { TripModeScreen } from "./TripModeScreen";
 import { initAndroidBack, initKeyboardFix, syncStatusBar, isNative, type ThemeName } from "@/lib/native";
+import { scheduleNativeReminders, watchResumeResync } from "@/lib/native-reminders";
 
 type Overlay =
   | null
   | { kind: "create"; editId?: string; missionId?: string }
   | { kind: "detail"; meetingId: string }
   | { kind: "assignment-new" }
-  | { kind: "assignment-detail"; assignmentId: string };
+  | { kind: "assignment-detail"; assignmentId: string }
+  | { kind: "trip"; missionId?: string };
 
 export function AppShell() {
   const hydrated = useApp((s) => s.hydrated);
@@ -84,7 +87,25 @@ function MainApp({
 }) {
   // ---- موتور یادآوری جلسات (۱۵ دقیقه قبل + شروع جلسه) — منطق در هوک مشترک ----
   const settings = useApp((s) => s.settings);
+  const meetings = useApp((s) => s.meetings);
+  const loggedInLocal = useApp((s) => s.loggedIn);
   useMeetingReminders(playChime);
+
+  // ---- یادآور سیستمی اندروید: با هر تغییر تقویم/تنظیمات، اعلان‌ها دوباره زمان‌بندی می‌شوند ----
+  // (روی وب بی‌اثر است؛ روی گوشی حتی با بسته بودن اپ کار می‌کند)
+  useEffect(() => {
+    if (!loggedInLocal) return;
+    const t = setTimeout(() => {
+      scheduleNativeReminders().catch(() => {});
+    }, 900);
+    return () => clearTimeout(t);
+  }, [loggedInLocal, meetings, settings]);
+
+  // با بازگشت به برنامه (resume) هم سینک می‌ماند
+  useEffect(() => {
+    const off = watchResumeResync();
+    return () => off();
+  }, []);
 
   // ---- اعمال تم ----
   useEffect(() => {
@@ -137,7 +158,12 @@ function MainApp({
   return (
     <PhoneFrame>
       <div key={tab} className="screen-in min-h-0 flex-1 overflow-hidden">
-        {tab === "home" && <HomeScreen onOpen={setTab} />}
+        {tab === "home" && (
+          <HomeScreen
+            onOpen={setTab}
+            onOpenTrip={() => setOverlay({ kind: "trip" })}
+          />
+        )}
         {tab === "dashboard" && (
           <DashboardScreen
             onOpenMeeting={openMeeting}
@@ -153,6 +179,7 @@ function MainApp({
             onOpenMeeting={openMeeting}
             onOpenAssignment={openAssignment}
             onCreateInMission={(missionId) => setOverlay({ kind: "create", missionId })}
+            onOpenTrip={(missionId) => setOverlay({ kind: "trip", missionId })}
           />
         )}
         {tab === "followups" && <FollowUpsScreen onOpenDetail={openAssignment} />}
@@ -193,6 +220,11 @@ function MainApp({
             assignmentId={overlay.assignmentId}
             onDone={() => setOverlay(null)}
           />
+        </div>
+      )}
+      {overlay?.kind === "trip" && (
+        <div className="absolute inset-0 z-40 bg-cbg">
+          <TripModeScreen missionId={overlay.missionId} onDone={() => setOverlay(null)} />
         </div>
       )}
     </PhoneFrame>

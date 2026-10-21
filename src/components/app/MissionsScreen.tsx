@@ -15,6 +15,7 @@ import {
   Link2,
   MapPin,
   NotebookPen,
+  Navigation,
   Plane,
   Plus,
   Trash2,
@@ -67,10 +68,12 @@ export function MissionsScreen({
   onOpenMeeting,
   onOpenAssignment,
   onCreateInMission,
+  onOpenTrip,
 }: {
   onOpenMeeting: (id: string) => void;
   onOpenAssignment: (id: string) => void;
   onCreateInMission: (missionId: string) => void;
+  onOpenTrip: (missionId: string) => void;
 }) {
   const missions = useApp((s) => s.missions);
   const meetings = useApp((s) => s.meetings);
@@ -223,8 +226,20 @@ export function MissionsScreen({
             )}
           </section>
 
+          {/* حالت سفر — برنامه ساعتی سفر */}
+          {st !== "past" && st !== "closed" && (
+            <button
+              onClick={() => onOpenTrip(selected.id)}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[13px] font-extrabold text-white transition-transform active:scale-[0.97]"
+              style={{ background: "var(--indigo)" }}
+            >
+              <Navigation size={16} />
+              ورود به حالت سفر (برنامه ساعتی)
+            </button>
+          )}
+
           {/* اقدامات سریع */}
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <div className="mt-2.5 grid grid-cols-2 gap-2.5">
             <button
               onClick={() => onCreateInMission(selected.id)}
               className="flex items-center justify-center gap-2 rounded-2xl bg-cprimary py-3 text-[12.5px] font-extrabold text-white transition-transform active:scale-[0.97]"

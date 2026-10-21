@@ -14,11 +14,16 @@ import {
   RefreshCw,
   Check,
   Clock,
+  BellRing,
+  Sunrise,
+  Info,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { J_WEEKDAYS } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
+import { isNative } from "@/lib/native";
+import { scheduleNativeReminders } from "@/lib/native-reminders";
 import { Switch } from "@/components/shared/Switch";
 import { Sheet, TimePickerSheet } from "./Pickers";
 
@@ -31,6 +36,7 @@ export function SettingsScreen() {
 
   const [hoursOpen, setHoursOpen] = useState(false);
   const [spin, setSpin] = useState(false);
+  const [digestPick, setDigestPick] = useState(false);
 
   const daysLabel =
     settings.workDays.length === 6
@@ -93,6 +99,108 @@ export function SettingsScreen() {
               toast.success(v ? "هشدار صوتی ویژه فعال شد" : "هشدار صوتی ویژه غیرفعال شد");
             }}
           />
+        </section>
+
+        {/* یادآور سیستمی — حتی وقتی اپ بسته است */}
+        <section className="glass-card px-4 py-4">
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white">
+              <BellRing size={19} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[13.5px] font-extrabold">یادآور اعلان سیستمی</h3>
+              <p className="mt-1 text-[11px] leading-5 text-cmuted">
+                یادآوری جلسات حتی وقتی برنامه بسته است (اعلان اندروید)
+              </p>
+            </div>
+            <Switch
+              checked={settings.sysReminders}
+              onChange={async (v) => {
+                updateSettings({ sysReminders: v });
+                if (!v) {
+                  toast.info("یادآور سیستمی خاموش شد", { description: "هیچ اعلانی از این پس نمی‌آید." });
+                } else if (isNative()) {
+                  const n = await scheduleNativeReminders().catch(() => -1);
+                  if (n === -1) {
+                    toast.error("اجازه اعلان داده نشد", { description: "از تنظیمات اندروید، اجازه نوتیفیکیشن را بدهید." });
+                  } else {
+                    toast.success("یادآور سیستمی فعال شد", { description: `${toFa(n)} اعلان برای جلسات پیش‌رو زمان‌بندی شد.` });
+                  }
+                } else {
+                  toast.success("یادآور سیستمی فعال شد", { description: "روی گوشی (APK) اعلان‌های واقعی ارسال می‌شود." });
+                }
+              }}
+            />
+          </div>
+
+          {settings.sysReminders && (
+            <>
+              {/* فاصله یادآوری */}
+              <p className="mb-2 mt-4 text-[11.5px] font-bold text-csoft">فاصله یادآوری قبل از جلسه</p>
+              <div className="grid grid-cols-4 gap-2">
+                {[5, 10, 15, 30].map((mm) => (
+                  <button
+                    key={mm}
+                    onClick={() => {
+                      updateSettings({ reminderLead: mm });
+                      toast.success(`یادآوری ${toFa(mm)} دقیقه قبل از جلسه`);
+                    }}
+                    className={
+                      "num flex items-center justify-center rounded-xl border py-2.5 text-[12px] font-extrabold transition-all " +
+                      (settings.reminderLead === mm
+                        ? "border-cprimary bg-cprimary-soft text-cprimary"
+                        : "border-cborder bg-ccard2 text-cmuted")
+                    }
+                  >
+                    {toFa(mm)}
+                    <span className="mr-1 text-[9px] font-bold">دقیقه</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* خلاصه صبحگاهی */}
+              <div className="mt-4 flex items-center gap-3.5 border-t border-cborder pt-3.5">
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
+                  style={{ background: "var(--indigo)" }}
+                >
+                  <Sunrise size={17} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h4 className="text-[12.5px] font-extrabold">خلاصه برنامه صبح</h4>
+                  <p className="num mt-0.5 text-[10.5px] text-cmuted">
+                    هر روز ساعت {fmtTime(settings.digestMin)} — تعداد جلسات و تکالیف موعددار
+                  </p>
+                </div>
+                <Switch
+                  checked={settings.morningDigest}
+                  onChange={(v) => {
+                    updateSettings({ morningDigest: v });
+                    toast.success(v ? "خلاصه صبح فعال شد" : "خلاصه صبح خاموش شد");
+                  }}
+                />
+              </div>
+              {settings.morningDigest && (
+                <button
+                  onClick={() => setDigestPick(true)}
+                  className="num mt-2.5 flex w-full items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
+                >
+                  <span className="text-[11px] text-cmuted">ساعت ارسال خلاصه</span>
+                  <span className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
+                    <Clock size={13} className="text-cprimary" />
+                    {fmtTime(settings.digestMin)}
+                  </span>
+                </button>
+              )}
+
+              <p className="mt-3 flex items-start gap-1.5 rounded-xl border border-cborder bg-ccard2/60 px-3 py-2.5 text-[10px] font-bold leading-4.5 text-cmuted">
+                <Info size={13} className="mt-0.5 shrink-0 text-cprimary" />
+                {!isNative()
+                  ? "در پیش‌نمایش وب بی‌اثر است؛ روی گوشی (APK) اعلان‌های واقعی حتی با بسته بودن برنامه ارسال می‌شوند."
+                  : "اعلان‌ها با تقویم شما سینک می‌مانند؛ با هر تغییر جلسه، زمان‌بندی خودکار به‌روز می‌شود."}
+              </p>
+            </>
+          )}
         </section>
 
         {/* وضعیت سرور */}
@@ -187,7 +295,7 @@ export function SettingsScreen() {
         </button>
 
         <p className="pt-2 text-center text-[10px] leading-5 text-cmuted">
-          نسخه ۱.۳.۰ — سامانه مدیریت زمان مدیران معاونت
+          نسخه ۱.۴.۰ — سامانه مدیریت زمان مدیران معاونت
           <br />
           همگام با تقویم سازمانی و سرور داخلی
         </p>
@@ -200,6 +308,17 @@ export function SettingsScreen() {
           onClose={() => setHoursOpen(false)}
         />
       </Sheet>
+
+      {/* برگه ساعت خلاصه صبح */}
+      <TimePickerSheet
+        open={digestPick}
+        onClose={() => setDigestPick(false)}
+        value={settings.digestMin}
+        onChange={(min) => {
+          updateSettings({ digestMin: min });
+          toast.success("ساعت خلاصه صبح به‌روزرسانی شد");
+        }}
+      />
     </div>
   );
 }
