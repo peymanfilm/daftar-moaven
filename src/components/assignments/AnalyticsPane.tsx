@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, Clock } from "lucide-react";
 import { useApp } from "@/lib/store";
-import { PEOPLE } from "@/lib/data";
+import { usePeople } from "@/hooks/use-people";
 import { dateToKey, diffDaysKeys, parseJKey } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
@@ -41,6 +41,7 @@ function inPeriod(a: Assignment, period: Period, todayKey: string): boolean {
 
 export function AnalyticsPane() {
   const assignments = useApp((s) => s.assignments);
+  const people = usePeople();
   const [period, setPeriod] = useState<Period>("month");
   const [now] = useState(() => new Date());
   const todayKey = dateToKey(now);
@@ -77,7 +78,7 @@ export function AnalyticsPane() {
 
     // رتبه‌بندی مدیران (حداقل یک تکلیف در بازه)
     type Row = { id: string; rate: number; lateActive: number };
-    const rows = PEOPLE.filter((p) => p.kind === "director")
+    const rows = people.filter((p) => p.kind === "director")
       .map((p) => {
         const mine = list.filter((a) => a.mainDgId === p.id);
         if (mine.length === 0) return null;
@@ -95,7 +96,7 @@ export function AnalyticsPane() {
       .sort((a, b) => b.rate - a.rate);
 
     return { total, rate, avgResp, criticalCount, completed, inProgress, delayed, rows };
-  }, [assignments, period, todayKey, nowMin]);
+  }, [assignments, people, period, todayKey, nowMin]);
 
   const maxBar = Math.max(stats.completed, stats.inProgress, stats.delayed, 1);
   const avgText =
@@ -192,7 +193,8 @@ export function AnalyticsPane() {
         <h3 className="text-[12.5px] font-extrabold">رتبه‌بندی مدیران</h3>
         <div className="mt-2.5 space-y-2">
           {stats.rows.map((row, i) => {
-            const p = PEOPLE.find((x) => x.id === row.id)!;
+            const p = people.find((x) => x.id === row.id);
+            if (!p) return null;
             const rank = i + 1;
             return (
               <div key={row.id} className="flex items-center gap-2.5 rounded-2xl border border-cborder bg-ccard2 p-3">

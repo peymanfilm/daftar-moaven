@@ -8,7 +8,7 @@ import { useState } from "react";
 import { ArrowLeft, CalendarClock, CalendarDays, CheckCircle2, Info, User } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
-import { personById } from "@/lib/data";
+import { usePersonLookup } from "@/hooks/use-people";
 import { jD } from "@/lib/persian";
 import { toFa } from "@/lib/format";
 import { Sheet } from "@/components/app/Pickers";
@@ -19,6 +19,7 @@ export function ApprovalsPane() {
   const assignments = useApp((s) => s.assignments);
   const resolveExtension = useApp((s) => s.resolveExtension);
   const resolveClosure = useApp((s) => s.resolveClosure);
+  const personById = usePersonLookup();
 
   const [seg, setSeg] = useState<Seg>("ext");
   const [defectFor, setDefectFor] = useState<string | null>(null);

@@ -31,7 +31,10 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
-.env*
+.env
+.env.local
+.env.*.local
+!.env.example
 
 # vercel
 .vercel
@@ -56,6 +59,8 @@ server.log
 # local runtime data
 /db/
 /dev.db
+# local development PostgreSQL cluster (never commit)
+/.pgdata/
 # sandbox & internal artifacts
 /upload/
 /download/
@@ -73,3 +78,13 @@ server.log
 /tests/
 tool-results/
 scripts/*.png
+
+# ===== scratch & diagnostic artifacts (never commit) =====
+.tmp_*
+dev-run.out
+dev-run.err
+tscout.txt
+fix_missions*.py
+show_lines*.py
+*_copy_test.py
+

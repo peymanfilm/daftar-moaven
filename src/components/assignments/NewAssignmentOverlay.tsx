@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
-import { PEOPLE } from "@/lib/data";
+import { usePeople } from "@/hooks/use-people";
 import {
   DOC_TYPE_LABEL,
   IMPORTANCE_LABEL,
@@ -57,8 +57,9 @@ function ImportanceBadge({ importance }: { importance: Importance }) {
 export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
   const addAssignment = useApp((s) => s.addAssignment);
   const pushNotif = useApp((s) => s.pushNotif);
-  const directors = PEOPLE.filter((p) => p.kind === "director");
-  const boss = PEOPLE.find((p) => p.kind === "boss");
+  const people = usePeople();
+  const directors = people.filter((p) => p.kind === "director");
+  const boss = people.find((p) => p.kind === "boss");
 
   const todayKey = dateToKey(new Date());
   const defaultFollowUp = addDaysKey(todayKey, 3);
@@ -589,7 +590,7 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
             )}
             {ccDgIds.length > 0 && (
               <div className="mt-2 border-t border-cborder pt-2 text-[10.5px] text-cmuted">
-                رونوشت: {ccDgIds.map((id) => PEOPLE.find((p) => p.id === id)?.name).filter(Boolean).join("، ")}
+                رونوشت: {ccDgIds.map((id) => people.find((p) => p.id === id)?.name).filter(Boolean).join("، ")}
               </div>
             )}
           </div>

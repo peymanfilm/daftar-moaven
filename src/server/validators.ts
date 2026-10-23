@@ -1,0 +1,362 @@
+// اعتبارسنجی ورودی همهٔ endpointها با zod — تنها مرجع قرارداد API
+
+import { z } from "zod";
+
+// ---------------- ابزارهای پایه ----------------
+
+/** تاریخ شمسی «1404-07-23» */
+export const dateKey = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "قالب تاریخ باید ۱۴۰۴-۰۷-۲۳ باشد");
+
+/** دقیقه از نیمه‌شب */
+export const minute = z.number().int().min(0).max(1439);
+
+/** شماره همراه ایران — ارقام لاتین، ۱۱ رقم با ۰۹ */
+export const phone = z
+  .string()
+  .regex(/^09\d{9}$/, "شماره همراه معتبر نیست (مثال: ۰۹۱۲۳۴۵۶۷۸۹)");
+
+/** نام کاربری ورود — لاتین/رقم، ۳ تا ۳۲ نویسه */
+export const username = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9][a-z0-9._-]{2,31}$/, "نام کاربری باید ۳ تا ۳۲ نویسهٔ لاتین/رقم باشد");
+
+export const id = z.string().min(1);
+export const ids = z.array(id);
+
+// ---------------- احراز هویت ----------------
+
+export const otpRequestSchema = z.object({
+  phone,
+});
+
+/** ورود اصلی سامانه: نام کاربری + رمز عبور */
+export const loginSchema = z.object({
+  username,
+  password: z.string().min(4, "رمز عبور حداقل ۴ کاراکتر است"),
+});
+
+/** ورود با کد یکبارمصرف — برای فازهای بعدی (پنل پیامک) نگه داشته شده است */
+export const otpLoginSchema = z.object({
+  phone,
+  code: z.string().regex(/^\d{4,6}$/),
+});
+
+// ---------------- کاربران ----------------
+
+export const userRoleEnum = z.enum(["boss", "director", "expert", "secretary"]);
+
+export const createUserSchema = z.object({
+  name: z.string().min(2),
+  roleTitle: z.string().min(2),
+  userRole: userRoleEnum,
+  username,
+  phone,
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "رنگ باید کد hex باشد"),
+  photo: z
+    .string()
+    .max(700_000, "حجم عکس بیش از حد مجاز است")
+    .refine((v) => v.startsWith("/") || v.startsWith("data:image/"), "مسیر عکس نامعتبر است")
+    .nullable()
+    .optional(),
+  outOfOffice: z.boolean().optional(),
+  password: z.string().min(4).optional(),
+});
+
+export const updateUserSchema = createUserSchema.partial().extend({
+  isActive: z.boolean().optional(),
+});
+
+/** فیلترهای فهرست کاربران */
+export const userListQuerySchema = z.object({
+  includeInactive: z
+    .union([z.literal("true"), z.literal("false")])
+    .transform((v) => v === "true")
+    .optional(),
+  userRole: userRoleEnum.optional(),
+});
+
+// ---------------- مکان‌ها و اتاق‌های جلسه ----------------
+
+export const locationKindEnum = z.enum(["room", "hall", "external", "online", "other"]);
+
+export const createLocationSchema = z.object({
+  name: z.string().trim().min(2, "نام مکان را وارد کنید").max(120),
+  kind: locationKindEnum.optional(),
+  capacity: z.number().int().positive().max(100000).nullish(),
+  sort: z.number().int().min(0).max(9999).optional(),
+});
+
+/** ویرایش جزئی مکان — شامل فعال/غیرفعال‌سازی */
+export const updateLocationSchema = createLocationSchema.partial().extend({
+  isActive: z.boolean().optional(),
+});
+
+/** فیلترهای فهرست مکان‌ها */
+export const locationListQuerySchema = z.object({
+  includeInactive: z
+    .union([z.literal("true"), z.literal("false")])
+    .transform((v) => v === "true")
+    .optional(),
+  kind: locationKindEnum.optional(),
+});
+
+// ---------------- جلسات ----------------
+
+export const meetingTypeEnum = z.enum([
+  "urgent",
+  "internal",
+  "guest",
+  "prayer",
+  "teaching",
+  "council",
+  "headship",
+]);
+
+export const participantStatusEnum = z.enum(["accepted", "pending", "declined"]);
+
+export const recurrenceSchema = z.object({
+  pattern: z.enum(["weekly", "monthly"]),
+  daysOfWeek: z.array(z.number().int().min(0).max(6)).optional(),
+  dayOfMonth: z.number().int().min(1).max(31).optional(),
+  endDate: dateKey.optional(),
+  occurrences: z.number().int().positive().optional(),
+});
+
+// نکتهٔ مهم: در zod v4 متد `.partial()` مقادیر `.default()` را حذف نمی‌کند؛
+// بنابراین اگر اسکیمای «ویرایش» را از اسکیمای «ایجاد» بسازیم، هر PATCH ناقص
+// فیلدهای غایب را با مقدار پیش‌فرض بازنویسی می‌کند (مثلاً پاک‌شدن شرکت‌کنندگان).
+// راه‌حل: شکل پایه بدون default تعریف می‌شود و defaultها فقط در اسکیمای ایجاد می‌آیند.
+const meetingShape = {
+  title: z.string().min(2, "عنوان جلسه را وارد کنید"),
+  date: dateKey,
+  start: minute,
+  end: minute,
+  type: meetingTypeEnum,
+  location: z.string().min(1, "مکان جلسه را وارد کنید"),
+  bufferBefore: z.number().int().min(0).max(240),
+  bufferAfter: z.number().int().min(0).max(240),
+  note: z.string(),
+  owners: ids.min(1, "حداقل یک مالک تقویم لازم است"),
+  participants: z.array(z.object({ userId: id, status: participantStatusEnum })),
+  checklist: z.array(z.object({ text: z.string().min(1), isDone: z.boolean().default(false) })),
+  required: ids,
+  missionId: id.nullish(),
+  // فیلدهای تدریس
+  term: z.string().nullish(),
+  courseName: z.string().nullish(),
+  className: z.string().nullish(),
+  sessionNumber: z.number().int().positive().nullish(),
+  recurrence: recurrenceSchema.nullish(),
+};
+
+/** بازهٔ زمانی باید معتبر باشد */
+const validTimeRange = { message: "ساعت پایان باید بعد از شروع باشد", path: ["end"] };
+
+export const createMeetingSchema = z
+  .object({
+    ...meetingShape,
+    bufferBefore: meetingShape.bufferBefore.default(0),
+    bufferAfter: meetingShape.bufferAfter.default(0),
+    note: meetingShape.note.default(""),
+    participants: meetingShape.participants.default([]),
+    checklist: meetingShape.checklist.default([]),
+    required: meetingShape.required.default([]),
+  })
+  .refine((m) => m.end > m.start, validTimeRange);
+
+/** ویرایش جزئی — فقط فیلدهای ارسالی تغییر می‌کنند */
+export const updateMeetingSchema = z.object(meetingShape).partial();
+
+export const cancelMeetingSchema = z.object({
+  reason: z.string().max(500).optional(),
+});
+
+export const checklistToggleSchema = z.object({
+  itemId: id,
+  isDone: z.boolean(),
+});
+
+export const participantResponseSchema = z.object({
+  status: participantStatusEnum,
+});
+
+/** فیلترهای فهرست جلسات (query string — همه اختیاری) */
+export const meetingListQuerySchema = z.object({
+  from: dateKey.optional(),
+  to: dateKey.optional(),
+  ownerId: id.optional(),
+  missionId: id.optional(),
+  type: meetingTypeEnum.optional(),
+  status: z.enum(["scheduled", "cancelled"]).optional(),
+  includeCancelled: z
+    .union([z.literal("true"), z.literal("false")])
+    .transform((v) => v === "true")
+    .optional(),
+});
+
+/** افزودن آیتم چک‌لیست */
+export const addChecklistItemSchema = z.object({
+  text: z.string().min(1, "متن آیتم را وارد کنید"),
+});
+
+// ---------------- ماموریت‌ها ----------------
+
+export const stopInput = z.object({
+  kind: z.enum(["flight", "train", "car", "meeting", "visit", "rest", "checkin"]),
+  title: z.string().min(1, "عنوان را وارد کنید"),
+  location: z.string().min(1).optional(),
+  date: dateKey,
+  startMin: minute,
+  endMin: minute.optional(),
+  note: z.string().max(500).optional(),
+  sort: z.number().int().min(0).default(0),
+});
+
+const missionShape = {
+  title: z.string().min(2, "عنوان ماموریت را وارد کنید"),
+  destination: z.string().min(2, "مقصد را وارد کنید"),
+  startDate: dateKey,
+  endDate: dateKey,
+  note: z.string(),
+  companions: z.array(z.string()).optional(),
+  contactFrom: minute.optional(),
+  contactTo: minute.optional(),
+};
+
+export const createMissionSchema = z
+  .object({ ...missionShape, stops: z.array(stopInput).optional() })
+  .refine((m) => m.endDate >= m.startDate, {
+    message: "تاریخ پایان نمی‌تواند پیش از شروع باشد",
+    path: ["endDate"],
+  });
+
+/** ویرایش جزئی ماموریت — شامل بستن/بازکردن */
+export const updateMissionSchema = z
+  .object({ ...missionShape, stops: z.array(stopInput).optional(), isClosed: z.boolean() })
+  .partial();
+
+/** فیلترهای فهرست ماموریت‌ها */
+export const missionListQuerySchema = z.object({
+  includeClosed: z
+    .union([z.literal("true"), z.literal("false")])
+    .transform((v) => v === "true")
+    .optional(),
+});
+
+// ---------------- تکالیف ----------------
+
+export const docTypeEnum = z.enum(["verbal", "note", "council", "memo"]);
+export const importanceEnum = z.enum(["normal", "urgent", "critical"]);
+export const assignmentStatusEnum = z.enum([
+  "active",
+  "awaiting_ext",
+  "awaiting_closure",
+  "archived",
+]);
+
+const assignmentShape = {
+  docType: docTypeEnum,
+  letterNo: z.string(),
+  regDate: dateKey,
+  title: z.string().min(2, "موضوع تکلیف را وارد کنید"),
+  mainDgId: id,
+  cc: ids,
+  importance: importanceEnum,
+  deadlineDate: dateKey,
+  deadlineMin: minute,
+  expectedAction: z.string().min(2, "شرح اقدام مورد انتظار را وارد کنید"),
+  missionId: id.nullish(),
+  followUpDate: dateKey.nullish(),
+  followUpLabel: z.string().nullish(),
+  docContext: z.string().nullish(),
+  orderMin: minute.nullish(),
+};
+
+export const createAssignmentSchema = z.object({
+  ...assignmentShape,
+  letterNo: assignmentShape.letterNo.default("—"),
+  cc: assignmentShape.cc.default([]),
+  importance: assignmentShape.importance.default("normal"),
+});
+
+/** ویرایش جزئی تکلیف — فقط فیلدهای ارسالی تغییر می‌کنند */
+export const updateAssignmentSchema = z.object(assignmentShape).partial();
+
+/** فیلترهای فهرست تکالیف (query string) */
+export const assignmentListQuerySchema = z.object({
+  status: assignmentStatusEnum.optional(),
+  mainDgId: id.optional(),
+  missionId: id.optional(),
+  includeArchived: z
+    .union([z.literal("true"), z.literal("false")])
+    .transform((v) => v === "true")
+    .optional(),
+});
+
+/** پیوند/بازکردن پیوند تکلیف به ماموریت */
+export const linkMissionSchema = z.object({
+  missionId: id.nullable(),
+});
+
+export const progressSchema = z.object({
+  progress: z.number().int().min(0).max(100),
+  lastAction: z.string().min(1, "خلاصهٔ اقدام را وارد کنید"),
+});
+
+export const extRequestSchema = z.object({
+  newDate: dateKey,
+  newMin: minute,
+  reason: z.string().min(3, "دلیل تمدید را وارد کنید"),
+});
+
+export const resolveExtensionSchema = z.object({ approve: z.boolean() });
+
+export const resolveClosureSchema = z.object({
+  approve: z.boolean(),
+  defectNote: z.string().optional(),
+});
+
+// ---------------- اعلان‌ها و تنظیمات ----------------
+
+export const markReadSchema = z.object({ ids: ids.min(1) });
+
+/** فیلترهای فهرست اعلان‌ها */
+export const notifListQuerySchema = z.object({
+  unreadOnly: z
+    .union([z.literal("true"), z.literal("false")])
+    .transform((v) => v === "true")
+    .optional(),
+  limit: z.coerce.number().int().positive().max(500).optional(),
+});
+
+/** ساخت اعلان (فقط برای نقش‌های مدیریتی) */
+export const createNotifSchema = z.object({
+  kind: z.enum(["reminder", "moved", "invite", "cancel", "info", "accepted", "rejected"]),
+  title: z.string().min(2, "عنوان اعلان را وارد کنید"),
+  body: z.string().min(1, "متن اعلان را وارد کنید"),
+});
+
+export const updateSettingsSchema = z.object({
+  workDays: z.array(z.number().int().min(0).max(6)).min(1).optional(),
+  workStart: minute.optional(),
+  workEnd: minute.optional(),
+  specialAlert: z.boolean().optional(),
+  theme: z.enum(["dark", "light"]).optional(),
+  autoSync: z.boolean().optional(),
+  sysReminders: z.boolean().optional(),
+  reminderLead: minute.optional(),
+  morningDigest: z.boolean().optional(),
+  digestMin: minute.optional(),
+});
+
+// ---------------- انواع استخراج‌شده ----------------
+
+export type LoginInput = z.infer<typeof loginSchema>;
+export type CreateMeetingInput = z.infer<typeof createMeetingSchema>;
+export type CreateAssignmentInput = z.infer<typeof createAssignmentSchema>;
+export type CreateMissionInput = z.infer<typeof createMissionSchema>;
+export type CreateUserInput = z.infer<typeof createUserSchema>;

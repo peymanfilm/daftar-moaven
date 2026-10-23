@@ -1,8 +1,9 @@
 "use client";
 
 // شناسنامه تکلیف و کنترل درصد — اورلی تمام‌صفحه (صفحه ۱۱ طرح، فاز ۲)
-// دو نمای پیش‌نمایش نقش: «مسئول دفتر» و «مدیرکل اجرایی» + همهٔ اکشن‌های چرخه:
-// ثبت پیشرفت، درخواست/تایید تمدید، اعلام پایان، اختتام، تذکر، ذکر نقص و بازگشایی
+// نمایش بر اساس نقش واقعی کاربر: رئیس/مسئول دفتر → نمای «مدیریت دفتر»،
+// مجری/رونوشت → نمای «مدیر اجرایی». اکشن‌های چرخه با همان قواعد سرور نمایش
+// داده می‌شوند تا UI و کنترل دسترسی سرور هم‌خوان باشند.
 // همهٔ تغییرات استور-محور است و رابط بلافاصله منعکس می‌شود
 
 import { useEffect, useRef, useState } from "react";
@@ -21,18 +22,17 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
+import { useMe } from "@/hooks/use-people";
 import { ASSIGNMENT_STATUS_LABEL, DOC_TYPE_LABEL, type Assignment } from "@/lib/types";
 import { DOC_FIELD, IMPORTANCE_STYLE } from "@/lib/constants";
 import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
-import { personById } from "@/lib/data";
+import { usePersonLookup } from "@/hooks/use-people";
 import { Avatar } from "@/components/app/Avatar";
 import { JalaliDatePicker, Sheet } from "@/components/app/Pickers";
 import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
 import { jD } from "@/lib/persian";
 import { ReopenButton } from "@/components/shared/ReopenButton";
-
-type Role = "office" | "dg";
 
 function MetaRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -82,6 +82,7 @@ export function AssignmentDetailOverlay({
 
 function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () => void }) {
   const updateAssignmentProgress = useApp((s) => s.updateAssignmentProgress);
+  const personById = usePersonLookup();
   const requestExtension = useApp((s) => s.requestExtension);
   const resolveExtension = useApp((s) => s.resolveExtension);
   const submitClosure = useApp((s) => s.submitClosure);
@@ -94,8 +95,14 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
   const main = personById(a.mainDgId);
   const dl = deadlineInfo(a, now);
 
-  // پیش‌نمایش نقش (دمو): پیش‌فرض نمای مسئول دفتر
-  const [role, setRole] = useState<Role>("office");
+  // نقش واقعی کاربر — منبع تصمیم برای نمایش اکشن‌ها (هم‌خوان با سرور)
+  const me = useMe();
+  const isDecisionMaker = me?.userRole === "boss" || me?.userRole === "secretary";
+  // «مجری» = مدیرکل پاسخگو، «رونوشت» = هر کاربری که در فهرست cc است
+  const isActor = !!me && (a.mainDgId === me.id || a.ccDgIds.includes(me.id));
+  // نمای «مدیریت دفتر» برای رئیس/مسئول دفتر، نمای «مدیر اجرایی» برای مجری/رونوشت.
+  // کاربر نامرتبط (ناظر) هیچ بخش اقدامی نمی‌بیند — مطابق کنترل دسترسی سرور.
+  const role: "office" | "dg" | null = isDecisionMaker ? "office" : isActor ? "dg" : null;
 
   // اسلایدر پیشرفت + خلاصه اقدام — همگام با استور (الگوی رسمی ری‌اکت: تنظیم state هنگام رندر)
   const [slider, setSlider] = useState(a.progress);
@@ -206,31 +213,12 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
       </header>
 
       <div className="slim-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-10 pt-3">
-        {/* پیش‌نمایش نقش (دمو) */}
+        {/* نمایش نقش واقعی کاربر — تعیین‌کنندهٔ بخش‌های قابل اقدام */}
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-cmuted">پیش‌نمایش نقش:</span>
-          <div className="flex gap-1.5">
-            {(
-              [
-                { key: "office" as Role, label: "نمای مسئول دفتر" },
-                { key: "dg" as Role, label: "نمای مدیرکل" },
-              ]
-            ).map((r) => (
-              <button
-                key={r.key}
-                onClick={() => setRole(r.key)}
-                aria-pressed={role === r.key}
-                className={
-                  "rounded-full border px-2.5 py-1 text-[10px] font-bold transition-all active:scale-95 " +
-                  (role === r.key
-                    ? "border-cprimary bg-cprimary-soft text-cprimary"
-                    : "border-cborder bg-ccard2 text-cmuted")
-                }
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
+          <span className="text-[10px] text-cmuted">نقش شما:</span>
+          <span className="rounded-full border border-cprimary bg-cprimary-soft px-2.5 py-1 text-[10px] font-bold text-cprimary">
+            {isDecisionMaker ? "مدیریت دفتر" : isActor ? "مدیر اجرایی" : "ناظر"}
+          </span>
         </div>
 
         {/* عنوان و وضعیت */}

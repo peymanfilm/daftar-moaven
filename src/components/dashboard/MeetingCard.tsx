@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { Clock, MapPin, X } from "lucide-react";
 import type { Meeting } from "@/lib/types";
-import { personById } from "@/lib/data";
+import { usePersonLookup } from "@/hooks/use-people";
 import { Avatar } from "@/components/app/Avatar";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
 import { TYPE_STYLE, CARD_PARTICIPANT_STATUS as P_STATUS } from "@/lib/constants";
@@ -26,6 +26,7 @@ export function MeetingCard({
   onOpen: (id: string) => void;
   onShowMembers: (m: Meeting) => void;
 }) {
+  const personById = usePersonLookup();
   const st = TYPE_STYLE[m.type] ?? TYPE_STYLE.internal;
   const { isPrayer, ongoing, past } = useMeetingStatus(m, nowMin, isToday);
 
@@ -154,6 +155,7 @@ function StatusChip({ ongoing, isPrayer, solid, short }: { ongoing: boolean; isP
 }
 
 export function MemberSheet({ meeting, onClose }: { meeting: Meeting | null; onClose: () => void }) {
+  const personById = usePersonLookup();
   // دکمه بازگشت اندروید: شیت باز اول بسته می‌شود (الگوی مشترک Sheet)
   useEffect(() => {
     if (!meeting) return;

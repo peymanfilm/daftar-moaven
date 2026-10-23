@@ -1,9 +1,16 @@
 "use client";
 
-// مخزن حالت کل اپلیکیشن (Zustand + ذخیره‌سازی محلی)
+// مخزن حالت کل اپلیکیشن (Zustand) — اکنون **سرور-محور**
+//
+// تغییر معماری نسبت به نسخهٔ قبلی:
+//   • منبع حقیقت، دیتابیس سرور است؛ localStorage فقط برای «ورود» و کش سبک استفاده می‌شود.
+//   • هر عملیات نوشتن (add/update/...) بلافاصله روی سرور انجام و سپس وضعیت همگام می‌شود.
+//   • برای تجربهٔ روان، به‌روزرسانی خوش‌بینانه (optimistic) اعمال و در صورت خطا برگشت می‌خورد.
+//   • نام توابع و شکل State حفظ شده تا کامپوننت‌ها بدون تغییر کار کنند.
 
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
+import { toast } from "sonner";
 import type {
   Assignment,
   ExtRequest,
@@ -11,89 +18,174 @@ import type {
   Mission,
   NewAssignmentInput,
   Notif,
+  NotifKind,
+  Person,
   Settings,
   TripStop,
 } from "./types";
+import { dateToKey } from "./jalali";
 import {
-  DEFAULT_SETTINGS,
-  PEOPLE,
-  personById,
-  seedAssignments,
-  seedMeetings,
-  seedMissions,
-  seedNotifs,
-} from "./data";
-import { dateToKey, diffDaysKeys, fmtJDate } from "./jalali";
+  cancelMeeting as apiCancelMeeting,
+  createAssignment as apiCreateAssignment,
+  createMeeting as apiCreateMeeting,
+  createMission as apiCreateMission,
+  deleteMission as apiDeleteMission,
+  addTripStop as apiAddTripStop,
+  removeTripStop as apiRemoveTripStop,
+  fetchAssignments,
+  fetchMe,
+  fetchMeetings,
+  fetchMissions,
+  fetchNotifs,
+  fetchSettings,
+  fetchUsers,
+  linkAssignmentMission,
+  loginWithCredentials,
+  logoutSession,
+  markAllNotifsRead,
+  markNotifsRead,
+  patchMeeting,
+  patchMission,
+  patchSettings,
+  recordAssignmentProgress,
+  reopenAssignment as apiReopenAssignment,
+  requestAssignmentExtension,
+  resolveAssignmentClosure,
+  resolveAssignmentExtension,
+  respondToMeeting as apiRespondToMeeting,
+  restoreMeeting,
+  sendAssignmentReminder,
+  setChecklistItem,
+  submitAssignmentClosure,
+  terminateAssignment as apiTerminateAssignment,
+  toPerson,
+  type ServerUser,
+} from "./endpoints";
+import { errorMessage } from "./api";
+
+/** فاصلهٔ پیش‌فرض همگام‌سازی خودکار (millisecond) — ۲۰ ثانیه */
+const POLL_MS = 20_000;
+
+/** تنظیمات پیش‌فرض محلی — قبل از رسیدن پاسخ سرور استفاده می‌شود */
+export const DEFAULT_SETTINGS: Settings = {
+  workDays: [0, 1, 2, 3],
+  workStart: 8 * 60,
+  workEnd: 15 * 60,
+  specialAlert: true,
+  theme: "dark",
+  autoSync: true,
+  sysReminders: true,
+  reminderLead: 10,
+  morningDigest: true,
+  digestMin: 8 * 60,
+};
 
 export interface AppState {
   hydrated: boolean;
+  /** فراخوانی اولیه (بازیابی نشست + بارگذاری داده) تمام شده؟ */
+  booted: boolean;
   loggedIn: boolean;
   seedDay: string;
+  /** کاربر جاری (شامل نقش برای کنترل دسترسی در UI) */
+  me: ServerUser | null;
+  people: Person[];
   meetings: Meeting[];
   assignments: Assignment[];
   missions: Mission[];
   notifs: Notif[];
   settings: Settings;
   lastSyncAt: number;
-  firedReminders: string[]; // کلیدهای یادآوری ارسال‌شده
+  firedReminders: string[];
+  /** آخرین خطای همگام‌سازی (برای نمایش وضعیت اتصال) */
+  syncError: string | null;
+  /** در حال همگام‌سازی؟ */
+  syncing: boolean;
 
-  seed: () => void;
-  login: () => void;
-  logout: () => void;
+  /** راه‌اندازی اولیه: بازیابی نشست و بارگذاری داده‌ها */
+  seed: () => Promise<void>;
+  /** ورود با نام کاربری و رمز عبور سازمانی */
+  login: (input: { username: string; password: string }) => Promise<void>;
+  logout: () => Promise<void>;
+  /** همگام‌سازی کامل با سرور */
+  refresh: (opts?: { silent?: boolean }) => Promise<void>;
 
-  addMeeting: (m: Meeting) => void;
-  updateMeeting: (id: string, patch: Partial<Meeting>) => void;
-  cancelMeeting: (id: string, reason?: string) => void;
-  toggleChecklist: (meetingId: string, itemId: string) => void;
-  setNote: (meetingId: string, note: string) => void;
+  // ---- جلسات ----
+  addMeeting: (m: Meeting) => Promise<void>;
+  updateMeeting: (id: string, patch: Partial<Meeting>) => Promise<void>;
+  cancelMeeting: (id: string, reason?: string) => Promise<void>;
+  restoreMeeting: (id: string) => Promise<void>;
+  toggleChecklist: (meetingId: string, itemId: string) => Promise<void>;
+  /** پاسخ کاربر جاری به دعوت جلسه (حاضر/عذرخواهی) */
+  respondToMeeting: (
+    meetingId: string,
+    status: "accepted" | "pending" | "declined",
+  ) => Promise<void>;
+  setNote: (meetingId: string, note: string) => Promise<void>;
 
-  // ---- ماموریت‌ها (سفرهای استانی و خارج از شهر) ----
-  addMission: (input: Omit<Mission, "id" | "createdAt" | "closed">) => void;
-  updateMission: (id: string, patch: Partial<Mission>) => void;
-  removeMission: (id: string) => void;
-  addTripStop: (missionId: string, stop: Omit<TripStop, "id">) => void;
-  removeTripStop: (missionId: string, stopId: string) => void;
-  setAssignmentMission: (assignmentId: string, missionId: string | undefined) => void;
+  // ---- ماموریت‌ها ----
+  addMission: (input: Omit<Mission, "id" | "createdAt" | "closed">) => Promise<void>;
+  updateMission: (id: string, patch: Partial<Mission>) => Promise<void>;
+  removeMission: (id: string) => Promise<void>;
+  addTripStop: (missionId: string, stop: Omit<TripStop, "id">) => Promise<void>;
+  removeTripStop: (missionId: string, stopId: string) => Promise<void>;
+  setAssignmentMission: (assignmentId: string, missionId: string | undefined) => Promise<void>;
 
-  // ---- تکالیف و مصوبات (مدیریت پیگیری دستورات) ----
-  addAssignment: (input: NewAssignmentInput) => void;
-  updateAssignmentProgress: (id: string, progress: number, lastAction: string) => void;
-  requestExtension: (id: string, req: ExtRequest) => void;
-  resolveExtension: (id: string, approve: boolean) => void;
-  submitClosure: (id: string) => void;
-  resolveClosure: (id: string, approve: boolean, defectNote?: string) => void;
-  terminateAssignment: (id: string) => void;
-  reopenAssignment: (id: string) => void;
-  sendReminder: (id: string) => void;
+  // ---- تکالیف ----
+  addAssignment: (input: NewAssignmentInput) => Promise<void>;
+  updateAssignmentProgress: (id: string, progress: number, lastAction: string) => Promise<void>;
+  requestExtension: (id: string, req: ExtRequest) => Promise<void>;
+  resolveExtension: (id: string, approve: boolean) => Promise<void>;
+  submitClosure: (id: string) => Promise<void>;
+  resolveClosure: (id: string, approve: boolean, defectNote?: string) => Promise<void>;
+  terminateAssignment: (id: string) => Promise<void>;
+  reopenAssignment: (id: string) => Promise<void>;
+  sendReminder: (id: string) => Promise<void>;
 
-  pushNotif: (n: Omit<Notif, "id" | "at" | "read">) => void;
-  markNotifRead: (id: string) => void;
-  markAllRead: () => void;
-  clearRead: () => void;
+  // ---- اعلان‌ها ----
+  /** افزودن اعلان گذرا در حافظه (یادآوری‌های محلی) — روی سرور ذخیره نمی‌شود */
+  pushNotif: (input: { kind: NotifKind; title: string; body: string }) => void;
+  markNotifRead: (id: string) => Promise<void>;
+  markAllRead: () => Promise<void>;
   markReminderFired: (key: string) => void;
 
-  updateSettings: (patch: Partial<Settings>) => void;
+  updateSettings: (patch: Partial<Settings>) => Promise<void>;
   syncNow: () => void;
 }
 
-// شناسه یکتای محلی — newId(prefix)‎ مثل قبل، بدون تغییر رفتار
-let uid = 0;
-export function newId(prefix: string): string {
-  uid += 1;
-  return `${prefix}-${Date.now()}-${uid}`;
+// ---------------------------------------------------------------------------
+// کمکی‌ها
+// ---------------------------------------------------------------------------
+
+/** به‌روزرسانی یک عضو در آرایه بر اساس id */
+function replaceById<T extends { id: string }>(list: T[], item: T): T[] {
+  const index = list.findIndex((x) => x.id === item.id);
+  if (index === -1) return [...list, item];
+  return list.map((x) => (x.id === item.id ? item : x));
 }
 
-/** قالب بازه تاریخ شمسی «۲۵ مهر تا ۲۷ مهر ۱۴۰۴» برای نوتیفیکیشن ماموریت */
-function fmtRange(a: string, b: string): string {
-  return `${fmtJDate(a, { withYear: false })} تا ${fmtJDate(b)}`;
+/** شناسهٔ موقت خوش‌بینانه — با پاسخ سرور جایگزین می‌شود */
+let tempUid = 0;
+function tempId(prefix: string): string {
+  tempUid += 1;
+  return `${prefix}-temp-${Date.now()}-${tempUid}`;
+}
+
+/** نمایش خطا و علامت‌گذاری وضعیت همگام‌سازی */
+function reportError(error: unknown, set: (patch: Partial<AppState>) => void) {
+  const message = errorMessage(error);
+  set({ syncError: message, syncing: false });
+  toast.error(message);
 }
 
 export const useApp = create<AppState>()(
   persist(
     (set, get) => ({
       hydrated: false,
+      booted: false,
       loggedIn: false,
       seedDay: "",
+      me: null,
+      people: [],
       meetings: [],
       assignments: [],
       missions: [],
@@ -101,183 +193,321 @@ export const useApp = create<AppState>()(
       settings: DEFAULT_SETTINGS,
       lastSyncAt: 0,
       firedReminders: [],
+      syncError: null,
+      syncing: false,
 
-      seed: () => {
-        const today = dateToKey(new Date());
-        const cur = get();
-        const empty = cur.meetings.length === 0;
-        const emptyA = cur.assignments.length === 0;
-        const emptyM = cur.missions.length === 0;
-        const stale = cur.seedDay !== today;
-        if (empty) {
-          // اولین اجرا: داده‌های اولیه سازمانی
-          set({
-            meetings: seedMeetings(),
-            notifs: seedNotifs(),
-            ...(emptyA ? { assignments: seedAssignments() } : {}),
-            ...(emptyM ? { missions: seedMissions() } : {}),
-            seedDay: today,
-            hydrated: true,
-            lastSyncAt: Date.now(),
-          });
-        } else if (emptyA || emptyM) {
-          // جلسات موجود است ولی تکالیف یا ماموریت‌ها خالی است: فقط همان‌ها تولید می‌شود
-          set({
-            ...(emptyA ? { assignments: seedAssignments() } : {}),
-            ...(emptyM ? { missions: seedMissions() } : {}),
-            hydrated: true,
-            lastSyncAt: Date.now(),
-          });
-        } else if (stale) {
-          // روز جدید: جلسات امروز بازتولید می‌شود تا میزکار زنده بماند
-          set({
-            meetings: seedMeetings(),
-            seedDay: today,
-            hydrated: true,
-            lastSyncAt: Date.now(),
-          });
-        } else {
-          set({ hydrated: true });
+      // -----------------------------------------------------------------
+      // راه‌اندازی و احراز هویت
+      // -----------------------------------------------------------------
+
+      seed: async () => {
+        try {
+          const me = await fetchMe();
+          if (!me) {
+            set({ hydrated: true, booted: true, loggedIn: false, me: null });
+            return;
+          }
+          set({ me, loggedIn: true });
+          await get().refresh({ silent: true });
+          set({ hydrated: true, booted: true });
+        } catch (error) {
+          // سرور در دسترس نیست: به حالت مهمان برگرد (بدون شکستن UI)
+          set({ hydrated: true, booted: true, syncError: errorMessage(error) });
         }
       },
 
-      login: () => set({ loggedIn: true }),
-      logout: () => set({ loggedIn: false }),
+      login: async (input) => {
+        const me = await loginWithCredentials(input);
+        set({ me, loggedIn: true });
+        await get().refresh({ silent: true });
+        set({ hydrated: true, booted: true });
+      },
 
-      addMeeting: (m) => {
-        set((s) => ({ meetings: [...s.meetings, m], lastSyncAt: Date.now() }));
-        get().pushNotif({
-          kind: "invite",
-          title: "جلسه جدید ثبت شد",
-          body: `${m.title} — ${m.location}`,
+      logout: async () => {
+        try {
+          await logoutSession();
+        } catch {
+          /* حتی اگر سرور پاسخ نداد، حالت محلی پاک می‌شود */
+        }
+        set({
+          loggedIn: false,
+          me: null,
+          meetings: [],
+          assignments: [],
+          missions: [],
+          notifs: [],
+          hydrated: true,
+          booted: true,
+          syncError: null,
         });
       },
 
-      updateMeeting: (id, patch) =>
-        set((s) => ({
-          meetings: s.meetings.map((m) => (m.id === id ? { ...m, ...patch } : m)),
-          lastSyncAt: Date.now(),
-        })),
-
-      cancelMeeting: (id, reason) => {
-        const m = get().meetings.find((x) => x.id === id);
-        set((s) => ({ meetings: s.meetings.filter((x) => x.id !== id) }));
-        if (m) {
-          get().pushNotif({
-            kind: "cancel",
-            title: "جلسه لغو شد",
-            body: `${m.title} ${reason ? `— ${reason}` : ""}`.trim(),
+      refresh: async (opts) => {
+        if (!get().loggedIn) return;
+        set({ syncing: true });
+        try {
+          const [meetings, assignments, missions, notifs, settings, users] = await Promise.all([
+            fetchMeetings(),
+            fetchAssignments(),
+            fetchMissions(),
+            fetchNotifs(),
+            fetchSettings(),
+            fetchUsers(),
+          ]);
+          set({
+            meetings,
+            assignments,
+            missions,
+            notifs,
+            settings,
+            people: users.map(toPerson),
+            lastSyncAt: Date.now(),
+            syncing: false,
+            syncError: null,
           });
+        } catch (error) {
+          set({ syncing: false, syncError: errorMessage(error) });
+          if (!opts?.silent) toast.error(errorMessage(error));
         }
       },
 
-      toggleChecklist: (meetingId, itemId) =>
+      // -----------------------------------------------------------------
+      // جلسات
+      // -----------------------------------------------------------------
+
+      addMeeting: async (m) => {
+        const optimistic: Meeting = { ...m, id: m.id || tempId("mtg") };
+        set((s) => ({ meetings: [...s.meetings, optimistic] }));
+        try {
+          const created = await apiCreateMeeting(m);
+          set((s) => ({
+            meetings: s.meetings.map((x) => (x.id === optimistic.id ? created : x)),
+            lastSyncAt: Date.now(),
+          }));
+        } catch (error) {
+          set((s) => ({ meetings: s.meetings.filter((x) => x.id !== optimistic.id) }));
+          reportError(error, set);
+        }
+      },
+
+      updateMeeting: async (id, patch) => {
+        const before = get().meetings.find((m) => m.id === id);
+        set((s) => ({
+          meetings: s.meetings.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+        }));
+        try {
+          const updated = await patchMeeting(id, patch);
+          set((s) => ({ meetings: replaceById(s.meetings, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          if (before) set((s) => ({ meetings: replaceById(s.meetings, before) }));
+          reportError(error, set);
+        }
+      },
+
+      cancelMeeting: async (id, reason) => {
+        const before = get().meetings;
+        // حذف نرم در دیتابیس است؛ در UI جلسهٔ لغوشده از فهرست کنار می‌رود
+        set((s) => ({ meetings: s.meetings.filter((m) => m.id !== id) }));
+        try {
+          await apiCancelMeeting(id, reason);
+          set({ lastSyncAt: Date.now() });
+        } catch (error) {
+          set({ meetings: before });
+          reportError(error, set);
+        }
+      },
+
+      restoreMeeting: async (id) => {
+        try {
+          const restored = await restoreMeeting(id);
+          set((s) => ({ meetings: replaceById(s.meetings, restored), lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
+        }
+      },
+
+      toggleChecklist: async (meetingId, itemId) => {
+        const meeting = get().meetings.find((m) => m.id === meetingId);
+        const item = meeting?.checklist.find((c) => c.id === itemId);
+        if (!item) return;
+        const nextDone = !item.done;
+
         set((s) => ({
           meetings: s.meetings.map((m) =>
             m.id === meetingId
               ? {
                   ...m,
                   checklist: m.checklist.map((c) =>
-                    c.id === itemId ? { ...c, done: !c.done } : c,
+                    c.id === itemId ? { ...c, done: nextDone } : c,
                   ),
                 }
               : m,
           ),
-        })),
+        }));
+        try {
+          const updated = await setChecklistItem(meetingId, itemId, nextDone);
+          set((s) => ({ meetings: replaceById(s.meetings, updated) }));
+        } catch (error) {
+          set((s) => ({
+            meetings: s.meetings.map((m) =>
+              m.id === meetingId
+                ? {
+                    ...m,
+                    checklist: m.checklist.map((c) =>
+                      c.id === itemId ? { ...c, done: item.done } : c,
+                    ),
+                  }
+                : m,
+            ),
+          }));
+          reportError(error, set);
+        }
+      },
 
-      setNote: (meetingId, note) =>
+      respondToMeeting: async (meetingId, status) => {
+        try {
+          const updated = await apiRespondToMeeting(meetingId, status);
+          set((s) => ({ meetings: replaceById(s.meetings, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
+        }
+      },
+
+      setNote: async (meetingId, note) => {
+        // یادداشت از طریق PATCH جلسه ذخیره می‌شود (خوش‌بینانه، بدون toast خطا در هر تایپ)
         set((s) => ({
           meetings: s.meetings.map((m) => (m.id === meetingId ? { ...m, note } : m)),
-        })),
-
-      // ---------------- ماموریت‌ها ----------------
-
-      addMission: (input) => {
-        const m: Mission = { ...input, id: newId("ms"), closed: false, createdAt: Date.now() };
-        set((s) => ({ missions: [m, ...s.missions], lastSyncAt: Date.now() }));
-        get().pushNotif({
-          kind: "info",
-          title: "ماموریت جدید ثبت شد",
-          body: `«${m.title}» — ${m.destination} (${fmtRange(m.startDateKey, m.endDateKey)}).`,
-        });
+        }));
+        try {
+          await patchMeeting(meetingId, { note });
+          set({ lastSyncAt: Date.now() });
+        } catch (error) {
+          set({ syncError: errorMessage(error) });
+        }
       },
 
-      updateMission: (id, patch) =>
-        set((s) => ({
-          missions: s.missions.map((m) => (m.id === id ? { ...m, ...patch } : m)),
-          lastSyncAt: Date.now(),
-        })),
+      // -----------------------------------------------------------------
+      // ماموریت‌ها
+      // -----------------------------------------------------------------
 
-      removeMission: (id) => {
+      addMission: async (input) => {
+        try {
+          const created = await apiCreateMission(input);
+          set((s) => ({ missions: [created, ...s.missions], lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
+        }
+      },
+
+      updateMission: async (id, patch) => {
+        const before = get().missions.find((m) => m.id === id);
+        set((s) => ({ missions: s.missions.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
+        try {
+          const updated = await patchMission(id, patch);
+          set((s) => ({ missions: replaceById(s.missions, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          if (before) set((s) => ({ missions: replaceById(s.missions, before) }));
+          reportError(error, set);
+        }
+      },
+
+      removeMission: async (id) => {
+        const before = get();
+        // سرور پیوند جلسات/تکالیف را باز می‌کند (SetNull)
         set((s) => ({
           missions: s.missions.filter((m) => m.id !== id),
-          // پیوند جلسات و تکالیف این ماموریت باز می‌شود
-          meetings: s.meetings.map((m) => (m.missionId === id ? { ...m, missionId: undefined } : m)),
-          assignments: s.assignments.map((a) => (a.missionId === id ? { ...a, missionId: undefined } : a)),
-          lastSyncAt: Date.now(),
-        }));
+          meetings: s.meetings.map((m) =>
+            m.missionId === id ? { ...m, missionId: undefined } : m,
+          ),
+           assignments: s.assignments.map((a) =>
+             a.missionId === id ? { ...a, missionId: undefined } : a,
+           ),
+         }));
+         try {
+           await apiDeleteMission(id);
+           set({ lastSyncAt: Date.now() });
+         } catch (error) {
+           set({ missions: before.missions, meetings: before.meetings, assignments: before.assignments });
+           reportError(error, set);
+         }
+       },
+
+       // ---------------- حالت سفر: برنامه ساعتی سفر ----------------
+
+       addTripStop: async (missionId, stop) => {
+         const st = get().missions.find((m) => m.id === missionId);
+         const item: TripStop = { ...stop, id: `ts-temp-${Date.now()}` };
+         set((s) => ({
+           missions: s.missions.map((m) =>
+             m.id === missionId
+               ? { ...m, stops: [...(m.stops ?? []), item] }
+               : m,
+           ),
+         }));
+         try {
+           await apiAddTripStop(missionId, stop);
+           await get().refresh({ silent: true });
+         } catch (error) {
+           set((s) => ({
+             missions: s.missions.map((m) =>
+               m.id === missionId
+                 ? { ...m, stops: (m.stops ?? []).filter((x) => x.id !== item.id) }
+                 : m,
+             ),
+           }));
+           reportError(error, set);
+         }
+         if (st) {
+           get().pushNotif({
+             kind: "info",
+             title: "برنامه سفر به‌روزرسانی شد",
+             body: `${item.title} در برنامه سفر «${st.title ?? "سفر"}» ثبت شد.`,
+           });
+         }
+       },
+
+       removeTripStop: async (missionId, stopId) => {
+         const before = get();
+         set((s) => ({
+           missions: s.missions.map((m) =>
+             m.id === missionId
+               ? { ...m, stops: (m.stops ?? []).filter((x) => x.id !== stopId) }
+               : m,
+           ),
+         }));
+         try {
+           await apiRemoveTripStop(missionId, stopId);
+           set({ lastSyncAt: Date.now() });
+         } catch (error) {
+           set({ missions: before.missions });
+           reportError(error, set);
+         }
+       },
+
+      setAssignmentMission: async (assignmentId, missionId) => {
+        try {
+          const updated = await linkAssignmentMission(assignmentId, missionId ?? null);
+          set((s) => ({ assignments: replaceById(s.assignments, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
+        }
       },
 
-      setAssignmentMission: (assignmentId, missionId) =>
-        set((s) => ({
-          assignments: s.assignments.map((a) =>
-            a.id === assignmentId ? { ...a, missionId, updatedAt: Date.now() } : a,
-          ),
-          lastSyncAt: Date.now(),
-        })),
+      // -----------------------------------------------------------------
+      // تکالیف
+      // -----------------------------------------------------------------
 
-      // ---------------- حالت سفر: برنامه ساعتی سفر ----------------
-
-      addTripStop: (missionId, stop) => {
-        const st = get().missions.find((m) => m.id === missionId);
-        const item: TripStop = { ...stop, id: newId("ts") };
-        set((s) => ({
-          missions: s.missions.map((m) =>
-            m.id === missionId
-              ? { ...m, stops: [...(m.stops ?? []), item] }
-              : m,
-          ),
-          lastSyncAt: Date.now(),
-        }));
-        get().pushNotif({
-          kind: "info",
-          title: "برنامه سفر به‌روزرسانی شد",
-          body: `${item.title} در برنامه سفر «${st?.title ?? "سفر"}» ثبت شد.`,
-        });
+      addAssignment: async (input) => {
+        try {
+          const created = await apiCreateAssignment(input);
+          set((s) => ({ assignments: [created, ...s.assignments], lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
+        }
       },
 
-      removeTripStop: (missionId, stopId) =>
-        set((s) => ({
-          missions: s.missions.map((m) =>
-            m.id === missionId
-              ? { ...m, stops: (m.stops ?? []).filter((x) => x.id !== stopId) }
-              : m,
-          ),
-          lastSyncAt: Date.now(),
-        })),
-
-      // ---------------- تکالیف و مصوبات ----------------
-
-      addAssignment: (input) => {
-        const a: Assignment = {
-          ...input,
-          id: newId("as"),
-          progress: 0,
-          lastAction: "ثبت و ابلاغ دستور به کارتابل مدیرکل",
-          status: "active",
-          remindersSent: 0,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        };
-        set((s) => ({ assignments: [a, ...s.assignments], lastSyncAt: Date.now() }));
-        get().pushNotif({
-          kind: "info",
-          title: "دستور جدید ابلاغ شد",
-          body: `«${a.title}» به کارتابل ${personById(a.mainDgId).name} ارسال شد.`,
-        });
-      },
-
-      updateAssignmentProgress: (id, progress, lastAction) =>
+      updateAssignmentProgress: async (id, progress, lastAction) => {
+        const before = get().assignments.find((a) => a.id === id);
         set((s) => ({
           assignments: s.assignments.map((a) =>
             a.id === id
@@ -290,191 +520,199 @@ export const useApp = create<AppState>()(
                 }
               : a,
           ),
-          lastSyncAt: Date.now(),
-        })),
-
-      requestExtension: (id, req) =>
-        set((s) => ({
-          assignments: s.assignments.map((a) =>
-            a.id === id
-              ? { ...a, status: "awaiting_ext", extRequest: req, updatedAt: Date.now() }
-              : a,
-          ),
-          lastSyncAt: Date.now(),
-        })),
-
-      resolveExtension: (id, approve) => {
-        const req = get().assignments.find((x) => x.id === id)?.extRequest;
-        set((s) => ({
-          assignments: s.assignments.map((a) =>
-            a.id === id
-              ? {
-                  ...a,
-                  status: "active" as const,
-                  extRequest: undefined,
-                  // تایید: مهلت جدید اعمال می‌شود؛ رد: مهلت قبلی باقی می‌ماند
-                  ...(approve && req ? { deadlineDateKey: req.newDateKey, deadlineMin: req.newMin } : {}),
-                  updatedAt: Date.now(),
-                }
-              : a,
-          ),
-          lastSyncAt: Date.now(),
         }));
-        if (req) {
-          get().pushNotif(
-            approve
-              ? { kind: "accepted", title: "درخواست تمدید تایید شد", body: `مهلت «${get().assignments.find((x) => x.id === id)?.title ?? "تکلیف"}» تمدید شد.` }
-              : { kind: "rejected", title: "درخواست تمدید رد شد", body: `مهلت قبلی «${get().assignments.find((x) => x.id === id)?.title ?? "تکلیف"}» حفظ شد.` },
-          );
+        try {
+          const updated = await recordAssignmentProgress(id, progress, lastAction);
+          set((s) => ({ assignments: replaceById(s.assignments, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          if (before) set((s) => ({ assignments: replaceById(s.assignments, before) }));
+          reportError(error, set);
         }
       },
 
-      submitClosure: (id) =>
-        set((s) => ({
-          assignments: s.assignments.map((a) =>
-            a.id === id && a.progress === 100
-              ? { ...a, status: "awaiting_closure", updatedAt: Date.now() }
-              : a,
-          ),
-          lastSyncAt: Date.now(),
-        })),
-
-      resolveClosure: (id, approve, defectNote) => {
-        const today = dateToKey(new Date());
-        set((s) => ({
-          assignments: s.assignments.map((a) => {
-            if (a.id !== id) return a;
-            if (approve) {
-              // بایگانی: تاخیر/تعجیل = اختلاف روز بسته‌شدن با مهلت (مثبت=تاخیر)
-              return {
-                ...a,
-                status: "archived" as const,
-                closedDateKey: today,
-                finalApprover: "office" as const,
-                delayDays: diffDaysKeys(today, a.deadlineDateKey),
-                updatedAt: Date.now(),
-              };
-            }
-            return {
-              ...a,
-              status: "active" as const,
-              progress: 90,
-              defectNote,
-              updatedAt: Date.now(),
-            };
-          }),
-          lastSyncAt: Date.now(),
-        }));
-      },
-
-      terminateAssignment: (id) => {
-        const today = dateToKey(new Date());
-        set((s) => ({
-          assignments: s.assignments.map((a) =>
-            a.id === id
-              ? {
-                  ...a,
-                  status: "archived" as const,
-                  closedDateKey: today,
-                  finalApprover: "office" as const,
-                  delayDays: diffDaysKeys(today, a.deadlineDateKey),
-                  updatedAt: Date.now(),
-                }
-              : a,
-          ),
-          lastSyncAt: Date.now(),
-        }));
-      },
-
-      reopenAssignment: (id) =>
-        set((s) => ({
-          assignments: s.assignments.map((a) =>
-            a.id === id
-              ? {
-                  ...a,
-                  status: "active" as const,
-                  closedDateKey: undefined,
-                  finalApprover: undefined,
-                  delayDays: undefined,
-                  updatedAt: Date.now(),
-                }
-              : a,
-          ),
-          lastSyncAt: Date.now(),
-        })),
-
-      sendReminder: (id) => {
-        const a = get().assignments.find((x) => x.id === id);
-        set((s) => ({
-          assignments: s.assignments.map((x) =>
-            x.id === id ? { ...x, remindersSent: x.remindersSent + 1, updatedAt: Date.now() } : x,
-          ),
-          lastSyncAt: Date.now(),
-        }));
-        if (a) {
-          get().pushNotif({
-            kind: "reminder",
-            title: "تذکر فوری",
-            body: `تذکر پیگیری «${a.title}» برای ${personById(a.mainDgId).name} ارسال شد.`,
-          });
+      requestExtension: async (id, req) => {
+        try {
+          const updated = await requestAssignmentExtension(id, req);
+          set((s) => ({ assignments: replaceById(s.assignments, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
         }
       },
 
-      pushNotif: (n) =>
+      resolveExtension: async (id, approve) => {
+        try {
+          const updated = await resolveAssignmentExtension(id, approve);
+          set((s) => ({ assignments: replaceById(s.assignments, updated), lastSyncAt: Date.now() }));
+          toast.success(approve ? "تمدید تایید شد" : "درخواست تمدید رد شد");
+        } catch (error) {
+          reportError(error, set);
+        }
+      },
+
+      submitClosure: async (id) => {
+        try {
+          const updated = await submitAssignmentClosure(id);
+          set((s) => ({ assignments: replaceById(s.assignments, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
+        }
+      },
+
+      resolveClosure: async (id, approve, defectNote) => {
+        try {
+          const updated = await resolveAssignmentClosure(id, approve, defectNote);
+          set((s) => ({ assignments: replaceById(s.assignments, updated), lastSyncAt: Date.now() }));
+          toast.success(approve ? "تکلیف بایگانی شد" : "اختتام رد شد و نقص ثبت گردید");
+        } catch (error) {
+          reportError(error, set);
+        }
+      },
+
+      terminateAssignment: async (id) => {
+        try {
+          const updated = await apiTerminateAssignment(id);
+          set((s) => ({ assignments: replaceById(s.assignments, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
+        }
+      },
+
+      reopenAssignment: async (id) => {
+        try {
+          const updated = await apiReopenAssignment(id);
+          set((s) => ({ assignments: replaceById(s.assignments, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
+        }
+      },
+
+      sendReminder: async (id) => {
+        try {
+          const updated = await sendAssignmentReminder(id);
+          set((s) => ({ assignments: replaceById(s.assignments, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
+        }
+      },
+
+      // -----------------------------------------------------------------
+      // اعلان‌ها
+      // -----------------------------------------------------------------
+
+      pushNotif: ({ kind, title, body }) =>
         set((s) => ({
           notifs: [
-            { id: newId("n"), at: Date.now(), read: false, ...n },
+            { id: tempId("ntf"), kind, title, body, at: Date.now(), read: false },
             ...s.notifs,
           ],
         })),
 
-      markNotifRead: (id) =>
-        set((s) => ({
-          notifs: s.notifs.map((n) => (n.id === id ? { ...n, read: true } : n)),
-        })),
+      markNotifRead: async (id) => {
+        set((s) => ({ notifs: s.notifs.map((n) => (n.id === id ? { ...n, read: true } : n)) }));
+        try {
+          await markNotifsRead([id]);
+        } catch {
+          /* وضعیت خوانده‌شدن بحرانی نیست؛ در همگام‌سازی بعدی اصلاح می‌شود */
+        }
+      },
 
-      markAllRead: () =>
-        set((s) => ({ notifs: s.notifs.map((n) => ({ ...n, read: true })) })),
-
-      clearRead: () => set((s) => ({ notifs: s.notifs.filter((n) => !n.read) })),
+      markAllRead: async () => {
+        const before = get().notifs;
+        set((s) => ({ notifs: s.notifs.map((n) => ({ ...n, read: true })) }));
+        try {
+          await markAllNotifsRead();
+        } catch (error) {
+          set({ notifs: before });
+          reportError(error, set);
+        }
+      },
 
       markReminderFired: (key) =>
         set((s) => ({ firedReminders: [...s.firedReminders.slice(-40), key] })),
 
-      updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+      // -----------------------------------------------------------------
+      // تنظیمات
+      // -----------------------------------------------------------------
 
-      syncNow: () => set({ lastSyncAt: Date.now() }),
+      updateSettings: async (patch) => {
+        const before = get().settings;
+        set((s) => ({ settings: { ...s.settings, ...patch } }));
+        try {
+          const updated = await patchSettings(patch);
+          set({ settings: updated, lastSyncAt: Date.now() });
+        } catch (error) {
+          set({ settings: before });
+          reportError(error, set);
+        }
+      },
+
+      syncNow: () => {
+        set({ lastSyncAt: Date.now() });
+        void get().refresh();
+      },
     }),
     {
       name: "exec-time-manager",
       storage: createJSONStorage(() => localStorage),
+      // فقط داده‌های سبک و ترجیحات محلی ذخیره می‌شوند؛ دادهٔ اصلی از سرور می‌آید
       partialize: (s) => ({
-        loggedIn: s.loggedIn,
         seedDay: s.seedDay,
-        meetings: s.meetings,
-        assignments: s.assignments,
-        missions: s.missions,
-        notifs: s.notifs,
         settings: s.settings,
-        lastSyncAt: s.lastSyncAt,
         firedReminders: s.firedReminders,
+        triggerLastSyncAt: s.lastSyncAt,
       }),
       skipHydration: true,
-      onRehydrateStorage: () => (state) => {
-        state?.seed();
-      },
+      // فقط هیدریشن؛ بارگذاری داده در AppShell با فراخوانی seed() انجام می‌شود
     },
   ),
 );
 
+// ---------------------------------------------------------------------------
+// ابزارهای جانبی سازگار با امپورت‌های قبلی
+// ---------------------------------------------------------------------------
 
-// ---------------- منطق تداخل و وقت آزاد (تفکیک از store — لایه دامنه) ----------------
-// به lib/scheduling.ts منتقل شد؛ این re-export فقط برای سازگاری با ایمپورت‌های قبلی است.
-export { conflictsFor, findCommonFreeSlot } from "./scheduling";
-export type { ConflictInfo } from "./scheduling";
-
-export function busyLabel(pid: string): string {
-  return personById(pid).name;
+/** شناسهٔ یکتای محلی — برای ایجاد خوش‌بینانه تا پاسخ سرور */
+export function newId(prefix: string): string {
+  return tempId(prefix);
 }
 
-export const DIRECTORS = PEOPLE.filter((p) => p.kind === "director" || p.kind === "boss");
+/** نام نمایشی یک کاربر بر اساس شناسه */
+export function busyLabel(pid: string): string {
+  const person = useApp.getState().people.find((p) => p.id === pid);
+  return person?.name ?? pid;
+}
+
+/** کاربر بر اساس شناسه (خواندن لحظه‌ای از وضعیت) — جانشین `personById` قدیمی */
+export function personOf(pid: string): Person {
+  const { people } = useApp.getState();
+  return (
+    people.find((p) => p.id === pid) ?? {
+      id: pid,
+      name: pid,
+      role: "",
+      color: "#64748b",
+      kind: "expert",
+    }
+  );
+}
+
+/** فهرست مدیران کل و رئیس — به‌صورت واکنشی از وضعیت خوانده می‌شود */
+export function directorsOf(people: Person[]): Person[] {
+  return people.filter((p) => p.kind === "director" || p.kind === "boss");
+}
+
+/** آیا نقش جاری اجازهٔ اقدام مدیریتی (رئیس یا مسئول دفتر) دارد؟ */
+export function isAdminRole(me: ServerUser | null): boolean {
+  return me?.userRole === "boss" || me?.userRole === "secretary";
+}
+
+/** تاریخ امروز به شکل dateKey — کمکی مشترک */
+export function todayKey(): string {
+  return dateToKey(new Date());
+}
+
+export { POLL_MS };
+
+// ------------------- منطق تداخل و وقت آزاد (بدون تغییر) -------------------
+export { conflictsFor, findCommonFreeSlot } from "./scheduling";
+export type { ConflictInfo } from "./scheduling";
