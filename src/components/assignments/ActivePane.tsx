@@ -7,7 +7,7 @@ import { Hourglass, Inbox } from "lucide-react";
 import { useApp } from "@/lib/store";
 import type { Assignment } from "@/lib/types";
 import { ASSIGNMENT_STATUS_LABEL } from "@/lib/types";
-import { IMPORTANCE_STYLE } from "@/lib/constants";
+import { IMPORTANCE_STYLE, REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
 import { minutesToDeadline } from "@/lib/deadlines";
 import { deadlineInfo, deadlineChipClass } from "@/lib/deadlines";
 export type { DeadlineTone } from "@/lib/deadlines";
@@ -30,7 +30,7 @@ export function ActivePane({ onOpenDetail }: { onOpenDetail: (id: string) => voi
   const personById = usePersonLookup();
   const [filter, setFilter] = useState<AFilter>("all");
   // به‌روزرسانی چیپ‌های مهلت هر ۳۰ ثانیه — هوک مشترک
-  const nowMs = useNow(30000);
+  const nowMs = useNow(REFRESH_INTERVAL_NORMAL);
   const now = useMemo(() => new Date(nowMs), [nowMs]);
 
   const list = useMemo(() => {

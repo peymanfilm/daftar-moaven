@@ -10,6 +10,7 @@ import { useApp } from "@/lib/store";
 import { usePeople } from "@/hooks/use-people";
 import { dateToKey, diffDaysKeys, parseJKey } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
+import { MINUTES_PER_DAY } from "@/lib/constants";
 import { Avatar } from "@/components/app/Avatar";
 import type { Assignment } from "@/lib/types";
 
@@ -66,7 +67,7 @@ export function AnalyticsPane() {
 
     // موارد بحرانی و رسوب‌کرده: اهمیت آنی یا (فعال و از مهلت گذشته)
     const overMin = (a: Assignment) =>
-      diffDaysKeys(a.deadlineDateKey, todayKey) * 1440 + (a.deadlineMin - nowMin);
+      diffDaysKeys(a.deadlineDateKey, todayKey) * MINUTES_PER_DAY + (a.deadlineMin - nowMin);
     const criticalCount = list.filter(
       (a) => a.status !== "archived" && (a.importance === "critical" || (a.status === "active" && overMin(a) < 0)),
     ).length;
@@ -105,9 +106,9 @@ export function AnalyticsPane() {
       : `${toFa(stats.avgResp.toFixed(1)).replace(".", "٫")} روز`;
 
   const bars = [
-    { label: "تکمیل‌شده", count: stats.completed, color: "bg-emerald-600" },
-    { label: "در حال اقدام", count: stats.inProgress, color: "bg-blue-600" },
-    { label: "تاخیردار", count: stats.delayed, color: "bg-red-600" },
+    { label: "تکمیل‌شده", count: stats.completed, color: "bg-csuccess" },
+    { label: "در حال اقدام", count: stats.inProgress, color: "bg-cprimary" },
+    { label: "تاخیردار", count: stats.delayed, color: "bg-cdanger" },
   ];
 
   return (
@@ -155,7 +156,7 @@ export function AnalyticsPane() {
 
         {/* موارد بحرانی و رسوب‌کرده */}
         <div className="col-span-2 flex items-center gap-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-600/10 text-red-500">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cdanger/10 text-cdanger">
             <AlertTriangle size={22} aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
@@ -203,7 +204,7 @@ export function AnalyticsPane() {
                   <p className="truncate text-[12.5px] font-bold">{p.name}</p>
                   <p className="truncate text-[10px] text-cmuted">{p.role}</p>
                   {row.lateActive > 0 && (
-                    <p className="num mt-0.5 text-[10px] font-bold text-red-500">({toFa(row.lateActive)} تاخیر فعال)</p>
+                    <p className="num mt-0.5 text-[10px] font-bold text-cdanger">({toFa(row.lateActive)} تاخیر فعال)</p>
                   )}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
@@ -212,9 +213,9 @@ export function AnalyticsPane() {
                     className={
                       "num rounded-full px-2 py-0.5 text-[9.5px] font-bold " +
                       (rank === 1
-                        ? "bg-green-700 text-white"
+                        ? "bg-csuccess text-white"
                         : rank === 2
-                          ? "bg-blue-600 text-white"
+                          ? "bg-cprimary text-white"
                           : "border border-cborder bg-ccard2 text-cmuted")
                     }
                   >

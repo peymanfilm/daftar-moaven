@@ -140,23 +140,16 @@ export async function updateAssignment(
   const a = await getAssignment(id);
   const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, ...rest } = patch;
 
-  const relKey = a.noteDoc
-    ? "noteDoc"
-    : a.verbalDoc
-      ? "verbalDoc"
-      : a.councilDoc
-        ? "councilDoc"
-        : a.memoDoc
-          ? "memoDoc"
-          : patch.docType === "note"
-            ? "noteDoc"
-            : patch.docType === "verbal"
-              ? "verbalDoc"
-              : patch.docType === "council"
-                ? "councilDoc"
-                : patch.docType === "memo"
-                  ? "memoDoc"
-                  : undefined;
+  // Find which document field is relevant (existing doc on assignment takes priority)
+  const docFieldFromAssignment =
+    a.noteDoc ? "noteDoc" :
+    a.verbalDoc ? "verbalDoc" :
+    a.councilDoc ? "councilDoc" :
+    a.memoDoc ? "memoDoc" :
+    null;
+
+  // Fall back to patch.docType if no existing doc field
+  const relKey = docFieldFromAssignment ?? (patch.docType ? `${patch.docType}Doc` : undefined);
 
   const docChanged = docContext !== undefined || orderMin !== undefined;
 

@@ -114,7 +114,7 @@ export function ArchivePane() {
           return (
             <div key={a.id} className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
               {/* نشان خاتمه */}
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/10 px-2 py-0.5 text-[9.5px] font-bold text-emerald-500">
+              <span className="inline-flex items-center gap-1 rounded-full bg-csuccess/10 px-2 py-0.5 text-[9.5px] font-bold text-csuccess">
                 <CheckCircle2 size={12} aria-hidden />
                 خاتمه‌یافته و بایگانی‌شده
               </span>
@@ -140,7 +140,7 @@ export function ArchivePane() {
                 <span
                   className={
                     "num rounded-full px-2 py-0.5 text-[9.5px] font-bold " +
-                    (delay > 0 ? "bg-red-600/10 text-red-500" : "bg-emerald-600/10 text-emerald-500")
+                    (delay > 0 ? "bg-cdanger/10 text-cdanger" : "bg-csuccess/10 text-csuccess")
                   }
                 >
                   {delay > 0

@@ -34,6 +34,8 @@ import {
   J_WEEKDAYS,
 } from "@/lib/jalali";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
+import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
+import { useLiveDate } from "@/hooks/use-live-date";
 import { JalaliDatePicker } from "./Pickers";
 import { SearchScreen } from "./SearchScreen";
 import { DayChips } from "@/components/dashboard/DayChips";
@@ -56,8 +58,6 @@ export function DashboardScreen({
   const meetings = useApp((s) => s.meetings);
   const settings = useApp((s) => s.settings);
   const [selectedDate, setSelectedDate] = useState(() => dateToKey(new Date()));
-
-  const [now, setNow] = useState(() => new Date());
   const [pickDate, setPickDate] = useState(false);
   const [membersOf, setMembersOf] = useState<Meeting | null>(null);
   const [view, setView] = useState<"day" | "week">("day");
@@ -65,10 +65,7 @@ export function DashboardScreen({
   const [searchOpen, setSearchOpen] = useState(false);
   const [showDirectors, setShowDirectors] = useState(false);
 
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useLiveDate(REFRESH_INTERVAL_NORMAL);
 
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const todayKey = dateToKey(now);

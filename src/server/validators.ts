@@ -357,6 +357,10 @@ export const updateSettingsSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateMeetingInput = z.infer<typeof createMeetingSchema>;
+export type UpdateMeetingInput = z.infer<typeof updateMeetingSchema>;
 export type CreateAssignmentInput = z.infer<typeof createAssignmentSchema>;
+export type UpdateAssignmentInput = z.infer<typeof updateAssignmentSchema>;
 export type CreateMissionInput = z.infer<typeof createMissionSchema>;
+export type UpdateMissionInput = z.infer<typeof updateMissionSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;

@@ -10,7 +10,7 @@ import { Search, CalendarX, RotateCcw, CalendarDays, Ban, Plus } from "lucide-re
 import { toast } from "sonner";
 import { cancelMeeting, createMeeting, fetchAllMeetings, restoreMeeting, fetchAllUsers, fetchLocations } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
-import type { Meeting } from "@/lib/types";
+import type { Meeting, MeetingType } from "@/lib/types";
 import { MEETING_TYPE_LABEL } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
 import type { AdminLocation } from "@/lib/admin-api";
@@ -305,7 +305,7 @@ function CreateMeetingDialog({
   const [date, setDate] = useState(dateToKey(new Date()));
   const [start, setStart] = useState("10:00");
   const [end, setEnd] = useState("11:30");
-  const [type, setType] = useState("internal");
+  const [type, setType] = useState<MeetingType>("internal");
   const [location, setLocation] = useState(locations[0]?.name ?? "");
   const [ownerId, setOwnerId] = useState(users[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
@@ -359,7 +359,7 @@ function CreateMeetingDialog({
             </button>
           </Field>
           <Field label="نوع">
-            <AdminSelect value={type} onChange={(e) => setType(e.target.value)}>
+            <AdminSelect value={type} onChange={(e) => setType(e.target.value as MeetingType)}>
               {Object.entries(MEETING_TYPE_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}

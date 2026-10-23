@@ -7,6 +7,12 @@
 
 import { apiDelete, apiGet, apiPatch, apiPost } from "./api";
 import type { ServerRole, ServerUser } from "./endpoints";
+import type {
+  CreateMeetingInput,
+  CreateAssignmentInput,
+  UpdateMeetingInput,
+  UpdateAssignmentInput,
+} from "../server/validators";
 import type { Meeting, Mission, Assignment } from "./types";
 
 // ---------------- مکان‌ها ----------------
@@ -119,29 +125,29 @@ export async function cancelMeeting(id: string, reason?: string): Promise<Meetin
   return data.meeting;
 }
 
-export async function createMeeting(input: Record<string, unknown>): Promise<Meeting> {
+export async function createMeeting(input: CreateMeetingInput): Promise<Meeting> {
   const data = await apiPost<{ meeting: Meeting }>("/api/meetings", input);
   return data.meeting;
 }
 
-export async function updateMeeting(id: string, patch: Record<string, unknown>): Promise<Meeting> {
+export async function updateMeeting(id: string, patch: UpdateMeetingInput): Promise<Meeting> {
   const data = await apiPatch<{ meeting: Meeting }>(`/api/meetings/${id}`, patch);
   return data.meeting;
 }
 
-// ---------------- تکالیف ----------------
+// ---------------- بازگردانی جلسه ----------------
 export async function restoreMeeting(id: string): Promise<Meeting> {
   const data = await apiPost<{ meeting: Meeting }>(`/api/meetings/${id}/restore`);
   return data.meeting;
 }
 
 // ---------------- تکالیف ----------------
-export async function createAssignment(input: Record<string, unknown>): Promise<Assignment> {
+export async function createAssignment(input: CreateAssignmentInput): Promise<Assignment> {
   const data = await apiPost<{ assignment: Assignment }>("/api/assignments", input);
   return data.assignment;
 }
 
-export async function updateAssignment(id: string, patch: Record<string, unknown>): Promise<Assignment> {
+export async function updateAssignment(id: string, patch: UpdateAssignmentInput): Promise<Assignment> {
   const data = await apiPatch<{ assignment: Assignment }>(`/api/assignments/${id}`, patch);
   return data.assignment;
 }

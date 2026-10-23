@@ -86,3 +86,47 @@ export const IMPORTANCE_STYLE: Record<Importance, { label: string; color: string
   urgent: { label: "فوری", color: "#d97706", soft: "color-mix(in srgb, #d97706 14%, transparent)" },
   critical: { label: "آنی و حائز اهمیت", color: "#dc2626", soft: "color-mix(in srgb, #dc2626 14%, transparent)" },
 };
+
+// ---------------- فواصل زمانی (میلی‌ثانیه) ----------------
+
+/** ۱۵ ثانیه — HomeScreen */
+export const REFRESH_INTERVAL_FAST = 15_000;
+/** ۳۰ ثانیه — اکثر صفحات (Dashboard, Status, Directors, FollowUps, ActivePane) */
+export const REFRESH_INTERVAL_NORMAL = 30_000;
+/** ۸۰۰ میلی‌ثانیه — timeout برای sync در SettingsScreen */
+export const SYNC_TIMEOUT = 800;
+/** ۱۵۰۰ میلی‌ثانیه — timeout بستن context audio در SettingsScreen */
+export const AUDIO_CLOSE_TIMEOUT = 1500;
+/** ۴ ثانیه — delay ریست در ReopenButton */
+export const REOPEN_RESET_DELAY = 4_000;
+
+// ---------------- محاسبات زمانی ----------------
+
+/** تعداد دقایق در یک روز */
+export const MINUTES_PER_DAY = 1440;
+/** میلی‌ثانیه در یک دقیقه */
+export const MS_PER_MINUTE = 60_000;
+
+// ---------------- پیشرفت تکلیف ----------------
+
+/** حداکثر درصد پیشرفت */
+export const PROGRESS_MAX = 100;
+/** گام افزایش/کاهش پیشرفت */
+export const PROGRESS_STEP = 10;
+
+// ---------------- صوت (هرتز) ----------------
+
+/** نت A5 — ۸۸۰ هرتز */
+export const NOTE_A5 = 880;
+/** نت D6 — ۱۱۷۴.۶۶ هرتز */
+export const NOTE_D6 = 1174.66;
+/** نت G6 — ۱۵۶۷.۹۸ هرتز */
+export const NOTE_G6 = 1567.98;
+/** فاصله زمانی بین نت‌ها (ثانیه) */
+export const AUDIO_NOTE_INTERVAL = 0.16;
+/** مدت هر نت (ثانیه) */
+export const AUDIO_NOTE_DURATION = 0.3;
+/** زمان attack برای envelope صوتی (ثانیه) */
+export const AUDIO_NOTE_ATTACK = 0.03;
+/** مدت کل هر نوت شامل fade (ثانیه) */
+export const AUDIO_NOTE_TOTAL = 0.32;

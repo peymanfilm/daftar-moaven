@@ -57,10 +57,17 @@ export function LoginScreen() {
   const [busy, setBusy] = useState(false);
 
   const isDev = process.env.NODE_ENV === "development";
+  const devQuickLoginEnabled = process.env.NEXT_PUBLIC_DEV_QUICK_LOGIN === "true";
+  const devUser = process.env.NEXT_PUBLIC_DEV_USER ?? "";
+  const devPass = process.env.NEXT_PUBLIC_DEV_PASS ?? "";
 
   const devQuickLogin = () => {
-    if (!isDev) return;
-    void doLogin({ username: "rahimi", password: "1234" });
+    if (!isDev || !devQuickLoginEnabled) return;
+    if (!devUser || !devPass) {
+      toast.error("توسعه: NEXT_PUBLIC_DEV_USER و NEXT_PUBLIC_DEV_PASS را در .env تنظیم کنید");
+      return;
+    }
+    void doLogin({ username: devUser, password: devPass });
   };
   const submit = () => {
     const u = username.trim().toLowerCase();
@@ -169,7 +176,7 @@ export function LoginScreen() {
             {busy ? "در حال ورود..." : "ورود"}
           </button>
 
-          {isDev && (
+          {isDev && devQuickLoginEnabled && (
             <button
               onClick={devQuickLogin}
               disabled={busy}
