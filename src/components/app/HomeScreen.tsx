@@ -72,7 +72,7 @@ function Tile({
   );
 }
 
-export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
+export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; onOpenTrip: () => void }) {
   const meetings = useApp((s) => s.meetings);
   const assignments = useApp((s) => s.assignments);
   const notifs = useApp((s) => s.notifs);
@@ -337,9 +337,9 @@ export function HomeScreen({ onOpen }: { onOpen: (t: Tab) => void }) {
 
         {/* ---------- بنر ماموریت جاری / پیش‌رو ---------- */}
         <button
-          onClick={() => onOpen("missions")}
+          onClick={() => (mission ? onOpenTrip() : onOpen("missions"))}
           className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-cborder bg-ccard px-3.5 py-3 text-right transition-transform active:scale-[0.98]"
-          aria-label="ورود به ماموریت‌ها"
+          aria-label={mission ? "ورود به حالت سفر" : "ورود به ماموریت‌ها"}
         >
           <span
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"

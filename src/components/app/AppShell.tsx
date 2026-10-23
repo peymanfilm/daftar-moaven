@@ -21,14 +21,17 @@ import { FollowUpsScreen } from "./FollowUpsScreen";
 import { NotificationsScreen } from "./NotificationsScreen";
 import { StatusScreen } from "./StatusScreen";
 import { SettingsScreen, playChime } from "./SettingsScreen";
+import { TripModeScreen } from "./TripModeScreen";
 import { initAndroidBack, initKeyboardFix, syncStatusBar, isNative, type ThemeName } from "@/lib/native";
+import { scheduleNativeReminders, watchResumeResync } from "@/lib/native-reminders";
 
 type Overlay =
   | null
   | { kind: "create"; editId?: string; missionId?: string }
   | { kind: "detail"; meetingId: string }
   | { kind: "assignment-new" }
-  | { kind: "assignment-detail"; assignmentId: string };
+  | { kind: "assignment-detail"; assignmentId: string }
+  | { kind: "trip"; missionId?: string };
 
 export function AppShell() {
   const hydrated = useApp((s) => s.hydrated);
@@ -83,12 +86,13 @@ function MainApp({
   const settings = useApp((s) => s.settings);
   const autoSync = useApp((s) => s.settings.autoSync);
   const refresh = useApp((s) => s.refresh);
+  const meetings = useApp((s) => s.meetings);
+  const loggedInLocal = useApp((s) => s.loggedIn);
   useMeetingReminders(playChime);
 
   // ---- به‌روزرسانی زندهٔ داده‌ها بین کاربران (polling) ----
   useEffect(() => {
     if (!autoSync) return;
-    // همگام‌سازی هنگام بازگشت به تب و پس از هر بازهٔ POLL_MS
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh({ silent: true });
     };
@@ -101,6 +105,20 @@ function MainApp({
       clearInterval(t);
     };
   }, [autoSync, refresh]);
+
+  // ---- یادآور سیستمی اندروید ----
+  useEffect(() => {
+    if (!loggedInLocal) return;
+    const t = setTimeout(() => {
+      scheduleNativeReminders().catch(() => {});
+    }, 900);
+    return () => clearTimeout(t);
+  }, [loggedInLocal, meetings, settings]);
+
+  useEffect(() => {
+    const off = watchResumeResync();
+    return () => off();
+  }, []);
 
   // ---- اعمال تم ----
   useEffect(() => {
@@ -153,7 +171,12 @@ function MainApp({
   return (
     <PhoneFrame>
       <div key={tab} className="screen-in min-h-0 flex-1 overflow-hidden">
-        {tab === "home" && <HomeScreen onOpen={setTab} />}
+        {tab === "home" && (
+          <HomeScreen
+            onOpen={setTab}
+            onOpenTrip={() => setOverlay({ kind: "trip" })}
+          />
+        )}
         {tab === "dashboard" && (
           <DashboardScreen
             onOpenMeeting={openMeeting}
@@ -169,6 +192,7 @@ function MainApp({
             onOpenMeeting={openMeeting}
             onOpenAssignment={openAssignment}
             onCreateInMission={(missionId) => setOverlay({ kind: "create", missionId })}
+            onOpenTrip={(missionId) => setOverlay({ kind: "trip", missionId })}
           />
         )}
         {tab === "followups" && <FollowUpsScreen onOpenDetail={openAssignment} />}
@@ -209,6 +233,11 @@ function MainApp({
             assignmentId={overlay.assignmentId}
             onDone={() => setOverlay(null)}
           />
+        </div>
+      )}
+      {overlay?.kind === "trip" && (
+        <div className="absolute inset-0 z-40 bg-cbg">
+          <TripModeScreen missionId={overlay.missionId} onDone={() => setOverlay(null)} />
         </div>
       )}
     </PhoneFrame>

@@ -72,6 +72,10 @@ export interface Settings {
   specialAlert: boolean;
   theme: "dark" | "light";
   autoSync: boolean;
+  sysReminders: boolean; // یادآور اعلان سیستمی اندروید — حتی وقتی اپ بسته است
+  reminderLead: number; // چند دقیقه قبل از جلسه اعلان بیاید (۵/۱۰/۱۵/۳۰)
+  morningDigest: boolean; // خلاصه برنامه امروز، صبح هر روز کاری
+  digestMin: number; // ساعت ارسال خلاصه صبح (دقیقه از نیمه‌شب)
 }
 
 // ---------------- ماموریت‌ها (سفرهای استانی و خارج از شهر) ----------------
@@ -86,7 +90,42 @@ export interface Mission {
   note: string;
   closed: boolean; // پایان‌یافته توسط کاربر
   createdAt: number;
+  stops?: TripStop[]; // برنامه ساعتی سفر (حالت سفر) — حتی جلسه در قطار/خودرو
+  companions?: string[]; // همسفران (personId از PEOPLE)
+  contactFrom?: number; // پنجره دسترس‌پذیری: از ساعت (دقیقه)
+  contactTo?: number; // پنجره دسترس‌پذیری: تا ساعت (دقیقه)
 }
+
+/** نوع آیتم‌های برنامه ساعتی سفر — جلسه در مسیر (ماشین/قطار) هم نوع اول‌شه */
+export type TripStopKind =
+  | "flight"
+  | "train"
+  | "car"
+  | "meeting"
+  | "visit"
+  | "rest"
+  | "checkin";
+
+export interface TripStop {
+  id: string;
+  kind: TripStopKind;
+  title: string;
+  location?: string;
+  dateKey: string; // کدام روز سفر
+  startMin: number; // دقیقه از نیمه‌شب
+  endMin?: number; // اختیاری — برای جلسه/بازدید طولانی
+  note?: string;
+}
+
+export const TRIP_STOP_LABEL: Record<TripStopKind, string> = {
+  flight: "پرواز",
+  train: "قطار",
+  car: "خودرو",
+  meeting: "جلسه در مسیر",
+  visit: "بازدید و مراسم",
+  rest: "استراحت",
+  checkin: "اسکان",
+};
 
 export const MISSION_STATUS = {
   ongoing: "در حال انجام",
