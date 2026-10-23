@@ -21,6 +21,7 @@ import type {
   NotifKind,
   Person,
   Settings,
+  TripStop,
 } from "./types";
 import { dateToKey } from "./jalali";
 import {
@@ -29,6 +30,8 @@ import {
   createMeeting as apiCreateMeeting,
   createMission as apiCreateMission,
   deleteMission as apiDeleteMission,
+  addTripStop as apiAddTripStop,
+  removeTripStop as apiRemoveTripStop,
   fetchAssignments,
   fetchMe,
   fetchMeetings,
@@ -71,6 +74,10 @@ export const DEFAULT_SETTINGS: Settings = {
   specialAlert: true,
   theme: "dark",
   autoSync: true,
+  sysReminders: true,
+  reminderLead: 10,
+  morningDigest: true,
+  digestMin: 8 * 60,
 };
 
 export interface AppState {
@@ -119,6 +126,8 @@ export interface AppState {
   addMission: (input: Omit<Mission, "id" | "createdAt" | "closed">) => Promise<void>;
   updateMission: (id: string, patch: Partial<Mission>) => Promise<void>;
   removeMission: (id: string) => Promise<void>;
+  addTripStop: (missionId: string, stop: Omit<TripStop, "id">) => Promise<void>;
+  removeTripStop: (missionId: string, stopId: string) => Promise<void>;
   setAssignmentMission: (assignmentId: string, missionId: string | undefined) => Promise<void>;
 
   // ---- تکالیف ----
@@ -410,18 +419,70 @@ export const useApp = create<AppState>()(
           meetings: s.meetings.map((m) =>
             m.missionId === id ? { ...m, missionId: undefined } : m,
           ),
-          assignments: s.assignments.map((a) =>
-            a.missionId === id ? { ...a, missionId: undefined } : a,
-          ),
-        }));
-        try {
-          await apiDeleteMission(id);
-          set({ lastSyncAt: Date.now() });
-        } catch (error) {
-          set({ missions: before.missions, meetings: before.meetings, assignments: before.assignments });
-          reportError(error, set);
-        }
-      },
+           assignments: s.assignments.map((a) =>
+             a.missionId === id ? { ...a, missionId: undefined } : a,
+           ),
+         }));
+         try {
+           await apiDeleteMission(id);
+           set({ lastSyncAt: Date.now() });
+         } catch (error) {
+           set({ missions: before.missions, meetings: before.meetings, assignments: before.assignments });
+           reportError(error, set);
+         }
+       },
+
+       // ---------------- حالت سفر: برنامه ساعتی سفر ----------------
+
+       addTripStop: async (missionId, stop) => {
+         const st = get().missions.find((m) => m.id === missionId);
+         const item: TripStop = { ...stop, id: `ts-temp-${Date.now()}` };
+         set((s) => ({
+           missions: s.missions.map((m) =>
+             m.id === missionId
+               ? { ...m, stops: [...(m.stops ?? []), item] }
+               : m,
+           ),
+         }));
+         try {
+           await apiAddTripStop(missionId, stop);
+           await get().refresh({ silent: true });
+         } catch (error) {
+           set((s) => ({
+             missions: s.missions.map((m) =>
+               m.id === missionId
+                 ? { ...m, stops: (m.stops ?? []).filter((x) => x.id !== item.id) }
+                 : m,
+             ),
+           }));
+           reportError(error, set);
+         }
+         if (st) {
+           get().pushNotif({
+             kind: "info",
+             title: "برنامه سفر به‌روزرسانی شد",
+             body: `${item.title} در برنامه سفر «${st.title ?? "سفر"}» ثبت شد.`,
+           });
+         }
+       },
+
+       removeTripStop: async (missionId, stopId) => {
+         const before = get();
+         set((s) => ({
+           missions: s.missions.map((m) =>
+             m.id === missionId
+               ? { ...m, stops: (m.stops ?? []).filter((x) => x.id !== stopId) }
+               : m,
+           ),
+         }));
+         try {
+           await apiRemoveTripStop(missionId, stopId);
+           set({ lastSyncAt: Date.now() });
+         } catch (error) {
+           set({ missions: before.missions });
+           reportError(error, set);
+         }
+       },
 
       setAssignmentMission: async (assignmentId, missionId) => {
         try {

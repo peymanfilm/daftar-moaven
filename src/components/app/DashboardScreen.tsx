@@ -94,8 +94,11 @@ export function DashboardScreen({
   const dayAll = meetings.filter((m) => m.dateKey === selectedDate);
 
   return (
-    <div className="bg-cbg min-h-screen p-4">
-        {/* کارت rychlá دسترسی به مدیران کل */}
+    // الگوی اسکرول صفحه‌ها: ارتفاع کامل + اسکرول داخلی — چون کانتینر تب‌ها overflow-hidden دارد،
+    // بدون این الگو محتوای بلندتر از صفحه در موبایل کلیپ می‌شود و اسکرول لمسی کار نمی‌کند
+    <div className="flex h-full flex-col bg-cbg">
+        <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-4">
+        {/* کارت دسترسی سریع به مدیران کل */}
         <button
           onClick={() => setShowDirectors(true)}
           className="mb-3 flex w-full items-center gap-2.5 rounded-xl border border-cborder bg-ccard px-4 py-3 text-right transition-transform active:scale-[0.98]"
@@ -194,8 +197,9 @@ export function DashboardScreen({
             />
           </>
         )}
+        </div>
 
-      {/* دکمه شناور افزودن جلسه — تخت، بدون سایه */}
+      {/* دکمه شناور افزودن جلسه — تخت، بدون سایه (بیرون ناحیه اسکرول تا با محتوا جابه‌جا نشود) */}
       <button
         onClick={onCreate}
         className="absolute bottom-24 left-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-cprimary text-white transition-transform active:scale-90"
