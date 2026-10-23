@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import type { Assignment } from "@/lib/types";
 import { ASSIGNMENT_STATUS_LABEL } from "@/lib/types";
-import { IMPORTANCE_STYLE } from "@/lib/constants";
+import { IMPORTANCE_STYLE, REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
 import { deadlineChipClass, deadlineInfo, minutesToDeadline } from "@/lib/deadlines";
 import { fmtJDate } from "@/lib/jalali";
 import { fmtStamp, toFa } from "@/lib/format";
@@ -183,7 +183,7 @@ export function FollowUpsScreen({ onOpenDetail }: { onOpenDetail: (id: string) =
   const personById = usePersonLookup();
 
   // به‌روزرسانی چیپ‌های مهلت هر ۳۰ ثانیه — هوک مشترک با کارتابل تکالیف
-  const nowMs = useNow(30000);
+  const nowMs = useNow(REFRESH_INTERVAL_NORMAL);
   const now = useMemo(() => new Date(nowMs), [nowMs]);
 
   const { overdue, awaiting, scheduled, activeCount } = useMemo(

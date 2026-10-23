@@ -21,6 +21,8 @@ import { useApp } from "@/lib/store";
 import { dateToKey, diffDaysKeys, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { fmtNow, fmtTime, toFa } from "@/lib/format";
 import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
+import { REFRESH_INTERVAL_FAST, MINUTES_PER_DAY } from "@/lib/constants";
+import { useLiveDate } from "@/hooks/use-live-date";
 import { Stat } from "@/components/dashboard/Stat";
 import { PrayerMark } from "@/components/dashboard/PrayerMark";
 import { useGreeting } from "@/hooks/use-greeting";
@@ -80,11 +82,7 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
   const theme = useApp((s) => s.settings.theme);
   const updateSettings = useApp((s) => s.updateSettings);
 
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 15000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useLiveDate(REFRESH_INTERVAL_FAST);
 
   const todayKey = dateToKey(now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -119,7 +117,7 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
   );
   const briefAssignments = useMemo(() => {
     const over = (a: Assignment) =>
-      diffDaysKeys(a.deadlineDateKey, todayKey) * 1440 + (a.deadlineMin - nowMin);
+      diffDaysKeys(a.deadlineDateKey, todayKey) * MINUTES_PER_DAY + (a.deadlineMin - nowMin);
     return [...liveAssignments].sort((a, b) => over(a) - over(b)).slice(0, 3);
   }, [liveAssignments, todayKey, nowMin]);
   const followupCount = useMemo(

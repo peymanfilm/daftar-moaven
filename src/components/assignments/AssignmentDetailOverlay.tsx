@@ -6,7 +6,7 @@
 // داده می‌شوند تا UI و کنترل دسترسی سرور هم‌خوان باشند.
 // همهٔ تغییرات استور-محور است و رابط بلافاصله منعکس می‌شود
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   Archive,
   ArrowLeft,
@@ -24,9 +24,10 @@ import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { useMe } from "@/hooks/use-people";
 import { ASSIGNMENT_STATUS_LABEL, DOC_TYPE_LABEL, type Assignment } from "@/lib/types";
-import { DOC_FIELD, IMPORTANCE_STYLE } from "@/lib/constants";
+import { DOC_FIELD, IMPORTANCE_STYLE, REFRESH_INTERVAL_NORMAL, MINUTES_PER_DAY } from "@/lib/constants";
 import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
+import { useLiveDate } from "@/hooks/use-live-date";
 import { usePersonLookup } from "@/hooks/use-people";
 import { Avatar } from "@/components/app/Avatar";
 import { JalaliDatePicker, Sheet } from "@/components/app/Pickers";
@@ -54,11 +55,7 @@ export function AssignmentDetailOverlay({
   const a = useApp((s) => s.assignments.find((x) => x.id === assignmentId));
 
   // «اکنون» زنده — چیپ مهلت و شمارشگر هر ۳۰ ثانیه تازه می‌شود
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useLiveDate(REFRESH_INTERVAL_NORMAL);
 
   if (!a) {
     return (
@@ -190,7 +187,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
 
   // شمارشگر تا پایان مهلت — سبز بالای ۷۲ ساعت، کهربایی تا ۷۲ ساعت، قرمز در تاخیر
   const diffMin =
-    diffDaysKeys(a.deadlineDateKey, dateToKey(now)) * 1440 + (a.deadlineMin - (now.getHours() * 60 + now.getMinutes()));
+    diffDaysKeys(a.deadlineDateKey, dateToKey(now)) * MINUTES_PER_DAY + (a.deadlineMin - (now.getHours() * 60 + now.getMinutes()));
   const late = diffMin < 0;
   const soon = !late && diffMin <= 72 * 60;
   const bannerText = late ? dl.text : `${dl.text.replace(" مانده", "")} تا پایان مهلت`;
@@ -268,8 +265,8 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
               (late
                 ? "border-cdanger text-cdanger"
                 : soon
-                  ? "border-amber-600/40 text-amber-500"
-                  : "border-emerald-600/40 text-emerald-500")
+                  ? "border-cwarn/40 text-cwarn"
+                  : "border-csuccess/40 text-csuccess")
             }
             role="status"
           >
@@ -436,7 +433,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
 
               {/* اعلان انتظار بررسی تمدید */}
               {a.status === "awaiting_ext" && (
-                <div className="rounded-xl border border-amber-600/40 bg-amber-600/10 px-3.5 py-2.5 text-[11.5px] font-bold text-amber-500">
+                <div className="rounded-xl border border-cwarn/40 bg-cwarn/10 px-3.5 py-2.5 text-[11.5px] font-bold text-cwarn">
                   درخواست تمدید شما در انتظار بررسی است
                 </div>
               )}
@@ -445,7 +442,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
               <button
                 onClick={openExtSheet}
                 disabled={a.status === "awaiting_ext" || a.status === "archived"}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-600 py-3 text-[13px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-cwarn py-3 text-[13px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
               >
                 <CalendarClock size={16} aria-hidden />
                 درخواست تمدید مهلت
@@ -455,7 +452,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
               <button
                 onClick={declareEnd}
                 disabled={!canDeclareEnd}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-[13px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-csuccess py-3 text-[13px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
               >
                 <Hourglass size={16} aria-hidden />
                 اعلام پایان اقدام و ارسال جهت تایید اختتام
@@ -494,8 +491,8 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
 
               {/* کارت درخواست تمدید در انتظار تصمیم */}
               {a.status === "awaiting_ext" && a.extRequest && (
-                <div className="rounded-2xl border border-amber-600/40 bg-amber-600/10 p-3.5">
-                  <p className="text-[12px] font-extrabold text-amber-500">درخواست تمدید مهلت مدیرکل مجری</p>
+                <div className="rounded-2xl border border-cwarn/40 bg-cwarn/10 p-3.5">
+                  <p className="text-[12px] font-extrabold text-cwarn">درخواست تمدید مهلت مدیرکل مجری</p>
                   <div className="mt-2 space-y-1 text-[11px] text-csoft">
                     <p>
                       درخواست‌کننده: <span className="font-semibold">{main.name}</span>
@@ -512,13 +509,13 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
                   <div className="mt-3 flex items-center gap-2">
                     <button
                       onClick={approveExt}
-                      className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-[12px] font-extrabold text-white transition-transform active:scale-[0.97]"
+                      className="flex-1 rounded-xl bg-csuccess py-2.5 text-[12px] font-extrabold text-white transition-transform active:scale-[0.97]"
                     >
                       تایید تمدید
                     </button>
                     <button
                       onClick={rejectExt}
-                      className="rounded-xl border border-red-600/60 px-5 py-2.5 text-[12px] font-extrabold text-red-500 transition-transform active:scale-[0.97]"
+                      className="rounded-xl border border-cdanger px-5 py-2.5 text-[12px] font-extrabold text-cdanger transition-transform active:scale-[0.97]"
                     >
                       رد
                     </button>
@@ -531,7 +528,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
                 <div className="flex items-center gap-2">
                   <button
                     onClick={approveClosure}
-                    className="flex-1 rounded-xl bg-emerald-600 py-3 text-[12.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
+                    className="flex-1 rounded-xl bg-csuccess py-3 text-[12.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
                   >
                     تایید و بایگانی نهایی
                   </button>
@@ -540,7 +537,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
                       setDefectNote("");
                       setDefectOpen(true);
                     }}
-                    className="rounded-xl border border-red-600/60 px-4 py-3 text-[11.5px] font-extrabold text-red-500 transition-transform active:scale-[0.98]"
+                    className="rounded-xl border border-cdanger px-4 py-3 text-[11.5px] font-extrabold text-cdanger transition-transform active:scale-[0.98]"
                   >
                     رد و بازگشت به چرخه
                   </button>

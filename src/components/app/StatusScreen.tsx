@@ -9,6 +9,7 @@ import { usePeople } from "@/hooks/use-people";
 import type { Meeting } from "@/lib/types";
 import { fmtTime, fmtNow, toFa } from "@/lib/format";
 import { dateToKey } from "@/lib/jalali";
+import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
 import { Avatar, RoomArt } from "./Avatar";
 
 type StateTab = "all" | "managers" | "rooms";
@@ -25,7 +26,7 @@ export function StatusScreen({ onSettings }: { onSettings: () => void }) {
   const [spinning, setSpinning] = useState(false);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30000);
+    const t = setInterval(() => setNow(new Date()), REFRESH_INTERVAL_NORMAL);
     return () => clearInterval(t);
   }, []);
 

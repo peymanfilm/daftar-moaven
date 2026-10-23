@@ -8,6 +8,8 @@ import { usePeople } from "@/hooks/use-people";
 import type { Meeting } from "@/lib/types";
 import { addDaysKey, dateToKey, fmtJDate, jalaliDow, keyToDate } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
+import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
+import { useLiveDate } from "@/hooks/use-live-date";
 import { TimelineView } from "@/components/dashboard/TimelineRow";
 import { DayChips } from "@/components/dashboard/DayChips";
 
@@ -18,17 +20,12 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
 
   const [selectedDate, setSelectedDate] = useState(() => dateToKey(new Date()));
   const [selectedDg, setSelectedDg] = useState<string | null>(null);
-  const [now, setNow] = useState(() => new Date());
+  const now = useLiveDate(REFRESH_INTERVAL_NORMAL);
 
   const activeDirectors = useMemo(
     () => people.filter((p) => p.kind === "director" && !p.outOfOffice),
     [people],
   );
-
-  useMemo(() => {
-    const t = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(t);
-  }, []);
 
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const todayKey = dateToKey(now);

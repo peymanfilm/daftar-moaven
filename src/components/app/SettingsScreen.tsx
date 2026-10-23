@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { J_WEEKDAYS } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
+import { SYNC_TIMEOUT, NOTE_A5, NOTE_D6, NOTE_G6, AUDIO_NOTE_INTERVAL, AUDIO_NOTE_DURATION, AUDIO_NOTE_ATTACK, AUDIO_NOTE_TOTAL, AUDIO_CLOSE_TIMEOUT } from "@/lib/constants";
 import { isNative } from "@/lib/native";
 import { scheduleNativeReminders } from "@/lib/native-reminders";
 import { Switch } from "@/components/shared/Switch";
@@ -225,7 +226,7 @@ export function SettingsScreen() {
                 syncNow();
                 setSpin(false);
                 toast.success("همگام‌سازی با سرور سازمان انجام شد");
-              }, 800);
+              }, SYNC_TIMEOUT);
             }}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
             aria-label="همگام‌سازی"
@@ -414,20 +415,20 @@ export function playChime() {
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx();
-    const notes = [880, 1174.66, 1567.98];
+    const notes = [NOTE_A5, NOTE_D6, NOTE_G6];
     notes.forEach((f, i) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = "sine";
       o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.16);
-      g.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + i * 0.16 + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.16 + 0.3);
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + i * AUDIO_NOTE_INTERVAL);
+      g.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + i * AUDIO_NOTE_INTERVAL + AUDIO_NOTE_ATTACK);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * AUDIO_NOTE_INTERVAL + AUDIO_NOTE_DURATION);
       o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + i * 0.16);
-      o.stop(ctx.currentTime + i * 0.16 + 0.32);
+      o.start(ctx.currentTime + i * AUDIO_NOTE_INTERVAL);
+      o.stop(ctx.currentTime + i * AUDIO_NOTE_INTERVAL + AUDIO_NOTE_TOTAL);
     });
-    setTimeout(() => ctx.close(), 1500);
+    setTimeout(() => ctx.close(), AUDIO_CLOSE_TIMEOUT);
   } catch {
     // بی‌صدا در محیط‌های بدون صدا
   }
