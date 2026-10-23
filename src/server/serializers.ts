@@ -7,6 +7,10 @@ import type {
   AssignmentEvent,
   ChecklistItem,
   ExtRequest,
+  NoteDoc,
+  VerbalDoc,
+  CouncilDoc,
+  MemoDoc,
   Meeting,
   MeetingOwner,
   Mission,
@@ -20,6 +24,7 @@ import type {
   Location,
 } from "@prisma/client";
 import { dateUTCToKey } from "./date";
+import { Prisma } from "@prisma/client";
 
 // ---------------- کاربر ----------------
 
@@ -140,7 +145,7 @@ export function serializeMeeting(m: MeetingWithRelations, viewer?: { userRole: s
 
 // ---------------- ماموریت ----------------
 
-export function serializeMission(m: Mission) {
+export function serializeMission(m: Prisma.MissionGetPayload<{ include: { companions: true; stops: true } }>) {
   return {
     id: m.id,
     title: m.title,
@@ -149,6 +154,21 @@ export function serializeMission(m: Mission) {
     endDateKey: dateUTCToKey(m.endDate),
     note: m.note,
     closed: m.isClosed,
+    companions: m.companions?.map((c) => c.userId),
+    stops: (m.stops ?? []).map((st) => ({
+      id: st.id,
+      kind: st.kind,
+      title: st.title,
+      location: st.location,
+      dateKey: dateUTCToKey(st.date),
+      startMin: st.startMin,
+      endMin: st.endMin,
+      note: st.note,
+      sort: st.sort,
+      createdAt: st.createdAt.getTime(),
+    })),
+    contactFrom: m.contactFrom,
+    contactTo: m.contactTo,
     createdAt: m.createdAt.getTime(),
   };
 }
@@ -158,6 +178,10 @@ export function serializeMission(m: Mission) {
 type AssignmentWithRelations = Assignment & {
   cc: AssignmentCc[];
   extRequest: ExtRequest | null;
+  noteDoc: NoteDoc | null;
+  verbalDoc: VerbalDoc | null;
+  councilDoc: CouncilDoc | null;
+  memoDoc: MemoDoc | null;
 };
 
 export function serializeAssignment(a: AssignmentWithRelations) {
@@ -195,8 +219,13 @@ export function serializeAssignment(a: AssignmentWithRelations) {
     delayDays: a.delayDays ?? undefined,
     followUpDateKey: dateUTCToKey(a.followUpDate) ?? undefined,
     followUpLabel: a.followUpLabel ?? undefined,
-    docContext: a.docContext ?? undefined,
-    orderMin: a.orderMin ?? undefined,
+    docContext:
+      a.noteDoc?.context ??
+      a.verbalDoc?.context ??
+      a.councilDoc?.context ??
+      a.memoDoc?.context ??
+      undefined,
+    orderMin: a.verbalDoc?.orderMin ?? undefined,
   };
 }
 
@@ -245,5 +274,9 @@ export function serializeSettings(s: AppSetting) {
     specialAlert: s.specialAlert,
     theme: s.theme,
     autoSync: s.autoSync,
+    sysReminders: s.sysReminders,
+    reminderLead: s.reminderLead,
+    morningDigest: s.morningDigest,
+    digestMin: s.digestMin,
   };
 }

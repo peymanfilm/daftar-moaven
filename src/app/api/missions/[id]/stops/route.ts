@@ -1,0 +1,28 @@
+import { z } from "zod";
+import { handler, ok, parseBody, parseQuery } from "@/server/http";
+import { stopInput } from "@/server/validators";
+import { addTripStops, getMission, removeTripStop } from "@/server/services/missions";
+import { requireUser } from "@/server/auth";
+import { serializeMission } from "@/server/serializers";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+export const POST = handler(async (req: Request, { params }: Params) => {
+  await requireUser();
+  const { id } = await params;
+  const stop = await parseBody(req, stopInput);
+  await addTripStops(id, [stop]);
+  const mission = await getMission(id);
+  return ok({ mission: serializeMission(mission) });
+});
+
+export const DELETE = handler(async (req: Request, { params }: Params) => {
+  await requireUser();
+  const { id } = await params;
+  const { stopId } = parseQuery(req, z.object({ stopId: z.string() }));
+  await removeTripStop(id, stopId);
+  return ok({ deleted: true });
+});

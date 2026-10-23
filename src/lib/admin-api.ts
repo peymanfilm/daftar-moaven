@@ -82,6 +82,7 @@ export interface UserInput {
   username: string;
   phone: string;
   color: string;
+  photo?: string | null;
   password?: string;
   outOfOffice?: boolean;
   isActive?: boolean;
@@ -118,12 +119,81 @@ export async function cancelMeeting(id: string, reason?: string): Promise<Meetin
   return data.meeting;
 }
 
+export async function createMeeting(input: Record<string, unknown>): Promise<Meeting> {
+  const data = await apiPost<{ meeting: Meeting }>("/api/meetings", input);
+  return data.meeting;
+}
+
+export async function updateMeeting(id: string, patch: Record<string, unknown>): Promise<Meeting> {
+  const data = await apiPatch<{ meeting: Meeting }>(`/api/meetings/${id}`, patch);
+  return data.meeting;
+}
+
+// ---------------- تکالیف ----------------
 export async function restoreMeeting(id: string): Promise<Meeting> {
   const data = await apiPost<{ meeting: Meeting }>(`/api/meetings/${id}/restore`);
   return data.meeting;
 }
 
 // ---------------- تکالیف ----------------
+export async function createAssignment(input: Record<string, unknown>): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>("/api/assignments", input);
+  return data.assignment;
+}
+
+export async function updateAssignment(id: string, patch: Record<string, unknown>): Promise<Assignment> {
+  const data = await apiPatch<{ assignment: Assignment }>(`/api/assignments/${id}`, patch);
+  return data.assignment;
+}
+
+export async function recordAssignmentProgress(id: string, progress: number, lastAction: string): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/progress`, {
+    progress,
+    lastAction,
+  });
+  return data.assignment;
+}
+
+export async function requestAssignmentExtension(
+  id: string,
+  input: { newDate: string; newMin: number; reason: string },
+): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/extension`, input);
+  return data.assignment;
+}
+
+export async function resolveAssignmentExtension(id: string, approve: boolean): Promise<Assignment> {
+  const data = await apiPatch<{ assignment: Assignment }>(`/api/assignments/${id}/extension`, { approve });
+  return data.assignment;
+}
+
+export async function submitAssignmentClosure(id: string): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/closure`, {});
+  return data.assignment;
+}
+
+export async function resolveAssignmentClosure(id: string, approve: boolean, defectNote?: string): Promise<Assignment> {
+  const data = await apiPatch<{ assignment: Assignment }>(`/api/assignments/${id}/closure`, {
+    approve,
+    ...(defectNote ? { defectNote } : {}),
+  });
+  return data.assignment;
+}
+
+export async function terminateAssignment(id: string): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/terminate`);
+  return data.assignment;
+}
+
+export async function reopenAssignment(id: string): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/reopen`);
+  return data.assignment;
+}
+
+export async function sendAssignmentReminder(id: string): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/reminder`);
+  return data.assignment;
+}
 
 export async function fetchAllAssignments(): Promise<Assignment[]> {
   const data = await apiGet<{ assignments: Assignment[] }>("/api/assignments", {
@@ -139,6 +209,53 @@ export async function fetchAllMissions(): Promise<Mission[]> {
     query: { includeClosed: "true" },
   });
   return data.missions;
+}
+
+export interface MissionInput {
+  title: string;
+  destination: string;
+  startDateKey: string;
+  endDateKey: string;
+  note: string;
+  companions?: string[];
+  contactFrom?: number;
+  contactTo?: number;
+}
+
+export async function createMission(input: MissionInput): Promise<Mission> {
+  const data = await apiPost<{ mission: Mission }>("/api/missions", {
+    title: input.title,
+    destination: input.destination,
+    startDate: input.startDateKey,
+    endDate: input.endDateKey,
+    note: input.note,
+    ...(input.companions !== undefined ? { companions: input.companions } : {}),
+    ...(input.contactFrom !== undefined ? { contactFrom: input.contactFrom } : {}),
+    ...(input.contactTo !== undefined ? { contactTo: input.contactTo } : {}),
+  });
+  return data.mission;
+}
+
+export async function updateMission(
+  id: string,
+  patch: Partial<MissionInput> & { closed?: boolean },
+): Promise<Mission> {
+  const data = await apiPatch<{ mission: Mission }>(`/api/missions/${id}`, {
+    ...(patch.title !== undefined ? { title: patch.title } : {}),
+    ...(patch.destination !== undefined ? { destination: patch.destination } : {}),
+    ...(patch.startDateKey !== undefined ? { startDate: patch.startDateKey } : {}),
+    ...(patch.endDateKey !== undefined ? { endDate: patch.endDateKey } : {}),
+    ...(patch.note !== undefined ? { note: patch.note } : {}),
+    ...(patch.companions !== undefined ? { companions: patch.companions } : {}),
+    ...(patch.contactFrom !== undefined ? { contactFrom: patch.contactFrom } : {}),
+    ...(patch.contactTo !== undefined ? { contactTo: patch.contactTo } : {}),
+    ...(patch.closed !== undefined ? { isClosed: patch.closed } : {}),
+  });
+  return data.mission;
+}
+
+export async function deleteMission(id: string): Promise<void> {
+  await apiDelete<{ deleted: boolean }>(`/api/missions/${id}`);
 }
 
 // ---------------- اعلان‌ها ----------------
@@ -162,6 +279,10 @@ export interface AdminSettings {
   specialAlert: boolean;
   theme: "dark" | "light";
   autoSync: boolean;
+  sysReminders: boolean;
+  reminderLead: number;
+  morningDigest: boolean;
+  digestMin: number;
 }
 
 export async function fetchSettings(): Promise<AdminSettings> {

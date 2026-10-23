@@ -12,11 +12,13 @@ import { errorMessage } from "@/lib/api";
 import { MEETING_TYPE_LABEL, type MeetingType } from "@/lib/types";
 import { toFa } from "@/lib/format";
 import { fmtJFull } from "@/lib/jalali";
-import { AdminButton, AdminCard, CardHeader, EmptyState, TableWrap, Td, Th } from "../ui";
+import { AdminButton, AdminCard, AdminPagination, CardHeader, EmptyState, TableWrap, Td, Th } from "../ui";
 
 export function ReportsTab() {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
 
   const load = async () => {
     setBusy(true);
@@ -60,6 +62,8 @@ export function ReportsTab() {
 
   const maxType = Math.max(1, ...stats.meetings.byType.map((t) => t.count));
   const maxLoad = Math.max(1, ...stats.workload.map((r) => r.active + r.archived));
+
+  const paginatedWorkload = stats.workload.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -129,6 +133,7 @@ export function ReportsTab() {
         {stats.workload.length === 0 ? (
           <EmptyState icon={<BarChart3 size={20} />} title="داده‌ای موجود نیست" />
         ) : (
+          <>
           <TableWrap>
             <thead>
               <tr>
@@ -141,7 +146,7 @@ export function ReportsTab() {
               </tr>
             </thead>
             <tbody>
-              {stats.workload.map((r) => (
+              {paginatedWorkload.map((r) => (
                 <tr key={r.userId}>
                   <Td className="font-bold">{r.name}</Td>
                   <Td className="text-csoft">{r.roleTitle}</Td>
@@ -160,7 +165,9 @@ export function ReportsTab() {
               ))}
             </tbody>
           </TableWrap>
-        )}
+          <AdminPagination page={page} pageSize={PAGE_SIZE} total={stats.workload.length} onPageChange={setPage} />
+        </>)}
+
       </AdminCard>
 
       <AdminCard>

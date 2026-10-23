@@ -14,6 +14,7 @@ import type {
   Notif,
   Person,
   Settings,
+  TripStop,
 } from "./types";
 
 // ---------------- کاربران (سرور) ----------------
@@ -213,6 +214,22 @@ export async function patchMission(id: string, patch: Partial<Mission>): Promise
 
 export async function deleteMission(id: string): Promise<void> {
   await apiDelete<{ deleted: boolean }>(`/api/missions/${id}`);
+}
+export async function addTripStop(missionId: string, stop: Omit<TripStop, "id">): Promise<void> {
+  await apiPost<{ ok: boolean }>(`/api/missions/${missionId}/stops`, {
+    kind: stop.kind,
+    title: stop.title,
+    location: stop.location,
+    date: stop.dateKey,
+    startMin: stop.startMin,
+    endMin: stop.endMin,
+    note: stop.note,
+    sort: 0,
+  });
+}
+
+export async function removeTripStop(missionId: string, stopId: string): Promise<void> {
+  await apiDelete<{ deleted: boolean }>(`/api/missions/${missionId}/stops?stopId=${encodeURIComponent(stopId)}`);
 }
 
 // ---------------- تکالیف ----------------

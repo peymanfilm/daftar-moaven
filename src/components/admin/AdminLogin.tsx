@@ -15,6 +15,25 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isDev = process.env.NODE_ENV === "development";
+
+  const devLogin = async () => {
+    if (!isDev) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const me = await loginWithCredentials({ username: "rahimi", password: "1234" });
+      if (me.userRole !== "boss" && me.userRole !== "secretary") {
+        setError("این پنل فقط برای «رئیس» و «مسئول دفتر» است");
+        return;
+      }
+      onLoggedIn(me);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   const submit = async () => {
     setError(null);
     const u = username.trim().toLowerCase();
@@ -108,6 +127,17 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
             {busy ? <Loader2 size={17} className="animate-spin" /> : <LogIn size={17} />}
             {busy ? "در حال ورود..." : "ورود به پنل"}
           </button>
+
+          {isDev && (
+            <button
+              onClick={() => void devLogin()}
+              disabled={busy}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard2 py-3 text-[12.5px] font-bold text-csoft transition-colors hover:border-cprimary/60 hover:text-cprimary disabled:opacity-60"
+            >
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <LogIn size={16} />}
+              ورود سریع (توسعه)
+            </button>
+          )}
 
           <p className="mt-4 text-center text-[10.5px] leading-5 text-cmuted">
             ورود کاربران عادی از طریق اپلیکیشن موبایل انجام می‌شود. این پنل فقط برای
