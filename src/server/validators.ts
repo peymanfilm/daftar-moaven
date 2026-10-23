@@ -56,7 +56,12 @@ export const createUserSchema = z.object({
   username,
   phone,
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "رنگ باید کد hex باشد"),
-  photo: z.string().optional(),
+  photo: z
+    .string()
+    .max(700_000, "حجم عکس بیش از حد مجاز است")
+    .refine((v) => v.startsWith("/") || v.startsWith("data:image/"), "مسیر عکس نامعتبر است")
+    .nullable()
+    .optional(),
   outOfOffice: z.boolean().optional(),
   password: z.string().min(4).optional(),
 });
@@ -200,16 +205,30 @@ export const addChecklistItemSchema = z.object({
 
 // ---------------- ماموریت‌ها ----------------
 
+export const stopInput = z.object({
+  kind: z.enum(["flight", "train", "car", "meeting", "visit", "rest", "checkin"]),
+  title: z.string().min(1, "عنوان را وارد کنید"),
+  location: z.string().min(1).optional(),
+  date: dateKey,
+  startMin: minute,
+  endMin: minute.optional(),
+  note: z.string().max(500).optional(),
+  sort: z.number().int().min(0).default(0),
+});
+
 const missionShape = {
   title: z.string().min(2, "عنوان ماموریت را وارد کنید"),
   destination: z.string().min(2, "مقصد را وارد کنید"),
   startDate: dateKey,
   endDate: dateKey,
   note: z.string(),
+  companions: z.array(z.string()).optional(),
+  contactFrom: minute.optional(),
+  contactTo: minute.optional(),
 };
 
 export const createMissionSchema = z
-  .object({ ...missionShape, note: missionShape.note.default("") })
+  .object({ ...missionShape, stops: z.array(stopInput).optional() })
   .refine((m) => m.endDate >= m.startDate, {
     message: "تاریخ پایان نمی‌تواند پیش از شروع باشد",
     path: ["endDate"],
@@ -217,7 +236,7 @@ export const createMissionSchema = z
 
 /** ویرایش جزئی ماموریت — شامل بستن/بازکردن */
 export const updateMissionSchema = z
-  .object({ ...missionShape, isClosed: z.boolean() })
+  .object({ ...missionShape, stops: z.array(stopInput).optional(), isClosed: z.boolean() })
   .partial();
 
 /** فیلترهای فهرست ماموریت‌ها */
@@ -328,6 +347,10 @@ export const updateSettingsSchema = z.object({
   specialAlert: z.boolean().optional(),
   theme: z.enum(["dark", "light"]).optional(),
   autoSync: z.boolean().optional(),
+  sysReminders: z.boolean().optional(),
+  reminderLead: minute.optional(),
+  morningDigest: z.boolean().optional(),
+  digestMin: minute.optional(),
 });
 
 // ---------------- انواع استخراج‌شده ----------------

@@ -5,8 +5,18 @@
 // نکتهٔ امنیتی: نام کاربری و شمارهٔ همراه فقط برای نقش‌های مدیریتی برگردانده
 // می‌شود؛ این تب در دسترس همان نقش‌هاست.
 
-import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, Pencil, UserX, UserCheck, KeyRound, Users as UsersIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Plus,
+  Search,
+  Pencil,
+  UserX,
+  UserCheck,
+  KeyRound,
+  ImagePlus,
+  Trash2,
+  Users as UsersIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   createUser,
@@ -31,8 +41,10 @@ import {
   TableWrap,
   Td,
   Th,
+  AdminPagination,
 } from "../ui";
 import { ROLE_LABEL } from "../AdminShell";
+import { Avatar } from "@/components/app/Avatar";
 
 const ROLES: ServerRole[] = ["boss", "director", "expert", "secretary"];
 
@@ -46,6 +58,8 @@ export function UsersTab({ me }: { me: ServerUser }) {
   const [roleFilter, setRoleFilter] = useState<"" | ServerRole>("");
   const [editing, setEditing] = useState<ServerUser | null>(null);
   const [creating, setCreating] = useState(false);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 12;
 
   const load = async () => {
     setLoading(true);
@@ -74,6 +88,15 @@ export function UsersTab({ me }: { me: ServerUser }) {
       );
     });
   }, [users, query, roleFilter]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, roleFilter]);
+
+  const paginated = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page]);
 
   const toggleActive = async (u: ServerUser) => {
     try {
@@ -137,6 +160,7 @@ export function UsersTab({ me }: { me: ServerUser }) {
         ) : filtered.length === 0 ? (
           <EmptyState icon={<UsersIcon size={20} />} title="کاربری یافت نشد" hint="فیلترها را تغییر دهید" />
         ) : (
+          <>
           <TableWrap>
             <thead>
               <tr>
@@ -150,12 +174,14 @@ export function UsersTab({ me }: { me: ServerUser }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((u) => (
+              {paginated.map((u) => (
                 <UserRow key={u.id} user={u} onEdit={setEditing} onToggle={() => void toggleActive(u)} />
               ))}
             </tbody>
           </TableWrap>
-        )}
+          <AdminPagination page={page} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />
+        </>)}
+
       </AdminCard>
 
       {(creating || editing) && (
@@ -174,6 +200,35 @@ export function UsersTab({ me }: { me: ServerUser }) {
       )}
     </div>
   );
+}
+
+/** خواندن و کوچک‌سازی عکس به حداکثر ۵۱۲ پیکسل (JPEG) — بدون کتابخانهٔ اضافه */
+function readImageAsAvatar(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const MAX = 512;
+      const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        reject(new Error("canvas-unavailable"));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("image-load-failed"));
+    };
+    img.src = url;
+  });
 }
 
 function UserRow({
@@ -197,13 +252,17 @@ function UserRow({
     <tr className={user.isActive === false ? "opacity-60" : ""}>
       <Td>
         <div className="flex items-center gap-2.5">
-          <span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
-            style={{ background: user.color }}
-            aria-hidden
-          >
-            {initials}
-          </span>
+          {user.photo ? (
+            <Avatar name={user.name} color={user.color} src={user.photo} size={32} />
+          ) : (
+            <span
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+              style={{ background: user.color }}
+              aria-hidden
+            >
+              {initials}
+            </span>
+          )}
           <span className="font-bold">{user.name}</span>
         </div>
       </Td>
@@ -259,6 +318,9 @@ export function UserFormDialog({
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [color, setColor] = useState(user?.color ?? COLORS[0]);
   const [password, setPassword] = useState("");
+  const [photo, setPhoto] = useState(user?.photo ?? "");
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
@@ -283,6 +345,7 @@ export function UserFormDialog({
           username: username.trim().toLowerCase(),
           phone: phone.trim(),
           color,
+          photo: photo || null,
         };
         if (password) patch.password = password;
         await updateUser(user.id, patch);
@@ -295,6 +358,7 @@ export function UserFormDialog({
           username: username.trim().toLowerCase(),
           phone: phone.trim(),
           color,
+          photo: photo || null,
           password,
         });
         toast.success("کاربر جدید ثبت شد");
@@ -304,6 +368,22 @@ export function UserFormDialog({
       toast.error(errorMessage(error));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const onPickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return void toast.error("فقط فایل تصویر مجاز است");
+    if (file.size > 3 * 1024 * 1024) return void toast.error("حجم عکس باید کمتر از ۳ مگابایت باشد");
+    setPhotoBusy(true);
+    try {
+      setPhoto(await readImageAsAvatar(file));
+    } catch {
+      toast.error("خواندن عکس ممکن نشد؛ فایل دیگری انتخاب کنید");
+    } finally {
+      setPhotoBusy(false);
     }
   };
 
@@ -361,6 +441,33 @@ export function UserFormDialog({
               onChange={(e) => setPassword(e.target.value)}
               placeholder={isEdit ? "خالی = بدون تغییر" : "حداقل ۴ کاراکتر"}
             />
+          </div>
+        </Field>
+      </div>
+
+      <div className="mt-4">
+        <Field label="عکس کاربر (اختیاری)">
+          <div className="flex items-center gap-3">
+            <Avatar name={name.trim() || "؟"} color={color} src={photo || undefined} size={64} />
+            <div className="flex flex-col gap-2">
+              <AdminButton tone="ghost" onClick={() => fileRef.current?.click()} disabled={photoBusy}>
+                <ImagePlus size={14} />
+                {photo ? "تغییر عکس" : "انتخاب عکس"}
+              </AdminButton>
+              {photo && (
+                <AdminButton tone="danger" onClick={() => setPhoto("")}>
+                  <Trash2 size={13} />
+                  حذف عکس
+                </AdminButton>
+              )}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => void onPickPhoto(e)}
+              />
+            </div>
           </div>
         </Field>
       </div>

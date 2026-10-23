@@ -78,3 +78,13 @@ server.log
 /tests/
 tool-results/
 scripts/*.png
+
+# ===== scratch & diagnostic artifacts (never commit) =====
+.tmp_*
+dev-run.out
+dev-run.err
+tscout.txt
+fix_missions*.py
+show_lines*.py
+*_copy_test.py
+

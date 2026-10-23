@@ -13,6 +13,10 @@ import type { AuthUser } from "../auth";
 export const assignmentInclude = {
   cc: true,
   extRequest: true,
+  noteDoc: true,
+  verbalDoc: true,
+  councilDoc: true,
+  memoDoc: true,
 } satisfies Prisma.AssignmentInclude;
 
 /** روابط + تاریخچهٔ رویدادها (فقط برای صفحهٔ جزئیات) */
@@ -92,7 +96,7 @@ export async function getAssignmentDetail(id: string): Promise<AssignmentDetail>
 
 /** ثبت تکلیف جدید + رویداد «created» */
 export async function createAssignment(input: CreateAssignmentInput, actorId: string) {
-  const { cc, followUpDate, missionId, orderMin, docContext, followUpLabel, ...rest } = input;
+  const { cc, followUpDate, missionId, orderMin, docContext, followUpLabel, mainDgId, ...rest } = input;
 
   return prisma.assignment.create({
     data: {
@@ -100,10 +104,18 @@ export async function createAssignment(input: CreateAssignmentInput, actorId: st
       regDate: keyToDateUTC(rest.regDate),
       deadlineDate: keyToDateUTC(rest.deadlineDate),
       followUpDate: followUpDate ? keyToDateUTC(followUpDate) : null,
-      missionId: missionId ?? null,
-      orderMin: orderMin ?? null,
-      docContext: docContext ?? null,
+      mainDg: { connect: { id: mainDgId } },
+      ...(missionId ? { mission: { connect: { id: missionId } } } : {}),
       followUpLabel: followUpLabel ?? null,
+      ...(rest.docType === "note"
+        ? { noteDoc: { create: { context: docContext ?? null } } }
+        : rest.docType === "verbal"
+          ? { verbalDoc: { create: { context: docContext ?? null, orderMin: orderMin ?? null } } }
+          : rest.docType === "council"
+            ? { councilDoc: { create: { context: docContext ?? null } } }
+            : rest.docType === "memo"
+              ? { memoDoc: { create: { context: docContext ?? null } } }
+              : {}),
       progress: 0,
       lastAction: "ثبت و ابلاغ دستور به کارتابل مدیرکل",
       status: "active",
@@ -125,8 +137,28 @@ export async function updateAssignment(
   id: string,
   patch: Partial<CreateAssignmentInput>,
 ) {
-  await getAssignment(id);
-  const { cc, followUpDate, missionId, ...rest } = patch;
+  const a = await getAssignment(id);
+  const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, ...rest } = patch;
+
+  const relKey = a.noteDoc
+    ? "noteDoc"
+    : a.verbalDoc
+      ? "verbalDoc"
+      : a.councilDoc
+        ? "councilDoc"
+        : a.memoDoc
+          ? "memoDoc"
+          : patch.docType === "note"
+            ? "noteDoc"
+            : patch.docType === "verbal"
+              ? "verbalDoc"
+              : patch.docType === "council"
+                ? "councilDoc"
+                : patch.docType === "memo"
+                  ? "memoDoc"
+                  : undefined;
+
+  const docChanged = docContext !== undefined || orderMin !== undefined;
 
   return prisma.assignment.update({
     where: { id },
@@ -137,8 +169,27 @@ export async function updateAssignment(
       ...(followUpDate !== undefined
         ? { followUpDate: followUpDate ? keyToDateUTC(followUpDate) : null }
         : {}),
-      ...(missionId !== undefined ? { missionId: missionId ?? null } : {}),
+      ...(mainDgId !== undefined ? { mainDg: { connect: { id: mainDgId } } } : {}),
+      ...(missionId !== undefined
+        ? { mission: missionId ? { connect: { id: missionId } } : { disconnect: true } }
+        : {}),
       ...(cc ? { cc: { deleteMany: {}, create: cc.map((userId) => ({ userId })) } } : {}),
+      ...(docChanged && relKey === "noteDoc"
+        ? { noteDoc: { update: { context: docContext !== undefined ? docContext : a.noteDoc!.context } } }
+        : docChanged && relKey === "verbalDoc"
+          ? {
+              verbalDoc: {
+                update: {
+                  context: docContext !== undefined ? docContext : a.verbalDoc!.context,
+                  orderMin: orderMin !== undefined ? orderMin : a.verbalDoc!.orderMin,
+                },
+              },
+            }
+          : docChanged && relKey === "councilDoc"
+            ? { councilDoc: { update: { context: docContext !== undefined ? docContext : a.councilDoc!.context } } }
+            : docChanged && relKey === "memoDoc"
+              ? { memoDoc: { update: { context: docContext !== undefined ? docContext : a.memoDoc!.context } } }
+              : {}),
     },
     include: assignmentInclude,
   });

@@ -30,6 +30,7 @@ import {
   CardHeader,
   EmptyState,
   Field,
+  AdminPagination,
   TableWrap,
   Td,
   Th,
@@ -43,6 +44,8 @@ export function LocationsTab() {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<AdminLocation | null>(null);
   const [creating, setCreating] = useState(false);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 12;
 
   const load = async () => {
     setLoading(true);
@@ -64,6 +67,15 @@ export function LocationsTab() {
     if (!q) return rows;
     return rows.filter((l) => l.name.toLowerCase().includes(q));
   }, [rows, query]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query]);
+
+  const paginated = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page]);
 
   const toggleActive = async (l: AdminLocation) => {
     try {
@@ -111,6 +123,7 @@ export function LocationsTab() {
         ) : filtered.length === 0 ? (
           <EmptyState icon={<MapPin size={20} />} title="مکانی یافت نشد" />
         ) : (
+          <>
           <TableWrap>
             <thead>
               <tr>
@@ -123,7 +136,7 @@ export function LocationsTab() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((l) => (
+              {paginated.map((l) => (
                 <tr key={l.id} className={l.isActive ? "" : "opacity-60"}>
                   <Td className="font-bold">{l.name}</Td>
                   <Td className="text-csoft">{LOCATION_KIND_LABEL[l.kind]}</Td>
@@ -148,7 +161,9 @@ export function LocationsTab() {
               ))}
             </tbody>
           </TableWrap>
-        )}
+          <AdminPagination page={page} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />
+        </>)}
+
       </AdminCard>
 
       {(creating || editing) && (

@@ -56,6 +56,12 @@ export function LoginScreen() {
   const [showSecret, setShowSecret] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const isDev = process.env.NODE_ENV === "development";
+
+  const devQuickLogin = () => {
+    if (!isDev) return;
+    void doLogin({ username: "rahimi", password: "1234" });
+  };
   const submit = () => {
     const u = username.trim().toLowerCase();
     if (u.length < 3) {
@@ -94,7 +100,7 @@ export function LoginScreen() {
       {/* هدر برند */}
       <div className="relative z-10 flex flex-col items-center px-6 pt-12 pb-2">
         <div className="ring-pulse rounded-[1.6rem]">
-          <Logo />
+          <img src="/logo.png" alt="لوگوی سازمان" width={84} height={84} className="h-[84px] w-[84px] object-contain" />
         </div>
         <h1 className="mt-3 text-[22px] font-extrabold">
           مدیریت زمان <span className="text-cprimary">مدیران</span>
@@ -163,6 +169,16 @@ export function LoginScreen() {
             {busy ? "در حال ورود..." : "ورود"}
           </button>
 
+          {isDev && (
+            <button
+              onClick={devQuickLogin}
+              disabled={busy}
+              className="mt-3 flex w-full items-center justify-center gap-2.5 rounded-2xl border border-cborder bg-ccard2 py-3 text-[13px] font-bold text-csoft transition-colors hover:border-cprimary/60 hover:text-cprimary disabled:opacity-60"
+            >
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <LogIn size={16} />}
+              ورود سریع (توسعه)
+            </button>
+          )}
           <div className="my-5 flex items-center gap-3 text-[11px] text-cmuted">
             <span className="h-px flex-1 bg-cborder" />
             یا
@@ -187,6 +203,7 @@ export function LoginScreen() {
         <div className="mt-6 flex items-center justify-center gap-2 pb-8 text-[11px] text-cmuted">
           <ShieldCheck size={15} className="text-csuccess" />
           اطلاعات شما کاملاً امن و محرمانه است
+        <p className="mt-2 text-center text-[10px] text-cmuted">تولید و توسعه توسط مهندس ابوالفضل مه آبادی</p>
         </div>
       </div>
 

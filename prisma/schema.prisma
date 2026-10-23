@@ -1,15 +1,15 @@
 // ============================================================================
-// اسکیمای دیتابیس «زمان مدیران — دفتر معاونت»
-// PostgreSQL — نرمال‌سازی‌شده (3NF) و استخراج‌شده از کل کد پروژه
-// (src/lib/types.ts + src/lib/data.ts + src/lib/store.ts + کامپوننت‌ها)
+// Ø§Ø³Ú©ÛŒÙ…Ø§ÛŒ Ø¯ÛŒØªØ§Ø¨ÛŒØ³ Â«Ø²Ù…Ø§Ù† Ù…Ø¯ÛŒØ±Ø§Ù† â€” Ø¯ÙØªØ± Ù…Ø¹Ø§ÙˆÙ†ØªÂ»
+// PostgreSQL â€” Ù†Ø±Ù…Ø§Ù„â€ŒØ³Ø§Ø²ÛŒâ€ŒØ´Ø¯Ù‡ (3NF) Ùˆ Ø§Ø³ØªØ®Ø±Ø§Ø¬â€ŒØ´Ø¯Ù‡ Ø§Ø² Ú©Ù„ Ú©Ø¯ Ù¾Ø±ÙˆÚ˜Ù‡
+// (src/lib/types.ts + src/lib/data.ts + src/lib/store.ts + Ú©Ø§Ù…Ù¾ÙˆÙ†Ù†Øªâ€ŒÙ‡Ø§)
 //
-// قراردادهای مشترک با اپ:
-//   • تاریخ‌ها: میلادی و از نوع date در دیتابیس ذخیره می‌شوند (بدون زمان/منطقهٔ زمانی)
-//     و فقط در لایهٔ نمایش به شمسی تبدیل می‌شوند (src/lib/jalali.ts).
-//     ستون‌ها از نوع DateTime با @db.Date هستند تا فقط «روز» ذخیره شود.
-//   • ساعت‌ها: عدد صحیح «دقیقه از نیمه‌شب» (0..1439) — مستقل از منطقهٔ زمانی
-//   • زمان‌های رخداد (createdAt/updatedAt/at): timestamp کامل UTC
-//   • شناسه‌ها: cuid
+// Ù‚Ø±Ø§Ø±Ø¯Ø§Ø¯Ù‡Ø§ÛŒ Ù…Ø´ØªØ±Ú© Ø¨Ø§ Ø§Ù¾:
+//   â€¢ ØªØ§Ø±ÛŒØ®â€ŒÙ‡Ø§: Ù…ÛŒÙ„Ø§Ø¯ÛŒ Ùˆ Ø§Ø² Ù†ÙˆØ¹ date Ø¯Ø± Ø¯ÛŒØªØ§Ø¨ÛŒØ³ Ø°Ø®ÛŒØ±Ù‡ Ù…ÛŒâ€ŒØ´ÙˆÙ†Ø¯ (Ø¨Ø¯ÙˆÙ† Ø²Ù…Ø§Ù†/Ù…Ù†Ø·Ù‚Ù‡Ù” Ø²Ù…Ø§Ù†ÛŒ)
+//     Ùˆ ÙÙ‚Ø· Ø¯Ø± Ù„Ø§ÛŒÙ‡Ù” Ù†Ù…Ø§ÛŒØ´ Ø¨Ù‡ Ø´Ù…Ø³ÛŒ ØªØ¨Ø¯ÛŒÙ„ Ù…ÛŒâ€ŒØ´ÙˆÙ†Ø¯ (src/lib/jalali.ts).
+//     Ø³ØªÙˆÙ†â€ŒÙ‡Ø§ Ø§Ø² Ù†ÙˆØ¹ DateTime Ø¨Ø§ @db.Date Ù‡Ø³ØªÙ†Ø¯ ØªØ§ ÙÙ‚Ø· Â«Ø±ÙˆØ²Â» Ø°Ø®ÛŒØ±Ù‡ Ø´ÙˆØ¯.
+//   â€¢ Ø³Ø§Ø¹Øªâ€ŒÙ‡Ø§: Ø¹Ø¯Ø¯ ØµØ­ÛŒØ­ Â«Ø¯Ù‚ÛŒÙ‚Ù‡ Ø§Ø² Ù†ÛŒÙ…Ù‡â€ŒØ´Ø¨Â» (0..1439) â€” Ù…Ø³ØªÙ‚Ù„ Ø§Ø² Ù…Ù†Ø·Ù‚Ù‡Ù” Ø²Ù…Ø§Ù†ÛŒ
+//   â€¢ Ø²Ù…Ø§Ù†â€ŒÙ‡Ø§ÛŒ Ø±Ø®Ø¯Ø§Ø¯ (createdAt/updatedAt/at): timestamp Ú©Ø§Ù…Ù„ UTC
+//   â€¢ Ø´Ù†Ø§Ø³Ù‡â€ŒÙ‡Ø§: cuid
 // ============================================================================
 
 generator client {
@@ -18,37 +18,38 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+// MARKER-INSERT-TEST
   url      = env("DATABASE_URL")
 }
 
 // ============================================================================
-// ۱) کاربران، نقش‌ها و احراز هویت
+// Û±) Ú©Ø§Ø±Ø¨Ø±Ø§Ù†ØŒ Ù†Ù‚Ø´â€ŒÙ‡Ø§ Ùˆ Ø§Ø­Ø±Ø§Ø² Ù‡ÙˆÛŒØª
 // ============================================================================
 
-/// نقش سازمانی — همان چهار نقش مورد توافق پروژه
+/// Ù†Ù‚Ø´ Ø³Ø§Ø²Ù…Ø§Ù†ÛŒ â€” Ù‡Ù…Ø§Ù† Ú†Ù‡Ø§Ø± Ù†Ù‚Ø´ Ù…ÙˆØ±Ø¯ ØªÙˆØ§ÙÙ‚ Ù¾Ø±ÙˆÚ˜Ù‡
 enum UserRole {
-  boss // معاون اجرایی (رئیس)
-  director // مدیرکل (مجری/رونوشت)
-  expert // کارشناس
-  secretary // مسئول دفتر معاون (کاربر «me» در اپ)
+  boss // Ù…Ø¹Ø§ÙˆÙ† Ø§Ø¬Ø±Ø§ÛŒÛŒ (Ø±Ø¦ÛŒØ³)
+  director // Ù…Ø¯ÛŒØ±Ú©Ù„ (Ù…Ø¬Ø±ÛŒ/Ø±ÙˆÙ†ÙˆØ´Øª)
+  expert // Ú©Ø§Ø±Ø´Ù†Ø§Ø³
+  secretary // Ù…Ø³Ø¦ÙˆÙ„ Ø¯ÙØªØ± Ù…Ø¹Ø§ÙˆÙ† (Ú©Ø§Ø±Ø¨Ø± Â«meÂ» Ø¯Ø± Ø§Ù¾)
 }
 
-/// کاربر سامانه — معادل Person در کلاینت
+/// Ú©Ø§Ø±Ø¨Ø± Ø³Ø§Ù…Ø§Ù†Ù‡ â€” Ù…Ø¹Ø§Ø¯Ù„ Person Ø¯Ø± Ú©Ù„Ø§ÛŒÙ†Øª
 model User {
   id          String   @id @default(cuid())
   name        String
-  /// عنوان سازمانی نمایشی (مثل «مدیرکل برنامه‌ریزی») — با UserRole فرق دارد
+  /// Ø¹Ù†ÙˆØ§Ù† Ø³Ø§Ø²Ù…Ø§Ù†ÛŒ Ù†Ù…Ø§ÛŒØ´ÛŒ (Ù…Ø«Ù„ Â«Ù…Ø¯ÛŒØ±Ú©Ù„ Ø¨Ø±Ù†Ø§Ù…Ù‡â€ŒØ±ÛŒØ²ÛŒÂ») â€” Ø¨Ø§ UserRole ÙØ±Ù‚ Ø¯Ø§Ø±Ø¯
   roleTitle   String
   userRole    UserRole
-  /// نام کاربری ورود (لاتین، یکتا) — شناسهٔ اصلی احراز هویت
+  /// Ù†Ø§Ù… Ú©Ø§Ø±Ø¨Ø±ÛŒ ÙˆØ±ÙˆØ¯ (Ù„Ø§ØªÛŒÙ†ØŒ ÛŒÚ©ØªØ§) â€” Ø´Ù†Ø§Ø³Ù‡Ù” Ø§ØµÙ„ÛŒ Ø§Ø­Ø±Ø§Ø² Ù‡ÙˆÛŒØª
   username    String   @unique
-  /// شماره همراه — اطلاعات تماس؛ ورود با آن انجام نمی‌شود (یکتا تا از تکرار جلوگیری شود)
+  /// Ø´Ù…Ø§Ø±Ù‡ Ù‡Ù…Ø±Ø§Ù‡ â€” Ø§Ø·Ù„Ø§Ø¹Ø§Øª ØªÙ…Ø§Ø³Ø› ÙˆØ±ÙˆØ¯ Ø¨Ø§ Ø¢Ù† Ø§Ù†Ø¬Ø§Ù… Ù†Ù…ÛŒâ€ŒØ´ÙˆØ¯ (ÛŒÚ©ØªØ§ ØªØ§ Ø§Ø² ØªÚ©Ø±Ø§Ø± Ø¬Ù„ÙˆÚ¯ÛŒØ±ÛŒ Ø´ÙˆØ¯)
   phone       String   @unique
-  /// هش رمز عبور سازمانی (scrypt)
+  /// Ù‡Ø´ Ø±Ù…Ø² Ø¹Ø¨ÙˆØ± Ø³Ø§Ø²Ù…Ø§Ù†ÛŒ (scrypt)
   passwordHash String?
-  /// رنگ آواتار (hex) — طبق قواعد طراحی، تنها در دیتابیس نگهداری می‌شود
+  /// Ø±Ù†Ú¯ Ø¢ÙˆØ§ØªØ§Ø± (hex) â€” Ø·Ø¨Ù‚ Ù‚ÙˆØ§Ø¹Ø¯ Ø·Ø±Ø§Ø­ÛŒØŒ ØªÙ†Ù‡Ø§ Ø¯Ø± Ø¯ÛŒØªØ§Ø¨ÛŒØ³ Ù†Ú¯Ù‡Ø¯Ø§Ø±ÛŒ Ù…ÛŒâ€ŒØ´ÙˆØ¯
   color       String
-  /// مسیر عکس؛ اگر خالی باشد کلاینت حروف اول نام را نشان می‌دهد
+  /// Ù…Ø³ÛŒØ± Ø¹Ú©Ø³Ø› Ø§Ú¯Ø± Ø®Ø§Ù„ÛŒ Ø¨Ø§Ø´Ø¯ Ú©Ù„Ø§ÛŒÙ†Øª Ø­Ø±ÙˆÙ Ø§ÙˆÙ„ Ù†Ø§Ù… Ø±Ø§ Ù†Ø´Ø§Ù† Ù…ÛŒâ€ŒØ¯Ù‡Ø¯
   photo       String?
   outOfOffice Boolean  @default(false)
   isActive    Boolean  @default(true)
@@ -64,12 +65,13 @@ model User {
   notifReads       NotifRead[]
   assignmentEvents AssignmentEvent[]
   sessions         AuthSession[]
+  missionCompanions MissionCompanion[]
 
   @@index([userRole])
   @@map("users")
 }
 
-/// نشست ورود (توکن) — برای احراز هویت چندکاربره روی سرور
+/// Ù†Ø´Ø³Øª ÙˆØ±ÙˆØ¯ (ØªÙˆÚ©Ù†) â€” Ø¨Ø±Ø§ÛŒ Ø§Ø­Ø±Ø§Ø² Ù‡ÙˆÛŒØª Ú†Ù†Ø¯Ú©Ø§Ø±Ø¨Ø±Ù‡ Ø±ÙˆÛŒ Ø³Ø±ÙˆØ±
 model AuthSession {
   id        String    @id @default(cuid())
   userId    String
@@ -87,7 +89,7 @@ model AuthSession {
   @@map("auth_sessions")
 }
 
-/// کد یکبارمصرف پیامکی (OTP)
+/// Ú©Ø¯ ÛŒÚ©Ø¨Ø§Ø±Ù…ØµØ±Ù Ù¾ÛŒØ§Ù…Ú©ÛŒ (OTP)
 model OtpCode {
   id          String     @id @default(cuid())
   phone       String
@@ -109,27 +111,27 @@ enum OtpPurpose {
 }
 
 // ============================================================================
-// ۲) مکان‌ها و اتاق‌های جلسه (فهرست مرجع — مدیریت از پنل)
+// Û²) Ù…Ú©Ø§Ù†â€ŒÙ‡Ø§ Ùˆ Ø§ØªØ§Ù‚â€ŒÙ‡Ø§ÛŒ Ø¬Ù„Ø³Ù‡ (ÙÙ‡Ø±Ø³Øª Ù…Ø±Ø¬Ø¹ â€” Ù…Ø¯ÛŒØ±ÛŒØª Ø§Ø² Ù¾Ù†Ù„)
 // ============================================================================
 
-/// نوع مکان برگزاری — برای دسته‌بندی در پنل و فیلترها
+/// Ù†ÙˆØ¹ Ù…Ú©Ø§Ù† Ø¨Ø±Ú¯Ø²Ø§Ø±ÛŒ â€” Ø¨Ø±Ø§ÛŒ Ø¯Ø³ØªÙ‡â€ŒØ¨Ù†Ø¯ÛŒ Ø¯Ø± Ù¾Ù†Ù„ Ùˆ ÙÛŒÙ„ØªØ±Ù‡Ø§
 enum LocationKind {
-  room // اتاق جلسه
-  hall // سالن
-  external // بیرون سازمان (فرمانداری، شهرک صنعتی و …)
-  online // برگزاری برخط
-  other // سایر (نمازخانه، دفتر شخصی و …)
+  room // Ø§ØªØ§Ù‚ Ø¬Ù„Ø³Ù‡
+  hall // Ø³Ø§Ù„Ù†
+  external // Ø¨ÛŒØ±ÙˆÙ† Ø³Ø§Ø²Ù…Ø§Ù† (ÙØ±Ù…Ø§Ù†Ø¯Ø§Ø±ÛŒØŒ Ø´Ù‡Ø±Ú© ØµÙ†Ø¹ØªÛŒ Ùˆ â€¦)
+  online // Ø¨Ø±Ú¯Ø²Ø§Ø±ÛŒ Ø¨Ø±Ø®Ø·
+  other // Ø³Ø§ÛŒØ± (Ù†Ù…Ø§Ø²Ø®Ø§Ù†Ù‡ØŒ Ø¯ÙØªØ± Ø´Ø®ØµÛŒ Ùˆ â€¦)
 }
 
-/// فهرست مرجع مکان‌های برگزاری جلسه — جایگزین متن آزادِ تکراری
+/// ÙÙ‡Ø±Ø³Øª Ù…Ø±Ø¬Ø¹ Ù…Ú©Ø§Ù†â€ŒÙ‡Ø§ÛŒ Ø¨Ø±Ú¯Ø²Ø§Ø±ÛŒ Ø¬Ù„Ø³Ù‡ â€” Ø¬Ø§ÛŒÚ¯Ø²ÛŒÙ† Ù…ØªÙ† Ø¢Ø²Ø§Ø¯Ù ØªÚ©Ø±Ø§Ø±ÛŒ
 model Location {
   id        String       @id @default(cuid())
-  /// نام نمایشی یکتا (کلید طبیعی برای جلوگیری از تکرار)
+  /// Ù†Ø§Ù… Ù†Ù…Ø§ÛŒØ´ÛŒ ÛŒÚ©ØªØ§ (Ú©Ù„ÛŒØ¯ Ø·Ø¨ÛŒØ¹ÛŒ Ø¨Ø±Ø§ÛŒ Ø¬Ù„ÙˆÚ¯ÛŒØ±ÛŒ Ø§Ø² ØªÚ©Ø±Ø§Ø±)
   name      String       @unique
   kind      LocationKind @default(room)
-  /// ظرفیت تقریبی (اختیاری)
+  /// Ø¸Ø±ÙÛŒØª ØªÙ‚Ø±ÛŒØ¨ÛŒ (Ø§Ø®ØªÛŒØ§Ø±ÛŒ)
   capacity  Int?
-  /// غیرفعال‌سازی نرم — مکان در فرم‌های جدید پیشنهاد نمی‌شود ولی سابقه حفظ می‌شود
+  /// ØºÛŒØ±ÙØ¹Ø§Ù„â€ŒØ³Ø§Ø²ÛŒ Ù†Ø±Ù… â€” Ù…Ú©Ø§Ù† Ø¯Ø± ÙØ±Ù…â€ŒÙ‡Ø§ÛŒ Ø¬Ø¯ÛŒØ¯ Ù¾ÛŒØ´Ù†Ù‡Ø§Ø¯ Ù†Ù…ÛŒâ€ŒØ´ÙˆØ¯ ÙˆÙ„ÛŒ Ø³Ø§Ø¨Ù‚Ù‡ Ø­ÙØ¸ Ù…ÛŒâ€ŒØ´ÙˆØ¯
   isActive  Boolean      @default(true)
   sort      Int          @default(0)
   createdAt DateTime     @default(now())
@@ -142,18 +144,18 @@ model Location {
 }
 
 // ============================================================================
-// ۳) ماموریت‌ها (سفرهای استانی و خارج از شهر)
+// Û³) Ù…Ø§Ù…ÙˆØ±ÛŒØªâ€ŒÙ‡Ø§ (Ø³ÙØ±Ù‡Ø§ÛŒ Ø§Ø³ØªØ§Ù†ÛŒ Ùˆ Ø®Ø§Ø±Ø¬ Ø§Ø² Ø´Ù‡Ø±)
 // ============================================================================
 
 model Mission {
   id          String   @id @default(cuid())
   title       String
   destination String
-  /// میلادی (فقط روز) — تبدیل به شمسی فقط در لایهٔ نمایش
+  /// Ù…ÛŒÙ„Ø§Ø¯ÛŒ (ÙÙ‚Ø· Ø±ÙˆØ²) â€” ØªØ¨Ø¯ÛŒÙ„ Ø¨Ù‡ Ø´Ù…Ø³ÛŒ ÙÙ‚Ø· Ø¯Ø± Ù„Ø§ÛŒÙ‡Ù” Ù†Ù…Ø§ÛŒØ´
   startDate   DateTime @db.Date
   endDate     DateTime @db.Date
   note        String   @default("")
-  /// پایان‌یافته توسط کاربر (closed در کلاینت)
+  /// Ù¾Ø§ÛŒØ§Ù†â€ŒÛŒØ§ÙØªÙ‡ ØªÙˆØ³Ø· Ú©Ø§Ø±Ø¨Ø± (closed Ø¯Ø± Ú©Ù„Ø§ÛŒÙ†Øª)
   isClosed     Boolean   @default(false)
   closedAt     DateTime?
   createdAt    DateTime  @default(now())
@@ -161,26 +163,75 @@ model Mission {
 
   meetings    Meeting[]
   assignments Assignment[]
+  companions  MissionCompanion[]
+  stops       TripStop[]
+  contactFrom Int?
+  contactTo   Int?
 
   @@index([startDate, endDate])
   @@map("missions")
 }
 
+model MissionCompanion {
+  id        String   @id @default(cuid())
+  missionId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@unique([missionId, userId])
+  @@index([missionId])
+  @@map("mission_companions")
+}
+
+model TripStop {
+  id        String         @id @default(cuid())
+  missionId String
+  kind      TripStopKind
+  title     String
+  location  String?
+  /// ØªØ§Ø±ÛŒØ® Ù…ÛŒÙ„Ø§Ø¯ÛŒ (ÙÙ‚Ø· Ø±ÙˆØ²) â€” ØªØ¨Ø¯ÛŒÙ„ Ø¨Ù‡ dateKey Ø´Ù…Ø³ÛŒ Ø¯Ø± API
+  date      DateTime       @db.Date
+  startMin  Int
+  endMin    Int?
+  note      String?
+  sort      Int            @default(0)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@index([missionId, date, startMin])
+  @@map("trip_stops")
+}
+
+enum TripStopKind {
+  flight
+  train
+  car
+  meeting
+  visit
+  rest
+  checkin
+}
+
 // ============================================================================
-// ۴) جلسات و اجزای وابسته
+// Û´) Ø¬Ù„Ø³Ø§Øª Ùˆ Ø§Ø¬Ø²Ø§ÛŒ ÙˆØ§Ø¨Ø³ØªÙ‡
 // ============================================================================
 
 enum MeetingType {
-  urgent // فوری / محرمانه
-  internal // جلسه داخلی
-  guest // ملاقات ارباب‌رجوع
-  prayer // نماز و استراحت
-  teaching // تدریس / درس شرکتی
-  council // شورای المصطفی
-  headship // هیئت ریاسه
+  urgent // ÙÙˆØ±ÛŒ / Ù…Ø­Ø±Ù…Ø§Ù†Ù‡
+  internal // Ø¬Ù„Ø³Ù‡ Ø¯Ø§Ø®Ù„ÛŒ
+  guest // Ù…Ù„Ø§Ù‚Ø§Øª Ø§Ø±Ø¨Ø§Ø¨â€ŒØ±Ø¬ÙˆØ¹
+  prayer // Ù†Ù…Ø§Ø² Ùˆ Ø§Ø³ØªØ±Ø§Ø­Øª
+  teaching // ØªØ¯Ø±ÛŒØ³ / Ø¯Ø±Ø³ Ø´Ø±Ú©ØªÛŒ
+  council // Ø´ÙˆØ±Ø§ÛŒ Ø§Ù„Ù…ØµØ·ÙÛŒ
+  headship // Ù‡ÛŒØ¦Øª Ø±ÛŒØ§Ø³Ù‡
 }
 
-/// وضعیت چرخهٔ عمر جلسه — جایگزین حذف فیزیکی (حفظ تاریخچه)
+/// ÙˆØ¶Ø¹ÛŒØª Ú†Ø±Ø®Ù‡Ù” Ø¹Ù…Ø± Ø¬Ù„Ø³Ù‡ â€” Ø¬Ø§ÛŒÚ¯Ø²ÛŒÙ† Ø­Ø°Ù ÙÛŒØ²ÛŒÚ©ÛŒ (Ø­ÙØ¸ ØªØ§Ø±ÛŒØ®Ú†Ù‡)
 enum MeetingStatus {
   scheduled
   cancelled
@@ -189,27 +240,27 @@ enum MeetingStatus {
 model Meeting {
   id           String        @id @default(cuid())
   title        String
-  /// تاریخ میلادی جلسه (فقط روز) — تبدیل به شمسی فقط در لایهٔ نمایش
+  /// ØªØ§Ø±ÛŒØ® Ù…ÛŒÙ„Ø§Ø¯ÛŒ Ø¬Ù„Ø³Ù‡ (ÙÙ‚Ø· Ø±ÙˆØ²) â€” ØªØ¨Ø¯ÛŒÙ„ Ø¨Ù‡ Ø´Ù…Ø³ÛŒ ÙÙ‚Ø· Ø¯Ø± Ù„Ø§ÛŒÙ‡Ù” Ù†Ù…Ø§ÛŒØ´
   date         DateTime      @db.Date
-  /// دقیقه از نیمه‌شب
+  /// Ø¯Ù‚ÛŒÙ‚Ù‡ Ø§Ø² Ù†ÛŒÙ…Ù‡â€ŒØ´Ø¨
   start        Int
   end          Int
   type         MeetingType
-  /// نام نمایشی مکان (متن آزاد سازگار با کلاینت) — اگر به فهرست مرجع پیوند داشته باشد
-  /// مقدار آن «عکس لحظه‌ای» نام مکان در زمان ثبت جلسه است (حفظ سابقهٔ تاریخی)
+  /// Ù†Ø§Ù… Ù†Ù…Ø§ÛŒØ´ÛŒ Ù…Ú©Ø§Ù† (Ù…ØªÙ† Ø¢Ø²Ø§Ø¯ Ø³Ø§Ø²Ú¯Ø§Ø± Ø¨Ø§ Ú©Ù„Ø§ÛŒÙ†Øª) â€” Ø§Ú¯Ø± Ø¨Ù‡ ÙÙ‡Ø±Ø³Øª Ù…Ø±Ø¬Ø¹ Ù¾ÛŒÙˆÙ†Ø¯ Ø¯Ø§Ø´ØªÙ‡ Ø¨Ø§Ø´Ø¯
+  /// Ù…Ù‚Ø¯Ø§Ø± Ø¢Ù† Â«Ø¹Ú©Ø³ Ù„Ø­Ø¸Ù‡â€ŒØ§ÛŒÂ» Ù†Ø§Ù… Ù…Ú©Ø§Ù† Ø¯Ø± Ø²Ù…Ø§Ù† Ø«Ø¨Øª Ø¬Ù„Ø³Ù‡ Ø§Ø³Øª (Ø­ÙØ¸ Ø³Ø§Ø¨Ù‚Ù‡Ù” ØªØ§Ø±ÛŒØ®ÛŒ)
   location     String
-  /// پیوند اختیاری به فهرست مرجع مکان‌ها (اگر نام با یک مکان فعال یکی باشد خودکار پر می‌شود)
+  /// Ù¾ÛŒÙˆÙ†Ø¯ Ø§Ø®ØªÛŒØ§Ø±ÛŒ Ø¨Ù‡ ÙÙ‡Ø±Ø³Øª Ù…Ø±Ø¬Ø¹ Ù…Ú©Ø§Ù†â€ŒÙ‡Ø§ (Ø§Ú¯Ø± Ù†Ø§Ù… Ø¨Ø§ ÛŒÚ© Ù…Ú©Ø§Ù† ÙØ¹Ø§Ù„ ÛŒÚ©ÛŒ Ø¨Ø§Ø´Ø¯ Ø®ÙˆØ¯Ú©Ø§Ø± Ù¾Ø± Ù…ÛŒâ€ŒØ´ÙˆØ¯)
   locationRef  Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
   locationId   String?
   bufferBefore Int           @default(0)
   bufferAfter  Int           @default(0)
-  /// یادداشت محرمانه
+  /// ÛŒØ§Ø¯Ø¯Ø§Ø´Øª Ù…Ø­Ø±Ù…Ø§Ù†Ù‡
   note         String        @default("")
   status       MeetingStatus @default(scheduled)
   cancelledAt  DateTime?
   cancelReason String?
 
-  // ---- فیلدهای اختصاصی نوع «تدریس» ----
+  // ---- ÙÛŒÙ„Ø¯Ù‡Ø§ÛŒ Ø§Ø®ØªØµØ§ØµÛŒ Ù†ÙˆØ¹ Â«ØªØ¯Ø±ÛŒØ³Â» ----
   term          String?
   courseName    String?
   className     String?
@@ -235,7 +286,7 @@ model Meeting {
   @@map("meetings")
 }
 
-/// مالک تقویم جلسه (owners در کلاینت) — رابطهٔ چندبه‌چند
+/// Ù…Ø§Ù„Ú© ØªÙ‚ÙˆÛŒÙ… Ø¬Ù„Ø³Ù‡ (owners Ø¯Ø± Ú©Ù„Ø§ÛŒÙ†Øª) â€” Ø±Ø§Ø¨Ø·Ù‡Ù” Ú†Ù†Ø¯Ø¨Ù‡â€ŒÚ†Ù†Ø¯
 model MeetingOwner {
   id        String  @id @default(cuid())
   meeting   Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
@@ -249,12 +300,12 @@ model MeetingOwner {
 }
 
 enum ParticipantStatus {
-  accepted // حاضر
-  pending // در انتظار پاسخ
-  declined // عذرخواهی کرده
+  accepted // Ø­Ø§Ø¶Ø±
+  pending // Ø¯Ø± Ø§Ù†ØªØ¸Ø§Ø± Ù¾Ø§Ø³Ø®
+  declined // Ø¹Ø°Ø±Ø®ÙˆØ§Ù‡ÛŒ Ú©Ø±Ø¯Ù‡
 }
 
-/// شرکت‌کنندهٔ جلسه + وضعیت پاسخ
+/// Ø´Ø±Ú©Øªâ€ŒÚ©Ù†Ù†Ø¯Ù‡Ù” Ø¬Ù„Ø³Ù‡ + ÙˆØ¶Ø¹ÛŒØª Ù¾Ø§Ø³Ø®
 model Participant {
   id          String            @id @default(cuid())
   meeting     Meeting           @relation(fields: [meetingId], references: [id], onDelete: Cascade)
@@ -270,7 +321,7 @@ model Participant {
   @@map("participants")
 }
 
-/// آیتم چک‌لیست آماده‌سازی جلسه
+/// Ø¢ÛŒØªÙ… Ú†Ú©â€ŒÙ„ÛŒØ³Øª Ø¢Ù…Ø§Ø¯Ù‡â€ŒØ³Ø§Ø²ÛŒ Ø¬Ù„Ø³Ù‡
 model ChecklistItem {
   id        String   @id @default(cuid())
   meeting   Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
@@ -285,7 +336,7 @@ model ChecklistItem {
   @@map("checklist_items")
 }
 
-/// حضور اجباری (requiredParticipants در کلاینت)
+/// Ø­Ø¶ÙˆØ± Ø§Ø¬Ø¨Ø§Ø±ÛŒ (requiredParticipants Ø¯Ø± Ú©Ù„Ø§ÛŒÙ†Øª)
 model RequiredParticipant {
   id        String  @id @default(cuid())
   meeting   Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
@@ -302,30 +353,30 @@ enum RecurrencePattern {
   monthly
 }
 
-/// تنظیمات تکرار جلسه — یک‌به‌یک با جلسه
+/// ØªÙ†Ø¸ÛŒÙ…Ø§Øª ØªÚ©Ø±Ø§Ø± Ø¬Ù„Ø³Ù‡ â€” ÛŒÚ©â€ŒØ¨Ù‡â€ŒÛŒÚ© Ø¨Ø§ Ø¬Ù„Ø³Ù‡
 model Recurrence {
   id          String            @id @default(cuid())
   meeting     Meeting           @relation(fields: [meetingId], references: [id], onDelete: Cascade)
   meetingId   String            @unique
   pattern     RecurrencePattern
-  /// 0=شنبه ... 6=جمعه — فقط برای الگوی هفتگی
+  /// 0=Ø´Ù†Ø¨Ù‡ ... 6=Ø¬Ù…Ø¹Ù‡ â€” ÙÙ‚Ø· Ø¨Ø±Ø§ÛŒ Ø§Ù„Ú¯ÙˆÛŒ Ù‡ÙØªÚ¯ÛŒ
   daysOfWeek  Int[]
-  /// 1..31 — فقط برای الگوی ماهانه
+  /// 1..31 â€” ÙÙ‚Ø· Ø¨Ø±Ø§ÛŒ Ø§Ù„Ú¯ÙˆÛŒ Ù…Ø§Ù‡Ø§Ù†Ù‡
   dayOfMonth  Int?
-  /// میلادی — تاریخ پایان تکرار
+  /// Ù…ÛŒÙ„Ø§Ø¯ÛŒ â€” ØªØ§Ø±ÛŒØ® Ù¾Ø§ÛŒØ§Ù† ØªÚ©Ø±Ø§Ø±
   endDate     DateTime?         @db.Date
   occurrences Int?
 
   @@map("recurrences")
 }
 
-/// ثبت یادآوری‌های ارسال‌شده (جایگزین آرایهٔ firedReminders در کلاینت)
+/// Ø«Ø¨Øª ÛŒØ§Ø¯Ø¢ÙˆØ±ÛŒâ€ŒÙ‡Ø§ÛŒ Ø§Ø±Ø³Ø§Ù„â€ŒØ´Ø¯Ù‡ (Ø¬Ø§ÛŒÚ¯Ø²ÛŒÙ† Ø¢Ø±Ø§ÛŒÙ‡Ù” firedReminders Ø¯Ø± Ú©Ù„Ø§ÛŒÙ†Øª)
 model ReminderDispatch {
   id        String       @id @default(cuid())
   meeting   Meeting      @relation(fields: [meetingId], references: [id], onDelete: Cascade)
   meetingId String
   kind      ReminderKind
-  /// روز جلسه (میلادی) تا یادآوری هر روز یک‌بار ارسال شود
+  /// Ø±ÙˆØ² Ø¬Ù„Ø³Ù‡ (Ù…ÛŒÙ„Ø§Ø¯ÛŒ) ØªØ§ ÛŒØ§Ø¯Ø¢ÙˆØ±ÛŒ Ù‡Ø± Ø±ÙˆØ² ÛŒÚ©â€ŒØ¨Ø§Ø± Ø§Ø±Ø³Ø§Ù„ Ø´ÙˆØ¯
   date      DateTime     @db.Date
   sentAt    DateTime     @default(now())
 
@@ -340,75 +391,82 @@ enum ReminderKind {
 }
 
 // ============================================================================
-// ۵) تکالیف و مصوبات (کارتابل پیگیری دستورات)
+// Ûµ) ØªÚ©Ø§Ù„ÛŒÙ Ùˆ Ù…ØµÙˆØ¨Ø§Øª (Ú©Ø§Ø±ØªØ§Ø¨Ù„ Ù¾ÛŒÚ¯ÛŒØ±ÛŒ Ø¯Ø³ØªÙˆØ±Ø§Øª)
 // ============================================================================
 
 enum DocType {
-  verbal // دستور شفاهی
-  note // نامه
-  council // مصوبه
-  memo // ابلاغیه
+  verbal // Ø¯Ø³ØªÙˆØ± Ø´ÙØ§Ù‡ÛŒ
+  note // Ù†Ø§Ù…Ù‡
+  council // Ù…ØµÙˆØ¨Ù‡
+  memo // Ø§Ø¨Ù„Ø§ØºÛŒÙ‡
 }
 
 enum Importance {
-  normal // عادی
-  urgent // فوری
-  critical // آنی و حائز اهمیت
+  normal // Ø¹Ø§Ø¯ÛŒ
+  urgent // ÙÙˆØ±ÛŒ
+  critical // Ø¢Ù†ÛŒ Ùˆ Ø­Ø§Ø¦Ø² Ø§Ù‡Ù…ÛŒØª
 }
 
 enum AssignmentStatus {
-  active // در حال اقدام
-  awaiting_ext // در انتظار تمدید
-  awaiting_closure // در انتظار اختتام
-  archived // خاتمه‌یافته و بایگانی‌شده
+  active // Ø¯Ø± Ø­Ø§Ù„ Ø§Ù‚Ø¯Ø§Ù…
+  awaiting_ext // Ø¯Ø± Ø§Ù†ØªØ¸Ø§Ø± ØªÙ…Ø¯ÛŒØ¯
+  awaiting_closure // Ø¯Ø± Ø§Ù†ØªØ¸Ø§Ø± Ø§Ø®ØªØªØ§Ù…
+  archived // Ø®Ø§ØªÙ…Ù‡â€ŒÛŒØ§ÙØªÙ‡ Ùˆ Ø¨Ø§ÛŒÚ¯Ø§Ù†ÛŒâ€ŒØ´Ø¯Ù‡
 }
 
 enum ApproverRole {
-  deputy // معاون
-  office // دفتر
+  deputy // Ù…Ø¹Ø§ÙˆÙ†
+  office // Ø¯ÙØªØ±
 }
 
 model Assignment {
   id              String           @id @default(cuid())
   docType         DocType
-  /// شماره نامه / اندیکاتور — برای «دستور شفاهی» مقدار «—»
+  /// Ø´Ù…Ø§Ø±Ù‡ Ù†Ø§Ù…Ù‡ / Ø§Ù†Ø¯ÛŒÚ©Ø§ØªÙˆØ± â€” Ø¨Ø±Ø§ÛŒ Â«Ø¯Ø³ØªÙˆØ± Ø´ÙØ§Ù‡ÛŒÂ» Ù…Ù‚Ø¯Ø§Ø± Â«â€”Â»
   letterNo        String
-  /// تاریخ ثبت (میلادی)
+  /// ØªØ§Ø±ÛŒØ® Ø«Ø¨Øª (Ù…ÛŒÙ„Ø§Ø¯ÛŒ)
   regDate         DateTime         @db.Date
   title           String
   mainDg          User             @relation("AssignmentMainDirector", fields: [mainDgId], references: [id])
   mainDgId        String
   importance      Importance       @default(normal)
-  /// مهلت اقدام (میلادی) + ساعت به‌صورت دقیقه از نیمه‌شب
+  /// Ù…Ù‡Ù„Øª Ø§Ù‚Ø¯Ø§Ù… (Ù…ÛŒÙ„Ø§Ø¯ÛŒ) + Ø³Ø§Ø¹Øª Ø¨Ù‡â€ŒØµÙˆØ±Øª Ø¯Ù‚ÛŒÙ‚Ù‡ Ø§Ø² Ù†ÛŒÙ…Ù‡â€ŒØ´Ø¨
   deadlineDate    DateTime         @db.Date
   deadlineMin     Int
   expectedAction  String
-  /// 0..100 با گام ۱۰
+  /// 0..100 Ø¨Ø§ Ú¯Ø§Ù… Û±Û°
   progress        Int              @default(0)
   lastAction      String           @default("")
   status          AssignmentStatus @default(active)
 
-  /// شمارندهٔ کش‌شدهٔ تذکرهای ارسالی (منبع حقیقت: AssignmentEvent)
+  /// Ø´Ù…Ø§Ø±Ù†Ø¯Ù‡Ù” Ú©Ø´â€ŒØ´Ø¯Ù‡Ù” ØªØ°Ú©Ø±Ù‡Ø§ÛŒ Ø§Ø±Ø³Ø§Ù„ÛŒ (Ù…Ù†Ø¨Ø¹ Ø­Ù‚ÛŒÙ‚Øª: AssignmentEvent)
   remindersSent Int @default(0)
 
-  // ---- نتایج چرخهٔ اختتام ----
+  // ---- Ù†ØªØ§ÛŒØ¬ Ú†Ø±Ø®Ù‡Ù” Ø§Ø®ØªØªØ§Ù… ----
   closedDate        DateTime?        @db.Date
   finalApprover     ApproverRole?
-  /// منفی=تعجیل، مثبت=تاخیر
+  /// Ù…Ù†ÙÛŒ=ØªØ¹Ø¬ÛŒÙ„ØŒ Ù…Ø«Ø¨Øª=ØªØ§Ø®ÛŒØ±
   delayDays         Int?
-  /// نقص ذکرشده هنگام رد اختتام
+  /// Ù†Ù‚Øµ Ø°Ú©Ø±Ø´Ø¯Ù‡ Ù‡Ù†Ú¯Ø§Ù… Ø±Ø¯ Ø§Ø®ØªØªØ§Ù…
   defectNote        String?
   extRejectedReason String?
 
-  // ---- پیگیری ----
+  // ---- Ù¾ÛŒÚ¯ÛŒØ±ÛŒ ----
   followUpDate    DateTime?        @db.Date
   followUpLabel   String?
 
-  // ---- زمینهٔ اختصاصی نوع سند ----
-  /// فرستنده نامه / محل دستور / عنوان جلسه / صادرکننده ابلاغیه
-  docContext String?
-  /// ساعت دستور شفاهی (دقیقه از نیمه‌شب) — فقط برای verbal
-  orderMin   Int?
+  // ---- Ø²Ù…ÛŒÙ†Ù‡Ù” Ø§Ø®ØªØµØ§ØµÛŒ Ù†ÙˆØ¹ Ø³Ù†Ø¯ ----
+  /// ÙØ±Ø³ØªÙ†Ø¯Ù‡ Ù†Ø§Ù…Ù‡ / Ù…Ø­Ù„ Ø¯Ø³ØªÙˆØ± / Ø¹Ù†ÙˆØ§Ù† Ø¬Ù„Ø³Ù‡ / ØµØ§Ø¯Ø±Ú©Ù†Ù†Ø¯Ù‡ Ø§Ø¨Ù„Ø§ØºÛŒÙ‡
+  noteDocId    String?  @unique
+  verbalDocId  String?  @unique
+  councilDocId String?  @unique
+  memoDocId    String?  @unique
+
+  noteDoc     NoteDoc?     @relation(fields: [noteDocId], references: [id], onDelete: Cascade)
+  verbalDoc   VerbalDoc?   @relation(fields: [verbalDocId], references: [id], onDelete: Cascade)
+  councilDoc  CouncilDoc?  @relation(fields: [councilDocId], references: [id], onDelete: Cascade)
+  memoDoc     MemoDoc?     @relation(fields: [memoDocId], references: [id], onDelete: Cascade)
+
 
   mission   Mission? @relation(fields: [missionId], references: [id], onDelete: SetNull)
   missionId String?
@@ -427,7 +485,37 @@ model Assignment {
   @@map("assignments")
 }
 
-/// رونوشت / ادارات کل همکار (ccDgIds در کلاینت)
+/// Ø±ÙˆÙ†ÙˆØ´Øª / Ø§Ø¯Ø§Ø±Ø§Øª Ú©Ù„ Ù‡Ù…Ú©Ø§Ø± (ccDgIds Ø¯Ø± Ú©Ù„Ø§ÛŒÙ†Øª)
+model NoteDoc {
+  id         String      @id @default(cuid())
+  context    String?
+  assignment Assignment?
+  @@map("note_docs")
+}
+
+model VerbalDoc {
+  id         String      @id @default(cuid())
+  context    String?
+  orderMin   Int?
+  assignment Assignment?
+  @@map("verbal_docs")
+}
+
+model CouncilDoc {
+  id         String      @id @default(cuid())
+  context    String?
+  assignment Assignment?
+  @@map("council_docs")
+}
+
+model MemoDoc {
+  id         String      @id @default(cuid())
+  context    String?
+  assignment Assignment?
+  @@map("memo_docs")
+}
+
+/// Ø¯Ø±Ø®ÙˆØ§Ø³Øª ØªÙ…Ø¯ÛŒØ¯ Ù…Ù‡Ù„Øª â€” ÛŒÚ©â€ŒØ¨Ù‡â€ŒÛŒÚ© Ø¨Ø§ ØªÚ©Ù„ÛŒÙ
 model AssignmentCc {
   id           String     @id @default(cuid())
   assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
@@ -436,16 +524,29 @@ model AssignmentCc {
   userId       String
 
   @@unique([assignmentId, userId])
-  @@index([userId])
   @@map("assignment_cc")
 }
 
-/// درخواست تمدید مهلت — یک‌به‌یک با تکلیف
+enum AssignmentAction {
+  created // Ø«Ø¨Øª Ùˆ Ø§Ø¨Ù„Ø§Øº
+  progress // Ø«Ø¨Øª Ù¾ÛŒØ´Ø±ÙØª
+  request_ext // Ø¯Ø±Ø®ÙˆØ§Ø³Øª ØªÙ…Ø¯ÛŒØ¯
+  approve_ext // ØªØ§ÛŒÛŒØ¯ ØªÙ…Ø¯ÛŒØ¯
+  reject_ext // Ø±Ø¯ ØªÙ…Ø¯ÛŒØ¯
+  submit_closure // Ø§Ø¹Ù„Ø§Ù… Ù¾Ø§ÛŒØ§Ù†
+  approve_closure // ØªØ§ÛŒÛŒØ¯ Ùˆ Ø¨Ø§ÛŒÚ¯Ø§Ù†ÛŒ
+  reject_closure // Ø±Ø¯ Ø§Ø®ØªØªØ§Ù… Ùˆ Ø°Ú©Ø± Ù†Ù‚Øµ
+  terminate // Ø®Ø§ØªÙ…Ù‡Ù” Ù…Ø³ØªÙ‚ÛŒÙ… ØªÙˆØ³Ø· Ø¯ÙØªØ±
+  reopen // Ø¨Ø§Ø²Ú¯Ø´Ø§ÛŒÛŒ
+  reminder // ØªØ°Ú©Ø±
+  mission_link // ØªØºÛŒÛŒØ± Ù¾ÛŒÙˆÙ†Ø¯ Ù…Ø§Ù…ÙˆØ±ÛŒØª
+}
+
+/// ØªØ§Ø±ÛŒØ®Ú†Ù‡Ù” Ú©Ø§Ù…Ù„ Ú†Ø±Ø®Ù‡Ù” ØªÚ©Ù„ÛŒÙ (audit trail)
 model ExtRequest {
   id           String     @id @default(cuid())
   assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   assignmentId String     @unique
-  /// مهلت پیشنهادی جدید (میلادی) + ساعت
   newDate      DateTime   @db.Date
   newMin       Int
   reason       String
@@ -454,23 +555,9 @@ model ExtRequest {
   @@map("ext_requests")
 }
 
-enum AssignmentAction {
-  created // ثبت و ابلاغ
-  progress // ثبت پیشرفت
-  request_ext // درخواست تمدید
-  approve_ext // تایید تمدید
-  reject_ext // رد تمدید
-  submit_closure // اعلام پایان
-  approve_closure // تایید و بایگانی
-  reject_closure // رد اختتام و ذکر نقص
-  terminate // خاتمهٔ مستقیم توسط دفتر
-  reopen // بازگشایی
-  reminder // تذکر
-  mission_link // تغییر پیوند ماموریت
-}
 
-/// تاریخچهٔ کامل چرخهٔ تکلیف (audit trail)
 model AssignmentEvent {
+
   id           String           @id @default(cuid())
   assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   assignmentId String
@@ -485,7 +572,7 @@ model AssignmentEvent {
 }
 
 // ============================================================================
-// ۶) اعلان‌ها
+// Û¶) Ø§Ø¹Ù„Ø§Ù†â€ŒÙ‡Ø§
 // ============================================================================
 
 enum NotifKind {
@@ -503,10 +590,10 @@ model Notif {
   kind     NotifKind
   title    String
   body     String
-  /// نویسندهٔ اعلان (اختیاری — اعلان‌های سیستمی بدون نویسنده‌اند)
+  /// Ù†ÙˆÛŒØ³Ù†Ø¯Ù‡Ù” Ø§Ø¹Ù„Ø§Ù† (Ø§Ø®ØªÛŒØ§Ø±ÛŒ â€” Ø§Ø¹Ù„Ø§Ù†â€ŒÙ‡Ø§ÛŒ Ø³ÛŒØ³ØªÙ…ÛŒ Ø¨Ø¯ÙˆÙ† Ù†ÙˆÛŒØ³Ù†Ø¯Ù‡â€ŒØ§Ù†Ø¯)
   author   User?     @relation("NotifAuthor", fields: [authorId], references: [id], onDelete: SetNull)
   authorId String?
-  /// اگر خالی باشد: اعلان برای همهٔ کاربران فعال است
+  /// Ø§Ú¯Ø± Ø®Ø§Ù„ÛŒ Ø¨Ø§Ø´Ø¯: Ø§Ø¹Ù„Ø§Ù† Ø¨Ø±Ø§ÛŒ Ù‡Ù…Ù‡Ù” Ú©Ø§Ø±Ø¨Ø±Ø§Ù† ÙØ¹Ø§Ù„ Ø§Ø³Øª
   at       DateTime  @default(now())
 
   reads NotifRead[]
@@ -515,7 +602,7 @@ model Notif {
   @@map("notifs")
 }
 
-/// وضعیت خوانده‌شدن اعلان به تفکیک کاربر (چندکاربره)
+/// ÙˆØ¶Ø¹ÛŒØª Ø®ÙˆØ§Ù†Ø¯Ù‡â€ŒØ´Ø¯Ù† Ø§Ø¹Ù„Ø§Ù† Ø¨Ù‡ ØªÙÚ©ÛŒÚ© Ú©Ø§Ø±Ø¨Ø± (Ú†Ù†Ø¯Ú©Ø§Ø±Ø¨Ø±Ù‡)
 model NotifRead {
   id      String   @id @default(cuid())
   notif   Notif    @relation(fields: [notifId], references: [id], onDelete: Cascade)
@@ -530,7 +617,7 @@ model NotifRead {
 }
 
 // ============================================================================
-// ۷) تنظیمات دفتر (سینگلتون — یک ردیف با شناسهٔ ثابت)
+// Û·) ØªÙ†Ø¸ÛŒÙ…Ø§Øª Ø¯ÙØªØ± (Ø³ÛŒÙ†Ú¯Ù„ØªÙˆÙ† â€” ÛŒÚ© Ø±Ø¯ÛŒÙ Ø¨Ø§ Ø´Ù†Ø§Ø³Ù‡Ù” Ø«Ø§Ø¨Øª)
 // ============================================================================
 
 enum ThemeName {
@@ -539,17 +626,23 @@ enum ThemeName {
 }
 
 model AppSetting {
-  /// همیشه «global» — تنظیمات سطح سازمان
+  /// Ù‡Ù…ÛŒØ´Ù‡ Â«globalÂ» â€” ØªÙ†Ø¸ÛŒÙ…Ø§Øª Ø³Ø·Ø­ Ø³Ø§Ø²Ù…Ø§Ù†
   id           String    @id @default("global")
-  /// 0=شنبه ... 6=جمعه
+  /// 0=Ø´Ù†Ø¨Ù‡ ... 6=Ø¬Ù…Ø¹Ù‡
   workDays     Int[]
-  /// دقیقه از نیمه‌شب
+  /// Ø¯Ù‚ÛŒÙ‚Ù‡ Ø§Ø² Ù†ÛŒÙ…Ù‡â€ŒØ´Ø¨
   workStart    Int       @default(480)
   workEnd      Int       @default(900)
   specialAlert Boolean   @default(true)
   theme        ThemeName @default(dark)
   autoSync     Boolean   @default(true)
+   sysReminders  Boolean   @default(true)
+   reminderLead  Int       @default(10)
+   morningDigest Boolean   @default(true)
+   digestMin    Int       @default(480)
   updatedAt    DateTime  @updatedAt
 
   @@map("app_settings")
 }
+
+

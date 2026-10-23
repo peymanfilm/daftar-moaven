@@ -34,7 +34,7 @@ import {
 } from "@/lib/types";
 import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
-import { personById } from "@/lib/data";
+import { usePersonLookup } from "@/hooks/use-people";
 import { useMissionBanner } from "@/hooks/use-mission-banner";
 import { Avatar } from "./Avatar";
 import { Sheet, TimePickerSheet } from "./Pickers";
@@ -106,6 +106,7 @@ function TripContent({ mission }: { mission: Mission }) {
   const updateMission = useApp((s) => s.updateMission);
   const removeTripStop = useApp((s) => s.removeTripStop);
   const addTripStop = useApp((s) => s.addTripStop);
+  const personById = usePersonLookup();
 
   const todayKey = dateToKey(new Date());
   const isOngoing = !mission.closed && mission.startDateKey <= todayKey;

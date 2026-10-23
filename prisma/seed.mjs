@@ -298,6 +298,12 @@ async function main() {
   await prisma.extRequest.deleteMany();
   await prisma.assignmentCc.deleteMany();
   await prisma.assignment.deleteMany();
+  // جدول‌های سندِ اختصاصی نوع (باقی‌مانده از اجراهای قبلی) نیز پاک می‌شوند
+  await prisma.noteDoc.deleteMany();
+  await prisma.verbalDoc.deleteMany();
+  await prisma.councilDoc.deleteMany();
+  await prisma.memoDoc.deleteMany();
+
   await prisma.reminderDispatch.deleteMany();
   await prisma.recurrence.deleteMany();
   await prisma.requiredParticipant.deleteMany();
@@ -358,11 +364,24 @@ async function main() {
     await prisma.assignment.create({
       data: {
         id: a.id, docType: a.docType, letterNo: a.letterNo, regDate: a.regDate, title: a.title,
-        mainDgId: a.mainDgId, importance: a.importance, deadlineDate: a.deadlineDate,
+        mainDg: { connect: { id: a.mainDgId } }, importance: a.importance, deadlineDate: a.deadlineDate,
         deadlineMin: a.deadlineMin, expectedAction: a.expectedAction, progress: a.progress,
         lastAction: a.lastAction, status: a.status, remindersSent: a.remindersSent ?? 0,
         closedDate: a.closedDate ?? null, finalApprover: a.finalApprover ?? null,
-        delayDays: a.delayDays ?? null, docContext: a.docContext ?? null, orderMin: a.orderMin ?? null,
+        delayDays: a.delayDays ?? null,
+        // زمینهٔ اختصاصی نوع سند در جدول‌های اختصاصی (پس از نرمال‌سازی) ثبت می‌شود
+        ...(a.docType === "note" && a.docContext != null
+          ? { noteDoc: { create: { context: a.docContext } } }
+          : {}),
+        ...(a.docType === "verbal"
+          ? { verbalDoc: { create: { context: a.docContext ?? null, orderMin: a.orderMin ?? null } } }
+          : {}),
+        ...(a.docType === "council" && a.docContext != null
+          ? { councilDoc: { create: { context: a.docContext } } }
+          : {}),
+        ...(a.docType === "memo" && a.docContext != null
+          ? { memoDoc: { create: { context: a.docContext } } }
+          : {}),
         createdAt: a.createdAt, updatedAt: a.updatedAt,
         cc: { create: a.cc.map((userId) => ({ userId })) },
         ...(a.extRequest

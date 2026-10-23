@@ -5,12 +5,12 @@
 // تنظیمات «سینگلتون سطح سازمان» است و بین همهٔ کاربران مشترک می‌باشد.
 
 import { useEffect, useState } from "react";
-import { Clock, Bell, RefreshCw, Save, Moon, Sun, CalendarDays } from "lucide-react";
+import { Clock, Bell, RefreshCw, Save, Moon, Sun, CalendarDays, BellRing, Sunrise } from "lucide-react";
 import { toast } from "sonner";
 import { fetchSettings, updateSettings, type AdminSettings } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import { J_WEEKDAYS } from "@/lib/jalali";
-import { fmtTime } from "@/lib/format";
+import { fmtTime, toFa } from "@/lib/format";
 import { Switch } from "@/components/shared/Switch";
 import { AdminButton, AdminCard, CardHeader, EmptyState } from "../ui";
 
@@ -51,6 +51,10 @@ export function SettingsTab() {
         specialAlert: settings.specialAlert,
         theme: settings.theme,
         autoSync: settings.autoSync,
+        sysReminders: settings.sysReminders,
+        reminderLead: settings.reminderLead,
+        morningDigest: settings.morningDigest,
+        digestMin: settings.digestMin,
       });
       setSettings(updated);
       setDirty(false);
@@ -179,6 +183,70 @@ export function SettingsTab() {
             </div>
           </li>
         </ul>
+      </AdminCard>
+
+      <AdminCard>
+        <CardHeader title="اعلان‌ها و یادآوری‌ها" subtitle="هماهنگ با تنظیمات گوشی (اندروید)" />
+        <ul className="divide-y divide-cborder/60">
+          <ToggleRow
+            icon={<BellRing size={17} />}
+            title="یادآور اعلان سیستمی"
+            hint="اعلان اندروید حتی وقتی برنامه بسته است ارسال می‌شود"
+            checked={settings.sysReminders}
+            onChange={(v) => patch({ sysReminders: v })}
+          />
+        </ul>
+        {settings.sysReminders && (
+          <div className="space-y-4 border-t border-cborder px-4 py-4">
+            <div>
+              <p className="mb-2 text-[11px] font-bold text-csoft">فاصلهٔ یادآوری قبل از جلسه</p>
+              <div className="grid grid-cols-4 gap-2">
+                {[5, 10, 15, 30].map((mm) => (
+                  <button
+                    key={mm}
+                    type="button"
+                    onClick={() => patch({ reminderLead: mm })}
+                    className={
+                      "num flex items-center justify-center rounded-xl border py-2 text-[12px] font-extrabold transition-colors " +
+                      (settings.reminderLead === mm
+                        ? "border-cprimary bg-cprimary-soft text-cprimary"
+                        : "border-cborder bg-ccard2 text-cmuted hover:text-csoft")
+                    }
+                  >
+                    {toFa(mm)}
+                    <span className="mr-1 text-[9px] font-bold">دقیقه</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-cborder pt-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary">
+                  <Sunrise size={17} />
+                </span>
+                <div>
+                  <p className="text-[12.5px] font-bold">خلاصهٔ برنامه صبح</p>
+                  <p className="num text-[10.5px] text-cmuted">
+                    هر روز ساعت {fmtTime(settings.digestMin)} — تعداد جلسات و تکالیف موعددار
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={settings.morningDigest}
+                onChange={(v) => patch({ morningDigest: v })}
+              />
+            </div>
+
+            {settings.morningDigest && (
+              <TimeField
+                label="ساعت ارسال خلاصه"
+                value={settings.digestMin}
+                onChange={(min) => patch({ digestMin: min })}
+              />
+            )}
+          </div>
+        )}
       </AdminCard>
 
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-cborder bg-ccard px-4 py-3">
