@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, CalendarDays, Users } from "lucide-react";
 import { useApp } from "@/lib/store";
-import { PEOPLE } from "@/lib/data";
+import { usePeople } from "@/hooks/use-people";
 import type { Meeting } from "@/lib/types";
 import { addDaysKey, dateToKey, fmtJDate, jalaliDow, keyToDate } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
@@ -13,6 +13,7 @@ import { DayChips } from "@/components/dashboard/DayChips";
 
 export function DirectorsScreen({ onBack }: { onBack: () => void }) {
   const meetings = useApp((s) => s.meetings);
+  const people = usePeople();
   const settings = useApp((s) => s.settings);
 
   const [selectedDate, setSelectedDate] = useState(() => dateToKey(new Date()));
@@ -20,8 +21,8 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
   const [now, setNow] = useState(() => new Date());
 
   const activeDirectors = useMemo(
-    () => PEOPLE.filter((p) => p.kind === "director" && !p.outOfOffice),
-    [],
+    () => people.filter((p) => p.kind === "director" && !p.outOfOffice),
+    [people],
   );
 
   useMemo(() => {
@@ -130,7 +131,7 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
       <div className="mt-4">
         <div className="mb-2 flex items-baseline justify-between">
           <h2 className="text-[13px] font-extrabold text-ctext">
-            {selectedDg ? PEOPLE.find((p) => p.id === selectedDg)?.name ?? "همه مدیران" : "همه جلسات مدیران کل"}
+            {selectedDg ? people.find((p) => p.id === selectedDg)?.name ?? "همه مدیران" : "همه جلسات مدیران کل"}
           </h2>
           <span className="num text-[11px] font-bold text-cmuted">{toFa(dayMeetings.length)} جلسه</span>
         </div>

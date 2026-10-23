@@ -1,0 +1,282 @@
+// تبدیل رکوردهای دیتابیس (میلادی) به شکل قرارداد API (تاریخ شمسی)
+// کلاینت هیچ‌گاه Date میلادی نمی‌بیند؛ همه‌چیز dateKey شمسی است.
+
+import type {
+  Assignment,
+  AssignmentCc,
+  AssignmentEvent,
+  ChecklistItem,
+  ExtRequest,
+  NoteDoc,
+  VerbalDoc,
+  CouncilDoc,
+  MemoDoc,
+  Meeting,
+  MeetingOwner,
+  Mission,
+  Notif,
+  NotifRead,
+  Participant,
+  Recurrence,
+  RequiredParticipant,
+  AppSetting,
+  User,
+  Location,
+} from "@prisma/client";
+import { dateUTCToKey } from "./date";
+import { Prisma } from "@prisma/client";
+
+// ---------------- کاربر ----------------
+
+/** کمینهٔ فیلدهای لازم برای شکل‌دهی کاربر در API (ساختاری — بدون وابستگی به select) */
+export interface UserShape {
+  id: string;
+  name: string;
+  roleTitle: string;
+  userRole: User["userRole"];
+  username: string;
+  phone: string;
+  color: string;
+  photo: string | null;
+  outOfOffice: boolean;
+  isActive: boolean;
+}
+
+export function serializeUser(u: UserShape) {
+  return {
+    id: u.id,
+    name: u.name,
+    roleTitle: u.roleTitle,
+    userRole: u.userRole,
+    username: u.username,
+    phone: u.phone,
+    color: u.color,
+    photo: u.photo,
+    outOfOffice: u.outOfOffice,
+    isActive: u.isActive,
+  };
+}
+
+/** شکل عمومی کاربر (بدون شناسه‌های ورود/تماس) — برای نمایش در فهرست‌ها */
+export function serializePublicUser(u: UserShape) {
+  return {
+    id: u.id,
+    name: u.name,
+    roleTitle: u.roleTitle,
+    userRole: u.userRole,
+    color: u.color,
+    photo: u.photo,
+    outOfOffice: u.outOfOffice,
+  };
+}
+
+// ---------------- جلسه ----------------
+
+// ---------------- مکان ----------------
+
+export function serializeLocation(l: Location) {
+  return {
+    id: l.id,
+    name: l.name,
+    kind: l.kind,
+    capacity: l.capacity,
+    isActive: l.isActive,
+    sort: l.sort,
+    createdAt: l.createdAt.getTime(),
+  };
+}
+
+type MeetingWithRelations = Meeting & {
+  owners: MeetingOwner[];
+  participants: Participant[];
+  checklist: ChecklistItem[];
+  required: RequiredParticipant[];
+  recurrence: Recurrence | null;
+};
+
+/** نقش‌هایی که یادداشت محرمانهٔ جلسه را می‌بینند (رئیس و مسئول دفتر) */
+const MEETING_NOTE_ROLES: readonly string[] = ["boss", "secretary"];
+
+/**
+ * جلسه را برای قرارداد API می‌سازد.
+ * `note` یادداشت «محرمانهٔ مسئول دفتر» است و تنها برای رئیس/مسئول دفتر
+ * برگردانده می‌شود؛ برای سایر نقش‌ها رشتهٔ خالی می‌شود (وگرنه رازداری نقض می‌شد).
+ */
+export function serializeMeeting(m: MeetingWithRelations, viewer?: { userRole: string }) {
+  const canSeeNote = !viewer || MEETING_NOTE_ROLES.includes(viewer.userRole);
+  return {
+    id: m.id,
+    title: m.title,
+    dateKey: dateUTCToKey(m.date),
+    start: m.start,
+    end: m.end,
+    type: m.type,
+    location: m.location,
+    locationId: m.locationId,
+    bufferBefore: m.bufferBefore,
+    bufferAfter: m.bufferAfter,
+    note: canSeeNote ? m.note : "",
+    status: m.status,
+    cancelReason: m.cancelReason,
+    missionId: m.missionId,
+    term: m.term,
+    courseName: m.courseName,
+    className: m.className,
+    sessionNumber: m.sessionNumber,
+    owners: m.owners.map((o) => o.userId),
+    participants: m.participants.map((p) => ({ personId: p.userId, status: p.status })),
+    checklist: m.checklist
+      .slice()
+      .sort((a, b) => a.sort - b.sort)
+      .map((c) => ({ id: c.id, text: c.text, done: c.isDone })),
+    requiredParticipants: m.required.map((r) => r.userId),
+    recurring: m.recurrence
+      ? {
+          pattern: m.recurrence.pattern,
+          daysOfWeek: m.recurrence.daysOfWeek,
+          dayOfMonth: m.recurrence.dayOfMonth ?? undefined,
+          endDateKey: dateUTCToKey(m.recurrence.endDate) ?? undefined,
+          occurrences: m.recurrence.occurrences ?? undefined,
+        }
+      : undefined,
+    createdAt: m.createdAt.getTime(),
+  };
+}
+
+// ---------------- ماموریت ----------------
+
+export function serializeMission(m: Prisma.MissionGetPayload<{ include: { companions: true; stops: true } }>) {
+  return {
+    id: m.id,
+    title: m.title,
+    destination: m.destination,
+    startDateKey: dateUTCToKey(m.startDate),
+    endDateKey: dateUTCToKey(m.endDate),
+    note: m.note,
+    closed: m.isClosed,
+    companions: m.companions?.map((c) => c.userId),
+    stops: (m.stops ?? []).map((st) => ({
+      id: st.id,
+      kind: st.kind,
+      title: st.title,
+      location: st.location,
+      dateKey: dateUTCToKey(st.date),
+      startMin: st.startMin,
+      endMin: st.endMin,
+      note: st.note,
+      sort: st.sort,
+      createdAt: st.createdAt.getTime(),
+    })),
+    contactFrom: m.contactFrom,
+    contactTo: m.contactTo,
+    createdAt: m.createdAt.getTime(),
+  };
+}
+
+// ---------------- تکلیف ----------------
+
+type AssignmentWithRelations = Assignment & {
+  cc: AssignmentCc[];
+  extRequest: ExtRequest | null;
+  noteDoc: NoteDoc | null;
+  verbalDoc: VerbalDoc | null;
+  councilDoc: CouncilDoc | null;
+  memoDoc: MemoDoc | null;
+};
+
+export function serializeAssignment(a: AssignmentWithRelations) {
+  return {
+    id: a.id,
+    docType: a.docType,
+    letterNo: a.letterNo,
+    regDateKey: dateUTCToKey(a.regDate),
+    title: a.title,
+    mainDgId: a.mainDgId,
+    ccDgIds: a.cc.map((c) => c.userId),
+    importance: a.importance,
+    deadlineDateKey: dateUTCToKey(a.deadlineDate),
+    deadlineMin: a.deadlineMin,
+    expectedAction: a.expectedAction,
+    progress: a.progress,
+    lastAction: a.lastAction,
+    status: a.status,
+    missionId: a.missionId,
+    createdAt: a.createdAt.getTime(),
+    updatedAt: a.updatedAt.getTime(),
+    extRequest: a.extRequest
+      ? {
+          newDateKey: dateUTCToKey(a.extRequest.newDate),
+          newMin: a.extRequest.newMin,
+          reason: a.extRequest.reason,
+          requestedAt: a.extRequest.requestedAt.getTime(),
+        }
+      : undefined,
+    extRejectedReason: a.extRejectedReason ?? undefined,
+    defectNote: a.defectNote ?? undefined,
+    remindersSent: a.remindersSent,
+    closedDateKey: dateUTCToKey(a.closedDate) ?? undefined,
+    finalApprover: a.finalApprover ?? undefined,
+    delayDays: a.delayDays ?? undefined,
+    followUpDateKey: dateUTCToKey(a.followUpDate) ?? undefined,
+    followUpLabel: a.followUpLabel ?? undefined,
+    docContext:
+      a.noteDoc?.context ??
+      a.verbalDoc?.context ??
+      a.councilDoc?.context ??
+      a.memoDoc?.context ??
+      undefined,
+    orderMin: a.verbalDoc?.orderMin ?? undefined,
+  };
+}
+
+// ---------------- رویداد چرخهٔ تکلیف ----------------
+
+/** رویدادهای چرخهٔ تکلیف — actor با نام برای نمایش در تایم‌لاین */
+type EventWithActor = AssignmentEvent & {
+  actor: { id: string; name: string; roleTitle: string } | null;
+};
+
+export function serializeAssignmentEvent(e: EventWithActor) {
+  return {
+    id: e.id,
+    action: e.action,
+    detail: e.detail,
+    at: e.at.getTime(),
+    actorId: e.actorId,
+    actorName: e.actor?.name ?? null,
+    actorRoleTitle: e.actor?.roleTitle ?? null,
+  };
+}
+
+// ---------------- اعلان ----------------
+
+type NotifWithReads = Notif & { reads: NotifRead[] };
+
+/** اعلان از دید یک کاربر مشخص (read به‌ازای هر کاربر) */
+export function serializeNotif(n: NotifWithReads, userId: string) {
+  return {
+    id: n.id,
+    kind: n.kind,
+    title: n.title,
+    body: n.body,
+    at: n.at.getTime(),
+    read: n.reads.some((r) => r.userId === userId),
+  };
+}
+
+// ---------------- تنظیمات ----------------
+
+export function serializeSettings(s: AppSetting) {
+  return {
+    workDays: s.workDays,
+    workStart: s.workStart,
+    workEnd: s.workEnd,
+    specialAlert: s.specialAlert,
+    theme: s.theme,
+    autoSync: s.autoSync,
+    sysReminders: s.sysReminders,
+    reminderLead: s.reminderLead,
+    morningDigest: s.morningDigest,
+    digestMin: s.digestMin,
+  };
+}

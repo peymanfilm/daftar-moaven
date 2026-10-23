@@ -24,7 +24,9 @@ import {
 import { PrayerMark } from "@/components/dashboard/PrayerMark";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
-import { personById } from "@/lib/data";
+import { useMe } from "@/hooks/use-people";
+import { isAdminRole } from "@/lib/store";
+import { usePersonLookup } from "@/hooks/use-people";
 import type { ParticipantStatus } from "@/lib/types";
 import { dateToKey, fmtJFull } from "@/lib/jalali";
 import { fmtTime, fmtDuration, fmtCountdown, toFa } from "@/lib/format";
@@ -43,6 +45,9 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
   const setNote = useApp((s) => s.setNote);
   const cancelMeeting = useApp((s) => s.cancelMeeting);
   const settings = useApp((s) => s.settings);
+  const personById = usePersonLookup();
+  // یادداشت محرمانه و لغو/ویرایش جلسه فقط برای رئیس و مسئول دفتر است
+  const canManage = isAdminRole(useMe());
 
   const now = useNow();
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -220,26 +225,28 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           </div>
         </section>
 
-        {/* یادداشت محرمانه */}
-        <section className="glass-card border-cwarn/30 px-4 py-4" style={{ borderColor: "color-mix(in srgb, var(--warn) 35%, transparent)" }}>
-          <h3 className="flex items-start gap-2 text-[12.5px] font-extrabold leading-5" style={{ color: "var(--warn)" }}>
-            <Lock size={16} className="mt-0.5 shrink-0" />
-            یادداشت اختصاصی و محرمانه مسئول دفتر
-            <span className="rounded-full bg-cwarn/15 px-2 py-0.5 text-[9px] font-bold">فقط شما و رئیس</span>
-          </h3>
-          <textarea
-            ref={noteRef}
-            value={meeting.note}
-            onChange={(e) => setNote(meeting.id, e.target.value)}
-            rows={3}
-            placeholder="نکاتی که فقط شما و رئیس می‌بینید (سایر مدیران دسترسی ندارند)..."
-            className="mt-2.5 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[12px] leading-6 outline-none transition-colors placeholder:text-cmuted/70 focus:border-cwarn/50"
-          />
-          <div className="mt-2 flex items-center gap-1.5 text-[10px] text-cmuted">
-            <ShieldCheck size={13} className="text-csuccess" />
-            این یادداشت تنها برای رئیس و مسئول دفتر قابل نمایش است و سایر مدیران به آن دسترسی ندارند.
-          </div>
-        </section>
+        {/* یادداشت محرمانه — فقط رئیس و مسئول دفتر (سرور هم برای بقیه خالی برمی‌گرداند) */}
+        {canManage && (
+          <section className="glass-card border-cwarn/30 px-4 py-4" style={{ borderColor: "color-mix(in srgb, var(--warn) 35%, transparent)" }}>
+            <h3 className="flex items-start gap-2 text-[12.5px] font-extrabold leading-5" style={{ color: "var(--warn)" }}>
+              <Lock size={16} className="mt-0.5 shrink-0" />
+              یادداشت اختصاصی و محرمانه مسئول دفتر
+              <span className="rounded-full bg-cwarn/15 px-2 py-0.5 text-[9px] font-bold">فقط شما و رئیس</span>
+            </h3>
+            <textarea
+              ref={noteRef}
+              value={meeting.note}
+              onChange={(e) => setNote(meeting.id, e.target.value)}
+              rows={3}
+              placeholder="نکاتی که فقط شما و رئیس می‌بینید (سایر مدیران دسترسی ندارند)..."
+              className="mt-2.5 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[12px] leading-6 outline-none transition-colors placeholder:text-cmuted/70 focus:border-cwarn/50"
+            />
+            <div className="mt-2 flex items-center gap-1.5 text-[10px] text-cmuted">
+              <ShieldCheck size={13} className="text-csuccess" />
+              این یادداشت تنها برای رئیس و مسئول دفتر قابل نمایش است و سایر مدیران به آن دسترسی ندارند.
+            </div>
+          </section>
+        )}
 
         {/* چک‌لیست جلسه */}
         {meeting.checklist.length > 0 && (

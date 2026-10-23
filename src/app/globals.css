@@ -3,42 +3,149 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* ---------- فونت وزیرمتن (لوکال، مناسب APK) ---------- */
+/* ---------- فونت‌های لوکال: IRANSansX (متن) و Kalameh (سرتیتر) ---------- */
 @font-face {
-  font-family: "Vazirmatn";
-  src: url("/fonts/Vazirmatn-Regular.woff2") format("woff2");
+  font-family: "IRANSansX";
+  src: url("/fonts/IRANSansXFaNum-ThinD4.woff2") format("woff2");
+  font-weight: 100;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IRANSansX";
+  src: url("/fonts/IRANSansXFaNum-UltraLightD4.woff2") format("woff2");
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IRANSansX";
+  src: url("/fonts/IRANSansXFaNum-LightD4.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IRANSansX";
+  src: url("/fonts/IRANSansXFaNum-RegularD4.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Vazirmatn";
-  src: url("/fonts/Vazirmatn-Medium.woff2") format("woff2");
+  font-family: "IRANSansX";
+  src: url("/fonts/IRANSansXFaNum-MediumD4.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Vazirmatn";
-  src: url("/fonts/Vazirmatn-SemiBold.woff2") format("woff2");
+  font-family: "IRANSansX";
+  src: url("/fonts/IRANSansXFaNum-DemiBoldD4.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Vazirmatn";
-  src: url("/fonts/Vazirmatn-Bold.woff2") format("woff2");
+  font-family: "IRANSansX";
+  src: url("/fonts/IRANSansXFaNum-BoldD4.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Vazirmatn";
-  src: url("/fonts/Vazirmatn-ExtraBold.woff2") format("woff2");
+  font-family: "IRANSansX";
+  src: url("/fonts/IRANSansXFaNum-ExtraBoldD4.woff2") format("woff2");
   font-weight: 800;
   font-style: normal;
   font-display: swap;
 }
+@font-face {
+  font-family: "IRANSansX";
+  src: url("/fonts/IRANSansXFaNum-BlackD4.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IRANSansX";
+  src: url("/fonts/IRANSansXFaNum-ExtraBlackD4.woff2") format("woff2");
+  font-weight: 950;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IRANSansX";
+  src: url("/fonts/IRANSansXFaNum-HeavyD4.woff2") format("woff2");
+  font-weight: 950;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Kalameh";
+  src: url("/fonts/KalamehWebFaNum-Thin.woff2") format("woff2");
+  font-weight: 100;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kalameh";
+  src: url("/fonts/KalamehWebFaNum-ExtraLight.woff2") format("woff2");
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kalameh";
+  src: url("/fonts/KalamehWebFaNum-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kalameh";
+  src: url("/fonts/KalamehWebFaNum-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kalameh";
+  src: url("/fonts/KalamehWebFaNum-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kalameh";
+  src: url("/fonts/KalamehWebFaNum-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kalameh";
+  src: url("/fonts/KalamehWebFaNum-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kalameh";
+  src: url("/fonts/KalamehWebFaNum-ExtraBold.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kalameh";
+  src: url("/fonts/KalamehWebFaNum-Black.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 
 /* ---------- توکن‌های تم (تیره = پیش‌فرض سازمانی) ---------- */
 :root {
@@ -92,7 +199,7 @@
 @theme inline {
   --color-background: var(--bg);
   --color-foreground: var(--text);
-  --font-sans: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  --font-sans: "IRANSansX", "Kalameh", sans-serif;
   --color-cbg: var(--bg);
   --color-cbg-deep: var(--bg-deep);
   --color-ccard: var(--card);
@@ -114,11 +221,15 @@ body {
 }
 
 body {
-  font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  font-family: "IRANSansX", "Kalameh", sans-serif;
   background: var(--bg-deep);
   color: var(--text);
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: "Kalameh", "IRANSansX", sans-serif;
 }
 
 /* اعداد فارسی: ss01 + tnum (عرض یکسان ارقام → ساعت‌ها زیر هم دقیقاً یکدست می‌شوند) */

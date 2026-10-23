@@ -1,0 +1,648 @@
+// ============================================================================
+// اسکیمای دیتابیس «زمان مدیران — دفتر معاونت»
+// PostgreSQL — نرمال‌سازی‌شده (3NF) و استخراج‌شده از کل کد پروژه
+// (src/lib/types.ts + src/lib/data.ts + src/lib/store.ts + کامپوننت‌ها)
+//
+// قراردادهای مشترک با اپ:
+//   • تاریخ‌ها: میلادی و از نوع date در دیتابیس ذخیره می‌شوند (بدون زمان/منطقهٔ زمانی)
+//     و فقط در لایهٔ نمایش به شمسی تبدیل می‌شوند (src/lib/jalali.ts).
+//     ستون‌ها از نوع DateTime با @db.Date هستند تا فقط «روز» ذخیره شود.
+//   • ساعت‌ها: عدد صحیح «دقیقه از نیمه‌شب» (0..1439) — مستقل از منطقهٔ زمانی
+//   • زمان‌های رخداد (createdAt/updatedAt/at): timestamp کامل UTC
+//   • شناسه‌ها: cuid
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+// MARKER-INSERT-TEST
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ۱) کاربران، نقش‌ها و احراز هویت
+// ============================================================================
+
+/// نقش سازمانی — همان چهار نقش مورد توافق پروژه
+enum UserRole {
+  boss // معاون اجرایی (رئیس)
+  director // مدیرکل (مجری/رونوشت)
+  expert // کارشناس
+  secretary // مسئول دفتر معاون (کاربر «me» در اپ)
+}
+
+/// کاربر سامانه — معادل Person در کلاینت
+model User {
+  id          String   @id @default(cuid())
+  name        String
+  /// عنوان سازمانی نمایشی (مثل «مدیرکل برنامه‌ریزی») — با UserRole فرق دارد
+  roleTitle   String
+  userRole    UserRole
+  /// نام کاربری ورود (لاتین، یکتا) — شناسهٔ اصلی احراز هویت
+  username    String   @unique
+  /// شماره همراه — اطلاعات تماس؛ ورود با آن انجام نمی‌شود (یکتا تا از تکرار جلوگیری شود)
+  phone       String   @unique
+  /// هش رمز عبور سازمانی (scrypt)
+  passwordHash String?
+  /// رنگ آواتار (hex) — طبق قواعد طراحی، تنها در دیتابیس نگهداری می‌شود
+  color       String
+  /// مسیر عکس؛ اگر خالی باشد کلاینت حروف اول نام را نشان می‌دهد
+  photo       String?
+  outOfOffice Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  ownedMeetings    MeetingOwner[]
+  participations   Participant[]
+  requiredIn       RequiredParticipant[]
+  mainAssignments  Assignment[]          @relation("AssignmentMainDirector")
+  ccAssignments    AssignmentCc[]
+  createdNotifs    Notif[]               @relation("NotifAuthor")
+  notifReads       NotifRead[]
+  assignmentEvents AssignmentEvent[]
+  sessions         AuthSession[]
+  missionCompanions MissionCompanion[]
+
+  @@index([userRole])
+  @@map("users")
+}
+
+/// نشست ورود (توکن) — برای احراز هویت چندکاربره روی سرور
+model AuthSession {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  userAgent String?
+  ip        String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+
+/// کد یکبارمصرف پیامکی (OTP)
+model OtpCode {
+  id          String     @id @default(cuid())
+  phone       String
+  codeHash    String
+  purpose     OtpPurpose @default(login)
+  attempts    Int        @default(0)
+  maxAttempts Int        @default(5)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime   @default(now())
+
+  @@index([phone, createdAt])
+  @@map("otp_codes")
+}
+
+enum OtpPurpose {
+  login
+  verify_phone
+}
+
+// ============================================================================
+// ۲) مکان‌ها و اتاق‌های جلسه (فهرست مرجع — مدیریت از پنل)
+// ============================================================================
+
+/// نوع مکان برگزاری — برای دسته‌بندی در پنل و فیلترها
+enum LocationKind {
+  room // اتاق جلسه
+  hall // سالن
+  external // بیرون سازمان (فرمانداری، شهرک صنعتی و …)
+  online // برگزاری برخط
+  other // سایر (نمازخانه، دفتر شخصی و …)
+}
+
+/// فهرست مرجع مکان‌های برگزاری جلسه — جایگزین متن آزادِ تکراری
+model Location {
+  id        String       @id @default(cuid())
+  /// نام نمایشی یکتا (کلید طبیعی برای جلوگیری از تکرار)
+  name      String       @unique
+  kind      LocationKind @default(room)
+  /// ظرفیت تقریبی (اختیاری)
+  capacity  Int?
+  /// غیرفعال‌سازی نرم — مکان در فرم‌های جدید پیشنهاد نمی‌شود ولی سابقه حفظ می‌شود
+  isActive  Boolean      @default(true)
+  sort      Int          @default(0)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  meetings Meeting[]
+
+  @@index([isActive])
+  @@map("locations")
+}
+
+// ============================================================================
+// ۳) ماموریت‌ها (سفرهای استانی و خارج از شهر)
+// ============================================================================
+
+model Mission {
+  id          String   @id @default(cuid())
+  title       String
+  destination String
+  /// میلادی (فقط روز) — تبدیل به شمسی فقط در لایهٔ نمایش
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date
+  note        String   @default("")
+  /// پایان‌یافته توسط کاربر (closed در کلاینت)
+  isClosed     Boolean   @default(false)
+  closedAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  meetings    Meeting[]
+  assignments Assignment[]
+  companions  MissionCompanion[]
+  stops       TripStop[]
+  contactFrom Int?
+  contactTo   Int?
+
+  @@index([startDate, endDate])
+  @@map("missions")
+}
+
+model MissionCompanion {
+  id        String   @id @default(cuid())
+  missionId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@unique([missionId, userId])
+  @@index([missionId])
+  @@map("mission_companions")
+}
+
+model TripStop {
+  id        String         @id @default(cuid())
+  missionId String
+  kind      TripStopKind
+  title     String
+  location  String?
+  /// تاریخ میلادی (فقط روز) — تبدیل به dateKey شمسی در API
+  date      DateTime       @db.Date
+  startMin  Int
+  endMin    Int?
+  note      String?
+  sort      Int            @default(0)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@index([missionId, date, startMin])
+  @@map("trip_stops")
+}
+
+enum TripStopKind {
+  flight
+  train
+  car
+  meeting
+  visit
+  rest
+  checkin
+}
+
+// ============================================================================
+// ۴) جلسات و اجزای وابسته
+// ============================================================================
+
+enum MeetingType {
+  urgent // فوری / محرمانه
+  internal // جلسه داخلی
+  guest // ملاقات ارباب‌رجوع
+  prayer // نماز و استراحت
+  teaching // تدریس / درس شرکتی
+  council // شورای المصطفی
+  headship // هیئت ریاسه
+}
+
+/// وضعیت چرخهٔ عمر جلسه — جایگزین حذف فیزیکی (حفظ تاریخچه)
+enum MeetingStatus {
+  scheduled
+  cancelled
+}
+
+model Meeting {
+  id           String        @id @default(cuid())
+  title        String
+  /// تاریخ میلادی جلسه (فقط روز) — تبدیل به شمسی فقط در لایهٔ نمایش
+  date         DateTime      @db.Date
+  /// دقیقه از نیمه‌شب
+  start        Int
+  end          Int
+  type         MeetingType
+  /// نام نمایشی مکان (متن آزاد سازگار با کلاینت) — اگر به فهرست مرجع پیوند داشته باشد
+  /// مقدار آن «عکس لحظه‌ای» نام مکان در زمان ثبت جلسه است (حفظ سابقهٔ تاریخی)
+  location     String
+  /// پیوند اختیاری به فهرست مرجع مکان‌ها (اگر نام با یک مکان فعال یکی باشد خودکار پر می‌شود)
+  locationRef  Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  locationId   String?
+  bufferBefore Int           @default(0)
+  bufferAfter  Int           @default(0)
+  /// یادداشت محرمانه
+  note         String        @default("")
+  status       MeetingStatus @default(scheduled)
+  cancelledAt  DateTime?
+  cancelReason String?
+
+  // ---- فیلدهای اختصاصی نوع «تدریس» ----
+  term          String?
+  courseName    String?
+  className     String?
+  sessionNumber Int?
+
+  mission   Mission? @relation(fields: [missionId], references: [id], onDelete: SetNull)
+  missionId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owners        MeetingOwner[]
+  participants  Participant[]
+  checklist     ChecklistItem[]
+  required      RequiredParticipant[]
+  recurrence    Recurrence?
+  remindersSent ReminderDispatch[]
+
+  @@index([date, start])
+  @@index([missionId])
+  @@index([status])
+  @@index([locationId])
+  @@map("meetings")
+}
+
+/// مالک تقویم جلسه (owners در کلاینت) — رابطهٔ چندبه‌چند
+model MeetingOwner {
+  id        String  @id @default(cuid())
+  meeting   Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+
+  @@unique([meetingId, userId])
+  @@index([userId])
+  @@map("meeting_owners")
+}
+
+enum ParticipantStatus {
+  accepted // حاضر
+  pending // در انتظار پاسخ
+  declined // عذرخواهی کرده
+}
+
+/// شرکت‌کنندهٔ جلسه + وضعیت پاسخ
+model Participant {
+  id          String            @id @default(cuid())
+  meeting     Meeting           @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId   String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  status      ParticipantStatus @default(pending)
+  respondedAt DateTime?
+  createdAt   DateTime          @default(now())
+
+  @@unique([meetingId, userId])
+  @@index([userId])
+  @@map("participants")
+}
+
+/// آیتم چک‌لیست آماده‌سازی جلسه
+model ChecklistItem {
+  id        String   @id @default(cuid())
+  meeting   Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId String
+  text      String
+  isDone    Boolean  @default(false)
+  sort      Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([meetingId])
+  @@map("checklist_items")
+}
+
+/// حضور اجباری (requiredParticipants در کلاینت)
+model RequiredParticipant {
+  id        String  @id @default(cuid())
+  meeting   Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+
+  @@unique([meetingId, userId])
+  @@map("required_participants")
+}
+
+enum RecurrencePattern {
+  weekly
+  monthly
+}
+
+/// تنظیمات تکرار جلسه — یک‌به‌یک با جلسه
+model Recurrence {
+  id          String            @id @default(cuid())
+  meeting     Meeting           @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId   String            @unique
+  pattern     RecurrencePattern
+  /// 0=شنبه ... 6=جمعه — فقط برای الگوی هفتگی
+  daysOfWeek  Int[]
+  /// 1..31 — فقط برای الگوی ماهانه
+  dayOfMonth  Int?
+  /// میلادی — تاریخ پایان تکرار
+  endDate     DateTime?         @db.Date
+  occurrences Int?
+
+  @@map("recurrences")
+}
+
+/// ثبت یادآوری‌های ارسال‌شده (جایگزین آرایهٔ firedReminders در کلاینت)
+model ReminderDispatch {
+  id        String       @id @default(cuid())
+  meeting   Meeting      @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId String
+  kind      ReminderKind
+  /// روز جلسه (میلادی) تا یادآوری هر روز یک‌بار ارسال شود
+  date      DateTime     @db.Date
+  sentAt    DateTime     @default(now())
+
+  @@unique([meetingId, kind, date])
+  @@index([date])
+  @@map("reminder_dispatches")
+}
+
+enum ReminderKind {
+  pre_15_minutes
+  start
+}
+
+// ============================================================================
+// ۵) تکالیف و مصوبات (کارتابل پیگیری دستورات)
+// ============================================================================
+
+enum DocType {
+  verbal // دستور شفاهی
+  note // نامه
+  council // مصوبه
+  memo // ابلاغیه
+}
+
+enum Importance {
+  normal // عادی
+  urgent // فوری
+  critical // آنی و حائز اهمیت
+}
+
+enum AssignmentStatus {
+  active // در حال اقدام
+  awaiting_ext // در انتظار تمدید
+  awaiting_closure // در انتظار اختتام
+  archived // خاتمه‌یافته و بایگانی‌شده
+}
+
+enum ApproverRole {
+  deputy // معاون
+  office // دفتر
+}
+
+model Assignment {
+  id              String           @id @default(cuid())
+  docType         DocType
+  /// شماره نامه / اندیکاتور — برای «دستور شفاهی» مقدار «—»
+  letterNo        String
+  /// تاریخ ثبت (میلادی)
+  regDate         DateTime         @db.Date
+  title           String
+  mainDg          User             @relation("AssignmentMainDirector", fields: [mainDgId], references: [id])
+  mainDgId        String
+  importance      Importance       @default(normal)
+  /// مهلت اقدام (میلادی) + ساعت به‌صورت دقیقه از نیمه‌شب
+  deadlineDate    DateTime         @db.Date
+  deadlineMin     Int
+  expectedAction  String
+  /// 0..100 با گام ۱۰
+  progress        Int              @default(0)
+  lastAction      String           @default("")
+  status          AssignmentStatus @default(active)
+
+  /// شمارندهٔ کش‌شدهٔ تذکرهای ارسالی (منبع حقیقت: AssignmentEvent)
+  remindersSent Int @default(0)
+
+  // ---- نتایج چرخهٔ اختتام ----
+  closedDate        DateTime?        @db.Date
+  finalApprover     ApproverRole?
+  /// منفی=تعجیل، مثبت=تاخیر
+  delayDays         Int?
+  /// نقص ذکرشده هنگام رد اختتام
+  defectNote        String?
+  extRejectedReason String?
+
+  // ---- پیگیری ----
+  followUpDate    DateTime?        @db.Date
+  followUpLabel   String?
+
+  // ---- زمینهٔ اختصاصی نوع سند ----
+  /// فرستنده نامه / محل دستور / عنوان جلسه / صادرکننده ابلاغیه
+  noteDocId    String?  @unique
+  verbalDocId  String?  @unique
+  councilDocId String?  @unique
+  memoDocId    String?  @unique
+
+  noteDoc     NoteDoc?     @relation(fields: [noteDocId], references: [id], onDelete: Cascade)
+  verbalDoc   VerbalDoc?   @relation(fields: [verbalDocId], references: [id], onDelete: Cascade)
+  councilDoc  CouncilDoc?  @relation(fields: [councilDocId], references: [id], onDelete: Cascade)
+  memoDoc     MemoDoc?     @relation(fields: [memoDocId], references: [id], onDelete: Cascade)
+
+
+  mission   Mission? @relation(fields: [missionId], references: [id], onDelete: SetNull)
+  missionId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cc         AssignmentCc[]
+  extRequest ExtRequest?
+  events     AssignmentEvent[]
+
+  @@index([status, deadlineDate])
+  @@index([mainDgId])
+  @@index([missionId])
+  @@index([docType])
+  @@map("assignments")
+}
+
+/// رونوشت / ادارات کل همکار (ccDgIds در کلاینت)
+model NoteDoc {
+  id         String      @id @default(cuid())
+  context    String?
+  assignment Assignment?
+  @@map("note_docs")
+}
+
+model VerbalDoc {
+  id         String      @id @default(cuid())
+  context    String?
+  orderMin   Int?
+  assignment Assignment?
+  @@map("verbal_docs")
+}
+
+model CouncilDoc {
+  id         String      @id @default(cuid())
+  context    String?
+  assignment Assignment?
+  @@map("council_docs")
+}
+
+model MemoDoc {
+  id         String      @id @default(cuid())
+  context    String?
+  assignment Assignment?
+  @@map("memo_docs")
+}
+
+/// درخواست تمدید مهلت — یک‌به‌یک با تکلیف
+model AssignmentCc {
+  id           String     @id @default(cuid())
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  assignmentId String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+
+  @@unique([assignmentId, userId])
+  @@map("assignment_cc")
+}
+
+enum AssignmentAction {
+  created // ثبت و ابلاغ
+  progress // ثبت پیشرفت
+  request_ext // درخواست تمدید
+  approve_ext // تایید تمدید
+  reject_ext // رد تمدید
+  submit_closure // اعلام پایان
+  approve_closure // تایید و بایگانی
+  reject_closure // رد اختتام و ذکر نقص
+  terminate // خاتمهٔ مستقیم توسط دفتر
+  reopen // بازگشایی
+  reminder // تذکر
+  mission_link // تغییر پیوند ماموریت
+}
+
+/// تاریخچهٔ کامل چرخهٔ تکلیف (audit trail)
+model ExtRequest {
+  id           String     @id @default(cuid())
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  assignmentId String     @unique
+  newDate      DateTime   @db.Date
+  newMin       Int
+  reason       String
+  requestedAt  DateTime   @default(now())
+
+  @@map("ext_requests")
+}
+
+
+model AssignmentEvent {
+
+  id           String           @id @default(cuid())
+  assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  assignmentId String
+  actor        User?            @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorId      String?
+  action       AssignmentAction
+  detail       String           @default("")
+  at           DateTime         @default(now())
+
+  @@index([assignmentId, at])
+  @@map("assignment_events")
+}
+
+// ============================================================================
+// ۶) اعلان‌ها
+// ============================================================================
+
+enum NotifKind {
+  reminder
+  moved
+  invite
+  cancel
+  info
+  accepted
+  rejected
+}
+
+model Notif {
+  id       String    @id @default(cuid())
+  kind     NotifKind
+  title    String
+  body     String
+  /// نویسندهٔ اعلان (اختیاری — اعلان‌های سیستمی بدون نویسنده‌اند)
+  author   User?     @relation("NotifAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  authorId String?
+  /// اگر خالی باشد: اعلان برای همهٔ کاربران فعال است
+  at       DateTime  @default(now())
+
+  reads NotifRead[]
+
+  @@index([at])
+  @@map("notifs")
+}
+
+/// وضعیت خوانده‌شدن اعلان به تفکیک کاربر (چندکاربره)
+model NotifRead {
+  id      String   @id @default(cuid())
+  notif   Notif    @relation(fields: [notifId], references: [id], onDelete: Cascade)
+  notifId String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  String
+  readAt  DateTime @default(now())
+
+  @@unique([notifId, userId])
+  @@index([userId])
+  @@map("notif_reads")
+}
+
+// ============================================================================
+// ۷) تنظیمات دفتر (سینگلتون — یک ردیف با شناسهٔ ثابت)
+// ============================================================================
+
+enum ThemeName {
+  dark
+  light
+}
+
+model AppSetting {
+  /// همیشه «global» — تنظیمات سطح سازمان
+  id           String    @id @default("global")
+  /// 0=شنبه ... 6=جمعه
+  workDays     Int[]
+  /// دقیقه از نیمه‌شب
+  workStart    Int       @default(480)
+  workEnd      Int       @default(900)
+  specialAlert Boolean   @default(true)
+  theme        ThemeName @default(dark)
+  autoSync     Boolean   @default(true)
+   sysReminders  Boolean   @default(true)
+   reminderLead  Int       @default(10)
+   morningDigest Boolean   @default(true)
+   digestMin    Int       @default(480)
+  updatedAt    DateTime  @updatedAt
+
+  @@map("app_settings")
+}
+
+
