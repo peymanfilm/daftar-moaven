@@ -6,7 +6,7 @@
     "predev": "node scripts/doctor.mjs",
     "doctor": "node scripts/doctor.mjs",
     "dev": "node --max-old-space-size=4096 ./node_modules/next/dist/bin/next dev -p 3000",
-    "build": "next build && node scripts/post-build.mjs",
+    "build": "next build",
     "start": "NODE_ENV=production bun .next/standalone/server.js 2>&1 | tee server.log",
     "lint": "eslint .",
     "db:generate": "prisma generate",

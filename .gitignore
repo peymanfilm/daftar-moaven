@@ -88,3 +88,8 @@ fix_missions*.py
 show_lines*.py
 *_copy_test.py
 
+# ===== junk removed in cleanup (never re-add) =====
+/screenshots/
+*.apk
+/scripts/tmp-cfg/
+
