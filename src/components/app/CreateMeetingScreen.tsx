@@ -19,8 +19,8 @@ import { toast } from "sonner";
 import { useApp, newId } from "@/lib/store";
 import { conflictsFor } from "@/lib/scheduling";
 import { usePeople, usePersonLookup } from "@/hooks/use-people";
-import { LOCATIONS, MEETING_TYPE_LABEL, type Meeting, type MeetingType, type Person } from "@/lib/types";
-import { TYPE_STYLE } from "@/lib/constants";
+import { MEETING_TYPE_LABEL, type Meeting, type MeetingType, type Person } from "@/lib/types";
+import { TYPE_STYLE, CLASS_NAMES } from "@/lib/constants";
 import { dateToKey, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { fmtTime, fmtDuration } from "@/lib/format";
 import { JalaliDatePicker, TimePickerSheet, Sheet } from "./Pickers";
@@ -40,6 +40,7 @@ export function CreateMeetingScreen({
   const meetings = useApp((s) => s.meetings);
   const missions = useApp((s) => s.missions);
   const settings = useApp((s) => s.settings);
+  const locations = useApp((s) => s.locations);
   const addMeeting = useApp((s) => s.addMeeting);
   const updateMeeting = useApp((s) => s.updateMeeting);
   const people = usePeople();
@@ -53,7 +54,7 @@ export function CreateMeetingScreen({
   const [start, setStart] = useState(editing?.start ?? 10 * 60);
   const [end, setEnd] = useState(editing?.end ?? 11 * 60 + 30);
   const [participants, setParticipants] = useState<string[]>(editing?.participants.map((p) => p.personId) ?? ["dg", "ali"]);
-  const [location, setLocation] = useState(editing?.location ?? LOCATIONS[0]);
+  const [location, setLocation] = useState(editing?.location ?? locations[0]?.name ?? "");
   const [missionId, setMissionId] = useState(editing?.missionId ?? initialMissionId ?? "");
   const [buffer, setBuffer] = useState((editing?.bufferBefore ?? 15) > 0);
   const [checklist, setChecklist] = useState(editing?.checklist ?? []);
@@ -174,7 +175,25 @@ export function CreateMeetingScreen({
     <div className="slim-scroll space-y-3 p-4">
       {/* ===== HEADER: title + type ===== */}
       <section className="glass-card px-4 py-3.5">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="flex items-center gap-2">
+            <button onClick={onDone}
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-cborder bg-ccard2 text-cmuted hover:text-cdanger hover:border-cdanger/50 transition-colors"
+              aria-label="بستن">
+              <X size={16} />
+            </button>
+            <span className="text-[13px] font-bold text-ctext">
+              {editing ? "ویرایش جلسه" : "جلسه جدید"}
+            </span>
+          </div>
+          <button onClick={handleSubmit}
+            disabled={!title.trim() || conflicts.length > 0}
+            className="flex items-center gap-1.5 rounded-xl bg-cprimary px-4 py-2 text-[12px] font-bold text-white transition-colors disabled:opacity-40 hover:bg-cprimary/90">
+            <CheckCircle2 size={15} />
+            <span>{editing ? "به‌روزرسانی" : "ثبت جلسه"}</span>
+          </button>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
           <div className="flex-1 min-w-0">
             <label className="mb-1 block text-[11px] font-bold text-cmuted">عنوان جلسه</label>
             <input value={title} onChange={(e) => setTitle(e.target.value)}
@@ -299,39 +318,40 @@ export function CreateMeetingScreen({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Users size={14} className="text-cprimary" />
-            <span className="text-[12px] font-bold">شرکت‌کنندگان و حضور اجباری</span>
+            <span className="text-[12px] font-bold">شرکت‌کنندگان</span>
+            {requiredParticipants.length > 0 && (
+              <span className="rounded-full bg-cwarn/15 px-1.5 py-0.5 text-[8px] font-bold text-cwarn">
+                {requiredParticipants.length} اجباری
+              </span>
+            )}
           </div>
           <button onClick={() => setPickPeople(true)}
-            className="text-[11px] text-cprimary underline underline-offset-2 hover:text-cprimary/80">
-            مدیریت اعضا
+            className="flex items-center gap-1 text-[11px] text-cprimary hover:text-cprimary/80 transition-colors">
+            <Users size={12} />
+            <span className="underline underline-offset-2">انتخاب</span>
           </button>
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
-          <span className="flex items-center gap-2 rounded-full border border-cprimary/40 bg-cprimary-soft py-1 pl-1.5 pr-3">
-            <Avatar name="رئیسالمصطفی" color="var(--primary)" src="/avatars/boss.jpg" size={24} />
-            <span className="text-[10.5px] font-bold">رئیسالمصطفی</span>
-            <span className="rounded-full bg-cprimary/20 px-1.5 py-0.5 text-[8px] font-bold text-cprimary">همیشه</span>
-          </span>
           {participants.map((pid) => {
             const p = personById(pid);
             const required = requiredParticipants.includes(pid);
             return (
-              <span key={pid} className="flex items-center gap-2 rounded-full border border-cborder bg-ccard2 py-1 pl-1.5 pr-3">
-                <Avatar name={p.name} color={p.color} src={p.photo} size={24} />
-                <span className="text-[10.5px] font-bold">{p.name}</span>
+              <span key={pid} className="flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 py-1 pl-1 pr-2">
+                <Avatar name={p.name} color={p.color} src={p.photo} size={22} />
+                <span className="text-[10.5px] font-medium">{p.name}</span>
                 {required && (
-                  <span className="rounded-full bg-cwarn/15 px-1.5 py-0.5 text-[8px] font-bold text-cwarn">اجباری</span>
+                  <span className="rounded-full bg-cwarn/15 px-1 py-0.5 text-[8px] font-bold text-cwarn">اجباری</span>
                 )}
                 <button onClick={() => setParticipants((ps) => ps.filter((x) => x !== pid))}
-                  className="flex h-5 w-5 items-center justify-center rounded-full text-cmuted transition-colors hover:text-cdanger"
+                  className="flex h-4 w-4 items-center justify-center rounded-full text-cmuted transition-colors hover:text-cdanger"
                   aria-label={`حذف ${p.name}`}>
-                  <X size={11} />
+                  <X size={10} />
                 </button>
               </span>
             );
           })}
           {participants.length === 0 && (
-            <p className="text-[10.5px] text-cmuted">هیچ معاونی انتخاب نشده است</p>
+            <p className="text-[11px] text-cmuted">هیچ شرکت‌کننده‌ای انتخاب نشده</p>
           )}
         </div>
       </section>
@@ -436,12 +456,12 @@ export function CreateMeetingScreen({
 
       <Sheet open={pickLoc} onClose={() => setPickLoc(false)} title="محل برگزاری جلسه">
         <div className="space-y-2">
-          {LOCATIONS.map((loc) => (
-            <button key={loc} onClick={() => { setLocation(loc); setPickLoc(false); }}
+          {locations.map((loc) => (
+            <button key={loc.name} onClick={() => { setLocation(loc.name); setPickLoc(false); }}
               className={"flex w-full items-center justify-between rounded-xl border px-4 py-3 transition-colors " +
-                (location === loc ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")}>
-              <span>{loc}</span>
-              {location === loc && <Check size={16} />}
+                (location === loc.name ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")}>
+              <span>{loc.name}</span>
+              {location === loc.name && <Check size={16} />}
             </button>
           ))}
         </div>
@@ -508,7 +528,7 @@ export function CreateMeetingScreen({
 
       <Sheet open={pickClass} onClose={() => setPickClass(false)} title="انتخاب کلاس / رشته">
         <div className="space-y-2">
-          {["دهم ریاضی","دهم تجربی","یازدهم ریاضی","یازدهم تجربی","دوازدهم ریاضی","دوازدهم تجربی"].map((cls) => (
+          {CLASS_NAMES.map((cls) => (
             <button key={cls} onClick={() => { setClassName(cls); setPickClass(false); }}
               className={"flex w-full items-center justify-between rounded-xl border px-4 py-3 transition-colors " +
                 (className === cls ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")}>

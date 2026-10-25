@@ -3,15 +3,15 @@ import "./globals.css";
 import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
-  title: "مدیریت زمان مدیران | معاونت اجرایی",
+  title: "کارساز | معاونت اجرایی",
   description:
     "سامانه مدیریت جلسات و تقویم هوشمند معاونت — برنامه‌ریزی هوشمند، بهره‌وری بیشتر",
   manifest: "/manifest.webmanifest",
-  applicationName: "زمان مدیران",
+  applicationName: "کارساز",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "زمان مدیران",
+    title: "کارساز",
   },
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],

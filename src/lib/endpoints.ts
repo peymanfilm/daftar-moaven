@@ -160,6 +160,21 @@ export async function restoreMeeting(id: string): Promise<Meeting> {
   return data.meeting;
 }
 
+// ---------------- مکان‌ها ----------------
+
+export interface LocationItem {
+  id: string;
+  name: string;
+  kind: "room" | "hall" | "external" | "online" | "other";
+}
+
+export async function fetchLocations(): Promise<LocationItem[]> {
+  const data = await apiGet<{ locations: LocationItem[] }>("/api/locations", {
+    query: { includeInactive: "false" },
+  });
+  return data.locations;
+}
+
 export async function setChecklistItem(
   meetingId: string,
   itemId: string,

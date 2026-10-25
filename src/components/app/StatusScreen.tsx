@@ -14,13 +14,14 @@ import { Avatar, RoomArt } from "./Avatar";
 
 type StateTab = "all" | "managers" | "rooms";
 
-const ROOMS = ["اتاق جلسات اختصاصی معاونت", "دفتر مدیرکل", "سالن کنفرانس"];
+
 
 export function StatusScreen({ onSettings }: { onSettings: () => void }) {
   const meetings = useApp((s) => s.meetings);
   const people = usePeople();
   const lastSyncAt = useApp((s) => s.lastSyncAt);
   const syncNow = useApp((s) => s.syncNow);
+  const locations = useApp((s) => s.locations);
   const [tab, setTab] = useState<StateTab>("all");
   const [now, setNow] = useState(() => new Date());
   const [spinning, setSpinning] = useState(false);
@@ -159,14 +160,14 @@ export function StatusScreen({ onSettings }: { onSettings: () => void }) {
         {/* اتاق‌ها */}
         {showRooms && (
           <div className="mt-4 space-y-2.5">
-            {ROOMS.map((room) => {
-              const st = roomState(room);
+            {locations.map((loc) => {
+              const st = roomState(loc.name);
               const isBusy = st.state === "busy";
               return (
-                <article key={room} className="glass-card flex items-center gap-3 px-3.5 py-3">
+                <article key={loc.name} className="glass-card flex items-center gap-3 px-3.5 py-3">
                   <RoomArt busy={isBusy} size={58} />
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-[13.5px] font-extrabold">{room}</h3>
+                    <h3 className="truncate text-[13.5px] font-extrabold">{loc.name}</h3>
                     <p className="mt-0.5 text-[11px]" style={{ color: isBusy ? "var(--danger)" : "var(--success)" }}>
                       {st.text}
                     </p>
@@ -202,7 +203,7 @@ export function StatusScreen({ onSettings }: { onSettings: () => void }) {
           به‌روزرسانی وضعیت‌ها
         </button>
         <p className="num mt-2 text-center text-[10px] text-cmuted">
-          {toFa(directors.length)} مدیر و {toFa(ROOMS.length)} اتاق در حال مانیتورینگ
+          {toFa(directors.length)} مدیر و {toFa(locations.length)} اتاق در حال مانیتورینگ
         </p>
       </div>
     </div>

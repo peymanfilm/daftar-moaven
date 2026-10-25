@@ -296,7 +296,7 @@ export function SettingsScreen() {
         </button>
 
         <p className="pt-2 text-center text-[10px] leading-5 text-cmuted">
-          نسخه ۱.۴.۰ — سامانه مدیریت زمان مدیران معاونت
+          نسخه ۱.۴.۰ — سامانه کارساز معاونت
           <br />
           همگام با تقویم سازمانی و سرور داخلی
         </p>

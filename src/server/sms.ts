@@ -34,7 +34,7 @@ export async function sendOtpSms(phone: string, code: string): Promise<SmsResult
       body: JSON.stringify({
         sender: process.env.SMS_SENDER ?? "",
         receptor: phone,
-        message: `کد ورود شما به سامانه مدیریت زمان مدیران: ${code}`,
+        message: `کد ورود شما به سامانه کارساز: ${code}`,
       }),
     });
 

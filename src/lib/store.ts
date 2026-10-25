@@ -33,6 +33,7 @@ import {
   addTripStop as apiAddTripStop,
   removeTripStop as apiRemoveTripStop,
   fetchAssignments,
+  fetchLocations,
   fetchMe,
   fetchMeetings,
   fetchMissions,
@@ -94,6 +95,8 @@ export interface AppState {
   missions: Mission[];
   notifs: Notif[];
   settings: Settings;
+  /** فهرست مکان‌های جلسات (از API) */
+  locations: { id: string; name: string; kind: string }[];
   lastSyncAt: number;
   firedReminders: string[];
   /** آخرین خطای همگام‌سازی (برای نمایش وضعیت اتصال) */
@@ -191,6 +194,7 @@ export const useApp = create<AppState>()(
       missions: [],
       notifs: [],
       settings: DEFAULT_SETTINGS,
+      locations: [],
       lastSyncAt: 0,
       firedReminders: [],
       syncError: null,
@@ -246,13 +250,14 @@ export const useApp = create<AppState>()(
         if (!get().loggedIn) return;
         set({ syncing: true });
         try {
-          const [meetings, assignments, missions, notifs, settings, users] = await Promise.all([
+          const [meetings, assignments, missions, notifs, settings, users, locations] = await Promise.all([
             fetchMeetings(),
             fetchAssignments(),
             fetchMissions(),
             fetchNotifs(),
             fetchSettings(),
             fetchUsers(),
+            fetchLocations(),
           ]);
           set({
             meetings,
@@ -261,6 +266,7 @@ export const useApp = create<AppState>()(
             notifs,
             settings,
             people: users.map(toPerson),
+            locations,
             lastSyncAt: Date.now(),
             syncing: false,
             syncError: null,
