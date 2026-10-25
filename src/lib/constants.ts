@@ -25,6 +25,16 @@ export const TYPE_STYLE: Record<MeetingType, { solid: string; short: string }> =
   headship: { solid: "#be185d", short: "ریاسته" },
 };
 
+// نام کلاس‌ها/رشته‌ها برای نوع جلسه تدریس
+export const CLASS_NAMES = [
+  "دهم ریاضی",
+  "دهم تجربی",
+  "یازدهم ریاضی",
+  "یازدهم تجربی",
+  "دوازدهم ریاضی",
+  "دوازدهم تجربی",
+] as const;
+
 // کلاس یکدست «همهٔ» ساعت‌های خط زمانی: یک سایز، یک وزن، یک ارتفاع خط، ارقام هم‌عرض
 export const AXIS_TIME_CLASS = "num whitespace-nowrap text-[13px] font-extrabold leading-[19px] ltr";
 

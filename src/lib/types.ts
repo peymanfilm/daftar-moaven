@@ -1,4 +1,4 @@
-// مدل داده‌های سامانه مدیریت زمان مدیران
+// مدل داده‌های سامانه کارساز
 
 export type MeetingType = "urgent" | "internal" | "guest" | "prayer" | "teaching" | "council" | "headship";
 export type CalendarOwner = string;

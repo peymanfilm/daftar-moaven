@@ -228,7 +228,7 @@ function AdminTopBar({
         </button>
         <div>
           <h1 className="text-[15px] font-extrabold">{title}</h1>
-          <p className="text-[10.5px] text-cmuted">سامانهٔ مدیریت زمان مدیران — دفتر معاونت</p>
+          <p className="text-[10.5px] text-cmuted">سامانهٔ کارساز — دفتر معاونت</p>
         </div>
       </div>
       <span className="hidden items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[11px] font-bold text-csoft sm:inline-flex">

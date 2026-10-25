@@ -19,8 +19,8 @@ npx cap init   # اگر capacitor.config.ts موجود است، این مرحل�
 
 فایل `capacitor.config.ts` از قبل در ریشه پروژه آماده است:
 
-- `appId: ir.deputyship.executivetime` (شناسه یکتا؛ اگر صاحب دامنه هستید می‌توانید تغییر دهید)
-- `appName: زمان مدیران`
+- `appId: ir.karsaz.app` (شناسه یکتا)
+- `appName: کارساز`
 - `webDir: out` (خروجی استاتیک Next.js)
 
 ## گام ۲ — ساخت نسخه استاتیک وب

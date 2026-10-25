@@ -1,5 +1,5 @@
 {
-  "name": "daftar-moaven",
+  "name": "karsaz",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -27,10 +27,14 @@
     "db:push": "prisma db push --accept-data-loss",
     "db:reset": "prisma migrate reset",
     "build:static": "STATIC_EXPORT=1 next build",
-    "build:android": "npm run build:static && npx cap sync android"
+    "build:android": "npm run build:static && npx cap sync android",
+    "cap:sync": "cap sync android",
+    "cap:open": "cap open android",
+    "cap:icons": "capacitor-assets generate --android"
   },
   "dependencies": {
     "@capacitor/app": "^7.1.2",
+    "@capacitor/assets": "^3.0.5",
     "@capacitor/core": "^7.6.9",
     "@capacitor/keyboard": "^7.0.6",
     "@capacitor/local-notifications": "^7.0.7",
