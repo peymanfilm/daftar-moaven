@@ -62,7 +62,7 @@ function upcomingMeetings(meetings: Meeting[], todayKey: string): Meeting[] {
   const horizon = addDaysKey(todayKey, 7);
   return meetings.filter(
     (m) =>
-      m.type !== "prayer" &&
+      m.type !== "internal_training" &&
       m.dateKey >= todayKey &&
       m.dateKey <= horizon,
   );
@@ -127,7 +127,7 @@ export async function scheduleNativeReminders(): Promise<number> {
     const h = Math.floor(st.digestMin / 60);
     const minute = st.digestMin % 60;
     const todayMeetings = meetings.filter(
-      (m) => m.dateKey === todayKey && m.type !== "prayer",
+      (m) => m.dateKey === todayKey && m.type !== "internal_training",
     );
     const dueAssignments = assignments.filter(
       (a) => a.status === "active" && a.deadlineDateKey === todayKey,

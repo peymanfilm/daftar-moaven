@@ -36,7 +36,7 @@ export function useMeetingStatus(
       };
     }
 
-    const isPrayer = meeting.type === "prayer";
+    const isPrayer = meeting.type === "internal_training";
     const ongoing = isToday && meeting.start <= nowMin && nowMin < meeting.end;
     const past = isToday && meeting.end <= nowMin;
 

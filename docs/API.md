@@ -167,7 +167,7 @@ JSON با ساختار یکدست برمی‌گردانند.
         "dateKey": "1405-07-30",
         "start": 540,
         "end": 630,
-        "type": "headship",
+        "type": "council",
         "location": "اتاق جلسات معاونت",
         "locationId": "loc1",
         "bufferBefore": 15,

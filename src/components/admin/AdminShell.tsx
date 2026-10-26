@@ -49,7 +49,7 @@ const NAV: { key: AdminTabKey; label: string; icon: React.ElementType }[] = [
   { key: "dashboard", label: "داشبورد", icon: LayoutDashboard },
   { key: "users", label: "کاربران", icon: Users },
   { key: "meetings", label: "جلسات", icon: CalendarDays },
-  { key: "assignments", label: "تکالیف و مصوبات", icon: ClipboardList },
+  { key: "assignments", label: "مصوبات", icon: ClipboardList },
   { key: "missions", label: "ماموریت‌ها", icon: Plane },
   { key: "locations", label: "مکان‌ها و اتاق‌ها", icon: MapPin },
   { key: "reports", label: "گزارش‌ها", icon: BarChart3 },

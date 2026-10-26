@@ -1,0 +1,233 @@
+
+> karsaz@1.0.0 predev
+> node scripts/doctor.mjs
+
+[OK] نصب وابستگی‌ها کامل است — در حال اجرای dev ...
+
+> karsaz@1.0.0 dev
+> node --max-old-space-size=4096 ./node_modules/next/dist/bin/next dev -p 3000
+
+▲ Next.js 16.1.3 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://10.233.59.254:3000
+- Environments: .env
+
+✓ Starting...
+✓ Ready in 937ms
+ GET / 200 in 1053ms (compile: 869ms, render: 185ms)
+ GET /api/auth/me 200 in 146ms (compile: 114ms, render: 32ms)
+ GET /api/assignments 200 in 237ms (compile: 68ms, render: 168ms)
+ GET /api/notifs 200 in 237ms (compile: 99ms, render: 138ms)
+ GET /api/settings 200 in 237ms (compile: 126ms, render: 111ms)
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+ GET /api/meetings 500 in 411ms (compile: 159ms, render: 252ms)
+ GET /api/users 200 in 410ms (compile: 184ms, render: 226ms)
+ GET /api/missions 200 in 416ms (compile: 216ms, render: 200ms)
+ GET /api/locations?includeInactive=false 200 in 51ms (compile: 38ms, render: 13ms)
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+ GET /api/meetings 500 in 159ms (compile: 5ms, render: 154ms)
+ GET /api/assignments 200 in 161ms (compile: 13ms, render: 148ms)
+ GET /api/notifs 200 in 163ms (compile: 25ms, render: 137ms)
+ GET /api/missions 200 in 164ms (compile: 19ms, render: 145ms)
+ GET /api/settings 200 in 166ms (compile: 31ms, render: 135ms)
+ GET /api/users 200 in 138ms (compile: 10ms, render: 128ms)
+ GET /api/locations?includeInactive=false 200 in 17ms (compile: 3ms, render: 14ms)
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+ GET /api/meetings 500 in 175ms (compile: 8ms, render: 167ms)
+ GET /api/missions 200 in 173ms (compile: 13ms, render: 161ms)
+ GET /api/assignments 200 in 173ms (compile: 26ms, render: 147ms)
+ GET /api/settings 200 in 173ms (compile: 32ms, render: 141ms)
+ GET /api/notifs 200 in 175ms (compile: 19ms, render: 156ms)
+ GET /api/users 200 in 160ms (compile: 24ms, render: 136ms)
+ GET /api/locations?includeInactive=false 200 in 18ms (compile: 2ms, render: 15ms)
+ GET /api/notifs 200 in 123ms (compile: 6ms, render: 117ms)
+ GET /api/assignments 200 in 127ms (compile: 19ms, render: 109ms)
+ GET /api/missions 200 in 127ms (compile: 27ms, render: 100ms)
+ GET /api/settings 200 in 132ms (compile: 33ms, render: 99ms)
+ GET /api/users 200 in 97ms (compile: 77ms, render: 20ms)
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1144:145
+
+  1141 const dateFilter = {};
+  1142 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1143 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1144 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+ GET /api/meetings 500 in 280ms (compile: 111ms, render: 170ms)
+ GET /api/locations?includeInactive=false 200 in 11ms (compile: 3ms, render: 9ms)
+ GET /api/assignments 200 in 45ms (compile: 11ms, render: 34ms)
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1144:145
+
+  1141 const dateFilter = {};
+  1142 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1143 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1144 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+ GET /api/meetings 500 in 165ms (compile: 7ms, render: 158ms)
+ GET /api/notifs 200 in 163ms (compile: 17ms, render: 146ms)
+ GET /api/missions 200 in 158ms (compile: 18ms, render: 140ms)
+ GET /api/settings 200 in 158ms (compile: 23ms, render: 135ms)
+ GET /api/users 200 in 145ms (compile: 17ms, render: 129ms)
+ GET /api/locations?includeInactive=false 200 in 16ms (compile: 3ms, render: 13ms)
+ GET /api/assignments 200 in 57ms (compile: 6ms, render: 51ms)
+ GET /api/missions 200 in 58ms (compile: 12ms, render: 46ms)
+ GET /api/notifs 200 in 57ms (compile: 17ms, render: 41ms)
+ GET /api/settings 500 in 302ms (compile: 163ms, render: 139ms)
+ GET /api/meetings 500 in 317ms (compile: 287ms, render: 30ms)
+ GET /api/users 500 in 276ms (compile: 257ms, render: 20ms)
+ GET /api/locations?includeInactive=false 500 in 259ms (compile: 244ms, render: 15ms)
+ GET /api/meetings 500 in 52ms (compile: 26ms, render: 26ms)
+ GET /api/assignments 500 in 104ms (compile: 46ms, render: 58ms)
+ GET /api/missions 500 in 104ms (compile: 56ms, render: 48ms)
+ GET /api/notifs 500 in 104ms (compile: 65ms, render: 38ms)
+ GET /api/settings 500 in 94ms (compile: 67ms, render: 27ms)
+ GET /api/users 500 in 94ms (compile: 80ms, render: 14ms)
+ GET /api/locations?includeInactive=false 500 in 21ms (compile: 14ms, render: 8ms)
+ GET /api/meetings 500 in 53ms (compile: 28ms, render: 25ms)
+ GET /api/notifs 500 in 101ms (compile: 47ms, render: 54ms)
+ GET /api/assignments 500 in 101ms (compile: 58ms, render: 43ms)
+ GET /api/missions 500 in 101ms (compile: 68ms, render: 33ms)
+ GET /api/settings 500 in 101ms (compile: 79ms, render: 22ms)
+ GET /api/users 500 in 101ms (compile: 88ms, render: 12ms)
+ GET /api/locations?includeInactive=false 500 in 18ms (compile: 10ms, render: 8ms)
+ GET /api/meetings 500 in 95ms (compile: 39ms, render: 56ms)
+ GET /api/assignments 500 in 93ms (compile: 51ms, render: 42ms)
+ GET /api/missions 500 in 104ms (compile: 61ms, render: 43ms)
+ GET /api/notifs 500 in 99ms (compile: 67ms, render: 31ms)
+ GET /api/settings 500 in 99ms (compile: 77ms, render: 21ms)
+ GET /api/users 500 in 90ms (compile: 80ms, render: 10ms)
+ GET /api/locations?includeInactive=false 500 in 17ms (compile: 9ms, render: 8ms)
+✓ Compiled in 567ms
+ GET /api/meetings 500 in 107ms (compile: 39ms, render: 69ms)
+ GET /api/assignments 500 in 107ms (compile: 51ms, render: 56ms)
+ GET /api/missions 500 in 107ms (compile: 61ms, render: 46ms)
+ GET /api/notifs 500 in 97ms (compile: 66ms, render: 31ms)
+ GET /api/settings 500 in 97ms (compile: 76ms, render: 21ms)
+ GET /api/users 500 in 98ms (compile: 86ms, render: 11ms)
+ GET /api/locations?includeInactive=false 500 in 18ms (compile: 10ms, render: 8ms)
+ GET /api/meetings 500 in 54ms (compile: 27ms, render: 27ms)
+ GET /api/assignments 500 in 100ms (compile: 47ms, render: 53ms)
+ GET /api/missions 500 in 100ms (compile: 57ms, render: 42ms)
+ GET /api/notifs 500 in 99ms (compile: 68ms, render: 32ms)
+ GET /api/settings 500 in 90ms (compile: 69ms, render: 22ms)
+ GET /api/users 500 in 90ms (compile: 78ms, render: 12ms)
+ GET /api/locations?includeInactive=false 500 in 34ms (compile: 14ms, render: 21ms)
+ GET /api/meetings 500 in 99ms (compile: 40ms, render: 58ms)
+ GET /api/assignments 500 in 99ms (compile: 49ms, render: 50ms)
+ GET /api/missions 500 in 99ms (compile: 57ms, render: 41ms)
+ GET /api/notifs 500 in 99ms (compile: 67ms, render: 32ms)
+ GET /api/settings 500 in 99ms (compile: 76ms, render: 23ms)
+ GET /api/users 500 in 84ms (compile: 72ms, render: 12ms)
+ GET /api/locations?includeInactive=false 500 in 18ms (compile: 11ms, render: 7ms)
+ GET /api/meetings 500 in 50ms (compile: 28ms, render: 22ms)
+ GET /api/assignments 500 in 94ms (compile: 44ms, render: 50ms)
+ GET /api/missions 500 in 94ms (compile: 53ms, render: 41ms)
+ GET /api/notifs 500 in 94ms (compile: 63ms, render: 31ms)
+ GET /api/settings 500 in 94ms (compile: 73ms, render: 21ms)
+ GET /api/users 500 in 95ms (compile: 82ms, render: 13ms)
+ GET /api/locations?includeInactive=false 500 in 18ms (compile: 11ms, render: 7ms)
+ GET /api/assignments 500 in 125ms (compile: 51ms, render: 74ms)
+ GET /api/missions 500 in 124ms (compile: 63ms, render: 62ms)
+ GET /api/notifs 500 in 124ms (compile: 78ms, render: 46ms)
+ GET /api/meetings 500 in 127ms (compile: 96ms, render: 31ms)
+ GET /api/settings 500 in 123ms (compile: 102ms, render: 21ms)
+ GET /api/users 500 in 119ms (compile: 106ms, render: 13ms)
+ GET /api/locations?includeInactive=false 500 in 100ms (compile: 46ms, render: 54ms)
+ GET /api/meetings 500 in 99ms (compile: 57ms, render: 42ms)
+ GET /api/assignments 500 in 99ms (compile: 66ms, render: 33ms)
+ GET /api/missions 500 in 98ms (compile: 77ms, render: 21ms)
+ GET /api/notifs 500 in 98ms (compile: 86ms, render: 12ms)
+ GET /api/settings 500 in 81ms (compile: 70ms, render: 10ms)
+ GET /api/users 500 in 30ms (compile: 14ms, render: 16ms)
+ GET /api/locations?includeInactive=false 500 in 29ms (compile: 22ms, render: 7ms)
+ GET /api/meetings 500 in 71ms (compile: 33ms, render: 37ms)
+ GET /api/assignments 500 in 70ms (compile: 43ms, render: 28ms)
+ GET /api/missions 500 in 89ms (compile: 50ms, render: 39ms)
+ GET /api/settings 500 in 83ms (compile: 55ms, render: 27ms)
+ GET /api/notifs 500 in 82ms (compile: 64ms, render: 19ms)
+ GET /api/users 500 in 82ms (compile: 73ms, render: 9ms)
+ GET /api/locations?includeInactive=false 500 in 16ms (compile: 10ms, render: 7ms)
+ GET /api/meetings 500 in 51ms (compile: 25ms, render: 26ms)
+ GET /api/assignments 500 in 91ms (compile: 43ms, render: 47ms)
+ GET /api/notifs 500 in 90ms (compile: 52ms, render: 38ms)
+ GET /api/missions 500 in 90ms (compile: 62ms, render: 29ms)
+ GET /api/settings 500 in 81ms (compile: 62ms, render: 19ms)
+ GET /api/users 500 in 81ms (compile: 72ms, render: 9ms)
+ GET /api/locations?includeInactive=false 500 in 18ms (compile: 10ms, render: 8ms)
+ GET /api/meetings 500 in 105ms (compile: 51ms, render: 54ms)
+ GET /api/notifs 500 in 100ms (compile: 59ms, render: 41ms)
+ GET /api/assignments 500 in 100ms (compile: 69ms, render: 31ms)
+ GET /api/missions 500 in 110ms (compile: 72ms, render: 38ms)
+ GET /api/settings 500 in 109ms (compile: 81ms, render: 28ms)
+ GET /api/users 500 in 99ms (compile: 83ms, render: 16ms)
+ GET /api/locations?includeInactive=false 500 in 121ms (compile: 57ms, render: 64ms)
+ GET /api/meetings 500 in 120ms (compile: 67ms, render: 54ms)
+ GET /api/assignments 500 in 119ms (compile: 79ms, render: 40ms)
+ GET /api/missions 500 in 116ms (compile: 82ms, render: 34ms)
+ GET /api/notifs 500 in 116ms (compile: 93ms, render: 22ms)
+ GET /api/settings 500 in 90ms (compile: 81ms, render: 10ms)
+ GET /api/users 500 in 33ms (compile: 15ms, render: 18ms)
+ GET /api/locations?includeInactive=false 500 in 33ms (compile: 24ms, render: 9ms)
+ GET / 500 in 30ms (compile: 21ms, render: 8ms)
+ GET / 500 in 23ms (compile: 13ms, render: 10ms)
+ GET / 500 in 20ms (compile: 12ms, render: 8ms)
+ GET / 500 in 21ms (compile: 14ms, render: 8ms)
+ GET / 500 in 20ms (compile: 12ms, render: 8ms)
+ GET / 500 in 21ms (compile: 13ms, render: 8ms)
+ GET / 500 in 23ms (compile: 14ms, render: 9ms)
+ GET / 500 in 20ms (compile: 12ms, render: 8ms)
+ GET / 500 in 19ms (compile: 12ms, render: 7ms)
+ GET / 500 in 25ms (compile: 15ms, render: 10ms)
+ GET / 500 in 20ms (compile: 12ms, render: 8ms)
+ GET / 500 in 22ms (compile: 14ms, render: 9ms)
+ GET / 500 in 28ms (compile: 17ms, render: 11ms)
+ GET / 500 in 20ms (compile: 13ms, render: 8ms)
+ GET / 500 in 20ms (compile: 13ms, render: 8ms)
+ GET / 500 in 20ms (compile: 13ms, render: 7ms)
+ GET / 500 in 20ms (compile: 12ms, render: 8ms)
+ GET / 500 in 22ms (compile: 12ms, render: 9ms)
+ GET / 500 in 19ms (compile: 12ms, render: 7ms)
+ GET / 500 in 19ms (compile: 11ms, render: 8ms)
+ GET / 500 in 19ms (compile: 11ms, render: 8ms)
+ GET / 500 in 21ms (compile: 11ms, render: 10ms)
+ GET / 500 in 18ms (compile: 10ms, render: 8ms)
+ GET / 500 in 19ms (compile: 12ms, render: 8ms)
+ GET / 500 in 20ms (compile: 12ms, render: 8ms)
+ GET / 500 in 18ms (compile: 11ms, render: 8ms)
+ GET / 500 in 20ms (compile: 11ms, render: 9ms)
+ GET / 500 in 21ms (compile: 13ms, render: 9ms)
+ GET / 500 in 23ms (compile: 14ms, render: 9ms)
+ GET / 500 in 21ms (compile: 13ms, render: 8ms)
+ GET / 500 in 21ms (compile: 12ms, render: 9ms)
+ GET / 500 in 21ms (compile: 12ms, render: 8ms)
+ GET / 500 in 22ms (compile: 13ms, render: 9ms)
+ GET / 500 in 22ms (compile: 14ms, render: 8ms)
+ GET / 500 in 22ms (compile: 13ms, render: 9ms)
+ GET / 500 in 20ms (compile: 12ms, render: 8ms)

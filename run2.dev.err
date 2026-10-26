@@ -1,0 +1,924 @@
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}

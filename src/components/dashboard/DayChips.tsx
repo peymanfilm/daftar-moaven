@@ -1,7 +1,9 @@
 "use client";
 
-// نوار روزها — دو خطی، قابل کشیدن با دست (میزکار)
-// امروز، فردا، پس‌فردا + بقیه روزهای هفته (بدون جمعه)
+// نوار روزها — Material Design 3 Chips
+//  ۱) گوشه‌های گرد کامل (full-rounded) | M3 Filter Chip
+//  ۲) تاچ تارگت ≥44px
+//  ۳) State Layer برای تعاملات
 
 import { useMemo } from "react";
 import { addDaysKey, diffDaysKeys, jalaliDow, keyToDate, parseJKey, J_MONTHS } from "@/lib/jalali";
@@ -58,15 +60,17 @@ export function DayChips({
             data-active={sel ? "true" : "false"}
             onClick={() => onSelect(d.key)}
             className={
-              "flex min-w-[68px] shrink-0 flex-col items-center gap-0.5 rounded-2xl border px-3 py-2 transition-all active:scale-95 " +
-              (sel ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
+              "flex min-w-[72px] shrink-0 flex-col items-center gap-1 rounded-full border px-4 py-2.5 transition-all min-h-[60px] " +
+              (sel
+                ? "border-cprimary bg-cprimary text-white"
+                : "border-cborder bg-ccard text-csoft active:bg-cprimary-soft active:text-ctext")
             }
           >
-            <span className={"text-[10.5px] font-bold " + (d.label === "امروز" && !sel ? "text-cprimary" : "")}>
+            <span className={"text-[10.5px] font-medium " + (d.label === "امروز" && !sel ? "text-cprimary" : "")}>
               {d.label}
             </span>
-            <span className={"num whitespace-nowrap text-[12px] font-extrabold " + (sel ? "" : "text-ctext")}>
-              {toFa(j.jd)} <span className="text-[9.5px] font-semibold opacity-75">{J_MONTHS[j.jm - 1]}</span>
+            <span className={"num whitespace-nowrap text-[13px] font-semibold " + (sel ? "" : "text-ctext")}>
+              {toFa(j.jd)} <span className="text-[10px] font-normal opacity-75">{J_MONTHS[j.jm - 1]}</span>
             </span>
           </button>
         );

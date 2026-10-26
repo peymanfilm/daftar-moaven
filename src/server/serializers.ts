@@ -5,7 +5,6 @@ import type {
   Assignment,
   AssignmentCc,
   AssignmentEvent,
-  ChecklistItem,
   ExtRequest,
   NoteDoc,
   VerbalDoc,
@@ -89,7 +88,6 @@ export function serializeLocation(l: Location) {
 type MeetingWithRelations = Meeting & {
   owners: MeetingOwner[];
   participants: Participant[];
-  checklist: ChecklistItem[];
   required: RequiredParticipant[];
   recurrence: Recurrence | null;
 };
@@ -113,8 +111,6 @@ export function serializeMeeting(m: MeetingWithRelations, viewer?: { userRole: s
     type: m.type,
     location: m.location,
     locationId: m.locationId,
-    bufferBefore: m.bufferBefore,
-    bufferAfter: m.bufferAfter,
     note: canSeeNote ? m.note : "",
     status: m.status,
     cancelReason: m.cancelReason,
@@ -125,10 +121,6 @@ export function serializeMeeting(m: MeetingWithRelations, viewer?: { userRole: s
     sessionNumber: m.sessionNumber,
     owners: m.owners.map((o) => o.userId),
     participants: m.participants.map((p) => ({ personId: p.userId, status: p.status })),
-    checklist: m.checklist
-      .slice()
-      .sort((a, b) => a.sort - b.sort)
-      .map((c) => ({ id: c.id, text: c.text, done: c.isDone })),
     requiredParticipants: m.required.map((r) => r.userId),
     recurring: m.recurrence
       ? {

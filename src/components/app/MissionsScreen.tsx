@@ -291,7 +291,7 @@ export function MissionsScreen({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
-                      {m.type === "prayer" && <PrayerMark size={11} />}
+                      {m.type === "internal_training" && <PrayerMark size={11} />}
                       <span className="min-w-0 truncate text-[12.5px] font-extrabold text-ctext">{m.title}</span>
                     </span>
                     <span className="mt-0.5 block truncate text-[10px] font-bold text-cmuted">

@@ -56,7 +56,6 @@ import {
   respondToMeeting as apiRespondToMeeting,
   restoreMeeting,
   sendAssignmentReminder,
-  setChecklistItem,
   submitAssignmentClosure,
   terminateAssignment as apiTerminateAssignment,
   toPerson,
@@ -117,7 +116,6 @@ export interface AppState {
   updateMeeting: (id: string, patch: Partial<Meeting>) => Promise<void>;
   cancelMeeting: (id: string, reason?: string) => Promise<void>;
   restoreMeeting: (id: string) => Promise<void>;
-  toggleChecklist: (meetingId: string, itemId: string) => Promise<void>;
   /** پاسخ کاربر جاری به دعوت جلسه (حاضر/عذرخواهی) */
   respondToMeeting: (
     meetingId: string,
@@ -328,44 +326,6 @@ export const useApp = create<AppState>()(
           const restored = await restoreMeeting(id);
           set((s) => ({ meetings: replaceById(s.meetings, restored), lastSyncAt: Date.now() }));
         } catch (error) {
-          reportError(error, set);
-        }
-      },
-
-      toggleChecklist: async (meetingId, itemId) => {
-        const meeting = get().meetings.find((m) => m.id === meetingId);
-        const item = meeting?.checklist.find((c) => c.id === itemId);
-        if (!item) return;
-        const nextDone = !item.done;
-
-        set((s) => ({
-          meetings: s.meetings.map((m) =>
-            m.id === meetingId
-              ? {
-                  ...m,
-                  checklist: m.checklist.map((c) =>
-                    c.id === itemId ? { ...c, done: nextDone } : c,
-                  ),
-                }
-              : m,
-          ),
-        }));
-        try {
-          const updated = await setChecklistItem(meetingId, itemId, nextDone);
-          set((s) => ({ meetings: replaceById(s.meetings, updated) }));
-        } catch (error) {
-          set((s) => ({
-            meetings: s.meetings.map((m) =>
-              m.id === meetingId
-                ? {
-                    ...m,
-                    checklist: m.checklist.map((c) =>
-                      c.id === itemId ? { ...c, done: item.done } : c,
-                    ),
-                  }
-                : m,
-            ),
-          }));
           reportError(error, set);
         }
       },

@@ -1,26 +1,33 @@
-"use client";
+﻿"use client";
 
-// صفحه ۳: ثبت و تنظیم جلسه جدید (Quick Create) با بررسی هوشمند لحظه‌ای تداخل
-// بخش‌های فرمی در Sheet‌های جداگانه قرار دارند تا صفحه اصلی شلوغ نباشد
+// صفحه ۳: ثبت و تنظیم جلسه جدید — Material Design 3
+//  ۱) گوشه‌های گرد M3 (28px Container, 16px Elements)
+//  ۲) Surface Tint برای elevation (بدون سایه)
+//  ۳) تاچ تارگت ≥48px
+//  ۴) State Layer برای تعاملات
+//  ۵) M3 Typography Scale
+//  ۶) M3 Chips و Buttons
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import {
   CalendarDays,
   ChevronDown,
   Clock,
   X,
   Users,
-  Check,
   CheckCircle2,
-  Timer,
+  Check,
   Send as SendIcon,
+  Repeat,
+  MapPin,
+  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp, newId } from "@/lib/store";
 import { conflictsFor } from "@/lib/scheduling";
 import { usePeople, usePersonLookup } from "@/hooks/use-people";
-import { MEETING_TYPE_LABEL, type Meeting, type MeetingType, type Person } from "@/lib/types";
-import { TYPE_STYLE, CLASS_NAMES } from "@/lib/constants";
+import { MEETING_TYPE_LABEL, MEETING_GROUPS, type Meeting, type MeetingScope, type MeetingType, type Person } from "@/lib/types";
+import { TYPE_STYLE, MEETING_TYPE_ICONS, CLASS_NAMES } from "@/lib/constants";
 import { dateToKey, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { fmtTime, fmtDuration } from "@/lib/format";
 import { JalaliDatePicker, TimePickerSheet, Sheet } from "./Pickers";
@@ -48,7 +55,6 @@ export function CreateMeetingScreen({
 
   const editing = editId ? meetings.find((m) => m.id === editId) : undefined;
 
-  // ---------- Fields ----------
   const [title, setTitle] = useState(editing?.title ?? "");
   const [dateKey, setDateKey] = useState(editing?.dateKey ?? dateToKey(new Date()));
   const [start, setStart] = useState(editing?.start ?? 10 * 60);
@@ -56,62 +62,58 @@ export function CreateMeetingScreen({
   const [participants, setParticipants] = useState<string[]>(editing?.participants.map((p) => p.personId) ?? []);
   const [location, setLocation] = useState(editing?.location ?? locations[0]?.name ?? "");
   const [missionId, setMissionId] = useState(editing?.missionId ?? initialMissionId ?? "");
-  const [buffer, setBuffer] = useState((editing?.bufferBefore ?? 15) > 0);
-  const [checklist, setChecklist] = useState(editing?.checklist ?? []);
-  const [checkText, setCheckText] = useState("");
+  const LEGACY_TYPE_MAP: Record<string, MeetingType> = {
+    urgent: "internal_external_deputy",
+    internal: "internal_deputy",
+    guest: "internal_applicant",
+    prayer: "internal_training",
+    teaching: "internal_teaching",
+    council: "internal_presidency",
+  };
 
-  // meeting type (now includes council / headship)
-  const [meetingType, setMeetingType] = useState<MeetingType>(editing?.type ?? "internal");
-
-  // teaching-specific
+  const defaultScope: MeetingScope = editing?.type?.startsWith("external") ? "external" : "internal";
+  const [meetingType, setMeetingType] = useState<MeetingType>(
+    editing?.type ? (LEGACY_TYPE_MAP[editing.type] ?? "internal_deputy") : "internal_deputy"
+  );
+  const [scope, setScope] = useState<MeetingScope>(defaultScope);
+  const SCOPE_CHOICES: MeetingScope[] = ["internal", "external"];
   const [term, setTerm] = useState(editing?.term ?? "");
   const [courseName, setCourseName] = useState(editing?.courseName ?? "");
   const [className, setClassName] = useState(editing?.className ?? "");
-
-  // required participants (حضور اجباری)
   const [requiredParticipants, setRequiredParticipants] = useState<string[]>(editing?.requiredParticipants ?? []);
-
-  // recurring
   const [isRecurring, setIsRecurring] = useState(!!editing?.recurring);
   const [recurPattern, setRecurPattern] = useState<"weekly" | "monthly">(editing?.recurring?.pattern ?? "weekly");
   const [recurDays, setRecurDays] = useState<number[]>(editing?.recurring?.daysOfWeek ?? []);
   const [recurDayOfMonth, setRecurDayOfMonth] = useState<number | undefined>(editing?.recurring?.dayOfMonth);
   const [recurEndDateKey, setRecurEndDateKey] = useState(editing?.recurring?.endDateKey ?? "");
 
-// ==PART1==
-
-  // ---------- UI state (sheets only - main page stays clean) ----------
+  // UI Sheets
   const [pickDate, setPickDate] = useState(false);
   const [pickStart, setPickStart] = useState(false);
   const [pickEnd, setPickEnd] = useState(false);
   const [pickLoc, setPickLoc] = useState(false);
   const [pickPeople, setPickPeople] = useState(false);
   const [pickMission, setPickMission] = useState(false);
-  const [pickClass, setPickClass] = useState(false); // class picker for teaching
-  const [pickRecurring, setPickRecurring] = useState(false); // recurring config sheet
+  const [pickClass, setPickClass] = useState(false);
+  const [pickRecurring, setPickRecurring] = useState(false);
 
   const selectedMission = missions.find((m) => m.id === missionId);
-
-  // ---------- conflict check ----------
-  const buf = buffer ? 15 : 0;
-  const { conflicts, suggested } = useMeetingConflicts({
+  const { conflicts } = useMeetingConflicts({
     meetings,
     participants,
     dateKey,
     start,
     end,
-    bufferMin: buf,
+    bufferMin: 0,
     editingId: editing?.id,
     workStart: settings.workStart,
     workEnd: settings.workEnd,
   });
 
   const selectable: Person[] = people.filter((p) => p.kind !== "boss" || participants.includes(p.id));
-
-  const meetingTypeStyle = TYPE_STYLE[meetingType];
-  const isTeaching = meetingType === "teaching";
-  const isCouncilOrHeadship = meetingType === "council" || meetingType === "headship";
+  const isTeaching = meetingType.endsWith("_teaching");
   const showClassPicker = isTeaching;
+  const isRecurringDateFixed = isRecurring; // when true, date/time is for first instance only
 
   const recurringConfig: Meeting["recurring"] | undefined = isRecurring
     ? recurPattern === "weekly"
@@ -146,10 +148,7 @@ export function CreateMeetingScreen({
       courseName: isTeaching ? courseName : undefined,
       className: isTeaching ? className : undefined,
       location,
-      bufferBefore: buffer ? 15 : 0,
-      bufferAfter: 0,
       participants: participants.map((pid) => ({ personId: pid, status: "accepted" })),
-      checklist,
       note: "",
       createdAt: Date.now(),
       ...(isRecurring ? { recurring: recurringConfig } : {}),
@@ -164,285 +163,357 @@ export function CreateMeetingScreen({
       toast.success("جلسه ثبت شد");
     }
     onDone();
-  }, [title, dateKey, start, end, participants, location, missionId, buffer,
-    checklist, meetingType, term, courseName, className,
+  }, [title, dateKey, start, end, participants, location, missionId,
+    meetingType, term, courseName, className,
     isTeaching, conflicts, editing, newId, addMeeting, updateMeeting, onDone,
-    buffer, isRecurring, recurringConfig, requiredParticipants, recurEndDateKey]);
-
-// ==PART2==
+    isRecurring, recurringConfig, requiredParticipants]);
 
   return (
-    <div className="slim-scroll space-y-3 p-4">
-      {/* ===== HEADER: title + type ===== */}
-      <section className="glass-card px-4 py-3.5">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="flex items-center gap-2">
-            <button onClick={onDone}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-cborder bg-ccard2 text-cmuted hover:text-cdanger hover:border-cdanger/50 transition-colors"
-              aria-label="بستن">
-              <X size={16} />
-            </button>
-            <span className="text-[13px] font-bold text-ctext">
-              {editing ? "ویرایش جلسه" : "جلسه جدید"}
-            </span>
-          </div>
-          <button onClick={handleSubmit}
-            disabled={!title.trim() || conflicts.length > 0}
-            className="flex items-center gap-1.5 rounded-xl bg-cprimary px-4 py-2 text-[12px] font-bold text-white transition-colors disabled:opacity-40 hover:bg-cprimary/90">
-            <CheckCircle2 size={15} />
-            <span>{editing ? "به‌روزرسانی" : "ثبت جلسه"}</span>
+    <div className="slim-scroll flex flex-col gap-4 p-4 pb-8">
+      {/* ===== HEADER ===== */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onDone}
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-cborder bg-ccard text-cmuted transition-all hover:border-cdanger/50 hover:text-cdanger active:scale-95 min-h-[56px] min-w-[48px]"
+            aria-label="بستن"
+          >
+            <X size={18} />
           </button>
+          <h1 className="text-[16px] font-medium text-ctext">
+            {editing ? "ویرایش جلسه" : "جلسه جدید"}
+          </h1>
         </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex-1 min-w-0">
-            <label className="mb-1 block text-[11px] font-bold text-cmuted">عنوان جلسه</label>
-            <input value={title} onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-right text-[13px] font-medium focus:ring-2 focus:ring-cprimary/50 focus:border-cprimary"
-              placeholder="عنوان جلسه را وارد کنید" />
-          </div>
-          <div className="flex items-center gap-2">
-            <label className="mb-1 block text-[11px] font-bold text-cmuted">نوع جلسه</label>
-            <div className="flex flex-wrap gap-1.5">
-              {(["internal","teaching","council","headship","guest","urgent","prayer"] as MeetingType[]).map((t) => {
-                const isSel = meetingType === t;
-                return (
-                  <button key={t} onClick={() => {
-                    setMeetingType(t);
-                    // با انتخاب نوع «تدریس»، شیت انتخاب کلاس بلافاصله باز شود
-                    if (t === "teaching") setPickClass(true);
+      </div>
+
+      {/* ===== TITLE INPUT — M3 Outlined Text Field ===== */}
+      <div className="rounded-2xl border border-cborder bg-ccard px-4 py-4">
+        <label className="mb-2 block text-[12px] font-medium text-cmuted">عنوان جلسه</label>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className="w-full rounded-xl border border-cborder bg-ccard2 px-4 py-3 text-right text-[14px] font-medium text-ctext placeholder:text-cmuted focus:border-cprimary focus:outline-none focus:ring-2 focus:ring-cprimary/20 transition-all min-h-[56px]"
+          placeholder="عنوان جلسه را وارد کنید"
+        />
+      </div>
+
+      {/* ===== MEETING TYPE — Material Design 3 ===== */}
+      <div className="rounded-2xl border border-cborder bg-ccard px-4 py-4">
+        <label className="mb-3 block text-[12px] font-medium text-cmuted">نوع جلسه</label>
+
+        {/* گروه: درون سازمانی / برون سازمانی — M3 Segmented Button */}
+        <div className="mb-4">
+          <span className="mb-2 block text-[10px] font-semibold uppercase tracking-wide text-cmuted">حوزه</span>
+          <div className="inline-flex items-stretch rounded-full border border-cborder bg-ccard2 p-1">
+            {SCOPE_CHOICES.map((s) => {
+              const isSel = scope === s;
+              return (
+                <button
+                  key={s}
+                  onClick={() => {
+                    setScope(s);
+                    const types = MEETING_GROUPS[s];
+                    const fallback = types.find((t) => t.startsWith(s === "external" ? "external" : "internal"));
+                    setMeetingType(fallback ?? types[0]);
                   }}
-                    className={"flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-[10px] font-medium transition-colors whitespace-nowrap " +
-                      (isSel ? `border-${TYPE_STYLE[t].solid.replace('#','')} bg-cprimary-soft text-cprimary` : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")}>
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: TYPE_STYLE[t].solid }}></span>
-                    {MEETING_TYPE_LABEL[t]}
-                  </button>
-                );
-              })}
-            </div>
+                  className={`flex-1 rounded-full px-4 py-2.5 text-[13px] font-medium transition-all min-h-[48px] ${
+                    isSel
+                      ? "bg-cprimary text-white shadow-sm"
+                      : "text-csoft hover:bg-ccard/80 hover:text-ctext active:bg-ccard"
+                  }`}
+                >
+                  {s === "internal" ? "درون سازمانی" : "برون سازمانی"}
+                </button>
+              );
+            })}
           </div>
         </div>
-      </section>
 
-      {/* ===== DATE & TIME ===== */}
-      <section className="glass-card px-4 py-3.5">
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <button onClick={() => setPickDate(true)}
-            className="flex items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3 py-3 transition-colors hover:border-cprimary/50">
-            <span className="flex items-center gap-2 text-[12px] font-semibold">
-              <CalendarDays size={14} className="text-cprimary" />
-              {fmtJFull(dateKey)}
-            </span>
-            <ChevronDown size={14} className="text-cmuted" />
+        {/* انواع گروه انتخاب‌شده — M3 Filter Chip Grid: 3 col mobile */}
+        <div className="grid grid-cols-3 gap-2">
+          {MEETING_GROUPS[scope].map((t) => {
+            const isSel = meetingType === t;
+            const style = TYPE_STYLE[t];
+            const Icon = MEETING_TYPE_ICONS[t];
+            return (
+              <button
+                key={t}
+                onClick={() => {
+                  setMeetingType(t);
+                  if (t.endsWith("_teaching")) setPickClass(true);
+                }}
+                className={`group relative flex flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 transition-all min-h-[80px] ${
+                  isSel
+                    ? "border-cprimary bg-cprimary text-white"
+                    : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/60 hover:bg-ccard active:bg-cprimary-soft"
+                }`}
+              >
+                {/* State layer overlay */}
+                <div
+                  className={`absolute inset-0 rounded-2xl transition-opacity ${
+                    isSel ? "opacity-0" : "opacity-0 group-hover:opacity-100 group-active:opacity-100 bg-cprimary/8"
+                  }`}
+                />
+                <Icon
+                  size={22}
+                  strokeWidth={2}
+                  className={isSel ? "text-white" : "text-cprimary"}
+                />
+                <span className={`text-[11px] font-medium leading-tight ${isSel ? "text-white" : "text-ctext"}`}>
+                  {MEETING_TYPE_LABEL[t]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {/* ===== DATE & TIME — M3 Filled Tonal Buttons ===== */}
+      <div className="rounded-2xl border border-cborder bg-ccard px-4 py-4">
+        <label className="mb-3 block text-[12px] font-medium text-cmuted">تاریخ و زمان</label>
+        <div className="grid grid-cols-3 gap-3">
+          <button
+            onClick={() => setPickDate(true)}
+            className="flex flex-col items-center gap-1.5 rounded-2xl border border-cborder bg-ccard2 px-3 py-3 transition-all hover:border-cprimary/50 active:bg-cprimary-soft min-h-[72px]"
+          >
+            <CalendarDays size={20} className="text-cprimary" />
+            <span className="text-[11px] font-medium text-ctext">{fmtJFull(dateKey)}</span>
           </button>
-          <button onClick={() => setPickStart(true)}
-            className="flex items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3 py-3 transition-colors hover:border-cprimary/50">
-            <span className="flex items-center gap-1.5 text-[12px] font-semibold">
-              <Clock size={13} className="text-cprimary" />
-              {fmtTime(start)}
-            </span>
-            <ChevronDown size={13} className="text-cmuted" />
+          <button
+            onClick={() => setPickStart(true)}
+            className="flex flex-col items-center gap-1.5 rounded-2xl border border-cborder bg-ccard2 px-3 py-3 transition-all hover:border-cprimary/50 active:bg-cprimary-soft min-h-[72px]"
+          >
+            <Clock size={20} className="text-cprimary" />
+            <span className="num text-[12px] font-semibold text-ctext ltr">{fmtTime(start)}</span>
           </button>
-          <button onClick={() => setPickEnd(true)}
-            className="flex items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3 py-3 transition-colors hover:border-cprimary/50">
-            <span className="flex items-center gap-1.5 text-[12px] font-semibold">
-              <Clock size={13} className="text-cprimary" />
-              {fmtTime(end)}
-            </span>
-            <ChevronDown size={13} className="text-cmuted" />
+          <button
+            onClick={() => setPickEnd(true)}
+            className="flex flex-col items-center gap-1.5 rounded-2xl border border-cborder bg-ccard2 px-3 py-3 transition-all hover:border-cprimary/50 active:bg-cprimary-soft min-h-[72px]"
+          >
+            <Clock size={20} className="text-cprimary" />
+            <span className="num text-[12px] font-semibold text-ctext ltr">{fmtTime(end)}</span>
           </button>
         </div>
-        <p className="mt-2 text-[10.5px] text-cmuted">مدت جلسه: {fmtDuration(end - start)}</p>
-      </section>
+        <p className="mt-3 text-[11.5px] font-medium text-cmuted">مدت جلسه: {fmtDuration(end - start)}</p>
+        {isRecurring && (
+          <p className="mt-2 text-[11px] text-cmuted">
+            {isRecurringDateFixed ? ('ساعت نمایشی اولین جلسه است؛ تنظیمات تکرار در پایین pagina می‌باشد') : ''}
+          </p>
+        )}
+      </div>
 
-      {/* ===== RECURRING ===== */}
-      <section className="glass-card px-4 py-3.5">
-        <div className="flex items-center gap-2">
-          <Switch checked={isRecurring} onChange={setIsRecurring} />
-          <span className="text-[12px] font-medium">جلسه تکرار شونده (هفته‌ای/ماهانه)</span>
+      {/* ===== RECURRING — M3 Switch with Surface ===== */}
+      <div className="rounded-2xl border border-cborder bg-ccard px-4 py-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-cprimary-soft">
+              <Repeat size={18} className="text-cprimary" />
+            </div>
+            <span className="text-[13px] font-medium text-ctext">جلسه تکرار شونده</span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isRecurring}
+            onClick={() => setIsRecurring(!isRecurring)}
+            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${isRecurring ? "bg-cprimary" : "bg-cmuted/30"}`}
+          >
+            <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${isRecurring ? "translate-x-7" : "translate-x-1"}`} />
+          </button>
         </div>
         {isRecurring && (
-          <div className="mt-3 space-y-2">
-            <div className="flex gap-3 text-[11px]">
-              <button onClick={() => setRecurPattern("weekly")}
-                className={"flex-1 rounded-xl border px-2 py-2 text-center " +
-                  (recurPattern === "weekly" ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")}>
+          <div className="mt-4 space-y-4">
+            {/* Pattern Toggle */}
+            <div className="flex items-stretch gap-2 rounded-full border border-cborder bg-ccard2 p-1">
+              <button
+                onClick={() => setRecurPattern("weekly")}
+                className={`flex-1 rounded-full px-4 py-2.5 text-[12px] font-medium transition-all min-h-[56px] ${
+                  recurPattern === "weekly" ? "bg-cprimary text-white" : "text-csoft active:bg-cprimary-soft"
+                }`}
+              >
                 هفتگی
               </button>
-              <button onClick={() => setRecurPattern("monthly")}
-                className={"flex-1 rounded-xl border px-2 py-2 text-center " +
-                  (recurPattern === "monthly" ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")}>
+              <button
+                onClick={() => setRecurPattern("monthly")}
+                className={`flex-1 rounded-full px-4 py-2.5 text-[12px] font-medium transition-all min-h-[56px] ${
+                  recurPattern === "monthly" ? "bg-cprimary text-white" : "text-csoft active:bg-cprimary-soft"
+                }`}
+              >
                 ماهانه
               </button>
             </div>
+
+            {/* Days of Week */}
             {recurPattern === "weekly" && (
-              <div className="flex gap-2 flex-wrap">
-                {["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنج‌شنبه","جمعه"].map((label, i) => {
+              <div className="flex gap-2 flex-wrap justify-center">
+                {["ش", "ی", "د", "س", "چ", "پ", "ج"].map((label, i) => {
                   const d = i;
                   const sel = recurDays.includes(d);
                   return (
-                    <button key={d} onClick={() => setRecurDays((prev) => (sel ? prev.filter((x) => x !== d) : [...prev, d]))}
-                      className={"h-7 w-7 rounded-xl border text-[10px] font-bold " +
-                        (sel ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")}>
+                    <button
+                      key={d}
+                      onClick={() => setRecurDays((prev) => (sel ? prev.filter((x) => x !== d) : [...prev, d]))}
+                      className={`flex h-10 w-10 items-center justify-center rounded-full text-[11px] font-medium transition-all min-h-[40px] min-w-[40px] ${
+                        sel
+                          ? "bg-cprimary text-white"
+                          : "border border-cborder bg-ccard2 text-csoft hover:border-cprimary/50 active:bg-cprimary-soft"
+                      }`}
+                    >
                       {label}
                     </button>
                   );
                 })}
               </div>
             )}
+
+            {/* Day of Month */}
             {recurPattern === "monthly" && (
-              <div className="flex items-end gap-2">
-                <input type="number" min="1" max="31" value={recurDayOfMonth ?? ""}
+              <div className="flex items-center gap-3">
+                <input
+                  type="number"
+                  min="1"
+                  max="31"
+                  value={recurDayOfMonth ?? ""}
                   onChange={(e) => setRecurDayOfMonth(e.target.value ? Number(e.target.value) : undefined)}
-                  className="w-12 rounded-xl border border-cborder bg-ccard2 px-2 py-2 text-right text-[12px] text-center"
-                  placeholder="روز" />
-                <span className="text-[10px] text-cmuted">روز هر ماه</span>
+                  className="w-16 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-center text-[13px] font-medium text-ctext min-h-[56px]"
+                  placeholder="روز"
+                />
+                <span className="text-[12px] font-medium text-cmuted">روز هر ماه</span>
               </div>
             )}
+
+            {/* End Date */}
             <button
               onClick={() => setPickRecurring(true)}
-              className="flex w-full items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-right transition-colors hover:border-cprimary/40"
+              className="flex w-full items-center justify-between rounded-xl border border-cborder bg-ccard2 px-4 py-3 transition-all hover:border-cprimary/50 min-h-[56px]"
             >
-              <span className="text-[11px]">تاریخ پایان تکرار</span>
+              <span className="text-[12px] font-medium text-cmuted">تاریخ پایان تکرار</span>
               {recurEndDateKey ? (
-                <span className="text-[10px] text-cprimary font-medium">{recurEndDateKey}</span>
+                <span className="text-[11px] font-semibold text-cprimary">{recurEndDateKey}</span>
               ) : (
-                <ChevronDown size={14} className="text-cmuted" />
+                <ChevronDown size={16} className="text-cmuted" />
               )}
             </button>
           </div>
         )}
-      </section>
+      </div>
 
       {/* ===== PARTICIPANTS ===== */}
-      <section className="glass-card px-4 py-3.5">
+      <div className="rounded-2xl border border-cborder bg-ccard px-4 py-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Users size={14} className="text-cprimary" />
-            <span className="text-[12px] font-bold">شرکت‌کنندگان</span>
-            {requiredParticipants.length > 0 && (
-              <span className="rounded-full bg-cwarn/15 px-1.5 py-0.5 text-[8px] font-bold text-cwarn">
-                {requiredParticipants.length} اجباری
-              </span>
-            )}
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-cprimary-soft">
+              <Users size={18} className="text-cprimary" />
+            </div>
+            <div>
+              <span className="text-[13px] font-medium text-ctext">اعضای معاونت</span>
+              {requiredParticipants.length > 0 && (
+                <span className="mr-2 rounded-full bg-cwarn/15 px-2 py-0.5 text-[9px] font-semibold text-cwarn">
+                  {requiredParticipants.length} اجباری
+                </span>
+              )}
+            </div>
           </div>
-          <button onClick={() => setPickPeople(true)}
-            className="flex items-center gap-1 text-[11px] text-cprimary hover:text-cprimary/80 transition-colors">
-            <Users size={12} />
-            <span className="underline underline-offset-2">انتخاب</span>
+          <button
+            onClick={() => setPickPeople(true)}
+            className="flex items-center gap-1.5 rounded-full bg-cprimary px-4 py-2.5 text-[11px] font-medium text-white transition-all hover:bg-cprimary/90 active:scale-95 min-h-[56px]"
+          >
+            <Plus size={14} />
+            انتخاب
           </button>
         </div>
-        <div className="mt-2 flex flex-wrap gap-2">
+
+        {/* Selected Participants */}
+        <div className="mt-3 flex flex-wrap gap-2">
           {participants.map((pid) => {
             const p = personById(pid);
             const required = requiredParticipants.includes(pid);
             return (
-              <span key={pid} className="flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 py-1 pl-1 pr-2">
-                <Avatar name={p.name} color={p.color} src={p.photo} size={22} />
-                <span className="text-[10.5px] font-medium">{p.name}</span>
+              <span
+                key={pid}
+                className="flex items-center gap-2 rounded-full border border-cborder bg-ccard2 px-3 py-1.5"
+              >
+                <Avatar name={p.name} color={p.color} src={p.photo} size={24} />
+                <span className="text-[11px] font-medium text-ctext">{p.name}</span>
                 {required && (
-                  <span className="rounded-full bg-cwarn/15 px-1 py-0.5 text-[8px] font-bold text-cwarn">اجباری</span>
+                  <span className="rounded-full bg-cwarn/15 px-1.5 py-0.5 text-[8px] font-semibold text-cwarn">اجباری</span>
                 )}
-                <button onClick={() => setParticipants((ps) => ps.filter((x) => x !== pid))}
-                  className="flex h-4 w-4 items-center justify-center rounded-full text-cmuted transition-colors hover:text-cdanger"
-                  aria-label={`حذف ${p.name}`}>
-                  <X size={10} />
+                <button
+                  onClick={() => setParticipants((ps) => ps.filter((x) => x !== pid))}
+                  className="flex h-5 w-5 items-center justify-center rounded-full text-cmuted transition-colors hover:text-cdanger min-h-[20px] min-w-[20px]"
+                  aria-label={`حذف ${p.name}`}
+                >
+                  <X size={12} />
                 </button>
               </span>
             );
           })}
           {participants.length === 0 && (
-            <p className="text-[11px] text-cmuted">هیچ شرکت‌کننده‌ای انتخاب نشده</p>
+            <p className="text-[11px] text-cmuted">هیچ عضوی انتخاب نشده</p>
           )}
         </div>
-      </section>
+      </div>
 
-      {/* ===== LOCATION & MISSION ===== */}
-      <section className="glass-card px-4 py-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2">
-            <span className="text-[12px]">{location}</span>
-          </div>
-          <button onClick={() => setPickLoc(true)}
-            className="text-[11px] text-cprimary underline underline-offset-2">تغییر</button>
-          {missionId && (
-            <div className="flex items-center gap-2 rounded-xl border border-cprimary/40 bg-cprimary-soft px-3 py-2">
-              <span className="text-[10.5px] font-bold text-cprimary">{selectedMission?.title}</span>
-              <button onClick={() => setMissionId("")}
-                className="flex h-5 w-5 items-center justify-center rounded-full text-cdanger/70 hover:text-cdanger"
-                aria-label="حذف ماموریت">
-                <X size={11} />
-              </button>
+      {/* ===== LOCATION ===== */}
+      <div className="rounded-2xl border border-cborder bg-ccard px-4 py-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 flex-1">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-cprimary-soft">
+              <MapPin size={18} className="text-cprimary" />
             </div>
-          )}
-          {!missionId && (
-            <button onClick={() => setPickMission(true)}
-              className="text-[11px] text-cprimary underline underline-offset-2 hover:text-cprimary/80">
-              ماموریت مرتبط
-            </button>
-          )}
+            <span className="text-[13px] font-medium text-ctext">{location}</span>
+          </div>
+          <button
+            onClick={() => setPickLoc(true)}
+            className="rounded-full border border-cborder bg-ccard2 px-4 py-2.5 text-[11px] font-medium text-csoft transition-all hover:border-cprimary/50 active:bg-cprimary-soft min-h-[56px]"
+          >
+            تغییر
+          </button>
         </div>
-      </section>
+      </div>
 
-      {/* ===== BUFFER & CHECKLIST ===== */}
-      <section className="glass-card px-4 py-3.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Timer size={14} className="text-cprimary" />
-            <span className="text-[12px] font-bold">مهلت تنفس قبل از جلسه</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Switch checked={buffer} onChange={setBuffer} />
-            <span className="text-[12px] font-medium">۱۵ دقیقه</span>
-          </div>
+      {/* ===== MISSION ===== */}
+      <div className="rounded-2xl border border-cborder bg-ccard px-4 py-4">
+        <div className="mb-3 flex items-center gap-2">
+          <span className="text-[12px] font-medium text-cmuted">مأموریت مرتبط</span>
         </div>
-        <div className="mt-3">
-          <label className="mb-2 block text-[11px] font-bold text-cmuted">لیست‌کر (چک‌لیست)</label>
-          <div className="flex gap-2">
-            <input value={checkText} onChange={(e) => setCheckText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && checkText.trim()) {
-                  setChecklist([...checklist, { id: String(Date.now()), text: checkText.trim(), done: false }]);
-                  setCheckText("");
-                }
-              }}
-              className="flex-1 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[12px] focus:ring-2 focus:ring-cprimary/50"
-              placeholder="مورد چک‌لیست را بنویسید و Enter بزنید" />
-            <button onClick={() => {
-              if (checkText.trim()) {
-                setChecklist([...checklist, { id: String(Date.now()), text: checkText.trim(), done: false }]);
-                setCheckText("");
-              }
-            }}
-              className="rounded-xl border border-cborder bg-cprimary-soft px-3 py-2 text-[11px] font-bold text-cprimary hover:bg-cprimary">
-              اضافه
+        
+        {missionId && selectedMission ? (
+          <div className="flex items-center justify-between rounded-xl border border-cprimary/40 bg-cprimary-soft px-4 py-3 min-h-[52px]">
+            <div className="min-w-0 flex-1">
+              <span className="block truncate text-[12px] font-semibold text-cprimary">{selectedMission.title}</span>
+              <span className="num block truncate text-[10px] text-cmuted">{selectedMission.destination}</span>
+            </div>
+            <button
+              onClick={() => setMissionId("")}
+              className="mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-cmuted hover:text-cdanger min-h-[32px] min-w-[32px]"
+              aria-label="حذف مأموریت"
+            >
+              <X size={14} />
             </button>
           </div>
-          <div className="mt-2 space-y-1">
-            {checklist.map((item) => (
-              <div key={item.id} className="flex items-center gap-2">
-                <input type="checkbox" checked={item.done}
-                  onChange={() =>
-                    setChecklist(checklist.map((c) => (c.id === item.id ? { ...c, done: !c.done } : c)))
-                  }
-                  className="rounded border-cborder text-cprimary focus:ring-cprimary" />
-                <span className={"text-[11px] " + (item.done ? "line-through text-cmuted" : "text-csoft")}>{item.text}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+        ) : (
+          <button
+            onClick={() => setPickMission(true)}
+            className="flex w-full items-center justify-between rounded-xl border border-dashed border-cborder bg-ccard2 px-4 py-3 transition-all hover:border-cprimary/50 min-h-[52px]"
+          >
+            <span className="text-[11px] font-medium text-cmuted">انتخاب مأموریت</span>
+            <ChevronDown size={16} className="text-cmuted" />
+          </button>
+        )}
+      </div>
 
-      {/* ===== SUBMIT ===== */}
-      <section className="glass-card px-4 py-3.5">
-        <button onClick={handleSubmit}
-          className="w-full rounded-xl border border-cprimary bg-cprimary px-4 py-3 text-white font-bold text-[13px] hover:opacity-95 transition-colors flex items-center justify-center gap-2">
-          <SendIcon size={16} />
-          {editing ? "به‌روزرسانی جلسه" : "ثبت جلسه و درج در تقویم"}
-        </button>
-      </section>
+      {/* ===== SUBMIT BUTTON — M3 Filled Button ===== */}
+      <button
+        onClick={handleSubmit}
+        disabled={!title.trim() || conflicts.length > 0}
+        className="flex items-center justify-center gap-2.5 rounded-full bg-cprimary px-6 py-4 text-[14px] font-medium text-white transition-all hover:bg-cprimary/90 disabled:opacity-40 active:scale-[0.98] min-h-[56px]"
+      >
+        <CheckCircle2 size={20} />
+        {editing ? "به‌روزرسانی جلسه" : "ثبت جلسه و درج در تقویم"}
+      </button>
 
-      {/* ===== SHEETS ===== */}
-      <Sheet open={pickDate} onClose={() => setPickDate(false)} title="انتخاب تاریخ (تقویم شمسی)">
+      {/* ===== SHEETS (Bottom Sheets) — M3 Style ===== */}
+      <Sheet open={pickDate} onClose={() => setPickDate(false)} title="انتخاب تاریخ">
         <JalaliDatePicker open={pickDate} onClose={() => setPickDate(false)} value={dateKey} onChange={setDateKey} />
       </Sheet>
 
@@ -454,35 +525,47 @@ export function CreateMeetingScreen({
         <TimePickerSheet open={pickEnd} onClose={() => setPickEnd(false)} value={end} onChange={setEnd} />
       </Sheet>
 
-      <Sheet open={pickLoc} onClose={() => setPickLoc(false)} title="محل برگزاری جلسه">
+      <Sheet open={pickLoc} onClose={() => setPickLoc(false)} title="محل برگزاری">
         <div className="space-y-2">
           {locations.map((loc) => (
-            <button key={loc.name} onClick={() => { setLocation(loc.name); setPickLoc(false); }}
-              className={"flex w-full items-center justify-between rounded-xl border px-4 py-3 transition-colors " +
-                (location === loc.name ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")}>
-              <span>{loc.name}</span>
-              {location === loc.name && <Check size={16} />}
+            <button
+              key={loc.name}
+              onClick={() => { setLocation(loc.name); setPickLoc(false); }}
+              className={"flex w-full items-center justify-between rounded-2xl border px-4 py-3.5 text-right transition-all min-h-[52px] " +
+                (location === loc.name
+                  ? "border-cprimary bg-cprimary text-white"
+                  : "border-cborder bg-ccard2 text-ctext hover:border-cprimary/50 active:bg-cprimary-soft")}
+            >
+              <span className="text-[13px] font-medium">{loc.name}</span>
+              {location === loc.name && <Check size={18} />}
             </button>
           ))}
         </div>
       </Sheet>
 
-      <Sheet open={pickMission} onClose={() => setPickMission(false)} title="ماموریت مرتبط (سفر استانی / خارج از شهر)">
+      <Sheet open={pickMission} onClose={() => setPickMission(false)} title="ماموریت مرتبط">
         <div className="slim-scroll max-h-[52dvh] space-y-2 overflow-y-auto pb-2">
           {missions.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-cborder px-4 py-4 text-center text-[11px] font-bold text-cmuted">هنوز ماموریتی ثبت نشده</p>
+            <p className="rounded-2xl border-2 border-dashed border-cborder px-4 py-6 text-center text-[12px] font-medium text-cmuted">
+              هنوز ماموریتی ثبت نشده
+            </p>
           ) : (
             missions.map((m) => (
-              <button key={m.id} onClick={() => { setMissionId(m.id); setPickMission(false); }}
-                className={"flex w-full items-center justify-between rounded-xl border px-4 py-3 text-right transition-colors " +
-                  (m.id === missionId ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")}>
-                <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-bold">{m.title}</span>
-                  <span className="num mt-0.5 block truncate text-[10px] text-cmuted">
+              <button
+                key={m.id}
+                onClick={() => { setMissionId(m.id); setPickMission(false); }}
+                className={"flex w-full items-center justify-between rounded-2xl border px-4 py-3.5 text-right transition-all min-h-[60px] " +
+                  (m.id === missionId
+                    ? "border-cprimary bg-cprimary text-white"
+                    : "border-cborder bg-ccard2 text-ctext hover:border-cprimary/50 active:bg-cprimary-soft")}
+              >
+                <span className="min-w-0 text-right">
+                  <span className="block truncate text-[13px] font-medium">{m.title}</span>
+                  <span className="num mt-0.5 block truncate text-[10.5px] text-cmuted">
                     {m.destination} — {fmtJDate(m.startDateKey, { withYear: false })} تا {fmtJDate(m.endDateKey, { withYear: false })}
                   </span>
                 </span>
-                {m.id === missionId && <CheckCircle2 size={16} />}
+                {m.id === missionId && <CheckCircle2 size={18} />}
               </button>
             ))
           )}
@@ -494,30 +577,35 @@ export function CreateMeetingScreen({
           {selectable.map((p) => {
             const sel = participants.includes(p.id);
             const hasConflict =
-              conflictsFor(meetings, p.id, dateKey, start, end, buf, buf).length > 0 &&
-              !(editing && conflictsFor(meetings, p.id, dateKey, start, end, buf, buf).every((m) => m.id === editing.id));
+              conflictsFor(meetings, p.id, dateKey, start, end).length > 0 &&
+              !(editing && conflictsFor(meetings, p.id, dateKey, start, end).every((m) => m.id === editing.id));
             const required = requiredParticipants.includes(p.id);
             return (
-              <button key={p.id} onClick={() => setParticipants((ps) => (sel ? ps.filter((x) => x !== p.id) : [...ps, p.id]))}
-                className={"flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 transition-colors " +
-                  (sel ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard2 hover:border-cprimary/40")}>
+              <button
+                key={p.id}
+                onClick={() => setParticipants((ps) => (sel ? ps.filter((x) => x !== p.id) : [...ps, p.id]))}
+                className={"flex w-full items-center justify-between rounded-2xl border px-3.5 py-3 transition-all min-h-[60px] " +
+                  (sel
+                    ? "border-cprimary bg-cprimary-soft"
+                    : "border-cborder bg-ccard2 hover:border-cprimary/50")}
+              >
                 <span className="flex items-center gap-3">
-                  <Avatar name={p.name} color={p.color} src={p.photo} size={36} />
+                  <Avatar name={p.name} color={p.color} src={p.photo} size={40} />
                   <span className="text-right">
-                    <span className="block text-[12.5px] font-bold">{p.name}</span>
-                    <span className="block text-[10px] text-cmuted">{p.role}</span>
+                    <span className="block text-[13px] font-medium text-ctext">{p.name}</span>
+                    <span className="block text-[10.5px] text-cmuted">{p.role}</span>
                   </span>
                 </span>
                 <span className="flex items-center gap-2">
                   {hasConflict && (
-                    <span className="rounded-full bg-cwarn/15 px-2 py-1 text-[9px] font-bold text-cwarn">در این ساعت مشغول</span>
+                    <span className="rounded-full bg-cwarn/15 px-2 py-1 text-[9px] font-semibold text-cwarn">مشغول</span>
                   )}
                   {required && (
-                    <span className="rounded-full bg-cprimary/15 px-2 py-1 text-[9px] font-bold text-cprimary">اجباری</span>
+                    <span className="rounded-full bg-cprimary/15 px-2 py-1 text-[9px] font-semibold text-cprimary">اجباری</span>
                   )}
                   <span className={"flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors " +
                     (sel ? "border-cprimary bg-cprimary text-white" : "border-cmuted/50 text-transparent")}>
-                    <Check size={13} />
+                    <Check size={14} />
                   </span>
                 </span>
               </button>
@@ -529,11 +617,16 @@ export function CreateMeetingScreen({
       <Sheet open={pickClass} onClose={() => setPickClass(false)} title="انتخاب کلاس / رشته">
         <div className="space-y-2">
           {CLASS_NAMES.map((cls) => (
-            <button key={cls} onClick={() => { setClassName(cls); setPickClass(false); }}
-              className={"flex w-full items-center justify-between rounded-xl border px-4 py-3 transition-colors " +
-                (className === cls ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")}>
-              <span>{cls}</span>
-              {className === cls && <Check size={16} />}
+            <button
+              key={cls}
+              onClick={() => { setClassName(cls); setPickClass(false); }}
+              className={"flex w-full items-center justify-between rounded-2xl border px-4 py-3.5 text-right transition-all min-h-[52px] " +
+                (className === cls
+                  ? "border-cprimary bg-cprimary text-white"
+                  : "border-cborder bg-ccard2 text-ctext hover:border-cprimary/50 active:bg-cprimary-soft")}
+            >
+              <span className="text-[13px] font-medium">{cls}</span>
+              {className === cls && <Check size={18} />}
             </button>
           ))}
         </div>
@@ -542,7 +635,9 @@ export function CreateMeetingScreen({
       <Sheet open={pickRecurring} onClose={() => setPickRecurring(false)} title="تاریخ پایان تکرار">
         <JalaliDatePicker open={pickRecurring} onClose={() => setPickRecurring(false)} value={recurEndDateKey} onChange={setRecurEndDateKey} />
       </Sheet>
-
     </div>
   );
 }
+
+
+

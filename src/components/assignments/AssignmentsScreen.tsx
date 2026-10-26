@@ -39,7 +39,7 @@ export function AssignmentsScreen({
       {/* هدر */}
       <header className="flex items-center gap-2 px-4 pb-2 pt-4">
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[15px] font-extrabold">کارتابل تکالیف و مصوبات</h1>
+          <h1 className="truncate text-[15px] font-medium">کارتابل مصوبات</h1>
           <p className="text-[10.5px] text-cmuted">پیگیری دستورات، مکاتبات و مصوبات</p>
         </div>
         <button
