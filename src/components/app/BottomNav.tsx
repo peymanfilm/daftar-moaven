@@ -1,9 +1,19 @@
 "use client";
 
-// ناوبری پایین اپلیکیشن (سبک اندروید، RTL) — ۶ تب
-// ماژول دعوت‌نامه‌ها حذف شده است؛ مرکز اعلان‌ها از نشان بالای صفحه اصلی در دسترس است
+// ناوبری پایین — Material Design 3
+//  ۱) گوشه‌های گرد M3 (Full-Rounded)
+//  ۲) Surface Tint برای elevation
+//  ۳) تاچ تارگت ≥48px
+//  ۴) M3 Typography
 
-import { CalendarClock, ClipboardList, LayoutGrid, ListChecks, Settings, Users } from "lucide-react";
+import {
+  CalendarClock,
+  CheckSquare,
+  LayoutGrid,
+  ListChecks,
+  Settings,
+  Users,
+} from "lucide-react";
 import { useApp } from "@/lib/store";
 import { toFaDigits } from "@/lib/digits";
 import { minutesToDeadline } from "@/lib/deadlines";
@@ -20,8 +30,8 @@ export type Tab =
 
 const ITEMS: { key: Tab; label: string; icon: React.ElementType }[] = [
   { key: "home", label: "خانه", icon: LayoutGrid },
-  { key: "dashboard", label: "تقویم من", icon: CalendarClock },
-  { key: "assignments", label: "تکالیف", icon: ClipboardList },
+  { key: "dashboard", label: "تقویم", icon: CalendarClock },
+  { key: "assignments", label: "مصوبات", icon: CheckSquare },
   { key: "followups", label: "پیگیری‌ها", icon: ListChecks },
   { key: "status", label: "مدیران", icon: Users },
   { key: "settings", label: "تنظیمات", icon: Settings },
@@ -34,11 +44,9 @@ export function BottomNav({
   active: Tab;
   onChange: (t: Tab) => void;
 }) {
-  // هر فیلد جدا — بدون شیء جدید در هر رندر (جلوگیری از infinite loop)
   const notifs = useApp((s) => s.notifs);
   const assignments = useApp((s) => s.assignments);
 
-  // پیگیری‌ها: تاخیردارهای فعال + موارد در انتظار تصمیم دبیرخانه (تمدید/اختتام)
   const followupsCount = assignments.filter((a) => {
     if (a.status === "awaiting_ext" || a.status === "awaiting_closure") return true;
     return a.status === "active" && minutesToDeadline(a, new Date()) < 0;
@@ -55,12 +63,12 @@ export function BottomNav({
 
   return (
     <nav
-      className="absolute inset-x-0 bottom-0 z-30 border-t border-cborder backdrop-blur-xl"
-      style={{ background: "color-mix(in srgb, var(--bg) 82%, transparent)", paddingBottom: "env(safe-area-inset-bottom)" }}
+      className="absolute inset-x-0 bottom-0 z-30 border-t border-cborder"
+      style={{ background: "var(--bg)", paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label="ناوبری اصلی"
     >
-      {/* ۶ تب: فاصله‌ها کمی فشرده‌تر تا در max-w-430 تمیز جا شود */}
-      <div className="mx-auto flex max-w-[430px] items-stretch justify-around gap-0.5 px-1 pt-1.5 pb-1.5">
+      {/* M3 Navigation Bar */}
+      <div className="mx-auto flex max-w-[430px] items-stretch justify-around">
         {ITEMS.map((it) => {
           const isActive = active === it.key;
           const badge = badgeFor(it.key);
@@ -69,31 +77,40 @@ export function BottomNav({
             <button
               key={it.key}
               onClick={() => onChange(it.key)}
-              className="relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl px-0.5 py-1.5 transition-transform active:scale-95"
+              className="relative flex flex-1 flex-col items-center gap-1 py-2 transition-all active:scale-95 min-h-[56px]"
               aria-current={isActive ? "page" : undefined}
             >
+              {/* M3 Icon Container with Surface Tint */}
               <span
                 className={
-                  "relative flex h-8 w-10 items-center justify-center rounded-full transition-colors " +
-                  (isActive ? "bg-cprimary-soft text-cprimary" : "text-cmuted")
+                  "flex h-10 w-10 items-center justify-center rounded-full transition-all " +
+                  (isActive
+                    ? "bg-cprimary-soft text-cprimary"
+                    : "text-cmuted")
                 }
               >
                 <Icon size={20} strokeWidth={isActive ? 2.2 : 1.8} />
+                {/* M3 Badge */}
                 {badge > 0 && (
-                  <span className="num absolute -top-0.5 left-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-cdanger px-1 text-[9px] font-bold text-white">
+                  <span
+                    className="num absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-cdanger px-1 text-[9px] font-bold text-white"
+                  >
                     {badge > 9 ? "۹+" : toFaDigits(badge)}
                   </span>
                 )}
               </span>
+              {/* Label */}
               <span
                 className={
-                  "truncate text-[10px] leading-none " + (isActive ? "font-bold text-cprimary" : "text-cmuted")
+                  "text-[10px] font-medium leading-none transition-colors " +
+                  (isActive ? "text-cprimary" : "text-cmuted")
                 }
               >
                 {it.label}
               </span>
+              {/* M3 Active Indicator */}
               {isActive && (
-                <span className="absolute -bottom-1 h-1 w-7 rounded-full bg-cprimary" aria-hidden />
+                <span className="absolute -top-0 h-[3px] w-12 rounded-b-full bg-cprimary" aria-hidden />
               )}
             </button>
           );

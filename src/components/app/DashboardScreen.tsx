@@ -1,12 +1,11 @@
 "use client";
 
-// صفحه ۲: میزکار و تقویم اجرایی معاونت — بازطراحی‌شده
-//  ۱) بدون glass-card و backdrop-filter — کارت‌های تخت ساده با border
-//  ۲) ساختار خلوت و خوانا: هدر → روزها → فیلتر → آمار → محتوا
-//  ۳) خط زمانی تمیز با rail یکدست و spacing منظم
-//  ۴) نوار آمار فشرده و افقی
-//  ۵) همه ساعت‌ها یک سایز/وزن (AXIS_TIME_CLASS)
-//  (اجزای نمایشی در src/components/dashboard/ جدا شده‌اند)
+// صفحه ۲: میزکار و تقویم اجرایی معاونت — بازطراحی Material Design 3
+//  ۱) گوشه‌های گرد M3 (28px کانتینر، 16px المان‌ها)
+//  ۲) Surface Tint برای elevation (بدون سایه)
+//  ۳) تاچ تارگت ≥44px
+//  ۴) State Layer برای تعاملات
+//  ۵) Spacing مبتنی بر 4dp
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -61,7 +60,7 @@ export function DashboardScreen({
   const [pickDate, setPickDate] = useState(false);
   const [membersOf, setMembersOf] = useState<Meeting | null>(null);
   const [view, setView] = useState<"day" | "week">("day");
-  const [weekOffset, setWeekOffset] = useState(0); // ۰ = هفتهٔ جاری
+  const [weekOffset, setWeekOffset] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showDirectors, setShowDirectors] = useState(false);
 
@@ -71,12 +70,12 @@ export function DashboardScreen({
   const todayKey = dateToKey(now);
   const isToday = selectedDate === todayKey;
 
-  // ---------- نمای هفته: محاسبهٔ هفتهٔ جلالی (شنبه تا جمعه) ----------
+  // ---------- نمای هفته: محاسبهٔ هفتهٔ جلالی ----------
   const todayWeekStart = useMemo(() => addDaysKey(todayKey, -jalaliDow(keyToDate(todayKey))), [todayKey]);
   const weekStartKey = useMemo(() => addDaysKey(todayWeekStart, weekOffset * 7), [todayWeekStart, weekOffset]);
   const weekDayKeys = useMemo(() => Array.from({ length: 7 }, (_, i) => addDaysKey(weekStartKey, i)), [weekStartKey]);
 
-  // جلسات هر روز هفته با فیلتر فعلی
+  // جلسات هر روز هفته
   const weekByDay = useMemo(() => {
     const map: Record<string, Meeting[]> = {};
     for (const k of weekDayKeys) map[k] = [];
@@ -91,49 +90,58 @@ export function DashboardScreen({
   const dayAll = meetings.filter((m) => m.dateKey === selectedDate);
 
   return (
-    // الگوی اسکرول صفحه‌ها: ارتفاع کامل + اسکرول داخلی — چون کانتینر تب‌ها overflow-hidden دارد،
-    // بدون این الگو محتوای بلندتر از صفحه در موبایل کلیپ می‌شود و اسکرول لمسی کار نمی‌کند
     <div className="flex h-full flex-col bg-cbg">
-        <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-4">
-        {/* کارت دسترسی سریع به مدیران کل */}
+      <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-4">
+
+        {/* کارت دسترسی سریع به مدیران کل — M3 Surface Tone */}
         <button
           onClick={() => setShowDirectors(true)}
-          className="mb-3 flex w-full items-center gap-2.5 rounded-xl border border-cborder bg-ccard px-4 py-3 text-right transition-transform active:scale-[0.98]"
+          className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-cborder bg-ccard px-4 py-3.5 text-right transition-all active:scale-[0.985] min-h-[56px]"
           aria-label="ورود به صفحه مدیران کل"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cborder bg-cprimary/10">
-            <Users size={16} className="text-cprimary" strokeWidth={1.8} />
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cprimary-soft">
+            <Users size={18} className="text-cprimary" strokeWidth={1.8} />
           </div>
           <div className="min-w-0 flex-1">
-            <span className="block text-[12.5px] font-extrabold text-ctext">مدیران کل</span>
-            <span className="block text-[10px] font-bold text-cmuted">
+            <span className="block text-[13px] font-semibold text-ctext">مدیران کل</span>
+            <span className="block text-[10.5px] font-medium text-cmuted">
               فیلتر تفکیک‌شده جلسات هر مدیرکل
             </span>
           </div>
-          <ChevronLeft size={14} className="shrink-0 text-cmuted/60" aria-hidden />
+          <ChevronLeft size={18} className="shrink-0 text-cmuted" aria-hidden />
         </button>
 
-        {/*-toggle نمای روز / هفته */}
-        <div className="mb-3 flex items-center gap-1.5 rounded-xl border border-cborder bg-ccard">
+        {/*-toggle نمای روز / هفته — M3 Segmented Button */}
+        <div className="mb-4 flex items-stretch gap-0 rounded-full border border-cborder bg-ccard p-1">
           <button
             onClick={() => setView("day")}
-            className={`flex h-9 items-center justify-center rounded-lg px-2.5 text-[10px] font-bold transition-colors ${view === "day" ? "bg-cprimary text-white" : "text-cmuted"}`}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-[12px] font-medium transition-all min-h-[44px] ${
+              view === "day"
+                ? "bg-cprimary text-white"
+                : "text-csoft hover:text-ctext active:bg-cprimary-soft"
+            }`}
             aria-label="نمای روز"
+            aria-pressed={view === "day"}
           >
-            <Calendar size={12} className="mr-1" />
+            <Calendar size={16} />
             روز
           </button>
           <button
             onClick={() => setView("week")}
-            className={`flex h-9 items-center justify-center rounded-lg px-2.5 text-[10px] font-bold transition-colors ${view === "week" ? "bg-cprimary text-white" : "text-cmuted"}`}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-[12px] font-medium transition-all min-h-[44px] ${
+              view === "week"
+                ? "bg-cprimary text-white"
+                : "text-csoft hover:text-ctext active:bg-cprimary-soft"
+            }`}
             aria-label="نمای هفته"
+            aria-pressed={view === "week"}
           >
-            <LayoutGrid size={12} className="mr-1" />
+            <LayoutGrid size={16} />
             هفته
           </button>
         </div>
 
-        {/* نوار آینده — روزهای coming soon */}
+        {/* نوار روزها — M3 Chips */}
         <DayChips
           todayKey={todayKey}
           selectedDate={selectedDate}
@@ -143,16 +151,16 @@ export function DashboardScreen({
           }}
         />
 
-
-
-        {/* تاریخ روز — باریک و زیبا، دقیقاً بالای تایم لاین، متن وسط‌چین */}
-        <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard/50 px-3 py-2">
-          <CalendarDays size={14} className="shrink-0 text-cmuted" />
-          <span className="text-[12.5px] font-medium text-ctext text-center">
+        {/* تاریخ روز — M3 Card با Surface Tint */}
+        <div className="mt-4 flex items-center justify-center gap-2.5 rounded-2xl border border-cborder bg-ccard px-4 py-3 min-h-[52px]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cprimary-soft">
+            <CalendarDays size={18} className="text-cprimary" />
+          </div>
+          <span className="text-[13px] font-medium text-ctext text-center">
             {fmtJDate(selectedDate, { withWeekday: true, withYear: true })}
           </span>
           {isToday && (
-            <span className="text-[10px] font-bold text-cprimary bg-cprimary/10 rounded-full px-2 py-0.5">
+            <span className="rounded-full bg-cprimary px-2.5 py-1 text-[10.5px] font-semibold text-white">
               امروز
             </span>
           )}
@@ -179,9 +187,9 @@ export function DashboardScreen({
           />
         ) : (
           <>
-            <div className="mb-2 mt-4 flex items-baseline justify-between">
-              <h2 className="text-[13px] font-extrabold text-ctext">برنامهٔ روز</h2>
-              <span className="num text-[11px] font-bold text-cmuted">{toFa(dayMeetings.length)} جلسه</span>
+            <div className="mb-3 mt-5 flex items-baseline justify-between">
+              <h2 className="text-[14px] font-semibold text-ctext">برنامهٔ روز</h2>
+              <span className="num text-[11.5px] font-medium text-cmuted">{toFa(dayMeetings.length)} جلسه</span>
             </div>
             <TimelineView
               meetings={dayMeetings}
@@ -194,15 +202,15 @@ export function DashboardScreen({
             />
           </>
         )}
-        </div>
+      </div>
 
-      {/* دکمه شناور افزودن جلسه — تخت، بدون سایه (بیرون ناحیه اسکرول تا با محتوا جابه‌جا نشود) */}
+      {/* دکمه شناور افزودن جلسه — M3 FAB با Surface Tone */}
       <button
         onClick={onCreate}
-        className="absolute bottom-24 left-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-cprimary text-white transition-transform active:scale-90"
+        className="absolute bottom-24 left-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-cprimary text-white transition-all active:scale-90 min-h-[56px] min-w-[56px]"
         aria-label="ثبت جلسه جدید"
       >
-        <Plus size={26} strokeWidth={2.4} />
+        <Plus size={24} strokeWidth={2.5} />
       </button>
 
       <JalaliDatePicker open={pickDate} onClose={() => setPickDate(false)} value={selectedDate} onChange={setSelectedDate} />
@@ -216,10 +224,10 @@ export function DashboardScreen({
         onOpenMeeting={onOpenMeeting}
       />
 
-      {/* شیت اعضای جلسه — با لمس علامت + روی کارت */}
+      {/* شیت اعضای جلسه */}
       <MemberSheet meeting={membersOf} onClose={() => setMembersOf(null)} />
 
-      {/* صفحه مدیران کل — لایه کامل صفحه (overlay) */}
+      {/* صفحه مدیران کل */}
       {showDirectors && (
         <div className="absolute inset-0 z-50 bg-cbg">
           <DirectorsScreen onBack={() => setShowDirectors(false)} />

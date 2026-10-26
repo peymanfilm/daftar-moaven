@@ -1,0 +1,1264 @@
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\assignments\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\assignments\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/assignments'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\missions\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\missions\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/missions'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\settings\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\settings\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/settings'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\meetings\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\meetings\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/meetings'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\notifs\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\notifs\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/notifs'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\users\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\users\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/users'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/locations'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/meetings'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/assignments'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/missions'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/notifs'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/users'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/settings'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/locations'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/meetings'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/assignments'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/missions'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/notifs'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/settings'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/users'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/locations'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/meetings'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/assignments'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/missions'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/notifs'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/settings'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/users'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'default')
+    at module evaluation (src\server\validators.ts:158:45)
+    at module evaluation (src\app\api\locations\route.ts:5:1)
+    at Object.<anonymous> (C:\Projects\daftar-moaven\.next\dev\server\app\api\locations\route.js:7:3)
+  156 |   .object({
+  157 |     ...meetingShape,
+> 158 |     bufferBefore: meetingShape.bufferBefore.default(0),
+      |                                             ^
+  159 |     bufferAfter: meetingShape.bufferAfter.default(0),
+  160 |     note: meetingShape.note.default(""),
+  161 |     participants: meetingShape.participants.default([]), {
+  page: '/api/locations'
+}
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:124:101
+Parsing ecmascript source code failed
+[0m [90m 122 |[39m           }
+ [90m 123 |[39m         [33m:[39m {})[33m,[39m
+[31m[1m>[22m[39m[90m 124 |[39m       [33m...[39m(required [33m?[39m { required[33m:[39m { deleteMany[33m:[39m {}[33m,[39m create[33m:[39m required[33m.[39mmap((userId) [33m=>[39m ({ userId })) } [33m:[39m {})[33m,[39m
+ [90m     |[39m                                                                                                     [31m[1m^[22m[39m
+ [90m 125 |[39m       [33m...[39m(recurrence [33m!==[39m undefined
+ [90m 126 |[39m         [33m?[39m recurrence
+ [90m 127 |[39m           [33m?[39m {[0m
+
+Expected ',', got ':'
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+

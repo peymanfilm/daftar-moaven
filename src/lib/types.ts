@@ -1,6 +1,20 @@
 // مدل داده‌های سامانه کارساز
 
-export type MeetingType = "urgent" | "internal" | "guest" | "prayer" | "teaching" | "council" | "headship";
+export type MeetingScope = "internal" | "external";
+
+export type MeetingType =
+  // داخل سازمانی
+  | "internal_teaching"      // تدریس (درون سازمانی)
+  | "internal_training"      // تحصیل (درون سازمانی)
+  | "internal_deputy"        // درون معاونتی
+  | "internal_external_deputy" // برون معاونتی
+  | "internal_applicant"     // ارباب رجوع (درون سازمانی)
+  | "internal_presidency"    // جلسات با ریاست
+  // برون سازمانی
+  | "external_teaching"      // تدریس (برون سازمانی)
+  | "external_training"      // تحصیل (برون سازمانی)
+  | "external_applicant";    // ارباب رجوع (برون سازمانی)
+
 export type CalendarOwner = string;
 export type ParticipantStatus = "accepted" | "pending" | "declined";
 
@@ -12,12 +26,6 @@ export interface Person {
   photo?: string; // مسیر عکس (public/avatars) — اگر نبود حروف اول نام
   kind: "boss" | "director" | "expert" | "secretary";
   outOfOffice?: boolean;
-}
-
-export interface ChecklistItem {
-  id: string;
-  text: string;
-  done: boolean;
 }
 
 export interface Meeting {
@@ -42,10 +50,7 @@ export interface Meeting {
   };
   requiredParticipants?: string[]; // حضور اجباری (مثلاً معاونین)
   location: string;
-  bufferBefore: number;
-  bufferAfter: number;
   participants: { personId: string; status: ParticipantStatus }[];
-  checklist: ChecklistItem[];
   note: string; // یادداشت محرمانه
   /** وضعیت جلسه در سرور — `cancelled` یعنی لغو نرم (حذف فیزیکی وجود ندارد) */
   status?: "scheduled" | "cancelled";
@@ -227,11 +232,28 @@ export const LOCATIONS = [
 ];
 
 export const MEETING_TYPE_LABEL: Record<MeetingType, string> = {
-  urgent: "فوری / محرمانه",
-  internal: "جلسه داخلی",
-  guest: "ملاقات ارباب‌رجوع",
-  prayer: "نماز و استراحت",
-  teaching: "تدریس / درس شرکتی",
-  council: "شورای المصطفی",
-  headship: "هیئت ریاسه",
+  // dentro سازمانی
+  internal_teaching: "تدریس (دentro سازمانی)",
+  internal_training: "تحصیل (دentro سازمانی)",
+  internal_deputy: "دentro معاونتی",
+  internal_external_deputy: "برون معاونتی",
+  internal_applicant: "ارباب رجوع (دentro سازمانی)",
+  internal_presidency: "جلسات با ریاست",
+  // برون سازمانی
+  external_teaching: "تدریس (برون سازمانی)",
+  external_training: "تحصیل (برون سازمانی)",
+  external_applicant: "ارباب رجوع (برون سازمانی)",
+};
+
+/** گروه‌بندی نوع جلسه برای انتخاب دو‌مرحله‌ای در فرم ثبت جلسه */
+export const MEETING_GROUPS: Record<MeetingScope, MeetingType[]> = {
+  internal: [
+    "internal_teaching",
+    "internal_training",
+    "internal_deputy",
+    "internal_external_deputy",
+    "internal_applicant",
+    "internal_presidency",
+  ],
+  external: ["external_teaching", "external_training", "external_applicant"],
 };

@@ -17,9 +17,9 @@ function involvesPerson(m: Meeting, personId: string): boolean {
   );
 }
 
-/** بازهٔ اشغال‌شدهٔ جلسه با احتساب بافر (دقیقه از نیمه‌شب) */
-function busyRange(m: Meeting, before = 0, after = 0): { s: number; e: number } {
-  return { s: m.start - m.bufferBefore - before, e: m.end + m.bufferAfter + after };
+/** بازهٔ اشغال‌شدهٔ جلسه (دقیقه از نیمه‌شب) */
+function busyRange(m: Meeting): { s: number; e: number } {
+  return { s: m.start, e: m.end };
 }
 
 /** آیا دو بازه هم‌پوشانی دارند؟ */
@@ -27,17 +27,15 @@ function overlaps(a: { s: number; e: number }, b: { s: number; e: number }): boo
   return a.s < b.e && b.s < a.e;
 }
 
-/** جلسات همپوشان یک شخص در تاریخ مشخص (با احتساب بافر) */
+/** جلسات همپوشان یک شخص در تاریخ مشخص */
 export function conflictsFor(
   meetings: Meeting[],
   personId: string,
   dateKey: string,
   start: number,
   end: number,
-  bufferBefore = 0,
-  bufferAfter = 0,
 ): Meeting[] {
-  const want = { s: start - bufferBefore, e: end + bufferAfter };
+  const want = { s: start, e: end };
   return meetings.filter(
     (m) =>
       m.dateKey === dateKey && involvesPerson(m, personId) && overlaps(want, busyRange(m)),

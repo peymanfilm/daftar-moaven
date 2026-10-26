@@ -36,7 +36,7 @@ export function useMeetingReminders(playChime: () => void): void {
       const todayKey = dateToKey(now);
       const nowMs = now.getTime();
       for (const m of meetings) {
-        if (m.dateKey !== todayKey || m.type === "prayer") continue;
+        if (m.dateKey !== todayKey || m.type === "internal_training") continue;
         const startMs = startOfMeetingMs(now, m.start);
         const preKey = `pre15-${m.id}-${m.dateKey}`;
         const startKey = `start-${m.id}-${m.dateKey}`;
@@ -51,7 +51,7 @@ export function useMeetingReminders(playChime: () => void): void {
             title: "یادآوری ۱۵ دقیقه تا شروع جلسه",
             body: `${m.title} ساعت ${fmtClock(m.start)} آغاز می‌شود.`,
           });
-          if (m.type === "urgent" && st.specialAlert) playChime();
+          if (m.type === "internal_external_deputy" && st.specialAlert) playChime();
           toast.warning("۱۵ دقیقه تا شروع جلسه", { description: m.title });
         }
         if (
@@ -61,7 +61,7 @@ export function useMeetingReminders(playChime: () => void): void {
         ) {
           mark(startKey);
           push({ kind: "reminder", title: "شروع جلسه", body: `${m.title} — ${m.location}` });
-          if (m.type === "urgent" && st.specialAlert) playChime();
+          if (m.type === "internal_external_deputy" && st.specialAlert) playChime();
         }
       }
     };

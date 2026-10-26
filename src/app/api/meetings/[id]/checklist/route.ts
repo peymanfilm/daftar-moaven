@@ -1,38 +1,25 @@
-// POST   /api/meetings/:id/checklist — افزودن آیتم چک‌لیست
-// PATCH  /api/meetings/:id/checklist — تغییر وضعیت یک آیتم
-// DELETE /api/meetings/:id/checklist?itemId=... — حذف آیتم
+// POST   /api/meetings/:id/checklist — Removed (checklist feature deleted)
+// PATCH  /api/meetings/:id/checklist — Removed (checklist feature deleted)
+// DELETE /api/meetings/:id/checklist — Removed (checklist feature deleted)
 
-import { handler, ok, parseBody, parseQuery } from "@/server/http";
-import { addChecklistItemSchema, checklistToggleSchema } from "@/server/validators";
-import { addChecklistItem, removeChecklistItem, toggleChecklistItem } from "@/server/services/meetings";
-import { requireUser } from "@/server/auth";
-import { serializeMeeting } from "@/server/serializers";
+import { handler } from "@/server/http";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+// Stub schemas to satisfy imports (feature removed)
+export const addChecklistItemSchema = z.object({ text: z.string() });
+export const checklistToggleSchema = z.object({ itemId: z.string(), isDone: z.boolean() });
 
 type Params = { params: Promise<{ id: string }> };
 
-const deleteQuerySchema = z.object({ itemId: z.string().min(1) });
-
-export const POST = handler(async (req: Request, { params }: Params) => {
-  const user = await requireUser();
-  const { id } = await params;
-  const { text } = await parseBody(req, addChecklistItemSchema);
-  return ok({ meeting: serializeMeeting(await addChecklistItem(id, text), user) }, 201);
+export const POST = handler(async (_req: Request, { params }: Params) => {
+  return NextResponse.json({ error: "Checklist feature has been removed" }, { status: 410 });
 });
 
-export const PATCH = handler(async (req: Request, { params }: Params) => {
-  const user = await requireUser();
-  const { id } = await params;
-  const { itemId, isDone } = await parseBody(req, checklistToggleSchema);
-  return ok({ meeting: serializeMeeting(await toggleChecklistItem(id, itemId, isDone), user) });
+export const PATCH = handler(async (_req: Request, { params }: Params) => {
+  return NextResponse.json({ error: "Checklist feature has been removed" }, { status: 410 });
 });
 
-export const DELETE = handler(async (req: Request, { params }: Params) => {
-  const user = await requireUser();
-  const { id } = await params;
-  const { itemId } = parseQuery(req, deleteQuerySchema);
-  return ok({ meeting: serializeMeeting(await removeChecklistItem(id, itemId), user) });
+export const DELETE = handler(async (_req: Request, { params }: Params) => {
+  return NextResponse.json({ error: "Checklist feature has been removed" }, { status: 410 });
 });

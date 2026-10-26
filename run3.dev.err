@@ -1,0 +1,358 @@
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1133:145
+
+  1130 const dateFilter = {};
+  1131 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1132 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1133 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:34:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  32 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  33 |
+> 34 |   return prisma.meeting.findMany({
+     |                         ^
+  35 |     where: {
+  36 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  37 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1144:145
+
+  1141 const dateFilter = {};
+  1142 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1143 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1144 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:49:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  47 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  48 |
+> 49 |   return prisma.meeting.findMany({
+     |                         ^
+  50 |     where: {
+  51 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  52 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+[api] خطای پیش‌بینی‌نشده: Error [PrismaClientUnknownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany()` invocation in
+C:\Projects\daftar-moaven\.next\dev\server\chunks\[root-of-the-server]__03f5979b._.js:1144:145
+
+  1141 const dateFilter = {};
+  1142 if (filter.fromKey) dateFilter.gte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.fromKey);
+  1143 if (filter.toKey) dateFilter.lte = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$server$2f$date$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["keyToDateUTC"])(filter.toKey);
+→ 1144 return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].meeting.findMany(
+Value 'internal' not found in enum 'MeetingType'
+    at <unknown> (src\server\services\meetings.ts:49:25)
+    at async (src\app\api\meetings\route.ts:16:20)
+    at async (src\server\http.ts:117:14)
+  47 |   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
+  48 |
+> 49 |   return prisma.meeting.findMany({
+     |                         ^
+  50 |     where: {
+  51 |       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+  52 |       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}), {
+  clientVersion: '6.19.2'
+}
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+⨯ ./src/server/services/meetings.ts:46:66
+Parsing ecmascript source code failed
+[0m [90m 44 |[39m } [33m=[39m {})[33m:[39m [33mPromise[39m[33m<[39m[33mMeetingRecord[39m[][33m>[39m {
+ [90m 45 |[39m   [36mconst[39m dateFilter[33m:[39m [33mPrisma[39m[33m.[39m[33mDateTimeFilter[39m [33m=[39m {}[33m;[39m
+[31m[1m>[22m[39m[90m 46 |[39m   [36mif[39m (filter[33m.[39mfromKey) dateFilter[33m.[39mgte [33m=[39m keyToDateUTC(filter[33m.[39mfromKey)[33m;[39m[37m[41m[1m\[22m[49m[39mr[37m[41m[1m\[22m[49m[39mn  [36mconst[39m typeWhere [33m=[39m mappedType [33m?[39m { type[33m:[39m mappedType } [33m:[39m {}[33m;[39m
+ [90m    |[39m                                                                  [31m[1m^[22m[39m
+ [90m 47 |[39m   [36mif[39m (filter[33m.[39mtoKey) dateFilter[33m.[39mlte [33m=[39m keyToDateUTC(filter[33m.[39mtoKey)[33m;[39m
+ [90m 48 |[39m
+ [90m 49 |[39m   [36mreturn[39m prisma[33m.[39mmeeting[33m.[39mfindMany({[0m
+
+Expected unicode escape
+
+Import trace:
+  App Route:
+    ./src/server/services/meetings.ts
+    ./src/app/api/meetings/route.ts
+
+
+^C^C

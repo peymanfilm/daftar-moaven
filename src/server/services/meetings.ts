@@ -1,6 +1,21 @@
-// منطق دامنهٔ جلسات — چرخهٔ عمر، شرکت‌کنندگان، چک‌لیست و تکرار
+﻿// منطق دامنهٔ جلسات — چرخهٔ عمر، شرکت‌کنندگان، چک‌لیست و تکرار
 
 import type { MeetingStatus, MeetingType, ParticipantStatus, Prisma } from "@prisma/client";
+
+/**Mapping old MeetingType values to new ones for backward compatibility */
+const TYPE_LEGACY_MAP: Record<string, MeetingType> = {
+  urgent: "internal_external_deputy",
+  internal: "internal_deputy",
+  guest: "internal_applicant",
+  prayer: "internal_training",
+  teaching: "internal_teaching",
+  council: "internal_presidency",
+};
+
+/**Get the new MeetingType from a potential old value */
+function mapType(type?: string): MeetingType | undefined {
+  return type ? (TYPE_LEGACY_MAP[type] ?? (type as MeetingType)) : undefined;
+}
 import { prisma } from "@/lib/db";
 import { ApiError } from "../http";
 import { keyToDateUTC, todayKey } from "../date";
@@ -11,7 +26,6 @@ import { resolveLocationId } from "./locations";
 export const meetingInclude = {
   owners: true,
   participants: true,
-  checklist: true,
   required: true,
   recurrence: true,
 } satisfies Prisma.MeetingInclude;
@@ -57,7 +71,7 @@ export async function getMeeting(id: string): Promise<MeetingRecord> {
 
 /** ساخت جلسه جدید + روابط وابسته در یک تراکنش */
 export async function createMeeting(input: CreateMeetingInput, _actorId: string) {
-  const { date, owners, participants, checklist, required, recurrence, missionId, ...rest } = input;
+  const { date, owners, participants, required, recurrence, missionId, ...rest } = input;
   // پیوند خودکار به فهرست مرجع مکان‌ها در صورت تطابق نام
   const locationId = await resolveLocationId(rest.location);
 
@@ -75,9 +89,6 @@ export async function createMeeting(input: CreateMeetingInput, _actorId: string)
           status: p.status,
           ...(p.status === "pending" ? {} : { respondedAt: new Date() }),
         })),
-      },
-      checklist: {
-        create: checklist.map((c, i) => ({ text: c.text, isDone: c.isDone, sort: i })),
       },
       required: { create: required.map((userId) => ({ userId })) },
       ...(recurrence
@@ -101,7 +112,7 @@ export async function createMeeting(input: CreateMeetingInput, _actorId: string)
 /** ویرایش جلسه — مجموعه‌های وابسته در صورت ارسال جایگزین می‌شوند */
 export async function updateMeeting(id: string, patch: Partial<CreateMeetingInput>) {
   await getMeeting(id);
-  const { date, owners, participants, checklist, required, recurrence, missionId, ...rest } = patch;
+  const { date, owners, participants, required, recurrence, missionId, ...rest } = patch;
   // اگر نام مکان تغییر کرد، پیوند مرجع هم بازمحاسبه می‌شود
   const locationId = rest.location !== undefined ? await resolveLocationId(rest.location) : undefined;
 
@@ -125,15 +136,7 @@ export async function updateMeeting(id: string, patch: Partial<CreateMeetingInpu
             },
           }
         : {}),
-      ...(checklist
-        ? {
-            checklist: {
-              deleteMany: {},
-              create: checklist.map((c, i) => ({ text: c.text, isDone: c.isDone, sort: i })),
-            },
-          }
-        : {}),
-      ...(required ? { required: { deleteMany: {}, create: required.map((userId) => ({ userId })) } } : {}),
+      ...(required ? { required: { deleteMany: {}, create: required.map((userId: string) => ({ userId: userId })) } } : {}),
       ...(recurrence !== undefined
         ? recurrence
           ? {
@@ -210,42 +213,6 @@ export async function respondToInvite(
   return getMeeting(meetingId);
 }
 
-/** علامت‌زدن یک آیتم چک‌لیست */
-export async function toggleChecklistItem(meetingId: string, itemId: string, isDone: boolean) {
-  const item = await prisma.checklistItem.findUnique({ where: { id: itemId } });
-  if (!item || item.meetingId !== meetingId) {
-    throw ApiError.notFound("آیتم چک‌لیست یافت نشد");
-  }
-
-  await prisma.checklistItem.update({ where: { id: itemId }, data: { isDone } });
-  return getMeeting(meetingId);
-}
-
-/** افزودن آیتم چک‌لیست به انتهای فهرست */
-export async function addChecklistItem(meetingId: string, text: string) {
-  await getMeeting(meetingId);
-  const last = await prisma.checklistItem.findFirst({
-    where: { meetingId },
-    orderBy: { sort: "desc" },
-    select: { sort: true },
-  });
-
-  await prisma.checklistItem.create({
-    data: { meetingId, text, sort: (last?.sort ?? -1) + 1 },
-  });
-  return getMeeting(meetingId);
-}
-
-/** حذف آیتم چک‌لیست */
-export async function removeChecklistItem(meetingId: string, itemId: string) {
-  const item = await prisma.checklistItem.findUnique({ where: { id: itemId } });
-  if (!item || item.meetingId !== meetingId) {
-    throw ApiError.notFound("آیتم چک‌لیست یافت نشد");
-  }
-  await prisma.checklistItem.delete({ where: { id: itemId } });
-  return getMeeting(meetingId);
-}
-
 /** ثبت یادآوری ارسال‌شده — هر روز برای هر نوع یادآوری یک‌بار */
 export async function markReminderDispatched(
   meetingId: string,
@@ -258,3 +225,5 @@ export async function markReminderDispatched(
     update: {},
   });
 }
+
+

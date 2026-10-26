@@ -221,13 +221,15 @@ enum TripStopKind {
 // ============================================================================
 
 enum MeetingType {
-  urgent // فوری / محرمانه
-  internal // جلسه داخلی
-  guest // ملاقات ارباب‌رجوع
-  prayer // نماز و استراحت
-  teaching // تدریس / درس شرکتی
-  council // شورای المصطفی
-  headship // هیئت ریاسه
+  internal_teaching // تدریس (درون سازمانی)
+  internal_training // تحصیل (درون سازمانی)
+  internal_deputy // درون معاونتی
+  internal_external_deputy // برون معاونتی
+  internal_applicant // ارباب رجوع (درون سازمانی)
+  internal_presidency // جلسات با ریاست
+  external_teaching // تدریس (برون سازمانی)
+  external_training // تحصیل (برون سازمانی)
+  external_applicant // ارباب رجوع (برون سازمانی)
 }
 
 /// وضعیت چرخهٔ عمر جلسه — جایگزین حذف فیزیکی (حفظ تاریخچه)
@@ -251,8 +253,6 @@ model Meeting {
   /// پیوند اختیاری به فهرست مرجع مکان‌ها (اگر نام با یک مکان فعال یکی باشد خودکار پر می‌شود)
   locationRef  Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
   locationId   String?
-  bufferBefore Int           @default(0)
-  bufferAfter  Int           @default(0)
   /// یادداشت محرمانه
   note         String        @default("")
   status       MeetingStatus @default(scheduled)
@@ -273,7 +273,6 @@ model Meeting {
 
   owners        MeetingOwner[]
   participants  Participant[]
-  checklist     ChecklistItem[]
   required      RequiredParticipant[]
   recurrence    Recurrence?
   remindersSent ReminderDispatch[]
@@ -318,21 +317,6 @@ model Participant {
   @@unique([meetingId, userId])
   @@index([userId])
   @@map("participants")
-}
-
-/// آیتم چک‌لیست آماده‌سازی جلسه
-model ChecklistItem {
-  id        String   @id @default(cuid())
-  meeting   Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-  meetingId String
-  text      String
-  isDone    Boolean  @default(false)
-  sort      Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([meetingId])
-  @@map("checklist_items")
 }
 
 /// حضور اجباری (requiredParticipants در کلاینت)

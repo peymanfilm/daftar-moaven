@@ -172,7 +172,7 @@ export function MeetingsTab() {
                     <Td>
                       <span
                         className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
-                        style={{ background: style.solid }}
+                        style={{ background: style.bg }}
                       >
                         {MEETING_TYPE_LABEL[m.type]}
                       </span>
@@ -305,7 +305,7 @@ function CreateMeetingDialog({
   const [date, setDate] = useState(dateToKey(new Date()));
   const [start, setStart] = useState("10:00");
   const [end, setEnd] = useState("11:30");
-  const [type, setType] = useState<MeetingType>("internal");
+  const [type, setType] = useState<MeetingType>("internal_deputy");
   const [location, setLocation] = useState(locations[0]?.name ?? "");
   const [ownerId, setOwnerId] = useState(users[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
@@ -331,11 +331,8 @@ function CreateMeetingDialog({
         location: location || locations[0]?.name || "—",
         owners: [ownerId],
         participants: [],
-        bufferBefore: 0,
-        bufferAfter: 0,
         note: "",
         required: [],
-        checklist: [],
       });
       toast.success("جلسه ثبت شد");
       onDone();

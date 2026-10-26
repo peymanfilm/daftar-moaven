@@ -38,7 +38,7 @@ export function useMeetingConflicts({
     const ids = [...participants, "boss"];
     const out: FormConflict[] = [];
     for (const pid of ids) {
-      for (const m of conflictsFor(meetings, pid, dateKey, start, end, bufferMin, bufferMin)) {
+      for (const m of conflictsFor(meetings, pid, dateKey, start, end)) {
         if (editingId && m.id === editingId) continue;
         out.push({ personId: pid, meeting: m });
       }

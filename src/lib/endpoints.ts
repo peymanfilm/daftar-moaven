@@ -108,14 +108,9 @@ function meetingPayload(m: Partial<Meeting>) {
     ...(m.end !== undefined ? { end: m.end } : {}),
     ...(m.type !== undefined ? { type: m.type } : {}),
     ...(m.location !== undefined ? { location: m.location } : {}),
-    ...(m.bufferBefore !== undefined ? { bufferBefore: m.bufferBefore } : {}),
-    ...(m.bufferAfter !== undefined ? { bufferAfter: m.bufferAfter } : {}),
     ...(m.note !== undefined ? { note: m.note } : {}),
     ...(m.owners !== undefined ? { owners: m.owners } : {}),
     ...(m.participants !== undefined ? { participants: m.participants } : {}),
-    ...(m.checklist !== undefined
-      ? { checklist: m.checklist.map((c) => ({ text: c.text, isDone: c.done })) }
-      : {}),
     ...(m.requiredParticipants !== undefined ? { required: m.requiredParticipants } : {}),
     ...(m.missionId !== undefined ? { missionId: m.missionId ?? null } : {}),
     ...(m.term !== undefined ? { term: m.term ?? null } : {}),
@@ -173,18 +168,6 @@ export async function fetchLocations(): Promise<LocationItem[]> {
     query: { includeInactive: "false" },
   });
   return data.locations;
-}
-
-export async function setChecklistItem(
-  meetingId: string,
-  itemId: string,
-  isDone: boolean,
-): Promise<Meeting> {
-  const data = await apiPatch<{ meeting: Meeting }>(`/api/meetings/${meetingId}/checklist`, {
-    itemId,
-    isDone,
-  });
-  return data.meeting;
 }
 
 export async function respondToMeeting(

@@ -27,7 +27,7 @@ export function MeetingCard({
   onShowMembers: (m: Meeting) => void;
 }) {
   const personById = usePersonLookup();
-  const st = TYPE_STYLE[m.type] ?? TYPE_STYLE.internal;
+  const st = TYPE_STYLE[m.type] ?? TYPE_STYLE.internal_deputy;
   const { isPrayer, ongoing, past } = useMeetingStatus(m, nowMin, isToday);
 
   return (
@@ -40,7 +40,7 @@ export function MeetingCard({
       }
       style={
         ongoing
-          ? { borderColor: st.solid }
+          ? { borderColor: st.bg }
           : isPrayer
             ? // نشانگر خاص نماز: حاشیهٔ خط‌چین سبز + زمینهٔ سبز کم‌رنگ (هم‌زبان با بلوک‌های وقت آزاد)
               { borderColor: "var(--free-border)", background: "var(--free-soft)" }
@@ -49,14 +49,14 @@ export function MeetingCard({
       aria-label={m.title}
     >
       {/* نوار رنگی نوع جلسه — لبهٔ راست (شروع در RTL) */}
-      <span className="absolute inset-y-0 right-0 w-1" style={{ background: st.solid }} />
+      <span className="absolute inset-y-0 right-0 w-1" style={{ background: st.bg }} />
 
       {/* ردیف ساعت + چیپ نوع/وضعیت */}
       <div className="flex items-center justify-between gap-2">
         <span className={"num whitespace-nowrap text-[12px] font-extrabold leading-[18px] text-ctext"}>
           {fmtTime(m.start)} تا {fmtTime(m.end)}
         </span>
-        <StatusChip ongoing={ongoing} isPrayer={isPrayer} solid={st.solid} short={st.short} />
+        <StatusChip ongoing={ongoing} isPrayer={isPrayer} solid={st.bg} short={st.short} />
       </div>
 
       {/* عنوان — کنتراست بالا روی کارت روشن؛ نماز نشان ماه و ستاره دارد */}

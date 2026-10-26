@@ -1,6 +1,7 @@
-// ثابت‌های مشترک بین صفحات — رنگ/برچسب نوع جلسه و کلاس یکدست ساعت‌های محور
+// ثابت‌های مشترک بین صفحات — رنگ/برچسب نوع جلسه و کلاس یکدست ساعت‌های progenitor
 
 import type { DocType, Importance, MeetingType, ParticipantStatus } from "@/lib/types";
+import type * as React from "react";
 
 export const PARTICIPANT_STATUS_META: Record<ParticipantStatus, { label: string; colorVar: string }> = {
   accepted: { label: "حاضر", colorVar: "var(--success)" },
@@ -14,15 +15,36 @@ export const CARD_PARTICIPANT_STATUS: Record<ParticipantStatus, { label: string;
   declined: { label: "اعلام عدم حضور", color: "var(--danger)" },
 };
 
-// رنگ تختِ سازمانی هر نوع جلسه — بدون گرادیان (روی هر دو تم با متن سفید کنتراست ≥ 4.5)
-export const TYPE_STYLE: Record<MeetingType, { solid: string; short: string }> = {
-  urgent: { solid: "#dc2626", short: "فوری" },
-  internal: { solid: "#2563eb", short: "داخلی" },
-  guest: { solid: "#0f766e", short: "میهمان" },
-  prayer: { solid: "#15803d", short: "نماز" },
-  teaching: { solid: "#7c3aed", short: "تدریس" },
-  council: { solid: "#4f46e5", short: "شورا" },
-  headship: { solid: "#be185d", short: "ریاسته" },
+import { BookOpen, GraduationCap, Building2, Send as SendIcon, User, Crown } from "lucide-react";
+
+// رنگ تختِ سازمانی هر نوع جلسه — بدون گرادیان، فقط از توکن‌های Tailwind/ globals.css
+export const TYPE_STYLE: Record<MeetingType, { bg: string; text: string; short: string }> = {
+  // داخل سازمانی
+  internal_teaching: { bg: "bg-cprimary", text: "text-cprimary", short: "تدریس" },
+  internal_training: { bg: "bg-cprimary-soft", text: "text-cprimary", short: "تحصیل" },
+  internal_deputy: { bg: "bg-cprimary", text: "text-cprimary", short: "درون معاونتی" },
+  internal_external_deputy: { bg: "bg-ccard2", text: "text-csoft", short: "برون معاونتی" },
+  internal_applicant: { bg: "bg-ccard2", text: "text-ctext", short: "ارباب رجوع" },
+  internal_presidency: { bg: "bg-cdanger/15", text: "text-cdanger", short: "ریاست" },
+  // برون سازمانی
+  external_teaching: { bg: "bg-cprimary", text: "text-cprimary", short: "تدریس" },
+  external_training: { bg: "bg-cprimary-soft", text: "text-cprimary", short: "تحصیل" },
+  external_applicant: { bg: "bg-ccard2", text: "text-ctext", short: "ارباب رجوع" },
+};
+
+// آیکون هر نوع جلسه (فقط lucide-react — مطابق قواعد طراحی)
+export const MEETING_TYPE_ICONS: Record<MeetingType, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
+  // داخل سازمانی
+  internal_teaching: BookOpen,
+  internal_training: GraduationCap,
+  internal_deputy: Building2,
+  internal_external_deputy: SendIcon,
+  internal_applicant: User,
+  internal_presidency: Crown,
+  // برون سازمانی
+  external_teaching: BookOpen,
+  external_training: GraduationCap,
+  external_applicant: User,
 };
 
 // نام کلاس‌ها/رشته‌ها برای نوع جلسه تدریس

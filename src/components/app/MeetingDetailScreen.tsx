@@ -19,7 +19,6 @@ import {
   StickyNote,
   Trash2,
   Pencil,
-  ListChecks,
 } from "lucide-react";
 import { PrayerMark } from "@/components/dashboard/PrayerMark";
 import { toast } from "sonner";
@@ -41,7 +40,6 @@ const STATUS_META: Record<ParticipantStatus, { label: string; color: string; ico
 
 export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: string; onDone: () => void; onEdit: (id: string) => void }) {
   const meeting = useApp((s) => s.meetings.find((m) => m.id === meetingId));
-  const toggleChecklist = useApp((s) => s.toggleChecklist);
   const setNote = useApp((s) => s.setNote);
   const cancelMeeting = useApp((s) => s.cancelMeeting);
   const settings = useApp((s) => s.settings);
@@ -113,10 +111,10 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
             <span
               className={
                 "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl " +
-                (meeting.type === "prayer" ? "" : "bg-cprimary text-white")
+                (meeting.type === "internal_training" ? "" : "bg-cprimary text-white")
               }
               style={
-                meeting.type === "prayer"
+                meeting.type === "internal_training"
                   ? // نشانگر خاص نماز: چیپ سبز با آیکن ماه و ستاره به‌جای آبی تقویم
                     {
                       background: "color-mix(in srgb, var(--free) 14%, transparent)",
@@ -125,7 +123,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
                   : undefined
               }
             >
-              {meeting.type === "prayer" ? <PrayerMark size={22} /> : <CalendarDays size={22} />}
+              {meeting.type === "internal_training" ? <PrayerMark size={22} /> : <CalendarDays size={22} />}
             </span>
             <div className="flex-1">
               <h2 className="text-[15px] font-extrabold leading-6">{meeting.title}</h2>
@@ -134,9 +132,6 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
                 <Row icon={<Clock size={13} className="text-cprimary" />} text={<span className="num">{fmtTime(meeting.start)} تا {fmtTime(meeting.end)}</span>} />
                 <Row icon={<Timer size={13} className="text-cprimary" />} text={<span className="num">{fmtDuration(meeting.end - meeting.start)}</span>} />
                 <Row icon={<MapPin size={13} className="text-cprimary" />} text={meeting.location} />
-                {meeting.bufferBefore > 0 && (
-                  <Row icon={<Timer size={13} className="text-cwarn" />} text={<span className="num">تنفس {toFa(meeting.bufferBefore)} دقیقه قبل و بعد از جلسه</span>} />
-                )}
               </div>
             </div>
           </div>
@@ -248,38 +243,6 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           </section>
         )}
 
-        {/* چک‌لیست جلسه */}
-        {meeting.checklist.length > 0 && (
-          <section className="glass-card px-4 py-4">
-            <h3 className="mb-2.5 flex items-center gap-2 text-[13px] font-extrabold">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-cprimary-soft text-cprimary">
-                <ListChecks size={13} />
-              </span>
-              پیش‌نیازهای جلسه
-            </h3>
-            <div className="space-y-1.5">
-              {meeting.checklist.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => toggleChecklist(meeting.id, c.id)}
-                  className="flex w-full items-center gap-2.5 rounded-xl bg-ccard2 px-3 py-2.5 text-right transition-colors hover:bg-ccard2/70"
-                >
-                  <span
-                    className={
-                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors " +
-                      (c.done ? "border-csuccess bg-csuccess text-white" : "border-cmuted/50 text-transparent")
-                    }
-                  >
-                    <CheckCircle2 size={12} />
-                  </span>
-                  <span className={"text-[12px] font-semibold " + (c.done ? "text-cmuted line-through" : "")}>
-                    {c.text}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
       </div>
 
       {/* اقدامات فوری */}

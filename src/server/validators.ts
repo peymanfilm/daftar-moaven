@@ -107,13 +107,15 @@ export const locationListQuerySchema = z.object({
 // ---------------- جلسات ----------------
 
 export const meetingTypeEnum = z.enum([
-  "urgent",
-  "internal",
-  "guest",
-  "prayer",
-  "teaching",
-  "council",
-  "headship",
+  "internal_teaching",
+  "internal_training",
+  "internal_deputy",
+  "internal_external_deputy",
+  "internal_applicant",
+  "internal_presidency",
+  "external_teaching",
+  "external_training",
+  "external_applicant",
 ]);
 
 export const participantStatusEnum = z.enum(["accepted", "pending", "declined"]);
@@ -137,12 +139,9 @@ const meetingShape = {
   end: minute,
   type: meetingTypeEnum,
   location: z.string().min(1, "مکان جلسه را وارد کنید"),
-  bufferBefore: z.number().int().min(0).max(240),
-  bufferAfter: z.number().int().min(0).max(240),
   note: z.string(),
   owners: ids.min(1, "حداقل یک مالک تقویم لازم است"),
   participants: z.array(z.object({ userId: id, status: participantStatusEnum })),
-  checklist: z.array(z.object({ text: z.string().min(1), isDone: z.boolean().default(false) })),
   required: ids,
   missionId: id.nullish(),
   // فیلدهای تدریس
@@ -159,11 +158,8 @@ const validTimeRange = { message: "ساعت پایان باید بعد از شر
 export const createMeetingSchema = z
   .object({
     ...meetingShape,
-    bufferBefore: meetingShape.bufferBefore.default(0),
-    bufferAfter: meetingShape.bufferAfter.default(0),
     note: meetingShape.note.default(""),
     participants: meetingShape.participants.default([]),
-    checklist: meetingShape.checklist.default([]),
     required: meetingShape.required.default([]),
   })
   .refine((m) => m.end > m.start, validTimeRange);
@@ -173,11 +169,6 @@ export const updateMeetingSchema = z.object(meetingShape).partial();
 
 export const cancelMeetingSchema = z.object({
   reason: z.string().max(500).optional(),
-});
-
-export const checklistToggleSchema = z.object({
-  itemId: id,
-  isDone: z.boolean(),
 });
 
 export const participantResponseSchema = z.object({
@@ -196,11 +187,6 @@ export const meetingListQuerySchema = z.object({
     .union([z.literal("true"), z.literal("false")])
     .transform((v) => v === "true")
     .optional(),
-});
-
-/** افزودن آیتم چک‌لیست */
-export const addChecklistItemSchema = z.object({
-  text: z.string().min(1, "متن آیتم را وارد کنید"),
 });
 
 // ---------------- ماموریت‌ها ----------------
