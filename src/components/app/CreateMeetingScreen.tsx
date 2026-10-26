@@ -53,7 +53,7 @@ export function CreateMeetingScreen({
   const [dateKey, setDateKey] = useState(editing?.dateKey ?? dateToKey(new Date()));
   const [start, setStart] = useState(editing?.start ?? 10 * 60);
   const [end, setEnd] = useState(editing?.end ?? 11 * 60 + 30);
-  const [participants, setParticipants] = useState<string[]>(editing?.participants.map((p) => p.personId) ?? ["dg", "ali"]);
+  const [participants, setParticipants] = useState<string[]>(editing?.participants.map((p) => p.personId) ?? []);
   const [location, setLocation] = useState(editing?.location ?? locations[0]?.name ?? "");
   const [missionId, setMissionId] = useState(editing?.missionId ?? initialMissionId ?? "");
   const [buffer, setBuffer] = useState((editing?.bufferBefore ?? 15) > 0);
