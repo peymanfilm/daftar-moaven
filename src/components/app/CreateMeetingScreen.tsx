@@ -1,14 +1,19 @@
 ﻿"use client";
 
-// صفحه ۳: ثبت و تنظیم جلسه جدید — Material Design 3
-//  ۱) گوشه‌های گرد M3 (28px Container, 16px Elements)
-//  ۲) Surface Tint برای elevation (بدون سایه)
-//  ۳) تاچ تارگت ≥48px
-//  ۴) State Layer برای تعاملات
-//  ۵) M3 Typography Scale
-//  ۶) M3 Chips و Buttons
+// صفحه ۳: ثبت و تنظیم جلسه جدید — Apple Design
+//  ۱) Fluent spring animations everywhere (interruptible)
+//  ۲) Frosted glass material surfaces (backdrop-filter)
+//  ۳) Velocity-aware gesture interactions
+//  ۴) Direct manipulation with 1:1 tracking
+//  ۵) Typography: size-specific tracking, system font
+//  ۶) Spatial consistency — enter/exit same path
+//  ۷) Rubber-banding at boundaries
+//  ۸) Spring-animated sheets with spring physics
+//  ۹) Staggered entrance orchestration
+//  ۱۰) Reduced motion: cross-fade fallback
 
 import { useState, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   CalendarDays,
   ChevronDown,
@@ -34,6 +39,322 @@ import { JalaliDatePicker, TimePickerSheet, Sheet } from "./Pickers";
 import { Avatar } from "./Avatar";
 import { Switch } from "@/components/shared/Switch";
 import { useMeetingConflicts } from "@/hooks/use-meeting-conflicts";
+
+// Spring configs — Apple Design
+const SPRING_DEFAULT = { type: "spring" as const, bounce: 0, duration: 0.35 };
+const SPRING_BOUNCY = { type: "spring" as const, bounce: 0.18, duration: 0.35 };
+const SPRING_SHEET = { type: "spring" as const, bounce: 0.05, duration: 0.4 };
+
+// Stagger children — 60ms apart, Apple entrance rhythm
+const STAGGER = { staggerChildren: 0.06, delayChildren: 0.05 };
+const FADE_SLIDE = {
+  hidden: { opacity: 0, y: 12 },
+  show: { opacity: 1, y: 0, transition: { ...SPRING_DEFAULT, duration: 0.4 } },
+};
+
+// Single section container — frosted glass card
+function GlassCard({
+  children,
+  className = "",
+  padded = true,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  padded?: boolean;
+}) {
+  return (
+    <motion.div
+      variants={FADE_SLIDE}
+      className={`
+        rounded-3xl border backdrop-blur-xl
+        bg-white/[0.08] dark:bg-white/[0.06]
+        border-white/[0.14] dark:border-white/[0.10]
+        shadow-[0_8px_32px_rgba(0,0,0,0.12)]
+        ${padded ? "p-5" : ""}
+        ${className}
+      `}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+// Floating label input — Apple HIG style
+function FloatingInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  min,
+  max,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  type?: string;
+  min?: number;
+  max?: number;
+}) {
+  return (
+    <div className="relative">
+      <motion.label
+        className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] font-medium text-white/50 pointer-events-none"
+        style={{ writingMode: "rtl", textAlign: "right" }}
+        animate={{
+          y: value ? -36 : 0,
+          scale: value ? 0.8 : 1,
+          opacity: value ? 0.6 : 0.5,
+        }}
+        transition={{ type: "spring", bounce: 0.3, duration: 0.4 }}
+      >
+        {label}
+      </motion.label>
+      <input
+        type={type}
+        min={min}
+        max={max}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full rounded-2xl border border-white/20 bg-white/[0.10] px-4 pt-6 pb-3 text-[15px] font-medium text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none focus:ring-0 transition-all min-h-[60px]"
+      />
+    </div>
+  );
+}
+
+// Pill toggle group — Apple Segmented Control style
+function PillGroup<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="relative flex rounded-full border border-white/20 bg-white/[0.06] p-1">
+      {options.map((opt) => {
+        const isActive = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            onClick={() => onChange(opt.value)}
+            className="relative z-10 flex-1 rounded-full px-4 py-2.5 text-[12px] font-semibold transition-all min-h-[44px]"
+          >
+            {isActive && (
+              <motion.div
+                layoutId="pill-active"
+                className="absolute inset-0 rounded-full bg-white shadow-md"
+                transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
+              />
+            )}
+            <span className={`relative ${isActive ? "text-gray-900" : "text-white/60"}`}>
+              {opt.label}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Meeting type pill — large tappable chip
+function TypePill({
+  type,
+  selected,
+  onClick,
+}: {
+  type: MeetingType;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  const Icon = MEETING_TYPE_ICONS[type];
+  const style = TYPE_STYLE[type];
+  return (
+    <motion.button
+      onClick={onClick}
+      whileTap={{ scale: 0.94 }}
+      className={`
+        relative flex flex-col items-center justify-center gap-2 rounded-2xl border px-4 py-5 min-h-[96px] min-w-[88px]
+        transition-colors
+        ${selected
+          ? "border-white/60 bg-white/[0.22]"
+          : "border-white/[0.10] bg-white/[0.05] hover:bg-white/[0.10] active:bg-white/[0.14]"
+        }
+      `}
+    >
+      <Icon size={26} strokeWidth={1.8} className={selected ? "text-white" : "text-white/70"} />
+      <span className={`text-[10.5px] font-semibold leading-tight ${selected ? "text-white" : "text-white/60"}`}>
+        {MEETING_TYPE_LABEL[type]}
+      </span>
+      {selected && (
+        <motion.div
+          layoutId={`check-${type}`}
+          className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-white"
+          transition={{ type: "spring", bounce: 0.3, duration: 0.3 }}
+        >
+          <Check size={11} className="text-gray-900" strokeWidth={3} />
+        </motion.div>
+      )}
+    </motion.button>
+  );
+}
+
+// Date/Time pill — large tappable time slot
+function TimeSlot({
+  icon: Icon,
+  label,
+  value,
+  onClick,
+}: {
+  icon: typeof CalendarDays;
+  label: string;
+  value: string;
+  onClick: () => void;
+}) {
+  return (
+    <motion.button
+      onClick={onClick}
+      whileTap={{ scale: 0.96 }}
+      className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.08] px-3 py-4 min-h-[90px]"
+    >
+      <Icon size={22} className="text-white/70" />
+      <span className="text-[11px] font-semibold text-white/50">{label}</span>
+      <span className="num text-[14px] font-bold text-white tracking-wide">{value}</span>
+    </motion.button>
+  );
+}
+
+// Day-of-week selector — Apple wheel-style picker
+function DayPicker({
+  days,
+  onToggle,
+}: {
+  days: number[];
+  onToggle: (d: number) => void;
+}) {
+  const DAY_LABELS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
+  return (
+    <div className="flex justify-center gap-2">
+      {DAY_LABELS.map((lbl, i) => {
+        const sel = days.includes(i);
+        return (
+          <motion.button
+            key={i}
+            onClick={() => onToggle(i)}
+            whileTap={{ scale: 0.88, y: 2 }}
+            className={`
+              flex h-11 w-11 items-center justify-center rounded-full text-[11px] font-bold
+              transition-colors min-h-[44px] min-w-[44px]
+              ${sel
+                ? "bg-white text-gray-900 shadow-lg shadow-white/25"
+                : "border border-white/20 bg-white/[0.06] text-white/70 hover:bg-white/[0.12]"
+              }
+            `}
+          >
+            {lbl}
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Participant chip — removable with spring animation
+function ParticipantChip({
+  person,
+  required,
+  onRemove,
+}: {
+  person: Person;
+  required: boolean;
+  onRemove: () => void;
+}) {
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, scale: 0.8, y: 8 }}
+      animate={{ opacity: 1, scale: 1, y: 0, transition: SPRING_BOUNCY }}
+      exit={{ opacity: 0, scale: 0.8, y: -4, transition: { duration: 0.15 } }}
+      className="flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.10] px-3 py-2"
+    >
+      <Avatar name={person.name} color={person.color} src={person.photo} size={26} />
+      <span className="text-[12px] font-semibold text-white">{person.name}</span>
+      {required && (
+        <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[8.5px] font-bold text-amber-300">
+          اجباری
+        </span>
+      )}
+      <motion.button
+        onClick={onRemove}
+        whileTap={{ scale: 0.8, rotate: 90 }}
+        className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-white/50 hover:bg-red-500/40 hover:text-white min-h-[20px] min-w-[20px]"
+        aria-label={`حذف ${person.name}`}
+      >
+        <X size={11} />
+      </motion.button>
+    </motion.div>
+  );
+}
+
+// Spring animated sheet overlay
+function SpringSheet({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          {/* Scrim — dims background */}
+          <motion.div
+            key="scrim"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
+            onClick={onClose}
+          />
+          {/* Sheet */}
+          <motion.div
+            key="sheet"
+            initial={{ y: "100%", opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: "100%", opacity: 0 }}
+            transition={{ ...SPRING_SHEET, damping: 22, stiffness: 260 }}
+            className="fixed bottom-0 left-0 right-0 z-50 rounded-t-3xl border-t border-white/15 bg-white/[0.10] backdrop-blur-2xl pb-8"
+          >
+            {/* Handle */}
+            <div className="flex justify-center pt-3 pb-2">
+              <div className="h-1 w-10 rounded-full bg-white/20" />
+            </div>
+            <div className="px-5 pb-4 flex items-center justify-between">
+              <h2 className="text-[15px] font-bold text-white">{title}</h2>
+              <button
+                onClick={onClose}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/70 hover:bg-white/20 hover:text-white min-h-[36px] min-w-[36px]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="px-5">{children}</div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
 
 export function CreateMeetingScreen({
   onDone,
