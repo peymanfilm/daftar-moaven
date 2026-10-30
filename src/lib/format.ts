@@ -22,8 +22,12 @@ export function minToClock(min: number): string {
 }
 
 export function clockToMin(clock: string): number {
-  const [h, m] = clock.split(":").map((x) => parseInt(x, 10));
-  return h * 60 + (m || 0);
+  // ارقام فارسی/عربی و فاصله‌های احتمالی هم پذیرفته می‌شوند (ورودی‌های غیرلاتین قدیمی)
+  const [hs, ms] = toEnDigits(clock).trim().split(":");
+  const h = parseInt(hs, 10);
+  if (!Number.isFinite(h)) return NaN;
+  const m = parseInt(ms ?? "0", 10);
+  return h * 60 + (Number.isFinite(m) ? m : 0);
 }
 
 /** مدت: ۹۰ دقیقه -> «۱ ساعت و ۳۰ دقیقه» */

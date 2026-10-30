@@ -23,11 +23,11 @@ import { JalaliDatePicker } from "@/components/app/Pickers";
 import {
   AdminButton,
   AdminDialog,
-  AdminInput,
   AdminTextarea,
   Field,
   inputClass,
 } from "../ui";
+import { TimeField } from "../TimeField";
 
 export type ActionKind =
   | "progress"
@@ -168,7 +168,7 @@ export function AssignmentActionDialog({
             </button>
           </Field>
           <Field label="ساعت">
-            <AdminInput type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} />
+            <TimeField value={newTime} onChange={setNewTime} ariaLabel="ساعت مهلت جدید" />
           </Field>
         </div>
         <Field label="دلیل تمدید">

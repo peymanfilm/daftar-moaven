@@ -41,6 +41,7 @@ import type { ServerUser } from "@/lib/endpoints";
 import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { clockToMin, fmtTime, minToClock, toFa } from "@/lib/format";
 import { AdminButton, AdminDialog, AdminInput, AdminSelect, AdminTextarea, Badge, EmptyState, Field, inputClass } from "../ui";
+import { TimeField } from "../TimeField";
 
 const KIND_ICON: Record<TripStopKind, React.ElementType> = {
   flight: Plane,
@@ -528,11 +529,11 @@ function AddStopDialog({
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="ساعت شروع">
-            <AdminInput type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+            <TimeField value={start} onChange={setStart} ariaLabel="ساعت شروع" />
           </Field>
           {hasEnd && (
             <Field label="ساعت پایان">
-              <AdminInput type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+              <TimeField value={end} onChange={setEnd} ariaLabel="ساعت پایان" />
             </Field>
           )}
         </div>
@@ -668,10 +669,10 @@ function MissionMeetingDialog({
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="شروع">
-            <AdminInput type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+            <TimeField value={start} onChange={setStart} ariaLabel="ساعت شروع" />
           </Field>
           <Field label="پایان">
-            <AdminInput type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <TimeField value={end} onChange={setEnd} ariaLabel="ساعت پایان" />
           </Field>
         </div>
         <Field label="مالک تقویم">
@@ -709,7 +710,7 @@ function ContactTimeDialog({
   return (
     <AdminDialog open onClose={onClose} title={title}>
       <Field label="ساعت">
-        <AdminInput type="time" value={clock} onChange={(e) => setClock(e.target.value)} />
+        <TimeField value={clock} onChange={setClock} ariaLabel="ساعت" />
       </Field>
       <div className="mt-5 flex justify-end gap-2">
         <AdminButton onClick={onClose}>انصراف</AdminButton>

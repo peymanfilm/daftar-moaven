@@ -19,7 +19,7 @@ import {
 } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
 import { J_WEEKDAYS, dateToKey, fmtJDate, jalaliDow, keyToDate } from "@/lib/jalali";
-import { clockToMin, minToClock, toFa } from "@/lib/format";
+import { clockToMin, fmtTime, minToClock, toFa } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/app/Pickers";
 import {
   AdminButton,
@@ -30,6 +30,7 @@ import {
   Field,
   inputClass,
 } from "../ui";
+import { TimeField } from "../TimeField";
 
 export function MeetingFormDialog({
   meeting,
@@ -227,10 +228,10 @@ export function MeetingFormDialog({
             </button>
           </Field>
           <Field label="شروع">
-            <AdminInput type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+            <TimeField value={start} onChange={setStart} ariaLabel="ساعت شروع" />
           </Field>
           <Field label="پایان">
-            <AdminInput type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <TimeField value={end} onChange={setEnd} ariaLabel="ساعت پایان" />
           </Field>
         </div>
 
@@ -243,7 +244,7 @@ export function MeetingFormDialog({
             <ul className="mt-1.5 space-y-1">
               {conflicts.slice(0, 4).map((c) => (
                 <li key={c.id} className="num text-[10.5px] text-csoft">
-                  {fmtJDate(c.dateKey, { withYear: false })} · {minToClock(c.start)}–{minToClock(c.end)} · {c.title}
+                  {fmtJDate(c.dateKey, { withYear: false })} · {fmtTime(c.start)}–{fmtTime(c.end)} · {c.title}
                 </li>
               ))}
             </ul>
@@ -256,7 +257,7 @@ export function MeetingFormDialog({
                 }}
                 className="mt-2 rounded-xl bg-cwarn px-3 py-1.5 text-[11px] font-bold text-white transition-transform active:scale-95"
               >
-                پیشنهاد زمان بدون تداخل: {minToClock(suggestion.start)} تا {minToClock(suggestion.end)}
+                پیشنهاد زمان بدون تداخل: {fmtTime(suggestion.start)} تا {fmtTime(suggestion.end)}
               </button>
             )}
           </div>
