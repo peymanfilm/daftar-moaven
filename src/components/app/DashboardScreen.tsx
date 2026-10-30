@@ -86,8 +86,13 @@ export function DashboardScreen({
     return map;
   }, [meetings, weekDayKeys]);
 
-  const dayMeetings = weekByDay[selectedDate] || [];
-  const dayAll = meetings.filter((m) => m.dateKey === selectedDate);
+  // نمای روز: جلسات همان تاریخ از کل داده‌ها (نه فقط روزهای هفتهٔ جاری)
+  // نکته: پیش‌تر dayMeetings از نقشهٔ هفته خوانده می‌شد و اگر تاریخ انتخاب‌شده
+  // در هفتهٔ جاری نبود (مثلاً «پس‌فردا» که به هفتهٔ بعد می‌افتد) خالی نمایش می‌داد.
+  const dayMeetings = useMemo(
+    () => meetings.filter((m) => m.dateKey === selectedDate).sort((a, b) => a.start - b.start),
+    [meetings, selectedDate],
+  );
 
   return (
     <div className="flex h-full flex-col bg-cbg">
@@ -181,7 +186,7 @@ export function DashboardScreen({
           />
         ) : dayMeetings.length === 0 ? (
           <EmptyDay
-            filteredOut={dayAll.length > 0}
+            filteredOut={false}
             dateLabel={fmtJDate(selectedDate, { withYear: false, withWeekday: true })}
             onCreate={onCreate}
           />
