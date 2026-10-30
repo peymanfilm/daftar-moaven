@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useApp, newId } from "@/lib/store";
 import { conflictsFor } from "@/lib/scheduling";
 import { usePeople, usePersonLookup } from "@/hooks/use-people";
+import { useMeetingConflicts } from "@/hooks/use-meeting-conflicts";
 import {
   MEETING_TYPE_LABEL,
   type Meeting,
@@ -17,6 +19,7 @@ import {
   JALASEH_SUBTYPES,
   LEGACY_TYPE_MAP,
   SUBTYPE_SHORT,
+  TYPE_FOR,
   TopCategory,
   categoryOf,
   durationChipLabel,
@@ -40,7 +43,7 @@ export interface UseCreateMeetingReturn {
   end: number;
   setEnd: (v: number) => void;
   participants: string[];
-  setParticipants: (ids: string[]) => void;
+  setParticipants: React.Dispatch<React.SetStateAction<string[]>>;
   location: string;
   setLocation: (v: string) => void;
   missionId: string;
@@ -56,13 +59,13 @@ export interface UseCreateMeetingReturn {
   courseName: string;
   setCourseName: (v: string) => void;
   requiredParticipants: string[];
-  setRequiredParticipants: (ids: string[]) => void;
+  setRequiredParticipants: React.Dispatch<React.SetStateAction<string[]>>;
   isRecurring: boolean;
   setIsRecurring: (v: boolean) => void;
   recurPattern: "weekly" | "monthly";
   setRecurPattern: (v: "weekly" | "monthly") => void;
   recurDays: number[];
-  setRecurDays: (ids: number[]) => void;
+  setRecurDays: React.Dispatch<React.SetStateAction<number[]>>;
   recurDayOfMonth: number | undefined;
   setRecurDayOfMonth: (v: number | undefined) => void;
   recurEndDateKey: string;
@@ -93,6 +96,7 @@ export interface UseCreateMeetingReturn {
   recurringConfig: Meeting["recurring"] | undefined;
   recurSummary: string;
   titleError: string | null;
+  setTitleError: (v: string | null) => void;
   titleRef: React.RefObject<HTMLInputElement | null>;
   canSubmit: boolean;
   blockReason: string | null;
@@ -229,3 +233,130 @@ export function useCreateMeeting({
     setEnd(suggested.end);
   };
 
+  const handleSubmit = useCallback(() => {
+    if (!title.trim()) {
+      setTitleError("عنوان جلسه را وارد کنید");
+      titleRef.current?.focus();
+      return;
+    }
+    if (end <= start) {
+      toast.error("زمان پایان باید بعد از زمان شروع باشد");
+      return;
+    }
+    if (conflicts.length > 0) {
+      toast.error("تداخل با جلسات قبلی در این ساعت وجود دارد");
+      return;
+    }
+
+    const payload: Meeting = {
+      id: editing?.id ?? newId("mtg"),
+      title: title.trim(),
+      dateKey,
+      start,
+      end,
+      type: meetingType,
+      owners: participants.includes("dg") ? ["dg", "me"] : ["me"],
+      missionId: missionId || undefined,
+      term: isTeaching ? term : undefined,
+      courseName: isTeaching ? courseName : undefined,
+      location,
+      participants: participants.map((pid) => ({ personId: pid, status: "accepted" })),
+      note: "",
+      createdAt: editing?.createdAt ?? Date.now(),
+      ...(isRecurring ? { recurring: recurringConfig } : {}),
+      ...(requiredParticipants.length > 0 ? { requiredParticipants } : {}),
+    };
+
+    if (editing) {
+      updateMeeting(editing.id, payload);
+      toast.success("جلسه به‌روزرسانی شد");
+    } else {
+      addMeeting(payload);
+      toast.success("جلسه ثبت شد");
+    }
+    onDone();
+  }, [
+    title, dateKey, start, end, participants, location, missionId, meetingType, term,
+    courseName, isTeaching, conflicts, editing, addMeeting, updateMeeting, onDone,
+    isRecurring, recurringConfig, requiredParticipants,
+  ]);
+
+  const canSubmit = Boolean(title.trim()) && !timeError && conflicts.length === 0;
+  const blockReason = !title.trim()
+    ? "برای ثبت، عنوان جلسه را وارد کنید"
+    : (timeError ?? (conflicts.length ? "این بازه با جلسات موجود تداخل دارد" : null));
+
+  return {
+    title,
+    setTitle,
+    dateKey,
+    setDateKey,
+    start,
+    setStart,
+    end,
+    setEnd,
+    participants,
+    setParticipants,
+    location,
+    setLocation,
+    missionId,
+    setMissionId,
+    topCategory,
+    setTopCategory,
+    scope,
+    setScope,
+    meetingType,
+    setMeetingType,
+    term,
+    setTerm,
+    courseName,
+    setCourseName,
+    requiredParticipants,
+    setRequiredParticipants,
+    isRecurring,
+    setIsRecurring,
+    recurPattern,
+    setRecurPattern,
+    recurDays,
+    setRecurDays,
+    recurDayOfMonth,
+    setRecurDayOfMonth,
+    recurEndDateKey,
+    setRecurEndDateKey,
+    pickDate,
+    setPickDate,
+    pickStart,
+    setPickStart,
+    pickEnd,
+    setPickEnd,
+    pickLoc,
+    setPickLoc,
+    pickPeople,
+    setPickPeople,
+    pickMission,
+    setPickMission,
+    pickRecurEnd,
+    setPickRecurEnd,
+    editing,
+    selectedMission,
+    conflicts,
+    suggested,
+    selectable,
+    isTeaching,
+    TimeIcon,
+    timeError,
+    dateShortcuts,
+    recurringConfig,
+    recurSummary,
+    titleError,
+    setTitleError,
+    titleRef,
+    canSubmit,
+    blockReason,
+    applyCategory,
+    applyScope,
+    toggleRecurring,
+    applySuggested,
+    handleSubmit,
+  };
+}

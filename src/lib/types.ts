@@ -49,6 +49,8 @@ export interface Meeting {
     occurrences?: number; // تعداد دفعات
   };
   requiredParticipants?: string[]; // حضور اجباری (مثلاً معاونین)
+  bufferBefore?: number; // بافر پیش از جلسه (دقیقه) — فقط کلاینت
+  bufferAfter?: number; // بافر پس از جلسه (دقیقه) — فقط کلاینت
   location: string;
   participants: { personId: string; status: ParticipantStatus }[];
   note: string; // یادداشت محرمانه

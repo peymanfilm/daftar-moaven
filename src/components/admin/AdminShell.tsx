@@ -11,8 +11,12 @@ import {
   LayoutDashboard,
   Users,
   CalendarDays,
+  CalendarRange,
   ClipboardList,
+  ListChecks,
   Plane,
+  Activity,
+  Bell,
   MapPin,
   Settings2,
   BarChart3,
@@ -29,8 +33,12 @@ import { AdminLogin } from "./AdminLogin";
 import { DashboardTab } from "./tabs/DashboardTab";
 import { UsersTab } from "./tabs/UsersTab";
 import { MeetingsTab } from "./tabs/MeetingsTab";
+import { CalendarTab } from "./tabs/CalendarTab";
 import { AssignmentsTab } from "./tabs/AssignmentsTab";
+import { FollowUpsTab } from "./tabs/FollowUpsTab";
 import { MissionsTab } from "./tabs/MissionsTab";
+import { StatusTab } from "./tabs/StatusTab";
+import { NotificationsTab } from "./tabs/NotificationsTab";
 import { LocationsTab } from "./tabs/LocationsTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 import { ReportsTab } from "./tabs/ReportsTab";
@@ -39,8 +47,12 @@ export type AdminTabKey =
   | "dashboard"
   | "users"
   | "meetings"
+  | "calendar"
   | "assignments"
+  | "followups"
   | "missions"
+  | "status"
+  | "notifications"
   | "locations"
   | "settings"
   | "reports";
@@ -49,8 +61,12 @@ const NAV: { key: AdminTabKey; label: string; icon: React.ElementType }[] = [
   { key: "dashboard", label: "داشبورد", icon: LayoutDashboard },
   { key: "users", label: "کاربران", icon: Users },
   { key: "meetings", label: "جلسات", icon: CalendarDays },
+  { key: "calendar", label: "تقویم", icon: CalendarRange },
   { key: "assignments", label: "مصوبات", icon: ClipboardList },
+  { key: "followups", label: "پیگیری‌ها", icon: ListChecks },
   { key: "missions", label: "ماموریت‌ها", icon: Plane },
+  { key: "status", label: "وضعیت", icon: Activity },
+  { key: "notifications", label: "اعلان‌ها", icon: Bell },
   { key: "locations", label: "مکان‌ها و اتاق‌ها", icon: MapPin },
   { key: "reports", label: "گزارش‌ها", icon: BarChart3 },
   { key: "settings", label: "تنظیمات دفتر", icon: Settings2 },
@@ -191,10 +207,18 @@ function TabBody({
       return <UsersTab me={me} />;
     case "meetings":
       return <MeetingsTab />;
+    case "calendar":
+      return <CalendarTab />;
     case "assignments":
       return <AssignmentsTab />;
+    case "followups":
+      return <FollowUpsTab />;
     case "missions":
       return <MissionsTab />;
+    case "status":
+      return <StatusTab />;
+    case "notifications":
+      return <NotificationsTab />;
     case "locations":
       return <LocationsTab />;
     case "reports":

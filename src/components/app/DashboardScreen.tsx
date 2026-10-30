@@ -208,7 +208,7 @@ export function DashboardScreen({
       <button
         onClick={onCreate}
         className="absolute bottom-24 left-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-cprimary text-white transition-all active:scale-90 min-h-[56px] min-w-[56px]"
-        aria-label="ثبت جلسه جدید"
+        aria-label="ثبت رویداد جديد"
       >
         <Plus size={24} strokeWidth={2.5} />
       </button>

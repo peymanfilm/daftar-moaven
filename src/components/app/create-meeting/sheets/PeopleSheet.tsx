@@ -5,7 +5,7 @@ import { Check, Plus, Users, X } from "lucide-react";
 import { conflictsFor } from "@/lib/scheduling";
 import { usePeople, usePersonLookup } from "@/hooks/use-people";
 import { useApp } from "@/lib/store";
-import { Sheet } from "../Pickers";
+import { Sheet } from "../../Pickers";
 import { fmtTime } from "@/lib/format";
 import React, { useCallback, useMemo, useState } from "react";
 

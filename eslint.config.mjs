@@ -49,6 +49,8 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     ".next/**",
     "out/**",
     "build/**",
+    "android/**",
+    "fix8_pickers.js",
     "next-env.d.ts",
     "examples/**",
     "skills/**",
