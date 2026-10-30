@@ -16,7 +16,7 @@ import { join } from "node:path";
 const nextEntry = join(process.cwd(), "node_modules", "next", "dist", "bin", "next");
 
 /** مقدار NEXT_PUBLIC_API_BASE را هم از محیط و هم از فایل .env می‌خواند (فقط برای هشدار) */
-function apiBaseFromEnv(): string {
+function apiBaseFromEnv() {
   if (process.env.NEXT_PUBLIC_API_BASE?.trim()) return process.env.NEXT_PUBLIC_API_BASE.trim();
   for (const file of [".env.local", ".env"]) {
     if (!existsSync(file)) continue;

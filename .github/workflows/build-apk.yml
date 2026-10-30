@@ -9,6 +9,11 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    env:
+      # آدرس سرور پروداکشن — هنگام بیلد داخل باندل استاتیک «پخت» می‌شود.
+      # اپ اندروید هیچ /api محلی ندارد و همهٔ درخواست‌ها را به این دامنه می‌فرستد.
+      # این مقدار عمومی است و راز نیست؛ برای همین می‌تواند اینجا کامیت شود.
+      NEXT_PUBLIC_API_BASE: https://ghestet.ir
     steps:
       - name: دریافت کد از مخزن
         uses: actions/checkout@v4
@@ -30,6 +35,19 @@ jobs:
 
       - name: ساخت نسخه استاتیک وب
         run: npm run build:static
+
+      - name: بررسی تزریق آدرس سرور در باندل
+        run: |
+          set -e
+          if [ -z "$NEXT_PUBLIC_API_BASE" ]; then
+            echo "::error::NEXT_PUBLIC_API_BASE تعریف نشده است؛ اپ بدون آدرس سرور ساخته می‌شود."
+            exit 1
+          fi
+          if ! grep -rl "$NEXT_PUBLIC_API_BASE" out/_next/static/chunks >/dev/null; then
+            echo "::error::$NEXT_PUBLIC_API_BASE در باندل استاتیک پیدا نشد."
+            exit 1
+          fi
+          echo "آدرس سرور در باندل تأیید شد: $NEXT_PUBLIC_API_BASE"
 
       - name: همگام‌سازی Capacitor با اندروید
         run: npx cap sync android
