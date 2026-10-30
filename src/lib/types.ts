@@ -232,17 +232,17 @@ export const LOCATIONS = [
 ];
 
 export const MEETING_TYPE_LABEL: Record<MeetingType, string> = {
-  // dentro سازمانی
-  internal_teaching: "تدریس (دentro سازمانی)",
-  internal_training: "تحصیل (دentro سازمانی)",
-  internal_deputy: "دentro معاونتی",
-  internal_external_deputy: "برون معاونتی",
-  internal_applicant: "ارباب رجوع (دentro سازمانی)",
-  internal_presidency: "جلسات با ریاست",
+  // داخل سازمانی
+  internal_teaching: "تدریس",
+  internal_training: "تحصیل",
+  internal_deputy: "داخل معاونت",
+  internal_external_deputy: "برون معاونت",
+  internal_applicant: "ارباب رجوع",
+  internal_presidency: "ریاست",
   // برون سازمانی
-  external_teaching: "تدریس (برون سازمانی)",
-  external_training: "تحصیل (برون سازمانی)",
-  external_applicant: "ارباب رجوع (برون سازمانی)",
+  external_teaching: "تدریس",
+  external_training: "تحصیل",
+  external_applicant: "ارباب رجوع",
 };
 
 /** گروه‌بندی نوع جلسه برای انتخاب دو‌مرحله‌ای در فرم ثبت جلسه */

@@ -31,7 +31,6 @@ async function main() {
   await prisma.reminderDispatch.deleteMany();
   await prisma.recurrence.deleteMany();
   await prisma.requiredParticipant.deleteMany();
-  await prisma.checklistItem.deleteMany();
   await prisma.participant.deleteMany();
   await prisma.meetingOwner.deleteMany();
   await prisma.meeting.deleteMany();
