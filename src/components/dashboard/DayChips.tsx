@@ -28,8 +28,9 @@ export function DayChips({
       guard++;
       const d = keyToDate(k);
       const wd = jalaliDow(d);
-      if (wd !== 6) {
-        const rel = diffDaysKeys(k, todayKey);
+      const rel = diffDaysKeys(k, todayKey);
+      // «امروز» همیشه نمایش داده می‌شود، حتی اگر جمعه باشد؛ سایر جمعه‌ها (تعطیل) حذف می‌شوند
+      if (wd !== 6 || rel === 0) {
         const name =
           wd === 0
             ? "شنبه"

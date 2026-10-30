@@ -5,8 +5,7 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, CalendarDays, Users } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { usePeople } from "@/hooks/use-people";
-import type { Meeting } from "@/lib/types";
-import { addDaysKey, dateToKey, fmtJDate, jalaliDow, keyToDate } from "@/lib/jalali";
+import { dateToKey, fmtJDate } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
 import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
 import { useLiveDate } from "@/hooks/use-live-date";
@@ -31,22 +30,15 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
   const todayKey = dateToKey(now);
   const isToday = selectedDate === todayKey;
 
-  const todayWeekStart = useMemo(() => addDaysKey(todayKey, -jalaliDow(keyToDate(todayKey))), [todayKey]);
-  const weekStartKey = useMemo(() => addDaysKey(todayWeekStart, 0), [todayWeekStart]);
-  const weekDayKeys = useMemo(() => Array.from({ length: 7 }, (_, i) => addDaysKey(weekStartKey, i)), [weekStartKey]);
-
-  const weekByDay = useMemo(() => {
-    const map: Record<string, Meeting[]> = {};
-    for (const k of weekDayKeys) map[k] = [];
-    for (const m of meetings) {
-      const ok = selectedDg ? m.owners.includes(selectedDg) : true;
-      if (map[m.dateKey] && ok) map[m.dateKey].push(m);
-    }
-    for (const k of weekDayKeys) map[k].sort((a, b) => a.start - b.start);
-    return map;
-  }, [meetings, weekDayKeys, selectedDg]);
-
-  const dayMeetings = weekByDay[selectedDate] || [];
+  // جلسات تاریخ انتخاب‌شده از کل داده‌ها (نه فقط هفتهٔ جاری) تا انتخاب هر روزی
+  // — از جمله روزهای هفتهٔ بعد — درست نمایش داده شود.
+  const dayMeetings = useMemo(
+    () =>
+      meetings
+        .filter((m) => m.dateKey === selectedDate && (selectedDg ? m.owners.includes(selectedDg) : true))
+        .sort((a, b) => a.start - b.start),
+    [meetings, selectedDate, selectedDg],
+  );
 
   return (
     // الگوی اسکرول صفحه‌ها: ارتفاع کامل + اسکرول داخلی — هدر ثابت می‌ماند و لیست پایین اسکرول می‌شود
