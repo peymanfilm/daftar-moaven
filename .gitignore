@@ -93,3 +93,19 @@ show_lines*.py
 *.apk
 /scripts/tmp-cfg/
 
+# ===== deployment hygiene (هرگز نباید در مخزن بمانند) =====
+# دیتابیس توسعهٔ SQLite (داده و اسرار محلی) — در پروداکشن با migrate ساخته می‌شود
+/prisma/dev.db
+/prisma/dev.db-journal
+# فایل کوکی نشست (curl) و آثار اجرای سرور/دیباگ
+cookies.txt
+mpsc_out.txt
+dev.err
+run*.dev.err
+run*.dev.out
+# اسکریپت‌ها و دارایی‌های موقت ریشه
+fix.bat
+fix8_pickers.js
+icon.png
+splash.png
+

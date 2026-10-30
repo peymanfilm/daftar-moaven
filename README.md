@@ -102,6 +102,53 @@ npm run dev          # http://localhost:3000
 ورود با کد یکبارمصرف پیامکی در کد نگه داشته شده اما در UI فعال نیست؛ پس از
 اتصال پنل پیامک سازمانی در فازهای بعدی روشن می‌شود.
 
+## 🖥 استقرار در پروداکشن (Deploy)
+
+خروجی وب این پروژه با `output: "standalone"` ساخته می‌شود؛ یعنی یک سرور Node
+سبک که نیازی به `next start` ندارد.
+
+```bash
+# ۱) نصب دقیق وابستگی‌ها (prisma generate خودکار اجرا می‌شود)
+npm ci
+
+# ۲) تنظیم متغیرهای محیطی (نمونه: .env.example)
+cp .env.example .env        # سپس مقادیر واقعی را وارد کنید
+
+# ۳) ساخت جداول + دادهٔ اولیهٔ ادمین
+npm run db:deploy           # prisma migrate deploy
+npm run db:seed             # فقط بار اول
+
+# ۴) بیلد و اجرا
+npm run build               # standalone + کپی خودکار public و .next/static
+npm start                   # node .next/standalone/server.js
+```
+
+**متغیرهای محیطی مهم:**
+
+| متغیر | توضیح |
+|---|---|
+| `DATABASE_URL` | مسیر SQLite (`file:./dev.db`) یا رشتهٔ اتصال PostgreSQL |
+| `APP_TIMEZONE` | منطقهٔ زمانی برای تعیین «امروز» شمسی (پیش‌فرض `Asia/Tehran`) |
+| `AUTH_SESSION_TTL` | عمر نشست ورود به ثانیه (پیش‌فرض ۷ روز) |
+| `CORS_ALLOWED_ORIGINS` | مبدأهای مجاز نسخهٔ اندروید/دامنهٔ جدا (با کاما) |
+| `NEXT_PUBLIC_API_BASE` | فقط برای خروجی استاتیک اندروید (آدرس مطلق API) |
+
+**نکات:**
+
+- پورت پیش‌فرض سرور `3000` است؛ برای تغییر، `PORT` را تنظیم کنید.
+- روی سرور پروداکشن، `NODE_ENV` را دستی تنظیم نکنید؛ سرور standalone خودش
+  `production` را اعمال می‌کند (ورود سریع توسعه در این حالت غیرفعال است).
+- `npm run build` به‌صورت خودکار `scripts/prepare-standalone.mjs` را اجرا می‌کند
+  تا فونت‌ها/آواتارها (`public/`) و دارایی‌های ایستای Next (`.next/static`)
+  داخل خروجی standalone کپی شوند.
+- خطاهای TypeScript در بیلد پروداکشن متوقف‌کننده‌اند (`ignoreBuildErrors: false`).
+  برای بررسی کامل پیش از استقرار: `npm run verify`.
+- **مهاجرت به PostgreSQL:** `provider` را در `prisma/schema.prisma` به
+  `postgresql` تغییر دهید، `DATABASE_URL` را بدهید و migrationها را بازتولید
+  کنید، سپس `npm run db:deploy`.
+- **نسخهٔ وب استاتیک/اندروید:** `npm run build:static` خروجی را در `out/` می‌سازد؛
+  آن را پشت HTTPS سرو کنید و `NEXT_PUBLIC_API_BASE` را به دامنهٔ API ست کنید.
+
 ## 📱 ساخت APK اندروید
 
 خلاصهٔ مراحل؛ راهنمای گام‌به‌گام کامل (شامل امضا، AAB و نکات انتشار) در [ANDROID-BUILD.md](ANDROID-BUILD.md):
