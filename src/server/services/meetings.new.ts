@@ -43,7 +43,9 @@ export async function listMeetings(filter: {
   includeCancelled?: boolean;
 } = {}): Promise<MeetingRecord[]> {
   const dateFilter: Prisma.DateTimeFilter = {};
-  if (filter.fromKey) dateFilter.gte = keyToDateUTC(filter.fromKey);\r\n  const typeWhere = mappedType ? { type: mappedType } : {};
+  const mappedType = mapType(filter.type);
+  if (filter.fromKey) dateFilter.gte = keyToDateUTC(filter.fromKey);
+  const typeWhere = mappedType ? { type: mappedType } : {};
   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
 
   return prisma.meeting.findMany({
