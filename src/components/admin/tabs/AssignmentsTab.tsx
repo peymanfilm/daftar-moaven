@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ClipboardList,
+  Eye,
   Info,
   MoreHorizontal,
   Pencil,
@@ -48,6 +49,7 @@ import {
 } from "../ui";
 
 import {
+  AssignmentDetailDialog,
   CreateAssignmentDialog,
   EditAssignmentDialog,
   AssignmentActionDialog,
@@ -73,6 +75,7 @@ export function AssignmentsTab() {
   const [importance, setImportance] = useState<ImportanceFilter>("");
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Assignment | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [menuTarget, setMenuTarget] = useState<Assignment | null>(null);
   const [action, setAction] = useState<{ a: Assignment; kind: ActionKind } | null>(null);
   const [users, setUsers] = useState<ServerUser[]>([]);
@@ -127,12 +130,51 @@ export function AssignmentsTab() {
     return filtered.slice(start, start + PAGE_SIZE);
   }, [filtered, page]);
 
+  const detail = detailId ? rows.find((a) => a.id === detailId) ?? null : null;
+
   const overdueCount = rows.filter(
     (a) => a.status !== "archived" && minutesToDeadline(a, new Date(now)) < 0,
   ).length;
 
+  const analytics = useMemo(() => {
+    const byStatus: Record<AssignmentStatus, number> = {
+      active: 0,
+      awaiting_ext: 0,
+      awaiting_closure: 0,
+      archived: 0,
+    };
+    const byImportance: Record<Importance, number> = { normal: 0, urgent: 0, critical: 0 };
+    let dueSoon = 0;
+    const ref = new Date(now);
+    for (const a of rows) {
+      byStatus[a.status] += 1;
+      byImportance[a.importance] += 1;
+      if (a.status !== "archived") {
+        const mins = minutesToDeadline(a, ref);
+        if (mins >= 0 && mins <= 48 * 60) dueSoon += 1;
+      }
+    }
+    return { byStatus, byImportance, dueSoon };
+  }, [rows, now]);
+
   return (
     <div className="mx-auto max-w-6xl space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <AnalyticsTile label="در حال اقدام" value={analytics.byStatus.active} tone="text-cprimary" />
+        <AnalyticsTile label="در انتظار تمدید" value={analytics.byStatus.awaiting_ext} tone="text-cwarn" />
+        <AnalyticsTile label="در انتظار اختتام" value={analytics.byStatus.awaiting_closure} tone="text-cwarn" />
+        <AnalyticsTile label="بایگانی‌شده" value={analytics.byStatus.archived} tone="text-csuccess" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <AnalyticsTile label="تأخیردار" value={overdueCount} tone="text-cdanger" />
+        <AnalyticsTile label="نزدیک مهلت (۴۸ ساعت)" value={analytics.dueSoon} tone="text-cwarn" />
+        <AnalyticsTile label="عادی" value={analytics.byImportance.normal} tone="text-cprimary" />
+        <AnalyticsTile
+          label="فوری / آنی و حائز اهمیت"
+          value={analytics.byImportance.urgent + analytics.byImportance.critical}
+          tone="text-cdanger"
+        />
+      </div>
       <AdminCard>
         <CardHeader
           title="تکالیف و مصوبات"
@@ -257,6 +299,14 @@ export function AssignmentsTab() {
                         <AdminButton
                           tone="ghost"
                           className="px-2 py-1 text-[11px]"
+                          onClick={() => setDetailId(a.id)}
+                        >
+                          <Eye size={13} />
+                          جزئیات
+                        </AdminButton>
+                        <AdminButton
+                          tone="ghost"
+                          className="px-2 py-1 text-[11px]"
                           onClick={() => setEditTarget(a)}
                         >
                           <Pencil size={13} />
@@ -335,10 +385,35 @@ export function AssignmentsTab() {
         />
       )}
 
+      {detail && (
+        <AssignmentDetailDialog
+          a={detail}
+          users={users}
+          onClose={() => setDetailId(null)}
+          onEdit={(a) => {
+            setDetailId(null);
+            setEditTarget(a);
+          }}
+          onOpenActions={(a) => {
+            setDetailId(null);
+            setMenuTarget(a);
+          }}
+        />
+      )}
+
       <p className="flex items-center gap-1.5 px-1 text-[11px] text-cmuted">
         <Info size={13} />
-        ویرایش و اقدام‌های چرخهٔ کارتابل (پیشرفت، تمدید، اختتام، تذکر، خاتمه) از همین صفحه قابل انجام است؛ نمای تفصیلی کاربران در اپلیکیشن موبایل است.
+        ویرایش و اقدام‌های چرخهٔ کارتابل (پیشرفت، تمدید، اختتام، تذکر، خاتمه و بازگشایی) از همین صفحه قابل انجام است.
       </p>
+    </div>
+  );
+}
+
+function AnalyticsTile({ label, value, tone }: { label: string; value: number; tone: string }) {
+  return (
+    <div className="rounded-2xl border border-cborder bg-ccard px-4 py-3">
+      <p className={`num text-[22px] font-extrabold leading-7 ${tone}`}>{toFa(value)}</p>
+      <p className="mt-0.5 text-[10.5px] text-cmuted">{label}</p>
     </div>
   );
 }

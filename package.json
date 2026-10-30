@@ -23,6 +23,7 @@
     "api:contract": "node scripts/client-contract.mjs",
     "api:admin": "node scripts/admin-smoke.mjs",
     "test:domain": "node --no-warnings --import ./scripts/ts-loader.mjs scripts/test-domain.mjs",
+    "test:events": "node --no-warnings --import ./scripts/ts-loader.mjs scripts/test-create-event.mjs",
     "test:api": "node scripts/api-smoke.mjs && node scripts/client-contract.mjs && node scripts/admin-smoke.mjs",
     "db:push": "prisma db push --accept-data-loss",
     "db:reset": "prisma migrate reset",

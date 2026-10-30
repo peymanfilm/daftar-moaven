@@ -2,7 +2,7 @@
 
 import { Check } from "lucide-react";
 import { useApp } from "@/lib/store";
-import { Sheet } from "../Pickers";
+import { Sheet } from "../../Pickers";
 import React from "react";
 
 export interface LocationSheetProps {

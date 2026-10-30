@@ -47,16 +47,22 @@ export function EditAssignmentDialog({
   const [regDate, setRegDate] = useState(a.regDateKey);
   const [title, setTitle] = useState(a.title);
   const [mainDgId, setMainDgId] = useState(a.mainDgId);
+  const [ccDgIds, setCcDgIds] = useState<string[]>(a.ccDgIds ?? []);
   const [importance, setImportance] = useState<Importance>(a.importance);
   const [deadlineDate, setDeadlineDate] = useState(a.deadlineDateKey);
   const [deadlineTime, setDeadlineTime] = useState(minToClock(a.deadlineMin));
+  const [followUpDate, setFollowUpDate] = useState(a.followUpDateKey ?? "");
   const [expectedAction, setExpectedAction] = useState(a.expectedAction);
   const [missionId, setMissionId] = useState(a.missionId ?? "");
   const [busy, setBusy] = useState(false);
   const [pickRegDate, setPickRegDate] = useState(false);
   const [pickDeadlineDate, setPickDeadlineDate] = useState(false);
+  const [pickFollowUpDate, setPickFollowUpDate] = useState(false);
 
   const field = DOC_FIELD[docType];
+  const directors = users.filter((u) => u.userRole === "director");
+  const toggleCc = (id: string) =>
+    setCcDgIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   const submit = async () => {
     if (!title.trim()) {
@@ -79,12 +85,14 @@ export function EditAssignmentDialog({
         regDate,
         title: title.trim(),
         mainDgId,
-        cc: a.ccDgIds,
+        cc: ccDgIds,
         importance,
         deadlineDate,
         deadlineMin: toMinutes(deadlineTime),
         expectedAction: expectedAction.trim(),
         missionId: missionId || null,
+        followUpDate: followUpDate || null,
+        followUpLabel: followUpDate ? `پاسخ تا ${fmtJDate(followUpDate)}` : null,
         ...(docContext.trim() ? { docContext: docContext.trim() } : {}),
         ...(docType === "verbal" ? { orderMin: toMinutes(orderTime) } : {}),
       });
@@ -165,6 +173,36 @@ export function EditAssignmentDialog({
             </AdminSelect>
           </Field>
         </div>
+        <Field label="رونوشت — ادارات کل همکار (اختیاری)">
+          {directors.filter((d) => d.id !== mainDgId).length === 0 ? (
+            <p className="rounded-xl border border-dashed border-cborder px-4 py-3 text-center text-[11px] font-bold text-cmuted">
+              مدیرکل دیگری برای رونوشت وجود ندارد
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {directors
+                .filter((d) => d.id !== mainDgId)
+                .map((d) => {
+                  const on = ccDgIds.includes(d.id);
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => toggleCc(d.id)}
+                      aria-pressed={on}
+                      className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                        on
+                          ? "border-cprimary bg-cprimary-soft text-cprimary"
+                          : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40"
+                      }`}
+                    >
+                      {d.name}
+                    </button>
+                  );
+                })}
+            </div>
+          )}
+        </Field>
         {docType === "verbal" && (
           <Field label="ساعت دستور" hint="لحظهٔ اعلام شفاهی دستور توسط رئیس">
             <AdminInput type="time" value={orderTime} onChange={(e) => setOrderTime(e.target.value)} />
@@ -180,6 +218,11 @@ export function EditAssignmentDialog({
             <AdminInput type="time" value={deadlineTime} onChange={(e) => setDeadlineTime(e.target.value)} />
           </Field>
         </div>
+        <Field label="موعد پیگیری (اختیاری)" hint="برای رصد پاسخ مورد انتظار مجری">
+          <button type="button" className={inputClass} onClick={() => setPickFollowUpDate(true)}>
+            <span className="num">{followUpDate ? fmtJDate(followUpDate) : "—"}</span>
+          </button>
+        </Field>
         <Field label="ماموریت مرتبط (اختیاری)">
           <AdminSelect value={missionId} onChange={(e) => setMissionId(e.target.value)}>
             <option value="">—</option>
@@ -196,6 +239,7 @@ export function EditAssignmentDialog({
       </div>
       <JalaliDatePicker open={pickRegDate} onClose={() => setPickRegDate(false)} value={regDate} onChange={setRegDate} />
       <JalaliDatePicker open={pickDeadlineDate} onClose={() => setPickDeadlineDate(false)} value={deadlineDate} onChange={setDeadlineDate} />
+      <JalaliDatePicker open={pickFollowUpDate} onClose={() => setPickFollowUpDate(false)} value={followUpDate || a.regDateKey} onChange={setFollowUpDate} />
       <div className="mt-5 flex justify-end gap-2">
         <AdminButton onClick={onClose}>انصراف</AdminButton>
         <AdminButton tone="primary" busy={busy} onClick={() => void submit()}>
