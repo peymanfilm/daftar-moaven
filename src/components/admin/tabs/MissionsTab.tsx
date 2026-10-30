@@ -42,6 +42,7 @@ import {
   Th,
 } from "../ui";
 import { MissionDetailDialog } from "../missions/MissionDetailDialog";
+import { TimeField } from "../TimeField";
 
 type StatusFilter = "" | "open" | "closed";
 
@@ -408,10 +409,10 @@ function MissionFormDialog({
           </button>
         </Field>
         <Field label="پنجرهٔ دسترسی — از ساعت (اختیاری)" hint="خالی = بدون تغییر">
-          <AdminInput type="time" value={contactFrom} onChange={(e) => setContactFrom(e.target.value)} />
+          <TimeField value={contactFrom} onChange={setContactFrom} ariaLabel="پنجرهٔ دسترسی از ساعت" allowEmpty />
         </Field>
         <Field label="پنجرهٔ دسترسی — تا ساعت (اختیاری)" hint="خالی = بدون تغییر">
-          <AdminInput type="time" value={contactTo} onChange={(e) => setContactTo(e.target.value)} />
+          <TimeField value={contactTo} onChange={setContactTo} ariaLabel="پنجرهٔ دسترسی تا ساعت" allowEmpty />
         </Field>
         <Field label="یادداشت" className="sm:col-span-2">
           <AdminTextarea

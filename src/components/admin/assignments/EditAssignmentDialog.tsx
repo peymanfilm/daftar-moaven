@@ -21,6 +21,7 @@ import {
   Field,
   inputClass,
 } from "../ui";
+import { TimeField } from "../TimeField";
 
 function toMinutes(t: string): number {
   const [h, m] = t.split(":").map(Number);
@@ -205,7 +206,7 @@ export function EditAssignmentDialog({
         </Field>
         {docType === "verbal" && (
           <Field label="ساعت دستور" hint="لحظهٔ اعلام شفاهی دستور توسط رئیس">
-            <AdminInput type="time" value={orderTime} onChange={(e) => setOrderTime(e.target.value)} />
+            <TimeField value={orderTime} onChange={setOrderTime} ariaLabel="ساعت دستور" />
           </Field>
         )}
         <div className="grid grid-cols-2 gap-3">
@@ -215,7 +216,7 @@ export function EditAssignmentDialog({
             </button>
           </Field>
           <Field label="مهلت (ساعت)">
-            <AdminInput type="time" value={deadlineTime} onChange={(e) => setDeadlineTime(e.target.value)} />
+            <TimeField value={deadlineTime} onChange={setDeadlineTime} ariaLabel="ساعت مهلت" />
           </Field>
         </div>
         <Field label="موعد پیگیری (اختیاری)" hint="برای رصد پاسخ مورد انتظار مجری">
