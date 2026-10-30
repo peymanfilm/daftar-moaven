@@ -1,8 +1,9 @@
 // آزمون دودی پنل مدیریت — مکان‌ها، آمار، اعلان سراسری و کنترل دسترسی
 // اجرا:  node scripts/admin-smoke.mjs  [baseUrl]
-// پیش‌نیاز: سرور dev روی پورت داده‌شده بالا باشد (پیش‌فرض 3123)
+// پیش‌نیاز: سرور dev بالا باشد (پیش‌فرض http://localhost:3000 — همان `npm run dev`)
+// و دیتابیس با کاربران دمو seed شده باشد:  npm run db:seed:demo
 
-const BASE = process.argv[2] ?? "http://localhost:3123";
+const BASE = process.argv[2] ?? process.env.TEST_BASE_URL ?? "http://localhost:3000";
 
 /** نشست سبک با کوکی‌جار دستی (بدون وابستگی خارجی) */
 class Session {

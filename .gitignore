@@ -103,9 +103,26 @@ mpsc_out.txt
 dev.err
 run*.dev.err
 run*.dev.out
+dev-run.out
+dev-run.err
+prod-run.out
+prod-run.err
 # اسکریپت‌ها و دارایی‌های موقت ریشه
 fix.bat
 fix8_pickers.js
 icon.png
 splash.png
+
+# ===== deploy hygiene — این‌ها هرگز نباید در بستهٔ استقرار بروند =====
+# پوشه‌های ابزارهای محلی (کپی کامل پروژه و تنظیمات ادیتور)
+/.kilo/
+/.mimocode/
+/.vscode/
+# ابزارهای اندروید که در سرور وب لازم نیستند
+/android/app/build/
+# کلید امضای اندروید و رمز آن (هرگز نباید روی سرور برود)
+*.jks
+keystore.properties
+# اسکریپت‌های موقت ریشه
+/tmp_*.mjs
 

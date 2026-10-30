@@ -20,8 +20,6 @@ const config: CapacitorConfig = {
   },
   server: {
     androidScheme: "https",
-    // TODO: آدرس دامنه واقعی هاست را جایگزین کنید
-    url: "https://your-domain.ir",
     cleartext: false,
   },
   plugins: {

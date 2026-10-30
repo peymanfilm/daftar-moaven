@@ -105,9 +105,11 @@ const missions = misRes.json?.data?.missions ?? [];
 check("دریافت فهرست ماموریت‌ها", Array.isArray(missions), `count=${missions.length}`);
 
 const owner = users[0]?.id;
-const p1 = users[1]?.id ?? owner;
-const p2 = users[2]?.id ?? owner;
-const p3 = users[3]?.id ?? p1;
+// این سه نفر پس از `ensureUsers()` از فهرست کامل بازنشانی می‌شوند تا آزمون
+// روی دیتابیس تازهٔ پروداکشن (که فقط کاربر ادمین را دارد) هم معتبر بماند.
+let p1 = users[1]?.id ?? owner;
+let p2 = users[2]?.id ?? owner;
+let p3 = users[3]?.id ?? p1;
 const locName = locations[0]?.name ?? "اتاق جلسات";
 const missionId = missions[0]?.id ?? null;
 
@@ -146,6 +148,12 @@ async function ensureUsers() {
   return ids;
 }
 const allUserIds = await ensureUsers();
+// پس از تضمین وجود کاربران، همکاران آزمون را از فهرست کامل انتخاب می‌کنیم
+// (وگرنه روی دیتابیس تازه‌seed‌شده، p1 و p2 با owner یکی می‌شدند و آزمون
+// «دو مالک تقویم» با کاربر تکراری شکست می‌خورد).
+p1 = allUserIds[1] ?? p1;
+p2 = allUserIds[2] ?? p2;
+p3 = allUserIds[3] ?? allUserIds[2] ?? p3;
 const u1 = allUserIds[0];
 const u2 = allUserIds[1] ?? u1;
 const u3 = allUserIds[2] ?? u2;
