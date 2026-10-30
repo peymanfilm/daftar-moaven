@@ -78,21 +78,26 @@
 # ۱) نصب وابستگی‌ها
 npm install
 
-# ۲) اعمال migrationها و درج دادهٔ اولیه (SQLite محلی)
-npx prisma migrate dev --name init
-npm run db:seed
+# ۲) بالا آوردن کلاستر PostgreSQL توسعه (پورت 55432 — بدون رمز)
+npm run db:dev:start
 
-# ۳) اجرا
+# ۳) اعمال migrationها و درج دادهٔ اولیه
+npm run db:deploy     # prisma migrate deploy
+npm run db:seed:demo  # ادمین + ۱۰ کاربر دموی نمونه (فقط توسعه)
+
+# ۴) اجرا
 npm run dev          # http://localhost:3000
 ```
 
 سپس `.env.example` را به `.env` کپی کنید و `DATABASE_URL` را مقداردهی کنید.
+برای اجرای پروداکشن‌محور، فقط `npm run db:seed` (فقط کاربر ادمین) را اجرا کنید.
 
 **ورود:** با **نام کاربری** و رمز عبور سازمانی:
 
 | نام کاربری | نقش |
 |---|---|
 | `maha` | مدیر سیستم (ادمین) |
+`db:seed:demo` کاربران دمو (`rahimi`، `karimi`، `mohammadi`، `office` و …) با رمز `1234` می‌سازد.
 
 **پنل مدیریت:** پس از اجرای سرور، `http://localhost:3000/admin` را باز کنید.
 فقط نقش **مدیر سیستم** (`maha`) به پنل راه دارند.
@@ -116,18 +121,18 @@ cp .env.example .env        # سپس مقادیر واقعی را وارد کن�
 
 # ۳) ساخت جداول + دادهٔ اولیهٔ ادمین
 npm run db:deploy           # prisma migrate deploy
-npm run db:seed             # فقط بار اول
+npm run db:seed             # فقط بار اول (فقط کاربر ادمین)
 
 # ۴) بیلد و اجرا
 npm run build               # standalone + کپی خودکار public و .next/static
-npm start                   # node .next/standalone/server.js
+npm start                   # prisma migrate deploy && node .next/standalone/server.js
 ```
 
 **متغیرهای محیطی مهم:**
 
 | متغیر | توضیح |
 |---|---|
-| `DATABASE_URL` | مسیر SQLite (`file:./dev.db`) یا رشتهٔ اتصال PostgreSQL |
+| `DATABASE_URL` | رشتهٔ اتصال PostgreSQL (پروداکشن: دیتابیس ابری چابکان) |
 | `APP_TIMEZONE` | منطقهٔ زمانی برای تعیین «امروز» شمسی (پیش‌فرض `Asia/Tehran`) |
 | `AUTH_SESSION_TTL` | عمر نشست ورود به ثانیه (پیش‌فرض ۷ روز) |
 | `CORS_ALLOWED_ORIGINS` | مبدأهای مجاز نسخهٔ اندروید/دامنهٔ جدا (با کاما) |
@@ -136,6 +141,9 @@ npm start                   # node .next/standalone/server.js
 **نکات:**
 
 - پورت پیش‌فرض سرور `3000` است؛ برای تغییر، `PORT` را تنظیم کنید.
+- `npm start` اول `prisma migrate deploy` را اجرا می‌کند (idempotent) و بعد سرور را
+  بالا می‌آورد؛ پس در هر استقرار، جداول خودکار به‌روز می‌شوند و نیازی به اجرای
+  دستی migration روی سرور نیست.
 - روی سرور پروداکشن، `NODE_ENV` را دستی تنظیم نکنید؛ سرور standalone خودش
   `production` را اعمال می‌کند (ورود سریع توسعه در این حالت غیرفعال است).
 - `npm run build` به‌صورت خودکار `scripts/prepare-standalone.mjs` را اجرا می‌کند
@@ -143,11 +151,32 @@ npm start                   # node .next/standalone/server.js
   داخل خروجی standalone کپی شوند.
 - خطاهای TypeScript در بیلد پروداکشن متوقف‌کننده‌اند (`ignoreBuildErrors: false`).
   برای بررسی کامل پیش از استقرار: `npm run verify`.
-- **مهاجرت به PostgreSQL:** `provider` را در `prisma/schema.prisma` به
-  `postgresql` تغییر دهید، `DATABASE_URL` را بدهید و migrationها را بازتولید
-  کنید، سپس `npm run db:deploy`.
+- دیتابیس پروژه **PostgreSQL** است (`provider = "postgresql"`). برای تغییر اسکیما:
+  `npx prisma migrate dev --name <نام>` و سپس کامیت‌کردن پوشهٔ `prisma/migrations`.
 - **نسخهٔ وب استاتیک/اندروید:** `npm run build:static` خروجی را در `out/` می‌سازد؛
   آن را پشت HTTPS سرو کنید و `NEXT_PUBLIC_API_BASE` را به دامنهٔ API ست کنید.
+
+### ☁️ استقرار روی هاست ابری Next.js چابکان
+
+1. سرویس **هاست ابری → Next.js** بسازید (نسخهٔ Node: **۲۰ یا ۲۲**) و یک
+   **دیتابیس ابری PostgreSQL** جدا بگیرید.
+2. در تنظیمات سرویس → متغیرهای محیطی:
+
+   | کلید | مقدار |
+   |---|---|
+   | `DATABASE_URL` | رشتهٔ اتصال دیتابیس چابکان (`postgresql://…`) |
+   | `APP_TIMEZONE` | `Asia/Tehran` |
+   | `AUTH_SESSION_TTL` | `604800` |
+   | `CORS_ALLOWED_ORIGINS` | دامنهٔ وب + `https://localhost` (برای اپ اندروید) |
+   | `NPM_CONFIG_REGISTRY` | `https://mirror2.chabokan.net/npm/` (نصب سریع‌تر) |
+
+3. استقرار را با **CLI چابکان** (پیشنهادی) یا git انجام دهید؛ چابکان خودش
+   `npm install` (که `prisma generate` را اجرا می‌کند)، `npm run build` و
+   `npm start` را اجرا می‌کند. پورت پیش‌فرض سرویس با پورت اپ (`3000`) یکی است.
+4. اولین بار پس از استقرار، کاربر ادمین را بسازید:
+   کنسول سرویس → `npm run db:seed`.
+5. دامنه را وصل کنید و SSL را فعال کنید، سپس در اپ اندروید
+   `NEXT_PUBLIC_API_BASE=https://<دامنه>` را ست کنید و `npm run build:android` بزنید.
 
 ## 📱 ساخت APK اندروید
 

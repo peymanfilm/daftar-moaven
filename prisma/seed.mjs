@@ -1,6 +1,10 @@
 ﻿// ============================================================================
-// اسکریپت Seed برای SQLite — فقط یک کاربر ادمین
-// اجرا: node prisma/seed.mjs
+// اسکریپت Seed — کاربر ادمین (+ کاربران دمو با پرچم --demo)
+//
+//   npm run db:seed        → فقط کاربر ادمین (امن برای پروداکشن)
+//   npm run db:seed:demo   → ادمین + ۱۰ کاربر دمو (فقط توسعه/آزمون)
+//
+// هشدار: هرگز در پروداکشن با --demo اجرا نکنید؛ رمز همهٔ کاربران دمو 1234 است.
 // ============================================================================
 
 import { PrismaClient } from "@prisma/client";
@@ -9,6 +13,23 @@ import { promisify } from "node:util";
 
 const prisma = new PrismaClient();
 const scrypt = promisify(_scrypt);
+
+/** آیا کاربران دمو هم ساخته شوند؟ (پیش‌فرض: نه — فقط ادمین) */
+const WITH_DEMO = process.argv.includes("--demo") || process.env.SEED_DEMO === "1";
+
+/** کاربران دموی توسعه/آزمون — رمز عبور همه: 1234 */
+const DEMO_USERS = [
+  { name: "مهندس رحیمی", roleTitle: "معاون اجرایی (رئیس)", userRole: "boss", phone: "09120000011", color: "#2f7df6", username: "rahimi" },
+  { name: "دکتر کریمی", roleTitle: "مدیرکل برنامه‌ریزی", userRole: "director", phone: "09120000012", color: "#7c3aed", username: "karimi" },
+  { name: "علی رضایی", roleTitle: "مدیر پارک فناوری", userRole: "director", phone: "09120000013", color: "#0ea5e9", username: "rezaei" },
+  { name: "مریم کریمی‌نیا", roleTitle: "مدیر اداری و مالی", userRole: "director", phone: "09120000014", color: "#db2777", username: "kariminia" },
+  { name: "حسین مرادی", roleTitle: "مدیر فناوری اطلاعات", userRole: "director", phone: "09120000015", color: "#059669", username: "moradi" },
+  { name: "فاطمه احمدی", roleTitle: "مدیر امور بین‌الملل", userRole: "director", phone: "09120000016", color: "#d97706", username: "ahmadi" },
+  { name: "سارا محمدی", roleTitle: "کارشناس ارشد", userRole: "expert", phone: "09120000017", color: "#e11d48", username: "mohammadi" },
+  { name: "محمد کاظمی", roleTitle: "کارشناس برنامه‌ریزی", userRole: "expert", phone: "09120000018", color: "#4f46e5", username: "kazemi" },
+  { name: "زهرا حسینی", roleTitle: "کارشناس ارشد", userRole: "expert", phone: "09120000019", color: "#0891b2", username: "hosseini" },
+  { name: "مسئول دفتر معاون", roleTitle: "مسئول دفتر معاون", userRole: "secretary", phone: "09120000010", color: "#64748b", username: "office" },
+];
 
 async function hashPassword(password) {
   const salt = randomBytes(16);
@@ -62,8 +83,18 @@ async function main() {
     },
   });
 
+  if (WITH_DEMO) {
+    console.log("→ ایجاد ۱۰ کاربر دموی توسعه…");
+    for (const u of DEMO_USERS) {
+      await prisma.user.create({ data: { ...u, userRole: u.userRole, passwordHash, isActive: true } });
+    }
+  }
+
   console.log("✔ دادهٔ اولیه با موفقیت درج شد:");
   console.log("   کاربر ادمین: maha / 1234");
+  if (WITH_DEMO) {
+    console.log(`   کاربران دمو: ${DEMO_USERS.length} کاربر (رمز همه 1234) — فقط برای توسعه`);
+  }
 }
 
 main()

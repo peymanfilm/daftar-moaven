@@ -5,7 +5,7 @@
 //
 // اجرا: node scripts/client-contract.mjs [baseUrl]
 
-const BASE = process.argv[2] ?? "http://localhost:3123";
+const BASE = process.argv[2] ?? process.env.TEST_BASE_URL ?? "http://localhost:3000";
 
 class Session {
   constructor() {
