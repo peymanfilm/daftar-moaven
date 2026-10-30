@@ -71,7 +71,8 @@ const nextConfig: NextConfig = {
   // در بیلد استاتیک فقط .tsx/.jsx به‌عنوان route شناسایی می‌شوند (بدون route.ts)
   ...(isStaticExport ? { pageExtensions: ["tsx", "jsx"] } : {}),
   typescript: {
-    ignoreBuildErrors: true,
+    // در پروداکشن خطاهای تایپ باید بیلد را متوقف کنند (هیچ خطای تایپی پنهان نمی‌ماند)
+    ignoreBuildErrors: false,
   },
   reactStrictMode: false,
   // هدرهای امنیتی روی همهٔ مسیرهای وب (در حالت استاتیک اعمال نمی‌شود)
