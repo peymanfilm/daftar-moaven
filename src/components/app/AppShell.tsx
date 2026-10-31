@@ -181,7 +181,6 @@ function MainApp({
           <DashboardScreen
             onOpenMeeting={openMeeting}
             onCreate={openCreate}
-            onSettings={openSettings}
           />
         )}
         {tab === "assignments" && (

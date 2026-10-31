@@ -1,30 +1,12 @@
 "use client";
 
-// صفحه ۲: میزکار و تقویم اجرایی معاونت — نمای روز با ناوبری کشیدن (Swipe)
-//   - نمای هفته (کاشی‌های روزانه) حذف شده است؛ فقط نمای روز نمایش داده می‌شود.
-//   - کشیدن انگشت به چپ ← تاریخ بعد، به راست ← تاریخ قبل؛ دکمه‌های فلش کنار تاریخ هم
-//     دسترسی جایگزین ارائه می‌دهند (RTL: راست=قبل، چپ=بعد).
-//  ۱) گوشه‌های گرد M3 (28px کانتینر، 16px المان‌ها)
-//  ۲) Surface Tint برای elevation (بدون سایه)
-//  ۳) تاچ تارگت ≥48px
-//  ۴) State Layer برای تعاملات
-//  ۵) Spacing مبتنی بر 8dp
-//
-// بازطراحی شده بر اساس ui-ux-pro-max:
-// - رنگ‌های Teal (#0D9488) با accent نارنجی (#EA580C)
-// - Flat Design (بدون سایه، فقط border + رنگ)
-// - Spacing scale یکدست
-// - انیمیشن‌های 200ms ease
-
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useRef, useState } from "react";
 import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
 import { useApp } from "@/lib/store";
 import type { Meeting } from "@/lib/types";
 import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
-import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
 import { useLiveDate } from "@/hooks/use-live-date";
-// useLiveDate با interval یک‌ثانیه‌ای برای حرکت روان خط "الان"
 import { JalaliDatePicker } from "./Pickers";
 import { SearchScreen } from "./SearchScreen";
 
@@ -33,49 +15,42 @@ import { TimelineView } from "@/components/dashboard/TimelineRow";
 import { MemberSheet } from "@/components/dashboard/MeetingCard";
 import { DirectorsScreen } from "./DirectorsScreen";
 
-/** حداقل جابه‌جایی افقی (px) برای تشخیص کشیدن تاریخ */
-const SWIPE_THRESHOLD = 60;
+const SWIPE_THRESHOLD = 50;
+const ANIM_DURATION = 280;
+const ANIM_EASING = "cubic-bezier(0.16, 1, 0.3, 1)";
 
 export function DashboardScreen({
   onOpenMeeting,
   onCreate,
-  onSettings,
 }: {
   onOpenMeeting: (id: string) => void;
   onCreate: () => void;
-  onSettings: () => void;
 }) {
   const meetings = useApp((s) => s.meetings);
   const settings = useApp((s) => s.settings);
   const [selectedDate, setSelectedDate] = useState(() => dateToKey(new Date()));
-  const [pickDate, setPickDate] = useState(false);
   const [membersOf, setMembersOf] = useState<Meeting | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showDirectors, setShowDirectors] = useState(false);
 
-  // ---------- انیمیشن حرکت صفحه: دو لایه (فعلی + بعدی/قبلی) ----------
-  const [dragX, setDragX] = useState(0); // جابه‌جایی افقی زنده هنگام کشیدن
-  const [dragging, setDragging] = useState(false); // در حال کشیدن (بدون transition)
-  const [side, setSide] = useState<"next" | "prev" | null>(null); // کدام صفحهٔ اضافی نمایان شود
-  const [previewKey, setPreviewKey] = useState<string | null>(null); // تاریخ صفحهٔ اضافی
-  const dragXRef = useRef(0); // نسخهٔ ref برای خواندن مطمئن در پایان لمس
-  const swipeStart = useRef<{ x: number; y: number } | null>(null);
-  const contentRef = useRef<HTMLDivElement | null>(null); // برای اندازه‌گیری عرض محتوا
+  // Swipe state
+  const [dragOffset, setDragOffset] = useState(0);
+  const [previewDate, setPreviewDate] = useState<string | null>(null);
+  const [isAnimating, setIsAnimating] = useState(false);
 
-  const updateDragX = (v: number) => {
-    dragXRef.current = v;
-    setDragX(v);
-  };
+  const dragOffsetRef = useRef(0);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const selectedDateRef = useRef(selectedDate);
+  selectedDateRef.current = selectedDate;
 
-  // به‌روزرسانی هر ثانیه برای حرکت روان خط "الان"
+  // Update every second for "now" indicator
   const now = useLiveDate(1000);
-
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const todayKey = dateToKey(now);
   const isToday = selectedDate === todayKey;
 
-  // رندر محتوای یک روز (برای صفحهٔ فعلی و لایهٔ اضافی مشترک است)
-  const renderDay = (dateKey: string) => {
+  const renderDay = useCallback((dateKey: string) => {
     const list = meetings.filter((m) => m.dateKey === dateKey).sort((a, b) => a.start - b.start);
     const isThisToday = dateKey === todayKey;
     if (list.length === 0) {
@@ -104,80 +79,91 @@ export function DashboardScreen({
         />
       </>
     );
-  };
+  }, [meetings, todayKey, nowMin, settings.workStart, settings.workEnd, onOpenMeeting, onCreate]);
 
-  // ---------- ناوبری تاریخ: کشیدن چپ/راست (بی‌پایان) — کاروسل دو لایه ----------
-  // addDaysKey محدودیتی ندارد؛ هر تعداد روز قبل/بعد (تا بی‌نهایت) قابل پیمایش است.
-  const NAV_DELAY_MS = 180; // مدت لغزش کامل لایه‌ها پیش از تعویض تاریخ
-
-  // اجرای انیمیشن کامل: صفحهٔ اضافی (جهت‌دار) آماده می‌شود، هر دو لایه به سمت مقصد
-  // می‌لغزند و سپس تاریخ (setSelectedDate) اعمال می‌شود.
-  const animateTo = (dir: "next" | "prev", toKey?: string) => {
+  const navigate = useCallback((dir: "next" | "prev") => {
+    if (isAnimating) return;
+    const target = addDaysKey(selectedDateRef.current, dir === "next" ? 1 : -1);
     const w = contentRef.current?.offsetWidth ?? 360;
-    const target = toKey ?? addDaysKey(selectedDate, dir === "next" ? 1 : -1);
-    setDragging(false); // transition برای مرحلهٔ لغزش فعال می‌شود
-    setSide(dir);
-    setPreviewKey(target);
-    updateDragX(dir === "next" ? -w : w); // صفحه به بیرون و لایهٔ اضافی به داخل
+
+    setIsAnimating(true);
+    setPreviewDate(target);
+
+    requestAnimationFrame(() => {
+      setDragOffset(dir === "next" ? -w : w);
+    });
+
     window.setTimeout(() => {
       setSelectedDate(target);
-      setSide(null);
-      setPreviewKey(null);
-      updateDragX(0);
-    }, NAV_DELAY_MS);
-  };
+      setPreviewDate(null);
+      setDragOffset(0);
+      setIsAnimating(false);
+    }, ANIM_DURATION);
+  }, [isAnimating]);
 
-  const goPrev = () => animateTo("prev");
-  const goNext = () => animateTo("next");
-  const goToday = () => {
+  const goPrev = useCallback(() => navigate("prev"), [navigate]);
+  const goNext = useCallback(() => navigate("next"), [navigate]);
+
+  const goToday = useCallback(() => {
     if (isToday) return;
-    animateTo(selectedDate > todayKey ? "prev" : "next", todayKey);
-  };
+    const dir = selectedDate > todayKey ? "prev" : "next";
+    navigate(dir);
+  }, [isToday, selectedDate, todayKey, navigate]);
 
-  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest("button")) return; // لمس دکمه‌ها = درگ نیست
-    swipeStart.current = { x: e.clientX, y: e.clientY };
-    setDragging(true);
-  };
+  const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    if (isAnimating) return;
 
-  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const s = swipeStart.current;
-    if (!s) return;
-    const dx = e.clientX - s.x;
-    const dy = e.clientY - s.y;
-    // فقط کشیدنِ غالباً افقی؛ اسکرول عمودی دست‌نخورده بماند
-    if (Math.abs(dy) > Math.abs(dx)) return;
-    // مقاومت نرم در انتها تا بیش از اندازه کشیده نشود
-    const abs = Math.abs(dx);
-    const limited = abs > 130 ? 130 + (abs - 130) * 0.45 : abs;
-    const v = Math.sign(dx) * limited;
-    updateDragX(v);
-    if (v !== 0) {
-      const d = v < 0 ? "next" : "prev";
-      setSide(d);
-      setPreviewKey(addDaysKey(selectedDate, d === "next" ? 1 : -1));
-    }
-  };
+    swipeStartRef.current = { x: e.clientX, y: e.clientY };
+    dragOffsetRef.current = 0;
+  }, [isAnimating]);
 
-  const endSwipe = () => {
-    if (!swipeStart.current) return;
-    swipeStart.current = null;
-    const dx = dragXRef.current;
-    if (Math.abs(dx) < SWIPE_THRESHOLD) {
-      setDragging(false);
-      setSide(null);
-      setPreviewKey(null);
-      updateDragX(0); // برگشت نرم به جای قبلی
+  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (!swipeStartRef.current) return;
+
+    const dx = e.clientX - swipeStartRef.current.x;
+    const dy = e.clientY - swipeStartRef.current.y;
+
+    if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) {
+      swipeStartRef.current = null;
       return;
     }
-    animateTo(dx < 0 ? "next" : "prev");
-  };
+
+    const abs = Math.abs(dx);
+    const resistance = abs > 120 ? 120 + (abs - 120) * 0.3 : abs;
+    const v = Math.sign(dx) * resistance;
+
+    dragOffsetRef.current = v;
+    setDragOffset(v);
+  }, []);
+
+  const handlePointerUp = useCallback(() => {
+    if (!swipeStartRef.current) return;
+    swipeStartRef.current = null;
+
+    const dx = dragOffsetRef.current;
+
+    if (Math.abs(dx) < SWIPE_THRESHOLD) {
+      setDragOffset(0);
+      return;
+    }
+
+    navigate(dx < 0 ? "next" : "prev");
+  }, [navigate]);
+
+  const handlePointerCancel = useCallback(() => {
+    swipeStartRef.current = null;
+    setDragOffset(0);
+  }, []);
+
+  const w = contentRef.current?.offsetWidth ?? 360;
+  const previewTransform = previewDate ? (dragOffset < 0 ? -w + dragOffset : w + dragOffset) : 0;
 
   return (
     <div className="flex h-full flex-col bg-cbg">
       <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-5">
 
-        {/* کارت دسترسی سریع به مدیران کل — Flat Design با Surface Tint */}
+        {/* Directors quick access card */}
         <button
           onClick={() => setShowDirectors(true)}
           className="mb-5 flex w-full items-center gap-4 rounded-2xl border border-cborder bg-ccard px-4 py-4 text-right transition-all duration-200 active:scale-[0.98] cursor-pointer min-h-[64px]"
@@ -192,23 +178,17 @@ export function DashboardScreen({
               فیلتر تفکیک‌شده جلسات هر مدیرکل
             </span>
           </div>
-          <ChevronLeft size={20} className="shrink-0 text-cmuted transition-transform duration-200 group-active:translate-x-[-2px]" aria-hidden />
+          <ChevronLeft size={20} className="shrink-0 text-cmuted" aria-hidden />
         </button>
 
-        {/* منطقه روز: کشیدن چپ/راست برای تغییر تاریخ — حرکت لغزشی فقط روی تایم‌لاین */}
-        <div
-          style={{ touchAction: "pan-y" }}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endSwipe}
-          onPointerCancel={endSwipe}
-        >
-          {/* تاریخ روز + دکمه‌های قبلی/بعدی — RTL: راست=قبل، چپ=بعد */}
-          <div className="mt-5 flex items-center gap-3">
+        {/* Date navigation area */}
+        <div className="mt-5">
+          {/* Navigation buttons */}
+          <div className="flex items-center gap-3">
             <button
               onClick={goPrev}
               className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-cborder bg-ccard text-csoft transition-all duration-200 active:bg-cprimary-soft active:text-ctext cursor-pointer min-h-[48px] min-w-[48px]"
-              aria-label="تاریخ قبل"
+              aria-label="روز قبل"
             >
               <ChevronRight size={22} aria-hidden />
             </button>
@@ -235,53 +215,53 @@ export function DashboardScreen({
             <button
               onClick={goNext}
               className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-cborder bg-ccard text-csoft transition-all duration-200 active:bg-cprimary-soft active:text-ctext cursor-pointer min-h-[48px] min-w-[48px]"
-              aria-label="تاریخ بعد"
+              aria-label="روز بعد"
             >
               <ChevronLeft size={22} aria-hidden />
             </button>
           </div>
 
-          {/* برگشت به امروز — فقط وقتی از امروز دور هستیم */}
+          {/* Back to today button */}
           {!isToday && (
             <button
               onClick={goToday}
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard px-4 py-3 text-[13px] font-semibold text-cprimary transition-all duration-200 active:bg-cprimary-soft cursor-pointer min-h-[48px]"
-              aria-label="برگشت به امروز"
+              aria-label="بازگشت به امروز"
             >
               <CalendarClock size={16} aria-hidden />
               بازگشت به امروز
             </button>
           )}
 
-          {/* محتوا: دو لایه — صفحهٔ فعلی همراه انگشت حرکت می‌کند و صفحهٔ بعدی/قبلی
-              هم‌زمان از کنار وارد می‌شود (تجربهٔ کاروسل) */}
+          {/* Swipeable day content area */}
           <div
             ref={contentRef}
-            className="relative mt-5 overflow-hidden select-none"
+            className="relative mt-5 overflow-hidden"
             style={{ touchAction: "pan-y" }}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={endSwipe}
-            onPointerCancel={endSwipe}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
           >
-            {/* لایهٔ اضافی: صفحهٔ بعدی/قبلی که موقع کشیدن کنار صفحهٔ فعلی ظاهر می‌شود */}
-            {side && previewKey && (
+            {/* Preview layer (next/prev day) */}
+            {previewDate && (
               <div
                 className="absolute inset-0"
                 style={{
-                  transform: `translateX(calc(${side === "next" ? "100%" : "-100%"} + ${dragX}px))`,
+                  transform: `translateX(${previewTransform}px)`,
+                  transition: `transform ${ANIM_DURATION}ms ${ANIM_EASING}`,
                   pointerEvents: "none",
                 }}
               >
-                {renderDay(previewKey)}
+                {renderDay(previewDate)}
               </div>
             )}
 
-            {/* صفحهٔ فعلی */}
+            {/* Current layer */}
             <div
               style={{
-                transform: `translateX(${dragX}px)`,
-                transition: dragging ? "none" : "transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+                transform: `translateX(${dragOffset}px)`,
+                transition: isAnimating ? `transform ${ANIM_DURATION}ms ${ANIM_EASING}` : "none",
               }}
             >
               {renderDay(selectedDate)}
@@ -290,18 +270,16 @@ export function DashboardScreen({
         </div>
       </div>
 
-      {/* دکمه شناور افزودن جلسه — M3 FAB */}
+      {/* FAB - Register new event */}
       <button
         onClick={onCreate}
-        className="absolute bottom-24 left-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-cprimary text-white transition-all duration-200 active:scale-90 cursor-pointer min-h-[56px] min-w-[56px]"
-        aria-label="ثبت رویداد جديد"
+        className="absolute bottom-24 left-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-cprimary text-white shadow-lg transition-all duration-200 active:scale-90 cursor-pointer min-h-[56px] min-w-[56px]"
+        aria-label="ثبت رویداد جدید"
       >
         <Plus size={24} strokeWidth={2.5} />
       </button>
 
-      <JalaliDatePicker open={pickDate} onClose={() => setPickDate(false)} value={selectedDate} onChange={setSelectedDate} />
-
-      {/* جستجوی سراسری جلسات */}
+      {/* Global search */}
       <SearchScreen
         open={searchOpen}
         meetings={meetings}
@@ -310,10 +288,10 @@ export function DashboardScreen({
         onOpenMeeting={onOpenMeeting}
       />
 
-      {/* شیت اعضای جلسه */}
+      {/* Meeting members sheet */}
       <MemberSheet meeting={membersOf} onClose={() => setMembersOf(null)} />
 
-      {/* صفحه مدیران کل */}
+      {/* Directors screen */}
       {showDirectors && (
         <div className="absolute inset-0 z-50 bg-cbg">
           <DirectorsScreen onBack={() => setShowDirectors(false)} />

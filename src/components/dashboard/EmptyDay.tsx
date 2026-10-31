@@ -39,7 +39,7 @@ export function EmptyDay({
         className="mt-2 flex items-center gap-2 rounded-2xl bg-cprimary px-6 py-3.5 text-[13px] font-semibold text-white transition-all duration-200 active:scale-95 cursor-pointer min-h-[48px]"
       >
         <Plus size={18} strokeWidth={2.5} />
-        ثبت جلسه جدید
+        ثبت رویداد جدید
       </button>
     </div>
   );
