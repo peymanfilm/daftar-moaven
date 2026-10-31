@@ -31,6 +31,8 @@ export interface UseCreateMeetingProps {
   onDone: () => void;
   editId?: string;
   initialMissionId?: string;
+  initialStart?: number; // دقیقه از نیمه‌شب برای پیش‌پر کردن
+  initialEnd?: number;
 }
 
 export interface UseCreateMeetingReturn {

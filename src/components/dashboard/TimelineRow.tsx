@@ -5,9 +5,11 @@
 //  ۲) Surface Tint برای elevation
 //  ۳) تاچ تارگت ≥44px
 //  ۴) State Layer برای تعاملات
+//  ۵) انیمیشن‌های 200ms
+//  ۶) بهبود: "الان" هر ثانیه آپدیت میشه + دکمه ثبت جلسه روی گپ‌ها
 
 import { useMemo } from "react";
-import { Coffee } from "lucide-react";
+import { Coffee, Plus } from "lucide-react";
 import type { Meeting } from "@/lib/types";
 import { fmtTime, fmtDuration } from "@/lib/format";
 import { AXIS_TIME_CLASS, TYPE_STYLE } from "@/lib/constants";
@@ -26,6 +28,7 @@ export function TimelineView({
   workEnd,
   onOpenMeeting,
   onShowMembers,
+  onCreateInSlot,
 }: {
   meetings: Meeting[];
   isToday: boolean;
@@ -34,6 +37,7 @@ export function TimelineView({
   workEnd: number;
   onOpenMeeting: (id: string) => void;
   onShowMembers: (m: Meeting) => void;
+  onCreateInSlot?: (start: number, end: number) => void;
 }) {
   // برچسب انتهای روز
   const endLabel = useMemo(() => {
@@ -110,7 +114,7 @@ export function TimelineView({
               labelTop={8}
               dotTop={8}
             >
-              <FreeGap start={it.start} end={it.end} />
+              <FreeGap start={it.start} end={it.end} onCreateSlot={onCreateInSlot} />
             </TimelineRow>
           );
         }
@@ -191,22 +195,31 @@ export function TimelineRow({
   );
 }
 
-// ---------------- بلوک وقت آزاد (گپ) — M3 Surface Container + Outline ----------
-export function FreeGap({ start, end }: { start: number; end: number }) {
+// ---------------- بلوک وقت آزاد (گپ) — با دکمه ثبت جلسه ----------
+export function FreeGap({ start, end, onCreateSlot }: { start: number; end: number; onCreateSlot?: (start: number, end: number) => void }) {
   return (
     <div
-      className="flex items-center gap-2.5 rounded-2xl border-2 px-4 py-3"
+      className="flex items-center gap-2.5 rounded-2xl border-2 px-4 py-3 transition-all duration-200"
       style={{ background: "var(--free-soft)", borderColor: "var(--free-border)" }}
     >
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ background: "var(--free)" }}>
         <Coffee size={16} className="text-white" />
       </div>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <div className={AXIS_TIME_CLASS} style={{ color: "var(--free)" }}>
           {fmtTime(start)} تا {fmtTime(end)}
         </div>
         <div className="mt-0.5 truncate text-[10.5px] font-medium text-cmuted">{fmtDuration(end - start)} فرصت آزاد</div>
       </div>
+      {onCreateSlot && (
+        <button
+          onClick={() => onCreateSlot(start, end)}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cprimary text-white transition-all duration-200 active:scale-90 cursor-pointer min-h-[36px] min-w-[36px]"
+          aria-label="ثبت جلسه در این بازه"
+        >
+          <Plus size={18} strokeWidth={2.5} />
+        </button>
+      )}
     </div>
   );
 }
