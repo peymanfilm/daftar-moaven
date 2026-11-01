@@ -1,0 +1,34 @@
+# Chabokan upload exclusions (used by `chabok deploy`)
+# The host runs the Next.js web/server app only; Android & local tooling are not needed there.
+
+# Android (built via Capacitor/APK pipeline, not deployed to host)
+android/
+
+# Local dev clusters / data (never committed, never uploaded)
+.pgdata/
+db/
+dev.db
+prisma/dev.db
+
+# Local tool dirs & scratch
+.kilo/
+.mimocode/
+.vscode/
+.agent-ctx/
+.tmp_*
+*.log
+dev.log
+dev.out.log
+dev-run.out
+dev-run.err
+
+# Deployment archives (already ignored for git too)
+deploy.tar.gz
+deploy.zip
+*.tar.gz
+*.zip
+
+# Screenshots & other local artifacts
+screenshots/
+*.apk
+scripts/*.png
