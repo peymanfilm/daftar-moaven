@@ -1,0 +1,85 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build static web export and sync Capacitor
+        env:
+          NEXT_PUBLIC_API_BASE: ${{ secrets.NEXT_PUBLIC_API_BASE || 'https://ghestet.ir' }}
+        run: npm run build:android
+
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Configure signing (keystore.properties)
+        shell: bash
+        run: |
+          set -e
+          if [ -n "${{ secrets.KEYSTORE_PASSWORD }}" ]; then
+            # Use the committed release keystore with password from secrets
+            cat > android/keystore.properties <<EOF
+          storeFile=daftar-release.jks
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyAlias=daftar
+          keyPassword=${{ secrets.KEYSTORE_PASSWORD }}
+          EOF
+          else
+            # No secrets: generate a throwaway keystore so the build still succeeds
+            keytool -genkeypair -v \
+              -keystore android/app/ci-debug.jks \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=CI Debug, OU=CI, O=Karsaz, L=Tehran, C=IR" \
+              -keyalg RSA -keysize 2048 -validity 10000
+            cat > android/keystore.properties <<EOF
+          storeFile=ci-debug.jks
+          storePassword=android
+          keyAlias=androiddebugkey
+          keyPassword=android
+          EOF
+          fi
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Build release APK
+        working-directory: android
+        run: |
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: karsaz-apk
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
