@@ -126,3 +126,7 @@ keystore.properties
 # اسکریپت‌های موقت ریشه
 /tmp_*.mjs
 
+# ===== deploy archives (never commit — local build outputs) =====
+deploy.tar.gz
+deploy.zip
+
