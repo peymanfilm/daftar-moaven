@@ -107,7 +107,7 @@ export function TimelineView({
         if (it.kind === "gap") {
           const duration = it.end - it.start;
           const isSmall = duration < MIN_GAP_FOR_FULL;
-          const showButton = duration >= MIN_GAP_FOR_BUTTON && onCreateInSlot;
+          const showButton = duration >= MIN_GAP_FOR_BUTTON && !!onCreateInSlot;
 
           return (
             <TimelineRow
