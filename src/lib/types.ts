@@ -156,6 +156,77 @@ export interface ExtRequest {
   requestedAt: number; // epoch ms
 }
 
+
+export interface AssignmentEvent {
+  id: string;
+  at: number; // epoch ms
+  text: string; // شرح اقدام/تغییر مهم (بدون محتوای حساس)
+  kind?: "progress" | "ext" | "closure" | "defect" | "reminder" | "other";
+}
+
+// ---------------- مکاتبات (مرحله ۵) ----------------
+
+/** نوع مکاتبه: وارده / صادره / داخلی */
+export type CorrKind = "incoming" | "outgoing" | "internal";
+
+/** اطلاعات اختصاصی مکاتبه روی تکلیف docType=«note» — اختیاری تا دادهٔ قدیمی بدون حدس حفظ شود */
+export interface CorrInfo {
+  sender: string; // فرستنده نامه
+  receiver: string; // گیرنده نامه
+  corrKind: CorrKind; // نوع مکاتبه
+  needsReply: boolean; // آیا نیازمند پاسخ است؟ (بدون نیاز به پاسخ، هرگز تاخیردار محسوب نمی‌شود)
+  replyNote?: string; // شرح پاسخ
+  replyDateKey?: string; // تاریخ پاسخ (شمسی، قالب استاندارد پروژه)
+}
+
+/** وضعیت محاسبه‌شدهٔ پاسخ‌گویی — از خود داده (نه ورود دستی) */
+export type CorrReplyState = "none" | "awaiting" | "answered" | "late";
+
+export const CORR_KIND_LABEL: Record<CorrKind, string> = {
+  incoming: "وارده",
+  outgoing: "صادره",
+  internal: "داخلی",
+};
+
+export const CORR_REPLY_LABEL: Record<CorrReplyState, string> = {
+  none: "بدون نیاز به پاسخ",
+  awaiting: "در انتظار پاسخ",
+  answered: "پاسخ‌داده‌شده",
+  late: "تأخیر در پاسخ",
+};
+
+// ---------------- مصوبات (مرحله ۶) ----------------
+
+/** یک مرحله از اجرای مصوبه — پیشرفت کل از نسبت مراحل انجام‌شده محاسبه می‌شود */
+export interface CouncilStep {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+/** اطلاعات اختصاصی مصوبه روی تکلیف docType=«council» — اختیاری تا دادهٔ قدیمی بدون حدس حفظ شود.
+ * پیشرفت تکلیف (progress) همچنان منبع واحد نمایش است؛ اگر مراحل تعریف شده باشد، از نسبت مراحل محاسبه می‌شود تا درصد متناقض در صفحات ظاهر نشود. */
+export interface CouncilInfo {
+  text: string; // متن مصوبه
+  adoptedDateKey: string; // تاریخ تصویب (شمسی، قالب استاندارد پروژه)
+  authority: string; // مرجع تصویب (مثال: شورای فناوری)
+  meetingId?: string; // ارتباط اختیاری با جلسه — ثبت مصوبه بدون جلسه هم ممکن است
+  steps?: CouncilStep[]; // مراحل اجرا
+  obstacles?: string; // موانع اجرا و توضیحات پیگیری
+  finalResult?: string; // نتیجه نهایی — تاریخ تکمیل از closedDateKey چرخهٔ عمومی پوشش داده می‌شود
+}
+
+/** پیوست/مستند مرجعِ تکلیف — کنترل دسترسی: فقط ذینفعان تکلیف (مسئول دفتر + مجری اصلی + رونوشت) */
+export interface AssignmentAttachment {
+  id: string;
+  title: string; // عنوان مدرک
+  kind: "link" | "reference"; // لینک یا ارجا به سند (شماره/مبنا)
+  url?: string; // آدرس برای kind="link"
+  refNo?: string; // شماره/مبنای سند برای kind="reference"
+  note?: string;
+  createdAt: number;
+}
+
 export interface Assignment {
   id: string;
   docType: DocType;
@@ -172,6 +243,10 @@ export interface Assignment {
   lastAction: string;
   status: AssignmentStatus;
   missionId?: string; // اگر جزو برنامه یک ماموریت است
+  history?: AssignmentEvent[]; // تاریخچهٔ اقدامات و تغییرات مهم — دادهٔ قدیمی اختیاری: فقط از ثبت بعدی پر می‌شود
+  attachments?: AssignmentAttachment[]; // مستندات ارجاعی/لینکی — بدون آپلود فایل تا زیرساخت سرور فراهم شود
+  corr?: CorrInfo; // اطلاعات اختصاصی مکاتبه (فقط docType=note) — اختیاری برای سازگاری دادهٔ قدیمی
+  council?: CouncilInfo; // اطلاعات اختصاصی مصوبه (فقط docType=council) — اختیاری برای سازگاری دادهٔ قدیمی
   createdAt: number;
   updatedAt: number;
   extRequest?: ExtRequest;
@@ -190,6 +265,8 @@ export interface Assignment {
 /** ورودی فرم «ثبت و ارجاع دستور جدید» — بقیهٔ فیلدها در addAssignment ساخته می‌شود */
 export interface NewAssignmentInput {
   docType: DocType;
+  corr?: CorrInfo; // فقط برای مکاتبات (docType=note)
+  council?: CouncilInfo; // فقط برای مصوبات (docType=council)
   letterNo: string;
   regDateKey: string;
   title: string;
