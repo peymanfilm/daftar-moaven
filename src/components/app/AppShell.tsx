@@ -3,8 +3,7 @@
 // پوسته اصلی اپلیکیشن: مدیریت ناوبری، صفحات، موتور یادآوری و تم
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useApp, newId, POLL_MS } from "@/lib/store";
-import { useMeetingReminders } from "@/hooks/use-meeting-reminders";
+import { useApp, newId } from "@/lib/store";
 import type { Tab } from "./BottomNav";
 import { BottomNav } from "./BottomNav";
 import { PhoneFrame } from "./PhoneFrame";
@@ -21,17 +20,19 @@ import { FollowUpsScreen } from "./FollowUpsScreen";
 import { NotificationsScreen } from "./NotificationsScreen";
 import { StatusScreen } from "./StatusScreen";
 import { SettingsScreen, playChime } from "./SettingsScreen";
-import { TripModeScreen } from "./TripModeScreen";
+import { dateToKey } from "@/lib/jalali";
+import { personById } from "@/lib/data";
+>>>>>>> b732bb3 (مرحله 6 مصوبات: pagina خاص مصوبات، progress از مراحل، ذخیره نتیجه/موانع، گزارش و جدول، و آزمون test-council)
 import { initAndroidBack, initKeyboardFix, syncStatusBar, isNative, type ThemeName } from "@/lib/native";
-import { scheduleNativeReminders, watchResumeResync } from "@/lib/native-reminders";
+import { scheduleNativeReminders } from "@/lib/native-reminders";
 
 type Overlay =
   | null
   | { kind: "create"; editId?: string; missionId?: string }
   | { kind: "detail"; meetingId: string }
-  | { kind: "assignment-new" }
-  | { kind: "assignment-detail"; assignmentId: string }
-  | { kind: "trip"; missionId?: string };
+  | { kind: "assignment-new"; editId?: string }
+  | { kind: "assignment-detail"; assignmentId: string };
+>>>>>>> b732bb3 (مرحله 6 مصوبات: pagina خاص مصوبات، progress از مراحل، ذخیره نتیجه/موانع، گزارش و جدول، و آزمون test-council)
 
 export function AppShell() {
   const hydrated = useApp((s) => s.hydrated);
@@ -41,9 +42,9 @@ export function AppShell() {
   const [overlay, setOverlay] = useState<Overlay>(null);
 
   useEffect(() => {
-    // هیدریشن دستی سازگار با SSR، سپس بازیابی نشست و بارگذاری داده از سرور
+    // هیدریشن دستی سازگار با SSR + تولید داده‌های امروز
     useApp.persist.rehydrate();
-    void seed();
+    seed();
   }, [seed]);
 
   if (!hydrated) {
@@ -82,42 +83,64 @@ function MainApp({
   overlay: Overlay;
   setOverlay: (o: Overlay) => void;
 }) {
-  // ---- موتور یادآوری جلسات (۱۵ دقیقه قبل + شروع جلسه) — منطق در هوک مشترک ----
+  // ---- موتور یادآوری جلسات (۱۵ دقیقه قبل + شروع جلسه) ----
   const settings = useApp((s) => s.settings);
-  const autoSync = useApp((s) => s.settings.autoSync);
-  const refresh = useApp((s) => s.refresh);
-  const meetings = useApp((s) => s.meetings);
-  const loggedInLocal = useApp((s) => s.loggedIn);
-  useMeetingReminders(playChime);
+  useMeetingReminders(playChime);    const fa = (n: number | string) => String(n).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+    const check = () => {
+      const { meetings, assignments: asgs, settings: st, firedReminders, pushNotif: push, markReminderFired: mark } = useApp.getState();
+      const now = new Date();
+      const todayKey = dateToKey(now);
+      const nowMs = now.getTime();
+      for (const m of meetings) {
+        if (m.dateKey !== todayKey || m.type === "prayer") continue;
+        const startMs = new Date(now);
+        startMs.setHours(Math.floor(m.start / 60), m.start % 60, 0, 0);
+        const pre15 = `pre15-${m.id}-${m.dateKey}`;
+        const onStart = `start-${m.id}-${m.dateKey}`;
+        if (
+          nowMs >= startMs.getTime() - 15 * 60000 &&
+          nowMs < startMs.getTime() &&
+          !firedReminders.includes(pre15)
+        ) {
+          mark(pre15);
+          push({
+            kind: "reminder",
+            title: "یادآوری ۱۵ دقیقه تا شروع جلسه",
+            body: `${m.title} ساعت ${fa(Math.floor(m.start / 60))}:${fa(String(m.start % 60).padStart(2, "0"))} آغاز می‌شود.`,
+          });
+          if (m.type === "urgent" && st.specialAlert) playChime();
+          toast.warning("۱۵ دقیقه تا شروع جلسه", { description: m.title });
+        }
+        if (
+          nowMs >= startMs.getTime() &&
+          nowMs < startMs.getTime() + 60000 &&
+          !firedReminders.includes(onStart)
+        ) {
+          mark(onStart);
+          push({ kind: "reminder", title: "شروع جلسه", body: `${m.title} — ${m.location}` });
+          if (m.type === "urgent" && st.specialAlert) playChime();
+        }
+      }
 
-  // ---- به‌روزرسانی زندهٔ داده‌ها بین کاربران (polling) ----
-  useEffect(() => {
-    if (!autoSync) return;
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void refresh({ silent: true });
+      // ---- یادآور درون‌سامانه‌ای موعد تکالیف (بدون ارسال بیرونی/پیامک/پوش) ----
+      // فقط تکالیف مختومه‌نشده که موعدشان امروز است؛ یک بار در روز، با کلید یکتا
+      for (const a of asgs) {
+        if (a.status === "archived" || a.deadlineDateKey !== todayKey) continue;
+        const key = `asdue-${a.id}-${todayKey}`;
+        if (firedReminders.includes(key)) continue;
+        const remainMin = a.deadlineMin - (now.getHours() * 60 + now.getMinutes());
+        mark(key);
+        push({
+          kind: "reminder",
+          title: remainMin >= 0 ? "تکلیف امروز به موعد می‌رسد" : "تکلیف دارای تاخیر",
+          body: `«${a.title}» — ${personById(a.mainDgId).name}`,
+        });
+      }
     };
-    document.addEventListener("visibilitychange", onVisible);
-    const t = setInterval(() => {
-      if (document.visibilityState === "visible") void refresh({ silent: true });
-    }, POLL_MS);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      clearInterval(t);
-    };
-  }, [autoSync, refresh]);
-
-  // ---- یادآور سیستمی اندروید ----
-  useEffect(() => {
-    if (!loggedInLocal) return;
-    const t = setTimeout(() => {
-      scheduleNativeReminders().catch(() => {});
-    }, 900);
-    return () => clearTimeout(t);
-  }, [loggedInLocal, meetings, settings]);
-
-  useEffect(() => {
-    const off = watchResumeResync();
-    return () => off();
+    check();
+    const t = setInterval(check, 20000);
+    return () => clearInterval(t);
+>>>>>>> b732bb3 (مرحله 6 مصوبات: pagina خاص مصوبات، progress از مراحل، ذخیره نتیجه/موانع، گزارش و جدول، و آزمون test-council)
   }, []);
 
   // ---- اعمال تم ----
@@ -223,7 +246,7 @@ function MainApp({
       )}
       {overlay?.kind === "assignment-new" && (
         <div className="absolute inset-0 z-40 bg-cbg">
-          <NewAssignmentOverlay onDone={() => setOverlay(null)} />
+          <NewAssignmentOverlay editId={overlay.editId} onDone={() => setOverlay(null)} />
         </div>
       )}
       {overlay?.kind === "assignment-detail" && (
@@ -231,6 +254,7 @@ function MainApp({
           <AssignmentDetailOverlay
             assignmentId={overlay.assignmentId}
             onDone={() => setOverlay(null)}
+            onEdit={(id) => setOverlay({ kind: "assignment-new", editId: id })}
           />
         </div>
       )}
