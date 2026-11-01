@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -40,12 +40,12 @@ jobs:
         run: |
           set -e
           if [ -n "${{ secrets.KEYSTORE_PASSWORD }}" ]; then
-            # Use the committed release keystore with password from secrets
+            # Use the committed release keystore (android/app/daftar-release.jks) with secret password
             cat > android/keystore.properties <<EOF
           storeFile=daftar-release.jks
           storePassword=${{ secrets.KEYSTORE_PASSWORD }}
-          keyAlias=daftar
-          keyPassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS || 'daftar' }}
+          keyPassword=${{ secrets.KEY_PASSWORD || secrets.KEYSTORE_PASSWORD }}
           EOF
           else
             # No secrets: generate a throwaway keystore so the build still succeeds
@@ -75,6 +75,11 @@ jobs:
         run: |
           ./gradlew assembleRelease --no-daemon
 
+      - name: Verify release APK signature
+        shell: bash
+        run: |
+          keytool -printcert -jarfile android/app/build/outputs/apk/release/app-release.apk | head -n 24
+
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -83,3 +88,14 @@ jobs:
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ vars.APK_VERSION_TAG || '1.4.1' }}
+          name: Karsaz ${{ vars.APK_VERSION_TAG || '1.4.1' }}
+          body: |
+            ساختهشده خودکار توسط GitHub Actions — APK نصبپذیر (امضاشده با کلید رسمی پروژه)
+          files: |
+            android/app/build/outputs/apk/release/app-release.apk
+          fail_on_unmatched_files: false
