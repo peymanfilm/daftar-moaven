@@ -25,7 +25,7 @@ import {
 import { dateToKey, diffDaysKeys, parseJKey, fmtJDate } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
-import { deadlineChipClass, deadlineInfo } from "./ActivePane";
+import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
 
 type Period = "week" | "month" | "quarter" | "all";
 

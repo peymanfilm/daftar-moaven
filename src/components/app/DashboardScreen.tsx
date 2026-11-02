@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
 import { useApp } from "@/lib/store";
 import type { Meeting } from "@/lib/types";
@@ -42,7 +42,23 @@ export function DashboardScreen({
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const selectedDateRef = useRef(selectedDate);
-  selectedDateRef.current = selectedDate;
+
+  // ref فقط در اثر به‌روز می‌شود — نوشتن در حین رندر ممنوع است
+  useEffect(() => {
+    selectedDateRef.current = selectedDate;
+  }, [selectedDate]);
+
+  // عرض محتوا — اندازه‌گیری در state نگه داشته می‌شود، نه خواندن ref در رندر
+  const [contentW, setContentW] = useState(360);
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    const update = () => setContentW(el.offsetWidth || 360);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Update every second for "now" indicator
   const now = useLiveDate(1000);
@@ -156,8 +172,7 @@ export function DashboardScreen({
     setDragOffset(0);
   }, []);
 
-  const w = contentRef.current?.offsetWidth ?? 360;
-  const previewTransform = previewDate ? (dragOffset < 0 ? -w + dragOffset : w + dragOffset) : 0;
+  const previewTransform = previewDate ? (dragOffset < 0 ? -contentW + dragOffset : contentW + dragOffset) : 0;
 
   return (
     <div className="flex h-full flex-col bg-cbg">

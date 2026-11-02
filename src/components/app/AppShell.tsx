@@ -4,7 +4,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMeetingReminders } from "@/hooks/use-meeting-reminders";
-import { toast } from "sonner";
 import { useApp, newId } from "@/lib/store";
 import type { Tab } from "./BottomNav";
 import { BottomNav } from "./BottomNav";
@@ -89,59 +88,26 @@ function MainApp({
   const settings = useApp((s) => s.settings);
   useMeetingReminders(playChime);
 
-  // یادآور خودکار (منطق هفتگی-روزانی دقیقاً در هوک useMeetingReminders مدیریت می‌شود)
-  const fa = (n: number | string) => String(n).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
-    const check = () => {
-      const { meetings, assignments: asgs, settings: st, firedReminders, pushNotif: push, markReminderFired: mark } = useApp.getState();
-      const now = new Date();
-      const todayKey = dateToKey(now);
-      const nowMs = now.getTime();
-      for (const m of meetings) {
-        if (m.dateKey !== todayKey || m.type === "prayer") continue;
-        const startMs = new Date(now);
-        startMs.setHours(Math.floor(m.start / 60), m.start % 60, 0, 0);
-        const pre15 = `pre15-${m.id}-${m.dateKey}`;
-        const onStart = `start-${m.id}-${m.dateKey}`;
-        if (
-          nowMs >= startMs.getTime() - 15 * 60000 &&
-          nowMs < startMs.getTime() &&
-          !firedReminders.includes(pre15)
-        ) {
-          mark(pre15);
-          push({
-            kind: "reminder",
-            title: "یادآوری ۱۵ دقیقه تا شروع جلسه",
-            body: `${m.title} ساعت ${fa(Math.floor(m.start / 60))}:${fa(String(m.start % 60).padStart(2, "0"))} آغاز می‌شود.`,
-          });
-          if (m.type === "urgent" && st.specialAlert) playChime();
-          toast.warning("۱۵ دقیقه تا شروع جلسه", { description: m.title });
-        }
-        if (
-          nowMs >= startMs.getTime() &&
-          nowMs < startMs.getTime() + 60000 &&
-          !firedReminders.includes(onStart)
-        ) {
-          mark(onStart);
-          push({ kind: "reminder", title: "شروع جلسه", body: `${m.title} — ${m.location}` });
-          if (m.type === "urgent" && st.specialAlert) playChime();
-        }
-      }
-
-      // ---- یادآور درون‌سامانه‌ای موعد تکالیف (بدون ارسال بیرونی/پیامک/پوش) ----
-      // فقط تکالیف مختومه‌نشده که موعدشان امروز است؛ یک بار در روز، با کلید یکتا
-      for (const a of asgs) {
-        if (a.status === "archived" || a.deadlineDateKey !== todayKey) continue;
-        const key = `asdue-${a.id}-${todayKey}`;
-        if (firedReminders.includes(key)) continue;
-        const remainMin = a.deadlineMin - (now.getHours() * 60 + now.getMinutes());
-        mark(key);
-        push({
-          kind: "reminder",
-          title: remainMin >= 0 ? "تکلیف امروز به موعد می‌رسد" : "تکلیف دارای تاخیر",
-          body: `«${a.title}» — ${personById(a.mainDgId).name}`,
-        });
-      }
-    };
+  // ---- یادآور درون‌سامانه‌ای موعد تکالیف ----
+  // یادآوری جلسات به‌طور کامل در هوک useMeetingReminders مدیریت می‌شود؛
+  // اینجا فقط تکالیف مختومه‌نشده که موعدشان امروز است، یک بار در روز با کلید یکتا اعلان می‌شوند.
+  const check = () => {
+    const { assignments: asgs, firedReminders, pushNotif: push, markReminderFired: mark } = useApp.getState();
+    const now = new Date();
+    const todayKey = dateToKey(now);
+    for (const a of asgs) {
+      if (a.status === "archived" || a.deadlineDateKey !== todayKey) continue;
+      const key = `asdue-${a.id}-${todayKey}`;
+      if (firedReminders.includes(key)) continue;
+      const remainMin = a.deadlineMin - (now.getHours() * 60 + now.getMinutes());
+      mark(key);
+      push({
+        kind: "reminder",
+        title: remainMin >= 0 ? "تکلیف امروز به موعد می‌رسد" : "تکلیف دارای تاخیر",
+        body: `«${a.title}» — ${personById(a.mainDgId).name}`,
+      });
+    }
+  };
 
   useEffect(() => {
     check();

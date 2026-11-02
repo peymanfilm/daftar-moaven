@@ -4,7 +4,7 @@
 // توابع خالص و بدون وابستگی به رابط — در نمای «فعال» و «آرشیو» استفاده می‌شود و
 // در صورت اتصال آینده به سرور (اعمال واقعی مجوزها) قابل استفاده در سمت سرور است.
 
-import { CORR_REPLY_LABEL, type Assignment, type AssignmentStatus, type CorrReplyState, type CouncilInfo, type DocType, type Importance } from "./types";
+import { CORR_REPLY_LABEL, type Assignment, type AssignmentStatus, type CorrReplyState, type CouncilInfo, type DocType, type Importance, type CircularInfo, type CircularStatus, type CircularAckStatus, type CircularRecipient, type VerbalInfo } from "./types";
 import { personById } from "./data";
 import { diffDaysKeys, dateToKey } from "./jalali";
 import { toEnDigits } from "./format";
@@ -103,7 +103,9 @@ export function queryAssignments(list: Assignment[], q0: AssignmentQuery, now: D
       const hay = norm(
         `${a.title} ${a.letterNo} ${a.expectedAction} ${personById(a.mainDgId).name} ${
           a.corr ? `${a.corr.sender} ${a.corr.receiver}` : ""
-        } ${a.council?.text ?? ""} ${a.council?.authority ?? ""} ${a.council?.obstacles ?? ""}`,
+        } ${a.council?.text ?? ""} ${a.council?.authority ?? ""} ${a.council?.obstacles ?? ""} ${
+          a.circular ? `${a.circular.description} ${a.circular.source}` : ""
+        } ${verbalSearchText(a)}`,
       );
       if (!hay.includes(nq)) return false;
     }
@@ -142,4 +144,85 @@ export function runAssignmentQuery(
   now: Date,
 ): Assignment[] {
   return sortAssignments(queryAssignments(list, q, now), sort, now);
+}
+
+// ==================== ابلاغیه‌ها ====================
+
+/**
+ * وضعیت کلی ابلاغیه — منبع واحد برای فهرست، شاخص‌ها و گزارش‌ها تا در همهٔ صفحات
+ * یکسان دیده شود:
+ *  - completed: تکلیف خاتمه‌یافته یا تکمهٔ تکمیل ثبت شده یا همهٔ مخاطبان رؤیت/رد کرده‌اند
+ *  - in_progress: دست‌کم یک مخاطب رؤیت کرده اما همه رؤیت/رد نشده‌اند
+ *  - pending: هیچ رؤیتی ثبت نشده
+ */
+export function circularStatusOf(a: Assignment, now?: Date): CircularStatus {
+  const c = a.circular;
+  if (!c) return "pending";
+  if (a.status === "archived") return "completed";
+  if (c.completionDateKey) return "completed";
+  const recs = c.recipients ?? [];
+  if (recs.length > 0 && recs.every((r) => r.ackStatus === "acknowledged" || r.ackStatus === "declined")) {
+    return "completed";
+  }
+  const anyAck = recs.some((r) => r.ackStatus === "acknowledged" || r.ackStatus === "declined");
+  // مهلت‌گذشته و آمار صفر رؤیت = همچنان در انتظار (نه late؛ late در ایستگاه موعد تکلیف دیده می‌شود)
+  return anyAck ? "in_progress" : "pending";
+}
+
+/** شمارش رؤیت‌های یک ابلاغیه — منبع واحد نمایش در کارت‌ها و جدول */
+export function circularAckCounts(a: Assignment): { total: number; acknowledged: number; declined: number } {
+  const recs = a.circular?.recipients ?? [];
+  let acknowledged = 0;
+  let declined = 0;
+  for (const r of recs) {
+    if (r.ackStatus === "acknowledged") acknowledged += 1;
+    else if (r.ackStatus === "declined") declined += 1;
+  }
+  return { total: recs.length, acknowledged, declined };
+}
+
+/** درصد پیشرفت ابلاغیه از نسبت رؤیت‌ها — null یعنی مخاطبی ثبت نشده */
+export function circularProgressFromRecipients(recs: CircularRecipient[] | undefined): number | null {
+  if (!recs || recs.length === 0) return null;
+  const done = recs.filter((r) => r.ackStatus === "acknowledged" || r.ackStatus === "declined").length;
+  return Math.round((done / recs.length) * 100);
+}
+
+/** برچسب وضعیت رؤیت یک مخاطب برای نمایش در چیپ‌ها */
+export function circularAckLabelOf(r: CircularRecipient): string {
+  return r.ackStatus === "acknowledged" ? "رؤیت‌شده" : r.ackStatus === "declined" ? "رد‌شده" : "در انتظار";
+}
+
+// ==================== دستور شفاهی ====================
+
+export type VerbalState = "open" | "in_progress" | "completed" | "late";
+
+/** وضعیت دستور شفاهی — مشتق از ثبت‌شدن نتیجه/خاتمه و موعد تکلیف */
+export function verbalStateOf(a: Assignment, now?: Date): VerbalState {
+  const v = a.verbal;
+  if (a.status === "archived") return "completed";
+  if (v?.completionDateKey && v.executionResult) return "completed";
+  if (v?.executionResult && v.executionResult.trim() !== "") return "in_progress";
+  const t = now ?? new Date();
+  const diffMin =
+    diffDaysKeys(a.deadlineDateKey, dateToKey(t)) * 1440 +
+    (a.deadlineMin - (t.getHours() * 60 + t.getMinutes()));
+  return diffMin < 0 ? "late" : "open";
+}
+
+/** میانگین زمان حل دستورات شفاهی کامل‌شده (روز) — از اختتام تا ثبت */
+export function averageHandlingDaysForVerbal(list: Assignment[]): number | null {
+  const closed = list.filter(
+    (a) => a.docType === "verbal" && a.status === "archived" && a.closedDateKey,
+  );
+  if (closed.length === 0) return null;
+  const totalDays = closed.reduce((sum, a) => sum + Math.max(diffDaysKeys(a.closedDateKey!, a.regDateKey), 0), 0);
+  return Math.round((totalDays / closed.length) * 10) / 10;
+}
+
+/** فیلد جستجوی متن دستور شفاهی برای هم‌راستایی جستجوی عمومی */
+export function verbalSearchText(a: Assignment): string {
+  const v = a.verbal;
+  if (!v) return "";
+  return `${v.issuerLabel} ${v.receiverLabel}`;
 }

@@ -3,7 +3,7 @@
 // فرم «ثبت و ارجاع دستور جدید» — اورلی تمام‌صفحه (صفحه ۱۰ طرح، فاز ۱)
 // نوع دستور → موضوع → شماره/تاریخ ثبت → مجری اصلی → رونوشت → اهمیت → مهلت → شرح اقدام → ابلاغ
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   CalendarClock,
   CalendarDays,
@@ -31,6 +31,8 @@ import {
   type DocType,
   type Importance,
   type NewAssignmentInput,
+  type VerbalInfo,
+  type CircularInfo,
 } from "@/lib/types";
 import { DOC_FIELD, IMPORTANCE_STYLE } from "@/lib/constants";
 import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
@@ -54,29 +56,40 @@ function ImportanceBadge({ importance }: { importance: Importance }) {
   );
 }
 
-export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
+export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; editId?: string }) {
   const addAssignment = useApp((s) => s.addAssignment);
+  const editAssignment = useApp((s) => s.editAssignment);
+  const assignments = useApp((s) => s.assignments);
   const pushNotif = useApp((s) => s.pushNotif);
   const people = usePeople();
   const directors = people.filter((p) => p.kind === "director");
   const boss = people.find((p) => p.kind === "boss");
+  const me = people.find((p) => p.kind === "secretary");
 
   const todayKey = dateToKey(new Date());
   const defaultFollowUp = addDaysKey(todayKey, 3);
 
-  const [docType, setDocType] = useState<DocType>("note");
-  const [title, setTitle] = useState("");
-  const [letterNo, setLetterNo] = useState("");
-  const [regDateKey, setRegDateKey] = useState(todayKey);
-  const [mainDgId, setMainDgId] = useState("");
-  const [ccDgIds, setCcDgIds] = useState<string[]>([]);
-  const [importance, setImportance] = useState<Importance>("normal");
-  const [deadlineDateKey, setDeadlineDateKey] = useState(addDaysKey(todayKey, 7));
-  const [deadlineMin, setDeadlineMin] = useState(12 * 60);
-  const [followUpDateKey, setFollowUpDateKey] = useState(defaultFollowUp);
-  const [expectedAction, setExpectedAction] = useState("");
-  const [docContext, setDocContext] = useState(""); // زمینهٔ اختصاصی نوع سند انتخاب‌شده
-  const [orderMin, setOrderMin] = useState(10 * 60); // ساعت دستور شفاهی (فقط verbal)
+  // منبع ویرایش — وقتی editId داده شده، فرم از همان تکلیف مقداردهی اولیه می‌شود
+  const editing = useMemo(
+    () => (editId ? assignments.find((a) => a.id === editId) : undefined),
+    [assignments, editId],
+  );
+
+  const [docType, setDocType] = useState<DocType>(editing?.docType ?? "note");
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [letterNo, setLetterNo] = useState(editing && editing.letterNo !== "—" ? editing.letterNo : "");
+  const [regDateKey, setRegDateKey] = useState(editing?.regDateKey ?? todayKey);
+  const [mainDgId, setMainDgId] = useState(editing?.mainDgId ?? "");
+  const [ccDgIds, setCcDgIds] = useState<string[]>(editing?.ccDgIds ?? []);
+  const [importance, setImportance] = useState<Importance>(editing?.importance ?? "normal");
+  const [deadlineDateKey, setDeadlineDateKey] = useState(editing?.deadlineDateKey ?? addDaysKey(todayKey, 7));
+  const [deadlineMin, setDeadlineMin] = useState(editing?.deadlineMin ?? 12 * 60);
+  const [followUpDateKey, setFollowUpDateKey] = useState(
+    editing ? editing.followUpDateKey ?? "" : defaultFollowUp,
+  );
+  const [expectedAction, setExpectedAction] = useState(editing?.expectedAction ?? "");
+  const [docContext, setDocContext] = useState(editing?.docContext ?? ""); // زمینهٔ اختصاصی نوع سند انتخاب‌شده
+  const [orderMin, setOrderMin] = useState(editing?.orderMin ?? 10 * 60); // ساعت دستور شفاهی (فقط verbal)
 
   const [pickRegDate, setPickRegDate] = useState(false);
   const [pickDeadlineDate, setPickDeadlineDate] = useState(false);
@@ -112,7 +125,7 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
 
   const canSubmit = Boolean(title.trim() && mainDgId && expectedAction.trim());
 
-  const confirmSend = () => {
+  const confirmSend = async () => {
     const input: NewAssignmentInput = {
       docType,
       letterNo: DOC_FIELD[docType].hasNum ? letterNo.trim() || "—" : "—",
@@ -126,17 +139,46 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
       expectedAction: expectedAction.trim(),
       ...(docContext.trim() ? { docContext: docContext.trim() } : {}),
       ...(docType === "verbal" ? { orderMin } : {}),
+      ...(docType === "verbal"
+        ? {
+            verbal: {
+              issuerLabel: boss?.name ?? "رئیس سازمان",
+              issuerPersonId: boss?.id,
+              receiverLabel: mainDg?.name ?? "—",
+              receiverPersonId: mainDg?.id,
+              registrantPersonId: me?.id,
+              issueDateKey: regDateKey,
+              issueTime: orderMin,
+              ...(docContext.trim() ? { executionResult: undefined } : {}),
+            } satisfies VerbalInfo,
+          }
+        : {}),
+      ...(docType === "memo"
+        ? {
+            circular: {
+              description: title.trim(),
+              publishDateKey: regDateKey,
+              source: docContext.trim() || "دبیرخانه معاونت",
+              recipients: ccDgIds.map((id) => ({ personId: id, ackStatus: "not_acknowledged" as const })),
+            } satisfies CircularInfo,
+          }
+        : {}),
       ...(followUpDateKey ? { followUpDateKey, followUpLabel: `پاسخ تا ${fmtJDate(followUpDateKey)}` } : {}),
     };
 
-    addAssignment(input);
-    toast.success("دستور به کارتابل مدیرکل ابلاغ شد", { description: title.trim() });
-    if (mainDg) {
-      pushNotif({
-        kind: "info",
-        title: "دستور جدید ابلاغ شد",
-        body: `${DOC_TYPE_LABEL[docType]}: "${title.trim()}" — پاسخ تا ${fmtJDate(deadlineDateKey)}${followUpDateKey ? ` (پیگیری تا ${fmtJDate(followUpDateKey)})` : ""}`,
-      });
+    if (editing) {
+      await editAssignment(editing.id, input);
+      toast.success("تغییرات دستور ذخیره شد", { description: title.trim() });
+    } else {
+      await addAssignment(input);
+      toast.success("دستور به کارتابل مدیرکل ابلاغ شد", { description: title.trim() });
+      if (mainDg) {
+        pushNotif({
+          kind: "info",
+          title: "دستور جدید ابلاغ شد",
+          body: `${DOC_TYPE_LABEL[docType]}: "${title.trim()}" — پاسخ تا ${fmtJDate(deadlineDateKey)}${followUpDateKey ? ` (پیگیری تا ${fmtJDate(followUpDateKey)})` : ""}`,
+        });
+      }
     }
 
     onDone();
@@ -154,8 +196,8 @@ export function NewAssignmentOverlay({ onDone }: { onDone: () => void }) {
           <ChevronRight size={18} />
         </button>
         <div className="min-w-0">
-          <h1 className="truncate text-[15px] font-extrabold">ثبت و ارجاع دستور جدید</h1>
-          <p className="truncate text-[10px] text-cmuted">فرم ثبت و صدور دستور / نامه</p>
+          <h1 className="truncate text-[15px] font-extrabold">{editing ? "ویرایش دستور" : "ثبت و ارجاع دستور جدید"}</h1>
+          <p className="truncate text-[10px] text-cmuted">{editing ? "ویرایش تکلیف ثبت‌شده" : "فرم ثبت و صدور دستور / نامه"}</p>
         </div>
       </header>
 

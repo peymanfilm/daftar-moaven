@@ -12,14 +12,20 @@ import { useApp } from "@/lib/store";
 
 import {
   type Assignment,
-  type MemoDoc as CircularInfo,
-  type MemoStatus as CircularStatus,
+  type CircularInfo,
+  type CircularStatus,
+  CIRCULAR_STATUS_LABEL,
+  CIRCULAR_ACK_LABEL,
   DOC_TYPE_LABEL,
 } from "@/lib/types";
 import {
   queryAssignments,
   type AssignmentQuery,
+  circularStatusOf,
+  circularAckCounts,
+  circularProgressFromRecipients,
 } from "@/lib/assignment-query";
+import { personById } from "@/lib/data";
 import { dateToKey, diffDaysKeys, parseJKey, fmtJDate } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
 
@@ -364,7 +370,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
               const counts = circularAckCounts(a);
               const circular = a.circular;
               if (!circular) return null;
-              const progress = circularProgressFromRecipients(circular);
+              const progress = circularProgressFromRecipients(circular.recipients);
               const myRecipient = circular.recipients.find((r) => r.personId === myPersonId);
               const dl = deadlineInfo(a, now);              const isreceived = !!(myRecipient && myRecipient.ackStatus === "not_acknowledged");
               return (
@@ -420,7 +426,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
                       {dl.text}
                     </span>
                     <span className="num rounded-full px-2 py-0.5 text-[10px] font-bold bg-cprimary-soft text-cprimary">
-                      {toFa(progress)}٪ · {counts.acknowledged}/{counts.total} رؤیت
+                      {toFa(progress ?? 0)}٪ · {counts.acknowledged}/{counts.total} رؤیت
                     </span>
                   </div>
                   {/* دکمه رؤیت برای کاربر */}
