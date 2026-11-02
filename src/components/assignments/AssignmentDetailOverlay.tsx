@@ -34,13 +34,15 @@ import { JalaliDatePicker, Sheet } from "@/components/app/Pickers";
 import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
 import { jD } from "@/lib/persian";
 import { ReopenButton } from "@/components/shared/ReopenButton";
+import { AttachmentsSection, FollowUpsSection } from "./AssignmentExtras";
+import { CircularRecipientsSection } from "./CircularRecipientsSection";
 
 function MetaRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-cborder/60 py-2 last:border-b-0">
-      <span className="shrink-0 text-[11px] text-cmuted">{label}</span>
+      <span className="shrink-0 text-[13px] text-cmuted">{label}</span>
       {/* RTL: تراز پیش‌فرض (راست) — بدون text-left تا متن چندخطی فارسی درست بپیچد */}
-      <span className="text-[12.5px] font-semibold">{children}</span>
+      <span className="text-[14.5px] font-semibold">{children}</span>
     </div>
   );
 }
@@ -63,10 +65,10 @@ export function AssignmentDetailOverlay({
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ccard2 text-cmuted">
           <Archive size={26} />
         </span>
-        <p className="text-[13px] font-bold text-csoft">تکلیف یافت نشد</p>
+        <p className="text-[15px] font-bold text-csoft">تکلیف یافت نشد</p>
         <button
           onClick={onDone}
-          className="rounded-xl border border-cborder bg-ccard2 px-4 py-2 text-[12px] font-bold text-csoft"
+          className="rounded-xl border border-cborder bg-ccard2 px-4 py-2 text-[14px] font-bold text-csoft"
         >
           بازگشت
         </button>
@@ -95,10 +97,13 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
   // نقش واقعی کاربر — منبع تصمیم برای نمایش اکشن‌ها (هم‌خوان با سرور)
   const me = useMe();
   const isDecisionMaker = me?.userRole === "boss" || me?.userRole === "secretary";
-  // «مجری» = مدیرکل پاسخگو، «رونوشت» = هر کاربری که در فهرست cc است
-  const isActor = !!me && (a.mainDgId === me.id || a.ccDgIds.includes(me.id));
-  // نمای «مدیریت دفتر» برای رئیس/مسئول دفتر، نمای «مدیر اجرایی» برای مجری/رونوشت.
-  // کاربر نامرتبط (ناظر) هیچ بخش اقدامی نمی‌بیند — مطابق کنترل دسترسی سرور.
+  // تصمیم تمدید فقط با معاون است (مسئول دفتر حق تأیید/رد ندارد)
+  const isExtensionDecider = me?.userRole === "boss";
+  // «مجری اصلی» حق ثبت پاسخ دارد؛ رونوشت فقط مشاهده می‌کند (هم‌خوان با سرور)
+  const isMainActor = !!me && a.mainDgId === me.id;
+  const isActor = isMainActor;
+  // نمای «مدیریت دفتر» برای رئیس/مسئول دفتر، نمای «مدیر اجرایی» برای مجری اصلی.
+  // رونوشت و ناظر هیچ بخش اقدامی نمی‌بینند — مطابق کنترل دسترسی سرور.
   const role: "office" | "dg" | null = isDecisionMaker ? "office" : isActor ? "dg" : null;
 
   // اسلایدر پیشرفت + خلاصه اقدام — همگام با استور (الگوی رسمی ری‌اکت: تنظیم state هنگام رندر)
@@ -206,14 +211,14 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
         >
           <ChevronRight size={18} />
         </button>
-        <h1 className="text-[15px] font-extrabold">شناسنامه تکلیف</h1>
+        <h1 className="text-[17px] font-extrabold">شناسنامه تکلیف</h1>
       </header>
 
       <div className="slim-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-10 pt-3">
         {/* نمایش نقش واقعی کاربر — تعیین‌کنندهٔ بخش‌های قابل اقدام */}
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-cmuted">نقش شما:</span>
-          <span className="rounded-full border border-cprimary bg-cprimary-soft px-2.5 py-1 text-[10px] font-bold text-cprimary">
+          <span className="text-[12px] text-cmuted">نقش شما:</span>
+          <span className="rounded-full border border-cprimary bg-cprimary-soft px-2.5 py-1 text-[12px] font-bold text-cprimary">
             {isDecisionMaker ? "مدیریت دفتر" : isActor ? "مدیر اجرایی" : "ناظر"}
           </span>
         </div>
@@ -222,17 +227,17 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
         <section className="glass-card px-4 py-3.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className="rounded-full px-2 py-0.5 text-[9.5px] font-bold"
+              className="rounded-full px-2 py-0.5 text-[11.5px] font-bold"
               style={{ background: imp.soft, color: imp.color }}
             >
               {imp.label}
             </span>
-            <span className="rounded-full border border-cborder bg-ccard2 px-2 py-0.5 text-[9.5px] font-bold text-csoft">
+            <span className="rounded-full border border-cborder bg-ccard2 px-2 py-0.5 text-[11.5px] font-bold text-csoft">
               {DOC_TYPE_LABEL[a.docType]}
             </span>
             <span
               className={
-                "rounded-full px-2 py-0.5 text-[9.5px] font-bold " +
+                "rounded-full px-2 py-0.5 text-[11.5px] font-bold " +
                 (a.status === "active"
                   ? "bg-csuccess/10 text-csuccess"
                   : a.status === "archived"
@@ -243,15 +248,15 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
               {ASSIGNMENT_STATUS_LABEL[a.status]}
             </span>
           </div>
-          <h2 className="mt-2 text-[16.5px] font-extrabold leading-7">{a.title}</h2>
-          <div className="num mt-1 flex items-center gap-1.5 text-[10.5px] text-cmuted">
+          <h2 className="mt-2 text-[18px] font-extrabold leading-7">{a.title}</h2>
+          <div className="num mt-1 flex items-center gap-1.5 text-[12.5px] text-cmuted">
             <StickyNote size={12} />
             {a.docType === "verbal"
               ? `دستور شفاهی${a.orderMin != null ? ` — ساعت ${fmtTime(a.orderMin)}` : ""}`
               : `${DOC_FIELD[a.docType].numLabel}: ${a.letterNo}`}
           </div>
           {a.docContext && (
-            <div className="flex items-center gap-1.5 text-[10.5px] text-cmuted">
+            <div className="flex items-center gap-1.5 text-[12.5px] text-cmuted">
               {DOC_FIELD[a.docType].ctxLabel}: {a.docContext}
             </div>
           )}
@@ -271,12 +276,12 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
             role="status"
           >
             <Timer size={18} className="shrink-0" aria-hidden />
-            <span className="num text-[12.5px] font-extrabold">{bannerText}</span>
+            <span className="num text-[14.5px] font-extrabold">{bannerText}</span>
           </div>
         ) : (
           <div className="flex items-center gap-2.5 rounded-2xl border border-cborder bg-ccard2 p-3" role="status">
             <Archive size={16} className="shrink-0 text-cmuted" aria-hidden />
-            <span className="num text-[11.5px] font-bold text-cmuted">
+            <span className="num text-[13.5px] font-bold text-cmuted">
               خاتمه‌یافته و بایگانی‌شده{a.closedDateKey ? ` — ${fmtJDate(a.closedDateKey)}` : ""}
             </span>
           </div>
@@ -287,6 +292,17 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
           <MetaRow label={DOC_FIELD[a.docType].dateLabel}>
             <span className="num">{fmtJDate(a.regDateKey)}</span>
           </MetaRow>
+          <MetaRow label="ثبت‌کننده">
+            <span className="text-[13.5px]">
+              {a.createdByName ?? "—"}
+              {a.createdByRole ? ` · ${a.createdByRole}` : ""}
+            </span>
+          </MetaRow>
+          <MetaRow label="زمان ثبت">
+            <span className="num text-[13.5px]">
+              {fmtJDate(dateToKey(new Date(a.createdAt)))} — {fmtTime(new Date(a.createdAt).getHours() * 60 + new Date(a.createdAt).getMinutes())}
+            </span>
+          </MetaRow>
           <MetaRow label="مجری اصلی (پاسخگو)">
             <span className="flex items-center gap-1.5">
               <Avatar name={main.name} color={main.color} src={main.photo} size={22} />
@@ -295,13 +311,13 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
           </MetaRow>
           <MetaRow label="ادارات کل همکار">
             {a.ccDgIds.length > 0 ? (
-              <span className="text-[11.5px]">{a.ccDgIds.map((id) => personById(id).name).join("، ")}</span>
+              <span className="text-[13.5px]">{a.ccDgIds.map((id) => personById(id).name).join("، ")}</span>
             ) : (
               <span className="text-cmuted">ندارد</span>
             )}
           </MetaRow>
           <MetaRow label="مهلت اقدام">
-            <span className={"num rounded-full px-2 py-0.5 text-[10px] font-bold " + deadlineChipClass(dl.tone)}>
+            <span className={"num rounded-full px-2 py-0.5 text-[12px] font-bold " + deadlineChipClass(dl.tone)}>
               {dl.text}
             </span>
           </MetaRow>
@@ -347,21 +363,21 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
 
         {/* شرح اقدام مورد انتظار */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2 flex items-center gap-2 text-[12.5px] font-bold">
+          <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
             <ListChecks size={15} className="text-cprimary" />
             شرح اقدام مورد انتظار معاونت
           </label>
-          <p className="text-[12.5px] leading-6 text-csoft">{a.expectedAction}</p>
+          <p className="text-[14.5px] leading-6 text-csoft">{a.expectedAction}</p>
         </section>
 
         {/* پیشرفت جاری و آخرین اقدام ثبت‌شده */}
         <section className="glass-card px-4 py-3.5">
           <div className="mb-1 flex items-center justify-between">
-            <span className="flex items-center gap-2 text-[12.5px] font-bold">
+            <span className="flex items-center gap-2 text-[14.5px] font-bold">
               <CalendarDays size={15} className="text-cprimary" />
               پیشرفت ثبت‌شده
             </span>
-            <span className="num text-[13px] font-extrabold text-cprimary">٪{toFa(a.progress)}</span>
+            <span className="num text-[15px] font-extrabold text-cprimary">٪{toFa(a.progress)}</span>
           </div>
           <div className="h-2.5 overflow-hidden rounded-full bg-cmuted/20">
             <div
@@ -370,16 +386,27 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
             />
           </div>
           <div className="mt-3 rounded-xl border border-cborder bg-ccard2 px-3.5 py-2.5">
-            <span className="text-[10px] text-cmuted">آخرین اقدام ثبت‌شده</span>
-            <p className="mt-0.5 text-[12px] font-semibold leading-5">{a.lastAction}</p>
+            <span className="text-[12px] text-cmuted">آخرین اقدام ثبت‌شده</span>
+            <p className="mt-0.5 text-[14px] font-semibold leading-5">{a.lastAction}</p>
           </div>
           {a.defectNote && (
             <div className="mt-2 rounded-xl border border-cdanger/30 bg-cdanger/10 px-3.5 py-2.5">
-              <span className="text-[10px] font-bold text-cdanger">نقص اعلام‌شده در رد اختتام</span>
-              <p className="mt-0.5 text-[12px] font-semibold leading-5 text-cdanger">{a.defectNote}</p>
+              <span className="text-[12px] font-bold text-cdanger">نقص اعلام‌شده در رد اختتام</span>
+              <p className="mt-0.5 text-[14px] font-semibold leading-5 text-cdanger">{a.defectNote}</p>
             </div>
           )}
         </section>
+
+        {/* مخاطبان ابلاغیه — رؤیت و اقدام هر نفر جدا (فقط برای docType=memo) */}
+        {a.docType === "memo" && <CircularRecipientsSection a={a} />}
+
+        {/* مستندات و پیگیری‌ها — فقط برای ذی‌نفعان تکلیف (سرور هم همین را اعمال می‌کند) */}
+        {role !== null && (
+          <>
+            <AttachmentsSection assignmentId={a.id} canEdit={role === "office" || a.mainDgId === me?.id} />
+            <FollowUpsSection assignmentId={a.id} canWrite />
+          </>
+        )}
 
         {/* ============ بخش مدیر اجرایی (نمای مدیرکل) ============ */}
         {role === "dg" && (
@@ -388,7 +415,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
             <div className="space-y-3">
               {/* کنترل درصد پیشرفت */}
               <div className="rounded-2xl border border-cborder bg-ccard2 p-4">
-                <div className="num text-center text-[26px] font-extrabold leading-none text-ctext">
+                <div className="num text-center text-[27px] font-extrabold leading-none text-ctext">
                   ٪{toFa(slider)}
                 </div>
                 <input
@@ -402,7 +429,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
                   className="mt-3 w-full accent-cprimary disabled:opacity-50"
                   aria-label="درصد پیشرفت اقدام"
                 />
-                <div className="num mt-1 flex justify-between text-[9px] text-cmuted">
+                <div className="num mt-1 flex justify-between text-[11px] text-cmuted">
                   <span>٪۰</span>
                   <span>٪۱۰۰</span>
                 </div>
@@ -410,7 +437,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
                   <button
                     onClick={submitProgress}
                     disabled={!canEditProgress}
-                    className="rounded-lg bg-cprimary-soft px-3 py-1.5 text-[11.5px] font-extrabold text-cprimary transition-transform active:scale-95 disabled:opacity-50"
+                    className="rounded-lg bg-cprimary-soft px-3 py-1.5 text-[13.5px] font-extrabold text-cprimary transition-transform active:scale-95 disabled:opacity-50"
                   >
                     ثبت پیشرفت
                   </button>
@@ -419,21 +446,21 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
 
               {/* خلاصه آخرین اقدام */}
               <div>
-                <label className="mb-1.5 block text-[11.5px] font-bold text-csoft">
+                <label className="mb-1.5 block text-[13.5px] font-bold text-csoft">
                   خلاصه آخرین اقدام انجام‌شده:
                 </label>
                 <textarea
                   value={lastActionDraft}
                   onChange={(e) => setLastActionDraft(e.target.value)}
                   disabled={!canEditProgress}
-                  className="min-h-20 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[12.5px] leading-6 outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60 disabled:opacity-60"
+                  className="min-h-20 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14.5px] leading-6 outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60 disabled:opacity-60"
                   placeholder="خلاصه اقدام انجام‌شده را ثبت کنید..."
                 />
               </div>
 
               {/* اعلان انتظار بررسی تمدید */}
               {a.status === "awaiting_ext" && (
-                <div className="rounded-xl border border-cwarn/40 bg-cwarn/10 px-3.5 py-2.5 text-[11.5px] font-bold text-cwarn">
+                <div className="rounded-xl border border-cwarn/40 bg-cwarn/10 px-3.5 py-2.5 text-[13.5px] font-bold text-cwarn">
                   درخواست تمدید شما در انتظار بررسی است
                 </div>
               )}
@@ -442,7 +469,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
               <button
                 onClick={openExtSheet}
                 disabled={a.status === "awaiting_ext" || a.status === "archived"}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-cwarn py-3 text-[13px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-cwarn py-3 text-[15px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
               >
                 <CalendarClock size={16} aria-hidden />
                 درخواست تمدید مهلت
@@ -452,13 +479,13 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
               <button
                 onClick={declareEnd}
                 disabled={!canDeclareEnd}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-csuccess py-3 text-[13px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-csuccess py-3 text-[15px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
               >
                 <Hourglass size={16} aria-hidden />
                 اعلام پایان اقدام و ارسال جهت تایید اختتام
               </button>
               {!canDeclareEnd && (
-                <p className="-mt-1.5 text-center text-[10px] text-cmuted">
+                <p className="-mt-1.5 text-center text-[12px] text-cmuted">
                   برای اعلام پایان، پیشرفت را ٪۱۰۰ کنید
                 </p>
               )}
@@ -479,12 +506,12 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
                     toast.success("تذکر فوری برای مدیرکل ارسال شد");
                   }}
                   disabled={a.status !== "active"}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-cdanger/50 py-2.5 text-[12.5px] font-extrabold text-cdanger transition-transform active:scale-[0.98] disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-cdanger/50 py-2.5 text-[14.5px] font-extrabold text-cdanger transition-transform active:scale-[0.98] disabled:opacity-50"
                 >
                   <Send size={15} className="-scale-x-100" aria-hidden />
                   ارسال تذکر فوری به مدیرکل
                 </button>
-                <p className="num mt-1.5 text-center text-[10.5px] text-cmuted">
+                <p className="num mt-1.5 text-center text-[12.5px] text-cmuted">
                   تذکرهای ارسال‌شده: {toFa(a.remindersSent)}
                 </p>
               </div>
@@ -492,8 +519,10 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
               {/* کارت درخواست تمدید در انتظار تصمیم */}
               {a.status === "awaiting_ext" && a.extRequest && (
                 <div className="rounded-2xl border border-cwarn/40 bg-cwarn/10 p-3.5">
-                  <p className="text-[12px] font-extrabold text-cwarn">درخواست تمدید مهلت مدیرکل مجری</p>
-                  <div className="mt-2 space-y-1 text-[11px] text-csoft">
+                  <p className="text-[14px] font-extrabold text-cwarn">
+              {isExtensionDecider ? "درخواست تمدید مهلت مدیرکل مجری" : "درخواست تمدید در انتظار تصمیم معاون"}
+            </p>
+                  <div className="mt-2 space-y-1 text-[13px] text-csoft">
                     <p>
                       درخواست‌کننده: <span className="font-semibold">{main.name}</span>
                     </p>
@@ -506,20 +535,26 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
                     </p>
                     <p>علت: {a.extRequest.reason}</p>
                   </div>
-                  <div className="mt-3 flex items-center gap-2">
-                    <button
-                      onClick={approveExt}
-                      className="flex-1 rounded-xl bg-csuccess py-2.5 text-[12px] font-extrabold text-white transition-transform active:scale-[0.97]"
-                    >
-                      تایید تمدید
-                    </button>
-                    <button
-                      onClick={rejectExt}
-                      className="rounded-xl border border-cdanger px-5 py-2.5 text-[12px] font-extrabold text-cdanger transition-transform active:scale-[0.97]"
-                    >
-                      رد
-                    </button>
-                  </div>
+                  {isExtensionDecider ? (
+                    <div className="mt-3 flex items-center gap-2">
+                      <button
+                        onClick={approveExt}
+                        className="flex-1 rounded-xl bg-csuccess py-2.5 text-[14px] font-extrabold text-white transition-transform active:scale-[0.97]"
+                      >
+                        تایید تمدید
+                      </button>
+                      <button
+                        onClick={rejectExt}
+                        className="rounded-xl border border-cdanger px-5 py-2.5 text-[14px] font-extrabold text-cdanger transition-transform active:scale-[0.97]"
+                      >
+                        رد
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="mt-3 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[12.5px] text-cmuted">
+                      تصمیم دربارهٔ تمدید فقط با معاون است؛ این درخواست برای پیگیری به ایشان ارجاع داده شده است.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -528,7 +563,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
                 <div className="flex items-center gap-2">
                   <button
                     onClick={approveClosure}
-                    className="flex-1 rounded-xl bg-csuccess py-3 text-[12.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
+                    className="flex-1 rounded-xl bg-csuccess py-3 text-[14.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
                   >
                     تایید و بایگانی نهایی
                   </button>
@@ -537,7 +572,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
                       setDefectNote("");
                       setDefectOpen(true);
                     }}
-                    className="rounded-xl border border-cdanger px-4 py-3 text-[11.5px] font-extrabold text-cdanger transition-transform active:scale-[0.98]"
+                    className="rounded-xl border border-cdanger px-4 py-3 text-[13.5px] font-extrabold text-cdanger transition-transform active:scale-[0.98]"
                   >
                     رد و بازگشت به چرخه
                   </button>
@@ -548,7 +583,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
               <button
                 onClick={terminate}
                 disabled={a.status === "archived"}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-cprimary py-3 text-[13px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-cprimary py-3 text-[15px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
               >
                 <Check size={16} aria-hidden />
                 تایید نهایی، اختتام و خروج از گردش
@@ -574,7 +609,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
       <Sheet open={extOpen} onClose={() => setExtOpen(false)} title="درخواست تمدید مهلت">
         <button
           onClick={() => setPickExtDate(true)}
-          className="flex w-full items-center justify-between rounded-xl border border-cborder bg-ccard2 px-4 py-3 text-[12.5px] font-semibold"
+          className="flex w-full items-center justify-between rounded-xl border border-cborder bg-ccard2 px-4 py-3 text-[14.5px] font-semibold"
         >
           <span className="text-cmuted">مهلت جدید:</span>
           <span className="num font-bold text-cprimary">{jD(extDateKey)}</span>
@@ -582,13 +617,13 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
         <textarea
           value={extReason}
           onChange={(e) => setExtReason(e.target.value)}
-          className="mt-3 min-h-20 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[12.5px] leading-6 outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
+          className="mt-3 min-h-20 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14.5px] leading-6 outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
           placeholder="دلیل درخواست تمدید مهلت (ضروری)..."
           aria-label="دلیل درخواست تمدید"
         />
         <button
           onClick={submitExtRequest}
-          className="mt-3 w-full rounded-xl bg-cprimary py-3 text-[13px] font-extrabold text-white transition-transform active:scale-[0.98]"
+          className="mt-3 w-full rounded-xl bg-cprimary py-3 text-[15px] font-extrabold text-white transition-transform active:scale-[0.98]"
         >
           ارسال درخواست به مسئول دفتر
         </button>
@@ -605,12 +640,12 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
         <textarea
           value={defectNote}
           onChange={(e) => setDefectNote(e.target.value)}
-          className="min-h-24 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[12.5px] leading-6 outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
+          className="min-h-24 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14.5px] leading-6 outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
           placeholder="نقص یا کمبود گزارش را شرح دهید تا تکلیف به مدیرکل مجری بازگردد..."
         />
         <button
           onClick={submitDefect}
-          className="mt-3 w-full rounded-xl bg-cprimary py-3 text-[13px] font-extrabold text-white transition-transform active:scale-[0.98]"
+          className="mt-3 w-full rounded-xl bg-cprimary py-3 text-[15px] font-extrabold text-white transition-transform active:scale-[0.98]"
         >
           ثبت نقص و بازگشت به چرخه اقدام
         </button>

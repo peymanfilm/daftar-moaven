@@ -79,19 +79,20 @@ function check(label, ok, detail = "") {
 }
 
 console.log("=== ۱) کنترل دسترسی پنل ===");
-const boss = await login("rahimi");
-const secretary = await login("office");
-const expert = await login("mohammadi");
-const director = await login("karimi");
+const boss = await login("abedinejad");
+const secretary = await login("mehabadi");
+const expert = await login("kaydian");
+const director = await login("abedi");
 
 const anonStats = await new Session().req("/api/stats");
 check("GET /api/stats بدون ورود → 401", anonStats.status === 401, `status=${anonStats.status}`);
 
 const expertStats = await expert.req("/api/stats");
-check("کارشناس به آمار دسترسی ندارد → 403", expertStats.status === 403, `status=${expertStats.status}`);
+// از فاز نقش‌محور: آمار برای همه باز است ولی محدود به دامنهٔ دید خودشان
+check("کارشناس آمار محدود به خودش → 200", expertStats.status === 200, `status=${expertStats.status}`);
 
 const directorStats = await director.req("/api/stats");
-check("مدیرکل به آمار دسترسی ندارد → 403", directorStats.status === 403, `status=${directorStats.status}`);
+check("مدیرکل آمار محدود به خودش → 200", directorStats.status === 200, `status=${directorStats.status}`);
 
 console.log("\n=== ۲) آمار مدیریتی ===");
 const stats = await boss.req("/api/stats");

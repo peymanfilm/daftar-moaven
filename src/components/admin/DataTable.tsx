@@ -3,7 +3,7 @@ import { type ReactNode, useMemo } from "react";
 /** هدر ستون برای جداول کاربردی */
 export function Head({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <th className={`border-b border-cborder/80 bg-cbg px-3 py-2.5 text-[10.5px] font-extrabold text-csoft tracking-wider uppercase ${className}`}>
+    <th className={`border-b border-cborder/80 bg-cbg px-3 py-2.5 text-[12.5px] font-extrabold text-csoft tracking-wider uppercase ${className}`}>
       {children}
     </th>
   );
@@ -60,7 +60,7 @@ export function DataTable<T extends { id?: string }>({
               <thead>
                 <tr className="bg-cbg text-right">
                   {columns.map((col) => (
-                    <th key={col.key} className="border-b border-cborder px-3 py-2.5 text-[11px] font-extrabold text-csoft whitespace-nowrap">
+                    <th key={col.key} className="border-b border-cborder px-3 py-2.5 text-[13px] font-extrabold text-csoft whitespace-nowrap">
                       {col.label}
                     </th>
                   ))}
@@ -70,7 +70,7 @@ export function DataTable<T extends { id?: string }>({
                 {paginated.map((row, i) => (
                   <tr key={row.id ?? i} className="group hover:bg-cprimary-soft/10 transition-colors">
                     {columns.map((col) => (
-                      <td key={col.key} className={`border-b border-cborder/60 px-3 py-2.5 text-[12px] font-semibold ${col.className ?? ""}`}>
+                      <td key={col.key} className={`border-b border-cborder/60 px-3 py-2.5 text-[14px] font-semibold ${col.className ?? ""}`}>
                         {col.render(row, i)}
                       </td>
                     ))}
@@ -81,7 +81,7 @@ export function DataTable<T extends { id?: string }>({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <p className="text-[11px] text-cmuted">
+            <p className="text-[13px] text-cmuted">
               {summaryLabel}: {total} مورد
             </p>
             <div className="flex items-center gap-2">
@@ -97,7 +97,7 @@ export function DataTable<T extends { id?: string }>({
                 <button
                   key={p}
                   onClick={() => onPageChange(p)}
-                  className={`min-w-[32px] flex items-center justify-center rounded-lg px-2 text-[11px] font-bold transition-colors ${
+                  className={`min-w-[32px] flex items-center justify-center rounded-lg px-2 text-[13px] font-bold transition-colors ${
                     page === p ? "bg-cprimary text-white" : "border border-cborder bg-ccard2 text-csoft hover:text-cprimary"
                   }`}
                 >

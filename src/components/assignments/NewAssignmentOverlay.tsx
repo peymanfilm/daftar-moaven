@@ -33,6 +33,10 @@ import {
   type NewAssignmentInput,
   type VerbalInfo,
   type CircularInfo,
+  type CorrInfo,
+  type CorrKind,
+  type CouncilInfo,
+  type CouncilStep,
 } from "@/lib/types";
 import { DOC_FIELD, IMPORTANCE_STYLE } from "@/lib/constants";
 import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
@@ -50,7 +54,7 @@ const DOC_TYPES: { key: DocType; label: string; icon: React.ElementType }[] = [
 function ImportanceBadge({ importance }: { importance: Importance }) {
   const st = IMPORTANCE_STYLE[importance];
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-bold border-cborder/40`} style={{ color: st.color, background: st.soft }}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-bold border-cborder/40`} style={{ color: st.color, background: st.soft }}>
       {IMPORTANCE_LABEL[importance]}
     </span>
   );
@@ -60,6 +64,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
   const addAssignment = useApp((s) => s.addAssignment);
   const editAssignment = useApp((s) => s.editAssignment);
   const assignments = useApp((s) => s.assignments);
+  const meetings = useApp((s) => s.meetings);
   const pushNotif = useApp((s) => s.pushNotif);
   const people = usePeople();
   const directors = people.filter((p) => p.kind === "director");
@@ -90,6 +95,26 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
   const [expectedAction, setExpectedAction] = useState(editing?.expectedAction ?? "");
   const [docContext, setDocContext] = useState(editing?.docContext ?? ""); // زمینهٔ اختصاصی نوع سند انتخاب‌شده
   const [orderMin, setOrderMin] = useState(editing?.orderMin ?? 10 * 60); // ساعت دستور شفاهی (فقط verbal)
+
+  // مشخصات مکاتبه (فقط docType=note) — اختیاری تا دادهٔ قدیمی بدون حدس بماند
+  const [corrSender, setCorrSender] = useState(editing?.corr?.sender ?? "");
+  const [corrReceiver, setCorrReceiver] = useState(editing?.corr?.receiver ?? "");
+  const [corrKind, setCorrKind] = useState<CorrKind>(editing?.corr?.corrKind ?? "incoming");
+  const [needsReply, setNeedsReply] = useState(editing?.corr?.needsReply ?? false);
+  const [replyNote, setReplyNote] = useState(editing?.corr?.replyNote ?? "");
+  const [replyDateKey, setReplyDateKey] = useState(editing?.corr?.replyDateKey ?? "");
+  const [pickReplyDate, setPickReplyDate] = useState(false);
+
+  // مشخصات مصوبه (فقط docType=council)
+  const [councilText, setCouncilText] = useState(editing?.council?.text ?? "");
+  const [councilAuthority, setCouncilAuthority] = useState(editing?.council?.authority ?? "");
+  const [councilAdoptedKey, setCouncilAdoptedKey] = useState(editing?.council?.adoptedDateKey ?? todayKey);
+  const [councilMeetingId, setCouncilMeetingId] = useState(editing?.council?.meetingId ?? "");
+  const [councilSteps, setCouncilSteps] = useState<CouncilStep[]>(editing?.council?.steps ?? []);
+  const [stepDraft, setStepDraft] = useState("");
+  const [pickAdopted, setPickAdopted] = useState(false);
+  // ابلاغیهٔ اقدام‌دار (فقط docType=memo) — اطلاع‌رسانی هرگز تأخیردار نیست
+  const [needsAction, setNeedsAction] = useState(editing?.circular?.needsAction ?? true);
 
   const [pickRegDate, setPickRegDate] = useState(false);
   const [pickDeadlineDate, setPickDeadlineDate] = useState(false);
@@ -153,12 +178,36 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
             } satisfies VerbalInfo,
           }
         : {}),
+      ...(docType === "council"
+        ? {
+            council: {
+              text: councilText.trim(),
+              adoptedDateKey: councilAdoptedKey,
+              authority: councilAuthority.trim(),
+              ...(councilMeetingId ? { meetingId: councilMeetingId } : {}),
+              steps: councilSteps,
+            } satisfies CouncilInfo,
+          }
+        : {}),
+      ...(docType === "note"
+        ? {
+            corr: {
+              sender: corrSender.trim(),
+              receiver: corrReceiver.trim(),
+              corrKind,
+              needsReply,
+              ...(replyNote.trim() ? { replyNote: replyNote.trim() } : {}),
+              ...(replyDateKey ? { replyDateKey } : {}),
+            } satisfies CorrInfo,
+          }
+        : {}),
       ...(docType === "memo"
         ? {
             circular: {
               description: title.trim(),
               publishDateKey: regDateKey,
               source: docContext.trim() || "دبیرخانه معاونت",
+              needsAction,
               recipients: ccDgIds.map((id) => ({ personId: id, ackStatus: "not_acknowledged" as const })),
             } satisfies CircularInfo,
           }
@@ -196,8 +245,8 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
           <ChevronRight size={18} />
         </button>
         <div className="min-w-0">
-          <h1 className="truncate text-[15px] font-extrabold">{editing ? "ویرایش دستور" : "ثبت و ارجاع دستور جدید"}</h1>
-          <p className="truncate text-[10px] text-cmuted">{editing ? "ویرایش تکلیف ثبت‌شده" : "فرم ثبت و صدور دستور / نامه"}</p>
+          <h1 className="truncate text-[17px] font-extrabold">{editing ? "ویرایش دستور" : "ثبت و ارجاع دستور جدید"}</h1>
+          <p className="truncate text-[12px] text-cmuted">{editing ? "ویرایش تکلیف ثبت‌شده" : "فرم ثبت و صدور دستور / نامه"}</p>
         </div>
       </header>
 
@@ -218,7 +267,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
                     setDocContext("");
                   }}
                   className={
-                    "flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11.5px] font-bold transition-all active:scale-95 " +
+                    "flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
                     (sel
                       ? "border-cprimary bg-cprimary-soft text-cprimary"
                       : "border-cborder bg-ccard2 text-csoft")
@@ -234,22 +283,22 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
 
         {/* موضوع تکلیف */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2 flex items-center gap-2 text-[12.5px] font-bold">
+          <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
             <FileText size={15} className="text-cprimary" />
             موضوع تکلیف
-            <span className="text-[9.5px] font-bold text-cdanger">ضروری</span>
+            <span className="text-[11.5px] font-bold text-cdanger">ضروری</span>
           </label>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[13.5px] font-semibold outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
+            className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[15.5px] font-semibold outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
             placeholder="مثال: بررسی فرآیند ارتقای رتبه کارکنان"
           />
         </section>
 
         {/* مشخصات اختصاصی هر نوع سند — شماره/تاریخ/ساعت/زمینه */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2 flex items-center gap-2 text-[12.5px] font-bold">
+          <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
             <TypeIcon size={15} className="text-cprimary" />
             مشخصات {DOC_TYPE_LABEL[docType]}
           </label>
@@ -258,13 +307,13 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
               <input
                 value={letterNo}
                 onChange={(e) => setLetterNo(e.target.value)}
-                className="num min-w-0 flex-1 bg-transparent px-3.5 py-3 text-[13px] font-semibold outline-none placeholder:text-cmuted"
+                className="num min-w-0 flex-1 bg-transparent px-3.5 py-3 text-[15px] font-semibold outline-none placeholder:text-cmuted"
                 placeholder={field.numPlaceholder}
               />
               <span className="h-7 w-px bg-cborder" aria-hidden />
               <button
                 onClick={() => setPickRegDate(true)}
-                className="flex shrink-0 items-center gap-1.5 px-3 py-3 text-[11.5px] font-bold text-csoft transition-colors hover:text-cprimary"
+                className="flex shrink-0 items-center gap-1.5 px-3 py-3 text-[13.5px] font-bold text-csoft transition-colors hover:text-cprimary"
                 aria-label="انتخاب تاریخ"
               >
                 <CalendarDays size={14} className="text-cprimary" />
@@ -275,25 +324,25 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => setPickRegDate(true)}
-                className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[12px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+                className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
               >
                 <CalendarDays size={14} className="text-cprimary" />
                 {fmtJDate(regDateKey)}
               </button>
               <button
                 onClick={() => setPickOrderTime(true)}
-                className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[12px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+                className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
               >
                 <Clock size={14} className="text-cprimary" />
                 ساعت {fmtTime(orderMin)}
               </button>
             </div>
           )}
-          <p className="mt-1.5 text-[9.5px] text-cmuted">{field.hint}</p>
+          <p className="mt-1.5 text-[11.5px] text-cmuted">{field.hint}</p>
 
           {field.ctxLabel && (
             <>
-              <label className="mb-1.5 mt-3 block text-[11.5px] font-bold text-csoft">{field.ctxLabel}</label>
+              <label className="mb-1.5 mt-3 block text-[13.5px] font-bold text-csoft">{field.ctxLabel}</label>
               {field.ctxOptions ? (
                 <div className="flex flex-wrap gap-2">
                   {field.ctxOptions.map((opt) => {
@@ -303,7 +352,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
                         key={opt}
                         onClick={() => setDocContext(sel ? "" : opt)}
                         className={
-                          "rounded-full border px-3.5 py-2 text-[11.5px] font-bold transition-all active:scale-95 " +
+                          "rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
                           (sel ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
                         }
                       >
@@ -316,7 +365,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
                 <input
                   value={docContext}
                   onChange={(e) => setDocContext(e.target.value)}
-                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[13px] font-semibold outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
+                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[15px] font-semibold outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
                   placeholder={field.ctxPlaceholder}
                 />
               )}
@@ -324,12 +373,274 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
           )}
         </section>
 
+        {/* تنظیم ابلاغیه — فقط برای docType=memo */}
+        {docType === "memo" && (
+          <section className="glass-card px-4 py-3.5">
+            <div className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
+              <FileText size={15} className="text-cprimary" />
+              مشخصات ابلاغیه
+            </div>
+            <button
+              onClick={() => setNeedsAction((v) => !v)}
+              aria-pressed={needsAction}
+              className={
+                "flex w-full items-start justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-right text-[14px] font-bold transition-colors " +
+                (needsAction ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
+              }
+            >
+              <span>نیازمند اقدام</span>
+              <span className="text-[12.5px] font-medium leading-5">
+                {needsAction
+                  ? "بله — تأخیر بر اساس مهلت اقدام سنجیده می‌شود"
+                  : "خیر — ابلاغیهٔ اطلاع‌رسانی؛ هرگز تأخیردار محسوب نمی‌شود"}
+              </span>
+            </button>
+            <p className="mt-1.5 text-[11.5px] leading-4 text-cmuted">
+              مخاطبان این ابلاغیه همان «ادارات کل همکار (رونوشت)» هستند. رؤیت و اقدام هر مخاطب جداگانه و فقط برای
+              کاربران دارای هویت در سامانه ثبت می‌شود.
+            </p>
+          </section>
+        )}
+        {/* مشخصات مصوبه — فقط برای docType=council */}
+        {docType === "council" && (
+          <section className="glass-card px-4 py-3.5">
+            <div className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
+              <FileText size={15} className="text-cprimary" />
+              مشخصات مصوبه
+            </div>
+
+            <label htmlFor="council-text" className="mb-1.5 block text-[13.5px] font-bold text-csoft">
+              متن مصوبه
+            </label>
+            <textarea
+              id="council-text"
+              value={councilText}
+              onChange={(e) => setCouncilText(e.target.value)}
+              className="min-h-24 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14.5px] leading-6 outline-none focus:border-cprimary/60"
+            />
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="council-auth" className="mb-1.5 block text-[13.5px] font-bold text-csoft">
+                  مرجع تصویب
+                </label>
+                <input
+                  id="council-auth"
+                  value={councilAuthority}
+                  onChange={(e) => setCouncilAuthority(e.target.value)}
+                  placeholder="شورای فناوری"
+                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] outline-none focus:border-cprimary/60"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-[13.5px] font-bold text-csoft">تاریخ تصویب</label>
+                <button
+                  onClick={() => setPickAdopted(true)}
+                  className="flex w-full items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px]"
+                >
+                  <span className="text-cmuted">تاریخ</span>
+                  <span className="num font-bold">{fmtJDate(councilAdoptedKey)}</span>
+                </button>
+              </div>
+            </div>
+
+            <label htmlFor="council-meeting" className="mb-1.5 mt-3 block text-[13.5px] font-bold text-csoft">
+              جلسهٔ مرتبط (اختیاری)
+            </label>
+            <select
+              id="council-meeting"
+              value={councilMeetingId}
+              onChange={(e) => setCouncilMeetingId(e.target.value)}
+              className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] outline-none focus:border-cprimary/60"
+            >
+              <option value="">بدون جلسه</option>
+              {[...meetings]
+                .sort((x, y) => (y.dateKey + y.start).localeCompare(x.dateKey + x.start))
+                .slice(0, 40)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.title} — {fmtJDate(m.dateKey)}
+                  </option>
+                ))}
+            </select>
+
+            <label className="mb-1.5 mt-3 block text-[13.5px] font-bold text-csoft">مراحل اجرا</label>
+            {councilSteps.length > 0 && (
+              <ul className="mb-2 space-y-1.5">
+                {councilSteps.map((s) => (
+                  <li key={s.id} className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2">
+                    <button
+                      onClick={() =>
+                        setCouncilSteps((list) =>
+                          list.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)),
+                        )
+                      }
+                      aria-pressed={s.done}
+                      aria-label={`${s.done ? "لغو انجام" : "انجام شد"}: ${s.title}`}
+                      className={
+                        "flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[13px] font-bold " +
+                        (s.done ? "border-csuccess bg-csuccess/15 text-csuccess" : "border-cborder text-cmuted")
+                      }
+                    >
+                      {s.done ? "✓" : ""}
+                    </button>
+                    <span className={"min-w-0 flex-1 truncate text-[13.5px] " + (s.done ? "text-cmuted line-through" : "text-ctext")}>
+                      {s.title}
+                    </span>
+                    <button
+                      onClick={() => setCouncilSteps((list) => list.filter((x) => x.id !== s.id))}
+                      aria-label={`حذف مرحله ${s.title}`}
+                      className="shrink-0 text-[13px] text-cdanger"
+                    >
+                      حذف
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex gap-2">
+              <input
+                value={stepDraft}
+                onChange={(e) => setStepDraft(e.target.value)}
+                placeholder="عنوان مرحلهٔ جدید"
+                aria-label="عنوان مرحلهٔ جدید"
+                className="min-w-0 flex-1 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] outline-none focus:border-cprimary/60"
+              />
+              <button
+                onClick={() => {
+                  const title = stepDraft.trim();
+                  if (!title) return;
+                  setCouncilSteps((list) => [...list, { id: `st-${Date.now()}`, title, done: false }]);
+                  setStepDraft("");
+                }}
+                className="shrink-0 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[13.5px] font-bold text-csoft"
+              >
+                افزودن
+              </button>
+            </div>
+            <p className="mt-1.5 text-[11.5px] text-cmuted">
+              با تعریف مرحله، درصد پیشرفت به‌طور خودکار از نسبت مراحل انجام‌شده محاسبه می‌شود.
+            </p>
+
+            <JalaliDatePicker
+              open={pickAdopted}
+              onClose={() => setPickAdopted(false)}
+              value={councilAdoptedKey}
+              onChange={(k) => {
+                setCouncilAdoptedKey(k);
+                setPickAdopted(false);
+              }}
+            />
+          </section>
+        )}
+        {/* مشخصات مکاتبه — فقط برای docType=note */}
+        {docType === "note" && (
+          <section className="glass-card px-4 py-3.5">
+            <div className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
+              <FileText size={15} className="text-cprimary" />
+              مشخصات مکاتبه
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="corr-sender" className="mb-1.5 block text-[13.5px] font-bold text-csoft">
+                  فرستنده
+                </label>
+                <input
+                  id="corr-sender"
+                  value={corrSender}
+                  onChange={(e) => setCorrSender(e.target.value)}
+                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] outline-none focus:border-cprimary/60"
+                />
+              </div>
+              <div>
+                <label htmlFor="corr-receiver" className="mb-1.5 block text-[13.5px] font-bold text-csoft">
+                  گیرنده
+                </label>
+                <input
+                  id="corr-receiver"
+                  value={corrReceiver}
+                  onChange={(e) => setCorrReceiver(e.target.value)}
+                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] outline-none focus:border-cprimary/60"
+                />
+              </div>
+            </div>
+
+            <label className="mb-1.5 mt-3 block text-[13.5px] font-bold text-csoft">نوع مکاتبه</label>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="نوع مکاتبه">
+              {(["incoming", "outgoing", "internal"] as CorrKind[]).map((k) => {
+                const sel = corrKind === k;
+                return (
+                  <button
+                    key={k}
+                    role="radio"
+                    aria-checked={sel}
+                    onClick={() => setCorrKind(k)}
+                    className={
+                      "rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
+                      (sel ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
+                    }
+                  >
+                    {k === "incoming" ? "وارده" : k === "outgoing" ? "صادره" : "داخلی"}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              onClick={() => setNeedsReply((v) => !v)}
+              aria-pressed={needsReply}
+              className={
+                "mt-3 flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-[14px] font-bold transition-colors " +
+                (needsReply ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
+              }
+            >
+              نیازمند پاسخ
+              <span className="text-[12.5px] font-medium">
+                {needsReply ? "بله — تأخیر بر اساس مهلت پاسخ سنجیده می‌شود" : "خیر — هرگز تأخیردار محسوب نمی‌شود"}
+              </span>
+            </button>
+
+            {needsReply && (
+              <>
+                <label className="mb-1.5 mt-3 block text-[13.5px] font-bold text-csoft">تاریخ پاسخ (اختیاری)</label>
+                <button
+                  onClick={() => setPickReplyDate(true)}
+                  className="flex w-full items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14.5px]"
+                >
+                  <span className="text-cmuted">تاریخ</span>
+                  <span className="num font-bold">{replyDateKey ? fmtJDate(replyDateKey) : "ثبت نشده"}</span>
+                </button>
+
+                <label htmlFor="corr-reply" className="mb-1.5 mt-3 block text-[13.5px] font-bold text-csoft">
+                  شرح پاسخ (اختیاری)
+                </label>
+                <textarea
+                  id="corr-reply"
+                  value={replyNote}
+                  onChange={(e) => setReplyNote(e.target.value)}
+                  className="min-h-20 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14.5px] leading-6 outline-none focus:border-cprimary/60"
+                />
+              </>
+            )}
+
+            <JalaliDatePicker
+              open={pickReplyDate}
+              onClose={() => setPickReplyDate(false)}
+              value={replyDateKey || todayKey}
+              onChange={(k) => {
+                setReplyDateKey(k);
+                setPickReplyDate(false);
+              }}
+            />
+          </section>
+        )}
         {/* مدیرکل مجری اصلی */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2 flex items-center gap-2 text-[12.5px] font-bold">
+          <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
             <UserCheck size={15} className="text-cprimary" />
             مدیرکل مجری اصلی (پاسخگو)
-            <span className="text-[9.5px] font-bold text-cdanger">ضروری</span>
+            <span className="text-[11.5px] font-bold text-cdanger">ضروری</span>
           </label>
           <button
             onClick={() => setPickMainDg(true)}
@@ -344,12 +655,12 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
               <span className="flex items-center gap-2.5">
                 <Avatar name={mainDg.name} color={mainDg.color} src={mainDg.photo} size={32} />
                 <span className="text-right">
-                  <span className="block text-[12.5px] font-bold">{mainDg.name}</span>
-                  <span className="block text-[10px] text-cmuted">{mainDg.role}</span>
+                  <span className="block text-[14.5px] font-bold">{mainDg.name}</span>
+                  <span className="block text-[12px] text-cmuted">{mainDg.role}</span>
                 </span>
               </span>
             ) : (
-              <span className="text-[12.5px] text-cmuted">انتخاب مدیرکل مجری...</span>
+              <span className="text-[14.5px] text-cmuted">انتخاب مدیرکل مجری...</span>
             )}
             <ChevronDown size={16} className="text-cmuted" />
           </button>
@@ -357,11 +668,11 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
 
         {/* ادارات کل همکار / رونوشت */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2.5 flex items-center gap-2 text-[12.5px] font-bold">
+          <label className="mb-2.5 flex items-center gap-2 text-[14.5px] font-bold">
             <UserPlus size={15} className="text-cprimary" />
             ادارات کل همکار / رونوشت
             {ccDgIds.length > 0 && (
-              <span className="num rounded-full bg-cprimary-soft px-1.5 py-0.5 text-[9.5px] font-bold text-cprimary">
+              <span className="num rounded-full bg-cprimary-soft px-1.5 py-0.5 text-[11.5px] font-bold text-cprimary">
                 {toFa(ccDgIds.length)} همکار
               </span>
             )}
@@ -374,7 +685,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
                   key={p.id}
                   onClick={() => toggleCc(p.id)}
                   className={
-                    "flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1.5 text-[11px] font-bold transition-all active:scale-95 " +
+                    "flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1.5 text-[13px] font-bold transition-all active:scale-95 " +
                     (sel ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
                   }
                 >
@@ -388,7 +699,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
 
         {/* درجه اهمیت */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2.5 text-[12.5px] font-bold">درجه اهمیت:</label>
+          <label className="mb-2.5 text-[14.5px] font-bold">درجه اهمیت:</label>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(IMPORTANCE_STYLE) as Importance[]).map((k) => {
               const st = IMPORTANCE_STYLE[k];
@@ -398,7 +709,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
                   key={k}
                   onClick={() => setImportance(k)}
                   className={
-                    "rounded-full px-3.5 py-2 text-[11.5px] font-bold transition-all active:scale-95 " +
+                    "rounded-full px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
                     (sel ? "text-white" : "")
                   }
                   style={sel ? { background: st.color } : { background: st.soft, color: st.color }}
@@ -412,21 +723,21 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
 
         {/* مهلت اقدام */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2.5 flex items-center gap-2 text-[12.5px] font-bold">
+          <label className="mb-2.5 flex items-center gap-2 text-[14.5px] font-bold">
             <CalendarClock size={15} className="text-cprimary" />
             مهلت اقدام:
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setPickDeadlineDate(true)}
-              className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[12px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
             >
               <CalendarClock size={14} className="text-cprimary" />
               {fmtJDate(deadlineDateKey)}
             </button>
             <button
               onClick={() => setPickDeadlineTime(true)}
-              className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[12px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
             >
               <Clock size={14} className="text-cprimary" />
               ساعت {fmtTime(deadlineMin)}
@@ -436,15 +747,15 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
 
         {/* تاریخ پیگیری خاص */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2.5 flex items-center gap-2 text-[12.5px] font-bold">
+          <label className="mb-2.5 flex items-center gap-2 text-[14.5px] font-bold">
             <CalendarDays size={15} className="text-cprimary" />
             تاریخ پیگیری خاص:
-            <span className="mr-auto text-[9.5px] font-bold text-cmuted">برای اقدام فوری</span>
+            <span className="mr-auto text-[11.5px] font-bold text-cmuted">برای اقدام فوری</span>
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setPickFollowUpDate(true)}
-              className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[12px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
             >
               <CalendarDays size={14} className="text-cprimary" />
               {fmtJDate(followUpDateKey)}
@@ -452,7 +763,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
             {followUpDateKey && (
               <button
                 onClick={() => setFollowUpDateKey("")}
-                className="rounded-full border border-cborder px-3 py-2 text-[11px] font-bold text-cmuted transition-colors hover:text-cdanger"
+                className="rounded-full border border-cborder px-3 py-2 text-[13px] font-bold text-cmuted transition-colors hover:text-cdanger"
               >
                 حذف
               </button>
@@ -462,15 +773,15 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
 
         {/* شرح اقدام مورد انتظار */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2 flex items-center gap-2 text-[12.5px] font-bold">
+          <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
             <ListChecks size={15} className="text-cprimary" />
             شرح اقدام مورد انتظار معاونت
-            <span className="text-[9.5px] font-bold text-cdanger">ضروری</span>
+            <span className="text-[11.5px] font-bold text-cdanger">ضروری</span>
           </label>
           <textarea
             value={expectedAction}
             onChange={(e) => setExpectedAction(e.target.value)}
-            className="min-h-28 w-full resize-none rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 text-[13px] leading-6 outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
+            className="min-h-28 w-full resize-none rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 text-[15px] leading-6 outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
             placeholder="اقدام مشخص، خروجی مورد انتظار و محدوده پاسخگویی اداره کل مجری را شرح دهید..."
           />
         </section>
@@ -485,7 +796,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
           onClick={submit}
           disabled={!canSubmit}
           className={
-            "flex w-full items-center justify-center gap-2.5 rounded-2xl py-3.5 text-[14px] font-extrabold text-white transition-transform active:scale-[0.98] " +
+            "flex w-full items-center justify-center gap-2.5 rounded-2xl py-3.5 text-[16px] font-extrabold text-white transition-transform active:scale-[0.98] " +
             (canSubmit ? "bg-cprimary" : "cursor-not-allowed bg-cmuted/40")
           }
         >
@@ -547,8 +858,8 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
                 <span className="flex items-center gap-3">
                   <Avatar name={p.name} color={p.color} src={p.photo} size={36} />
                   <span className="text-right">
-                    <span className="block text-[12.5px] font-bold">{p.name}</span>
-                    <span className="block text-[10px] text-cmuted">{p.role}</span>
+                    <span className="block text-[14.5px] font-bold">{p.name}</span>
+                    <span className="block text-[12px] text-cmuted">{p.role}</span>
                   </span>
                 </span>
                 <span
@@ -572,12 +883,12 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
           <div className="rounded-2xl border border-cborder bg-ccard2 p-4">
             <div className="mb-3 flex items-start justify-between gap-2">
               <div>
-                <div className="text-[10px] font-bold text-cmuted">{DOC_TYPE_LABEL[docType]}</div>
-                <div className="mt-1 text-[14px] font-extrabold leading-6">{title.trim() || "بدون موضوع"}</div>
+                <div className="text-[12px] font-bold text-cmuted">{DOC_TYPE_LABEL[docType]}</div>
+                <div className="mt-1 text-[16px] font-extrabold leading-6">{title.trim() || "بدون موضوع"}</div>
               </div>
               <ImportanceBadge importance={importance} />
             </div>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div className="grid grid-cols-2 gap-2 text-[13px]">
               {field.hasNum && (
                 <div className="rounded-xl bg-cbg px-3 py-2">
                   <div className="text-cmuted">{field.numLabel}</div>
@@ -615,7 +926,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
 
           {/* گیرنده اصلی و رونوشت */}
           <div className="rounded-2xl border border-cborder bg-ccard2 p-4">
-            <div className="mb-2 flex items-center gap-2 text-[11.5px] font-extrabold">
+            <div className="mb-2 flex items-center gap-2 text-[13.5px] font-extrabold">
               <UserCheck size={14} className="text-cprimary" />
               گیرنده اصلی
             </div>
@@ -623,15 +934,15 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
               <div className="flex items-center gap-3">
                 <Avatar name={mainDg.name} color={mainDg.color} src={mainDg.photo} size={36} />
                 <div>
-                  <div className="text-[12.5px] font-bold">{mainDg.name}</div>
-                  <div className="text-[10px] text-cmuted">{mainDg.role}</div>
+                  <div className="text-[14.5px] font-bold">{mainDg.name}</div>
+                  <div className="text-[12px] text-cmuted">{mainDg.role}</div>
                 </div>
               </div>
             ) : (
-              <div className="text-[11.5px] text-cmuted">انتخاب نشده</div>
+              <div className="text-[13.5px] text-cmuted">انتخاب نشده</div>
             )}
             {ccDgIds.length > 0 && (
-              <div className="mt-2 border-t border-cborder pt-2 text-[10.5px] text-cmuted">
+              <div className="mt-2 border-t border-cborder pt-2 text-[12.5px] text-cmuted">
                 رونوشت: {ccDgIds.map((id) => people.find((p) => p.id === id)?.name).filter(Boolean).join("، ")}
               </div>
             )}
@@ -639,20 +950,20 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
 
           {/* اقدام مورد انتظار */}
           <div className="rounded-2xl border border-cborder bg-ccard2 p-4">
-            <div className="mb-2 flex items-center gap-2 text-[11.5px] font-extrabold">
+            <div className="mb-2 flex items-center gap-2 text-[13.5px] font-extrabold">
               <ListChecks size={14} className="text-cprimary" />
               اقدام مورد انتظار
             </div>
-            <p className="text-[12px] leading-6 text-csoft">{expectedAction.trim()}</p>
+            <p className="text-[14px] leading-6 text-csoft">{expectedAction.trim()}</p>
           </div>
 
           {/* پیش‌نمایش پیام اعلان */}
           <div className="rounded-2xl border border-cprimary/30 bg-cprimary-soft p-4">
-            <div className="mb-1.5 flex items-center gap-2 text-[11.5px] font-extrabold text-cprimary">
+            <div className="mb-1.5 flex items-center gap-2 text-[13.5px] font-extrabold text-cprimary">
               <ShieldCheck size={14} />
               پیش‌نمایش پیام اعلان
             </div>
-            <p className="text-[11.5px] leading-6 text-csoft">
+            <p className="text-[13.5px] leading-6 text-csoft">
               {DOC_TYPE_LABEL[docType]}: &quot;{title.trim()}&quot; — پاسخ تا {fmtJDate(deadlineDateKey)}
               {followUpDateKey ? ` (پیگیری تا ${fmtJDate(followUpDateKey)})` : ""}
               {boss ? ` — ارجاع از ${boss.name}` : ""}
@@ -661,7 +972,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
 
           <button
             onClick={confirmSend}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-cprimary py-3.5 text-[13.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-cprimary py-3.5 text-[15.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
           >
             <Send size={16} className="-scale-x-100" />
             تایید و ابلاغ نهایی

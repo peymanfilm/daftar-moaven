@@ -32,10 +32,10 @@ export function PickerRow({
     >
       <Icon size={16} className={value ? "text-cprimary" : "text-cmuted"} aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block text-[9.5px] text-cmuted">{label}</span>
+        <span className="block text-[11.5px] text-cmuted">{label}</span>
         <span
           className={
-            "block truncate text-[12.5px] font-bold" + (value ? " text-ctext" : " text-cmuted")
+            "block truncate text-[14.5px] font-bold" + (value ? " text-ctext" : " text-cmuted")
           }
         >
           {value ?? placeholder}

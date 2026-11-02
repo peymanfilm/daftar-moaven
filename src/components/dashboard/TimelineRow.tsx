@@ -158,7 +158,7 @@ export function TimelineView({
         </div>
         <div className="min-w-0 flex-1 ps-3">
           <div className="flex items-center pt-[7px]">
-            <span className="text-[11px] font-medium text-cmuted">پایان برنامهٔ روز</span>
+            <span className="text-[13px] font-medium text-cmuted">پایان برنامهٔ روز</span>
           </div>
         </div>
       </div>
@@ -231,7 +231,7 @@ export function FreeGap({
           className="h-2 w-2 rounded-full"
           style={{ background: "var(--free)" }}
         />
-        <span className={AXIS_TIME_CLASS + " text-[10px] text-cmuted flex-1"} style={{ color: "var(--free)" }}>
+        <span className={AXIS_TIME_CLASS + " text-[12px] text-cmuted flex-1"} style={{ color: "var(--free)" }}>
           {fmtTime(start)} - {fmtTime(end)}
         </span>
         {showButton && onCreateSlot && (
@@ -260,7 +260,7 @@ export function FreeGap({
         <div className={AXIS_TIME_CLASS} style={{ color: "var(--free)" }}>
           {fmtTime(start)} تا {fmtTime(end)}
         </div>
-        <div className="mt-0.5 truncate text-[10.5px] font-medium text-cmuted">{fmtDuration(duration)} فرصت آزاد</div>
+        <div className="mt-0.5 truncate text-[12.5px] font-medium text-cmuted">{fmtDuration(duration)} فرصت آزاد</div>
       </div>
       {showButton && onCreateSlot && (
         <button

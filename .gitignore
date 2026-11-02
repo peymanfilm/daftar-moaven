@@ -130,3 +130,6 @@ keystore.properties
 deploy.tar.gz
 deploy.zip
 
+
+# پوشهٔ موقت بازگردانی وابستگی‌ها
+node_modules_*/

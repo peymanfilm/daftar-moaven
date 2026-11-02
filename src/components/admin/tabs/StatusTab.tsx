@@ -96,7 +96,7 @@ export function StatusTab() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <AdminCard>
         <CardHeader
           title="وضعیت زندهٔ مدیران و اتاق‌ها"
@@ -122,7 +122,7 @@ export function StatusTab() {
                 key={t.key}
                 type="button"
                 onClick={() => setTab(t.key)}
-                className={`rounded-lg px-4 py-2 text-[12px] font-bold transition-colors ${
+                className={`rounded-lg px-4 py-2 text-[14px] font-bold transition-colors ${
                   tab === t.key ? "bg-cprimary text-white" : "text-cmuted hover:text-ctext"
                 }`}
               >
@@ -130,7 +130,7 @@ export function StatusTab() {
               </button>
             ))}
           </div>
-          <span className="flex items-center gap-1.5 rounded-full border border-csuccess/40 bg-csuccess/10 px-3 py-1.5 text-[11px] font-extrabold text-csuccess">
+          <span className="flex items-center gap-1.5 rounded-full border border-csuccess/40 bg-csuccess/10 px-3 py-1.5 text-[13px] font-extrabold text-csuccess">
             <span className="h-2 w-2 rounded-full bg-csuccess pulse-dot" />
             به‌روزرسانی زنده
           </span>
@@ -142,7 +142,7 @@ export function StatusTab() {
           <div className="space-y-5 p-4">
             {showManagers && (
               <section>
-                <h2 className="mb-2 text-[12.5px] font-extrabold text-ctext">مدیران</h2>
+                <h2 className="mb-2 text-[14.5px] font-extrabold text-ctext">مدیران</h2>
                 {directors.length === 0 ? (
                   <EmptyState icon={<Activity size={20} />} title="مدیری برای نمایش نیست" />
                 ) : (
@@ -162,11 +162,11 @@ export function StatusTab() {
                             <span className={"absolute -bottom-0.5 left-0 h-3.5 w-3.5 rounded-full border-2 border-ccard2 " + pill.dot} />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h3 className="text-[13.5px] font-extrabold">{p.name}</h3>
-                            <p className="num mt-0.5 truncate text-[11px] text-cmuted">{st.text}</p>
+                            <h3 className="text-[15.5px] font-extrabold">{p.name}</h3>
+                            <p className="num mt-0.5 truncate text-[13px] text-cmuted">{st.text}</p>
                           </div>
                           <span
-                            className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[10.5px] font-extrabold"
+                            className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-extrabold"
                             style={{ background: pill.bg, color: pill.color }}
                           >
                             <span className={"h-1.5 w-1.5 rounded-full " + pill.dot} />
@@ -182,7 +182,7 @@ export function StatusTab() {
 
             {showRooms && (
               <section>
-                <h2 className="mb-2 text-[12.5px] font-extrabold text-ctext">اتاق‌ها</h2>
+                <h2 className="mb-2 text-[14.5px] font-extrabold text-ctext">اتاق‌ها</h2>
                 {locations.length === 0 ? (
                   <EmptyState icon={<Activity size={20} />} title="مکانی برای نمایش نیست" />
                 ) : (
@@ -194,16 +194,16 @@ export function StatusTab() {
                         <article key={loc.id} className="flex items-center gap-3 rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3">
                           <RoomArt busy={isBusy} size={52} />
                           <div className="min-w-0 flex-1">
-                            <h3 className="truncate text-[13px] font-extrabold">{loc.name}</h3>
-                            <p className="mt-0.5 text-[11px]" style={{ color: isBusy ? "var(--danger)" : "var(--success)" }}>
+                            <h3 className="truncate text-[15px] font-extrabold">{loc.name}</h3>
+                            <p className="mt-0.5 text-[13px]" style={{ color: isBusy ? "var(--danger)" : "var(--success)" }}>
                               {st.text}
                             </p>
-                            <p className="num mt-0.5 text-[10px] text-cmuted">
+                            <p className="num mt-0.5 text-[12px] text-cmuted">
                               {st.next ? `رزرو بعدی: ${fmtTime(st.next.start)} — ${st.next.title}` : "رزرو بعدی: —"}
                             </p>
                           </div>
                           <span
-                            className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[10.5px] font-extrabold"
+                            className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-extrabold"
                             style={{
                               background: isBusy ? "color-mix(in srgb, var(--danger) 14%, transparent)" : "color-mix(in srgb, var(--success) 14%, transparent)",
                               color: isBusy ? "var(--danger)" : "var(--success)",
@@ -220,7 +220,7 @@ export function StatusTab() {
               </section>
             )}
 
-            <p className="num flex items-center justify-center gap-1.5 text-[10.5px] text-cmuted">
+            <p className="num flex items-center justify-center gap-1.5 text-[12.5px] text-cmuted">
               <ChevronLeft size={13} aria-hidden />
               {toFa(directors.length)} مدیر و {toFa(locations.length)} اتاق در حال مانیتورینگ
             </p>

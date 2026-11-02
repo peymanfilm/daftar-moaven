@@ -137,8 +137,8 @@ export function ActionsMenuDialog({
             >
               <span className="shrink-0">{it.icon}</span>
               <span className="min-w-0">
-                <span className="block text-[12px] font-bold">{it.label}</span>
-                {it.hint && <span className="mt-0.5 block text-[10.5px] text-cmuted">{it.hint}</span>}
+                <span className="block text-[14px] font-bold">{it.label}</span>
+                {it.hint && <span className="mt-0.5 block text-[12.5px] text-cmuted">{it.hint}</span>}
               </span>
             </button>
           ))

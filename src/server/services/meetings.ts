@@ -18,6 +18,7 @@ function mapType(type?: string): MeetingType | undefined {
 }
 import { prisma } from "@/lib/db";
 import { ApiError } from "../http";
+import { canManage, meetingVisibility, type Viewer } from "../scope";
 import { keyToDateUTC, todayKey } from "../date";
 import type { CreateMeetingInput } from "../validators";
 import { resolveLocationId } from "./locations";
@@ -33,7 +34,8 @@ export const meetingInclude = {
 export type MeetingRecord = Prisma.MeetingGetPayload<{ include: typeof meetingInclude }>;
 
 /** لیست جلسات — به‌صورت پیش‌فرض لغوشده‌ها حذف می‌شوند (حفظ تاریخچه در دیتابیس) */
-export async function listMeetings(filter: {
+export async function listMeetings(
+  filter: {
   fromKey?: string;
   toKey?: string;
   ownerId?: string;
@@ -41,13 +43,16 @@ export async function listMeetings(filter: {
   type?: MeetingType;
   status?: MeetingStatus;
   includeCancelled?: boolean;
-} = {}): Promise<MeetingRecord[]> {
+  },
+  viewer?: Viewer,
+): Promise<MeetingRecord[]> {
   const dateFilter: Prisma.DateTimeFilter = {};
   if (filter.fromKey) dateFilter.gte = keyToDateUTC(filter.fromKey);
   if (filter.toKey) dateFilter.lte = keyToDateUTC(filter.toKey);
 
   return prisma.meeting.findMany({
     where: {
+      ...(viewer ? meetingVisibility(viewer) : {}),
       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
       ...(filter.ownerId ? { owners: { some: { userId: filter.ownerId } } } : {}),
       ...(filter.missionId ? { missionId: filter.missionId } : {}),
@@ -70,8 +75,17 @@ export async function getMeeting(id: string): Promise<MeetingRecord> {
 }
 
 /** ساخت جلسه جدید + روابط وابسته در یک تراکنش */
-export async function createMeeting(input: CreateMeetingInput, _actorId: string) {
-  const { date, owners, participants, required, recurrence, missionId, ...rest } = input;
+export async function createMeeting(input: CreateMeetingInput, actor: { id: string; userRole: string }) {
+  const { date, participants, required, recurrence, missionId, ...rest } = input;
+  // قاعدهٔ دسترسی: معاون/مسئول دفتر می‌توانند برای هر کس جلسه ثبت کنند؛ مدیرکل
+  // فقط برای خودش. تلاش برای تعیین گردانندهٔ دیگران صریحاً رد می‌شود.
+  if (!canManage(actor.userRole)) {
+    const others = input.owners.filter((uid) => uid !== actor.id);
+    if (others.length) {
+      throw ApiError.forbidden("ثبت جلسه برای دیگران فقط توسط معاون یا مسئول دفتر مجاز است");
+    }
+  }
+  const owners = canManage(actor.userRole) && input.owners.length ? input.owners : [actor.id];
   // پیوند خودکار به فهرست مرجع مکان‌ها در صورت تطابق نام
   const locationId = await resolveLocationId(rest.location);
 
@@ -82,6 +96,7 @@ export async function createMeeting(input: CreateMeetingInput, _actorId: string)
       locationId,
       missionId: missionId ?? null,
       status: "scheduled",
+      createdById: actor.id,
       owners: { create: owners.map((userId) => ({ userId })) },
       participants: {
         create: participants.map((p) => ({
@@ -110,9 +125,20 @@ export async function createMeeting(input: CreateMeetingInput, _actorId: string)
 }
 
 /** ویرایش جلسه — مجموعه‌های وابسته در صورت ارسال جایگزین می‌شوند */
-export async function updateMeeting(id: string, patch: Partial<CreateMeetingInput>) {
+export async function updateMeeting(
+  id: string,
+  patch: Partial<CreateMeetingInput>,
+  actor?: { id: string; userRole: string },
+) {
   await getMeeting(id);
   const { date, owners, participants, required, recurrence, missionId, ...rest } = patch;
+  // مدیرکل نمی‌تواند با ویرایش، گرداننده/سازنده را به دیگری تغییر دهد (دور زدن قاعدهٔ ایجاد)
+  if (actor && !canManage(actor.userRole) && owners) {
+    const others = owners.filter((uid) => uid !== actor.id);
+    if (others.length) {
+      throw ApiError.forbidden("تغییر گردانندهٔ جلسه فقط توسط معاون یا مسئول دفتر مجاز است");
+    }
+  }
   // اگر نام مکان تغییر کرد، پیوند مرجع هم بازمحاسبه می‌شود
   const locationId = rest.location !== undefined ? await resolveLocationId(rest.location) : undefined;
 

@@ -17,11 +17,11 @@ export function Stat({
 }) {
   return (
     <div className={"flex flex-col items-center gap-0.5 px-2 py-2.5 text-center " + (className ?? "")}>
-      <span className="num flex items-center gap-1.5 text-[15px] font-extrabold leading-5" style={tone ? { color: tone } : undefined}>
+      <span className="num flex items-center gap-1.5 text-[17px] font-extrabold leading-5" style={tone ? { color: tone } : undefined}>
         {pulse && <span className="pulse-dot h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: tone }} />}
         <span className="truncate">{value}</span>
       </span>
-      <span className="truncate text-[10px] font-bold text-cmuted">{label}</span>
+      <span className="truncate text-[12px] font-bold text-cmuted">{label}</span>
     </div>
   );
 }

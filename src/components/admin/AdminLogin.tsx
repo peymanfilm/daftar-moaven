@@ -67,17 +67,25 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-cborder bg-ccard text-cprimary">
             <ShieldAlert size={26} />
           </span>
-          <h1 className="mt-3 text-[20px] font-extrabold">پنل مدیریت دفتر معاونت</h1>
-          <p className="mt-1.5 text-[12px] text-cmuted">
+          <h1 className="mt-3 text-[25px] font-extrabold text-ctext">کارساز</h1>
+          <p className="mt-1 text-[15px] font-bold text-csoft">پنل مدیریت دفتر معاونت</p>
+          <p className="mt-1.5 text-[14px] leading-5 text-cmuted">
             مدیریت کاربران، جلسات، تکالیف و تنظیمات سامانه
           </p>
         </div>
 
         <div className="rounded-2xl border border-cborder bg-ccard px-5 py-6">
-          <label className="mb-1.5 block text-[11.5px] font-bold text-csoft">نام کاربری</label>
-          <div className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors focus-within:border-cprimary/60">
+          <label htmlFor="admin-username" className="mb-1.5 block text-[13.5px] font-bold text-csoft">
+            نام کاربری
+          </label>
+          <div
+            dir="ltr"
+            className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors focus-within:border-cprimary focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-cprimary/35"
+          >
             <User size={17} className="shrink-0 text-cmuted" />
             <input
+              id="admin-username"
+              name="username"
               dir="ltr"
               autoComplete="username"
               autoCapitalize="none"
@@ -85,36 +93,45 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void submit()}
-              placeholder="username"
-              className="w-full bg-transparent text-left text-[13.5px] font-semibold text-ctext outline-none placeholder:text-cmuted/70"
+              className="w-full min-w-0 bg-transparent text-left text-[15.5px] font-semibold text-ctext outline-none"
               aria-label="نام کاربری"
             />
           </div>
 
-          <label className="mt-4 mb-1.5 block text-[11.5px] font-bold text-csoft">رمز عبور</label>
-          <div className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors focus-within:border-cprimary/60">
+          <label htmlFor="admin-password" className="mt-4 mb-1.5 block text-[13.5px] font-bold text-csoft">
+            رمز عبور
+          </label>
+          <div
+            dir="ltr"
+            className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors focus-within:border-cprimary focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-cprimary/35"
+          >
             <Lock size={17} className="shrink-0 text-cmuted" />
             <input
+              id="admin-password"
+              name="password"
               type={showSecret ? "text" : "password"}
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void submit()}
-              placeholder="رمز عبور سازمانی"
-              className="w-full bg-transparent text-[13.5px] font-semibold text-ctext outline-none placeholder:text-cmuted/70"
+              className="w-full min-w-0 bg-transparent text-left text-[15.5px] font-semibold text-ctext outline-none"
               aria-label="رمز عبور"
             />
             <button
+              type="button"
               onClick={() => setShowSecret((v) => !v)}
-              className="shrink-0 text-cmuted transition-colors hover:text-csoft"
-              aria-label="نمایش رمز"
+              aria-label={showSecret ? "پنهان کردن رمز" : "نمایش رمز"}
+              className="-my-1 -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-cmuted transition-colors hover:text-csoft"
             >
               {showSecret ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
 
           {error && (
-            <p className="mt-3 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2 text-[11.5px] font-bold text-cdanger">
+            <p
+              role="alert"
+              className="mt-3 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2 text-[13.5px] font-bold text-cdanger"
+            >
               {error}
             </p>
           )}
@@ -122,7 +139,7 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
           <button
             onClick={() => void submit()}
             disabled={busy}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-cprimary py-3 text-[13.5px] font-bold text-white transition-opacity disabled:opacity-60"
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-cprimary py-3 text-[15.5px] font-bold text-white transition-opacity disabled:opacity-60"
           >
             {busy ? <Loader2 size={17} className="animate-spin" /> : <LogIn size={17} />}
             {busy ? "در حال ورود..." : "ورود به پنل"}
@@ -132,14 +149,14 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
             <button
               onClick={() => void devLogin()}
               disabled={busy}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard2 py-3 text-[12.5px] font-bold text-csoft transition-colors hover:border-cprimary/60 hover:text-cprimary disabled:opacity-60"
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard2 py-3 text-[14.5px] font-bold text-csoft transition-colors hover:border-cprimary/60 hover:text-cprimary disabled:opacity-60"
             >
               {busy ? <Loader2 size={16} className="animate-spin" /> : <LogIn size={16} />}
               ورود سریع (توسعه)
             </button>
           )}
 
-          <p className="mt-4 text-center text-[10.5px] leading-5 text-cmuted">
+          <p className="mt-4 text-center text-[12.5px] leading-5 text-cmuted">
             ورود کاربران عادی از طریق اپلیکیشن موبایل انجام می‌شود. این پنل فقط برای
             نقش‌های «رئیس» و «مسئول دفتر» است.
           </p>

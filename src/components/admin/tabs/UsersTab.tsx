@@ -20,8 +20,9 @@ import {
 import { toast } from "sonner";
 import {
   createUser,
-  deactivateUser,
+  deleteUser,
   fetchAllUsers,
+  restoreUser,
   updateUser,
   type UserInput,
 } from "@/lib/admin-api";
@@ -56,15 +57,18 @@ export function UsersTab({ me }: { me: ServerUser }) {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<"" | ServerRole>("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive" | "deleted">("all");
   const [editing, setEditing] = useState<ServerUser | null>(null);
   const [creating, setCreating] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<ServerUser | null>(null);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 12;
 
-  const load = async () => {
+  const load = async (withDeleted = showDeleted) => {
     setLoading(true);
     try {
-      setUsers(await fetchAllUsers());
+      setUsers(await fetchAllUsers(withDeleted));
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -73,13 +77,16 @@ export function UsersTab({ me }: { me: ServerUser }) {
   };
 
   useEffect(() => {
-    void load();
-  }, []);
+    void load(showDeleted);
+  }, [showDeleted]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return users.filter((u) => {
       if (roleFilter && u.userRole !== roleFilter) return false;
+      if (statusFilter === "active" && (u.isActive === false || u.deleted)) return false;
+      if (statusFilter === "inactive" && (u.isActive !== false || u.deleted)) return false;
+      if (statusFilter === "deleted" && !u.deleted) return false;
       if (!q) return true;
       return (
         u.name.toLowerCase().includes(q) ||
@@ -87,11 +94,21 @@ export function UsersTab({ me }: { me: ServerUser }) {
         (u.username ?? "").toLowerCase().includes(q)
       );
     });
-  }, [users, query, roleFilter]);
+  }, [users, query, roleFilter, statusFilter]);
 
   useEffect(() => {
     setPage(1);
-  }, [query, roleFilter]);
+  }, [query, roleFilter, statusFilter]);
+
+  // اگر فیلتر «حذف‌شده» انتخاب شد، بارگذاری بایگانی‌ها الزامی است؛ و اگر
+  // دکمهٔ «نمایش حذف‌شده‌ها» خاموش شود، فیلتر به «همه» برمی‌گردد تا فهرست خالی نماند.
+  useEffect(() => {
+    if (statusFilter === "deleted") setShowDeleted(true);
+  }, [statusFilter]);
+
+  useEffect(() => {
+    if (!showDeleted && statusFilter === "deleted") setStatusFilter("all");
+  }, [showDeleted, statusFilter]);
 
   const paginated = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;
@@ -108,8 +125,8 @@ export function UsersTab({ me }: { me: ServerUser }) {
           toast.error("نمی‌توانید حساب خودتان را غیرفعال کنید");
           return;
         }
-        await deactivateUser(u.id);
-        toast.success("کاربر غیرفعال شد (سابقه حفظ می‌شود)");
+        await updateUser(u.id, { isActive: false });
+        toast.success("کاربر غیرفعال شد (فعال‌سازی دوباره ممکن است)");
       }
       await load();
     } catch (error) {
@@ -117,17 +134,53 @@ export function UsersTab({ me }: { me: ServerUser }) {
     }
   };
 
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    try {
+      const res = await deleteUser(pendingDelete.id);
+      toast.success(
+        res.mode === "deleted"
+          ? "کاربر کاملاً حذف شد"
+          : `کاربر سابقه دارد؛ بایگانی شد (قابل بازیابی) — ${toFa(res.references)} مورد مرتبط`,
+      );
+      setPendingDelete(null);
+      await load(showDeleted);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+
+  const restore = async (u: ServerUser) => {
+    try {
+      await restoreUser(u.id);
+      toast.success("کاربر بازیابی شد");
+      await load(showDeleted);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+
+  const activeCount = users.filter((u) => u.isActive !== false && !u.deleted).length;
+  const inactiveCount = users.filter((u) => u.isActive === false && !u.deleted).length;
+  const deletedCount = users.filter((u) => u.deleted).length;
+
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <AdminCard>
         <CardHeader
           title="کاربران سامانه"
-          subtitle={`${toFa(users.length)} کاربر ثبت‌شده — ${toFa(users.filter((u) => u.isActive !== false).length)} فعال`}
+          subtitle={`${toFa(users.length)} کاربر ثبت‌شده — ${toFa(activeCount)} فعال · ${toFa(inactiveCount)} غیرفعال${deletedCount ? ` · ${toFa(deletedCount)} حذف‌شده` : ""}`}
           action={
+            <div className="flex items-center gap-2">
+            <AdminButton onClick={() => setShowDeleted((v) => !v)} tone={showDeleted ? "primary" : "ghost"}>
+              <Trash2 size={14} />
+              {showDeleted ? "پنهان‌کردن حذف‌شده‌ها" : "نمایش حذف‌شده‌ها"}
+            </AdminButton>
             <AdminButton tone="primary" onClick={() => setCreating(true)}>
               <Plus size={15} />
               کاربر جدید
             </AdminButton>
+            </div>
           }
         />
 
@@ -138,7 +191,7 @@ export function UsersTab({ me }: { me: ServerUser }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="جست‌وجوی نام، عنوان یا نام کاربری..."
-              className="w-full bg-transparent text-[12px] font-semibold outline-none placeholder:text-cmuted/70"
+              className="w-full bg-transparent text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
             />
           </div>
           <AdminSelect
@@ -152,6 +205,16 @@ export function UsersTab({ me }: { me: ServerUser }) {
                 {ROLE_LABEL[r]}
               </option>
             ))}
+          </AdminSelect>
+          <AdminSelect
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+            className="max-w-[150px]"
+          >
+            <option value="all">همهٔ وضعیت‌ها</option>
+            <option value="active">فعال</option>
+            <option value="inactive">غیرفعال</option>
+            <option value="deleted">حذف‌شده</option>
           </AdminSelect>
         </div>
 
@@ -175,7 +238,14 @@ export function UsersTab({ me }: { me: ServerUser }) {
             </thead>
             <tbody>
               {paginated.map((u) => (
-                <UserRow key={u.id} user={u} onEdit={setEditing} onToggle={() => void toggleActive(u)} />
+                <UserRow
+                  key={u.id}
+                  user={u}
+                  onEdit={setEditing}
+                  onToggle={() => void toggleActive(u)}
+                  onDelete={() => setPendingDelete(u)}
+                  onRestore={() => void restore(u)}
+                />
               ))}
             </tbody>
           </TableWrap>
@@ -183,6 +253,28 @@ export function UsersTab({ me }: { me: ServerUser }) {
         </>)}
 
       </AdminCard>
+
+      {pendingDelete && (
+        <AdminDialog open title="حذف کاربر" onClose={() => setPendingDelete(null)}>
+          <div className="space-y-3 p-4">
+            <p className="text-[14.5px] leading-6 text-csoft">
+              آیا از حذف «<span className="font-extrabold text-ctext">{pendingDelete.name}</span>» مطمئن هستید؟
+            </p>
+            <p className="rounded-xl border border-cwarn/40 bg-cwarn/10 px-3 py-2.5 text-[13px] leading-5 text-cwarn">
+              اگر این کاربر سابقهٔ سازمانی داشته باشد (جلسه، تکلیف، پیوست یا رویداد)، به‌جای حذف کامل
+              <span className="font-bold"> بایگانی </span>
+              می‌شود تا تاریخچه از بین نرود و بعداً قابل بازیابی باشد.
+            </p>
+            <div className="flex justify-end gap-2 pt-1">
+              <AdminButton onClick={() => setPendingDelete(null)}>انصراف</AdminButton>
+              <AdminButton tone="danger" onClick={() => void confirmDelete()}>
+                <Trash2 size={14} />
+                حذف کاربر
+              </AdminButton>
+            </div>
+          </div>
+        </AdminDialog>
+      )}
 
       {(creating || editing) && (
         <UserFormDialog
@@ -235,10 +327,14 @@ function UserRow({
   user,
   onEdit,
   onToggle,
+  onDelete,
+  onRestore,
 }: {
   user: ServerUser;
   onEdit: (u: ServerUser) => void;
   onToggle: () => void;
+  onDelete: () => void;
+  onRestore: () => void;
 }) {
   const initials = user.name
     .replace(/^دکتر|^مهندس/, "")
@@ -256,7 +352,7 @@ function UserRow({
             <Avatar name={user.name} color={user.color} src={user.photo} size={32} />
           ) : (
             <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white"
               style={{ background: user.color }}
               aria-hidden
             >
@@ -273,28 +369,47 @@ function UserRow({
       </Td>
       <Td className="text-csoft">{user.roleTitle}</Td>
       <Td>
-        <span dir="ltr" className="num block text-left text-[11.5px] text-csoft">
+        <span dir="ltr" className="num block text-left text-[13.5px] text-csoft">
           {user.username ?? "—"}
         </span>
       </Td>
       <Td>
-        <span dir="ltr" className="num block text-left text-[11.5px] text-csoft">
+        <span dir="ltr" className="num block text-left text-[13.5px] text-csoft">
           {user.phone ?? "—"}
         </span>
       </Td>
       <Td>
-        {user.isActive === false ? <Badge tone="danger">غیرفعال</Badge> : <Badge tone="success">فعال</Badge>}
+        {user.deleted ? (
+          <Badge tone="danger">حذف‌شده</Badge>
+        ) : user.isActive === false ? (
+          <Badge tone="danger">غیرفعال</Badge>
+        ) : (
+          <Badge tone="success">فعال</Badge>
+        )}
       </Td>
       <Td className="text-left">
         <div className="flex justify-end gap-1.5">
-          <AdminButton onClick={() => onEdit(user)}>
-            <Pencil size={13} />
-            ویرایش
-          </AdminButton>
-          <AdminButton tone={user.isActive === false ? "ghost" : "danger"} onClick={onToggle}>
-            {user.isActive === false ? <UserCheck size={13} /> : <UserX size={13} />}
-            {user.isActive === false ? "فعال‌سازی" : "غیرفعال"}
-          </AdminButton>
+          {user.deleted ? (
+            <AdminButton onClick={onRestore}>
+              <UserCheck size={13} />
+              بازیابی
+            </AdminButton>
+          ) : (
+            <>
+              <AdminButton onClick={() => onEdit(user)}>
+                <Pencil size={13} />
+                ویرایش
+              </AdminButton>
+              <AdminButton tone={user.isActive === false ? "ghost" : "danger"} onClick={onToggle}>
+                {user.isActive === false ? <UserCheck size={13} /> : <UserX size={13} />}
+                {user.isActive === false ? "فعال‌سازی" : "غیرفعال"}
+              </AdminButton>
+              <AdminButton tone="danger" onClick={onDelete}>
+                <Trash2 size={13} />
+                حذف
+              </AdminButton>
+            </>
+          )}
         </div>
       </Td>
     </tr>

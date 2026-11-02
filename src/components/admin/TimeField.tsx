@@ -53,7 +53,7 @@ export function TimeField({
         <button
           type="button"
           onClick={() => onChange("")}
-          className="mt-1 rounded text-[10px] font-bold text-cmuted transition-colors hover:text-cdanger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cdanger/30"
+          className="mt-1 rounded text-[12px] font-bold text-cmuted transition-colors hover:text-cdanger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cdanger/30"
         >
           پاک‌کردن ساعت
         </button>

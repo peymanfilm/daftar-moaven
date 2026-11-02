@@ -5,10 +5,12 @@
 // همهٔ اعداد از دادهٔ واقعی استور محاسبه می‌شوند.
 // طراحی تخت: بدون گرادیان و سایه — نمودارها به سبک AnalyticsPane.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, FileText, LayoutList, Table2, CheckCircle, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
+import { minutesToDeadline } from "@/lib/deadlines";
+import { useMe, usePeople } from "@/hooks/use-people";
 
 import {
   type Assignment,
@@ -65,11 +67,11 @@ function inPeriod(a: Assignment, period: Period, todayKey: string): boolean {
 export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
   const assignments = useApp((s) => s.assignments);
   const acknowledgeCircular = useApp((s) => s.acknowledgeCircular);
+  // هویت واقعی کاربر جاری — پیش‌تر شناسهٔ هاردکد «dg» بود و فیلتر «ابلاغیه‌های من» هرگز کار نمی‌کرد
+  const me = useMe();
+  const people = usePeople();
+  const myPersonId = me?.id ?? "";
   const [now, setNow] = useState(() => new Date());
-  const [myPersonId, setMyPersonId] = useState<string>(() => {
-    // استفاده از معرف کاربر فعلی - برای DEMO از مدیرکل
-    return "dg";
-  });
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 30000);
@@ -83,6 +85,18 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
   const [statusFilter, setStatusFilter] = useState<CircularStatus | "all">("all");
   const [myFilter, setMyFilter] = useState<"all" | "mine" | "received">("all");
   const [view, setView] = useState<"cards" | "table">("cards");
+  // «دارای تأخیر» فقط برای ابلاغیهٔ اقدام‌دار و باز معنا دارد
+  const [lateOnly, setLateOnly] = useState(false);
+
+  /** تأخیر = ابلاغیهٔ اقدام‌دار، خاتمه‌نیافته و مهلت‌گذشته. ابلاغیهٔ اطلاع‌رسانی هرگز تأخیردار نیست. */
+  const isCircularLate = useCallback(
+    (a: Assignment) =>
+      a.circular?.needsAction !== false &&
+      a.status !== "archived" &&
+      !a.circular?.completionDateKey &&
+      minutesToDeadline(a, now) < 0,
+    [now],
+  );
 
   // فهرست نهایی فیلترشده — مبنای همهٔ بخش‌های صفحه
   const list = useMemo(() => {
@@ -94,6 +108,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
     return queryAssignments(assignments, base, now)
       .filter((a) => {
         if (!a.circular) return false;
+        if (lateOnly && !isCircularLate(a)) return false;
         if (!inPeriod(a, period, todayKey)) return false;
         if (statusFilter !== "all" && circularStatusOf(a, now) !== statusFilter) return false;
         // فیلتر مخاطبین
@@ -116,7 +131,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
           (diffDaysKeys(b.deadlineDateKey, todayKey) * 1440 + b.deadlineMin)
         );
       });
-  }, [assignments, q, period, statusFilter, myFilter, now, todayKey, myPersonId]);
+  }, [assignments, q, period, statusFilter, myFilter, now, todayKey, myPersonId, lateOnly, isCircularLate]);
 
   // شاخص‌ها روی فهرستِ فیلترشدهٔ مشترک
   const stats = useMemo(() => {
@@ -147,7 +162,27 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
       if (myFilter !== "received") return false;
       return a.circular?.recipients.some((r) => r.personId === myPersonId);
     }).length;
-  }, [list, myPersonId, myFilter]);  // ---------- گزارش‌ها (از همان فهرست فیلترشده) ----------
+  }, [list, myPersonId, myFilter]);  // گزارش اقدام مخاطبان — شمارش به تفکیک هر مخاطب در همین فهرست فیلترشده
+  const actionByPerson = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; total: number; done: number }>();
+    for (const a of list) {
+      for (const r of a.circular?.recipients ?? []) {
+        if (r.isInternal === false) continue;
+        const cur = map.get(r.personId) ?? {
+          id: r.personId,
+          name: people.find((p) => p.id === r.personId)?.name ?? r.name ?? r.personId,
+          total: 0,
+          done: 0,
+        };
+        cur.total += 1;
+        if (r.actionStatus === "done") cur.done += 1;
+        map.set(r.personId, cur);
+      }
+    }
+    return [...map.values()].sort((x, y) => y.total - x.total);
+  }, [list, people]);
+
+  // ---------- گزارش‌ها (از همان فهرست فیلترشده) ----------
   // ۱) توزیع ابلاغیه‌ها بر اساس مسئول ارسال
   const bySender = useMemo(() => {
     const map = new Map<string, number>();
@@ -261,8 +296,8 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
                 (sel ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard2 hover:border-cprimary/50")
               }
             >
-              <span className="block text-[10.5px] font-bold text-cmuted">{s.label}</span>
-              <span className="num mt-0.5 block text-[22px] font-extrabold leading-none" style={{ color: s.color }}>
+              <span className="block text-[12.5px] font-bold text-cmuted">{s.label}</span>
+              <span className="num mt-0.5 block text-[23px] font-extrabold leading-none" style={{ color: s.color }}>
                 {toFa(stats[s.key === "all" ? "pending" : s.key])}
               </span>
             </button>
@@ -280,8 +315,8 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
             (myFilter === "mine" ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard2 hover:border-cprimary/50")
           }
         >
-          <span className="block text-[10px] font-bold text-cmuted">ابلاغیه‌های من</span>
-          <span className="num mt-0.5 block text-[18px] font-extrabold leading-none text-cprimary">
+          <span className="block text-[12px] font-bold text-cmuted">ابلاغیه‌های من</span>
+          <span className="num mt-0.5 block text-[19px] font-extrabold leading-none text-cprimary">
             {toFa(list.filter((a) => a.mainDgId === myPersonId).length)}
           </span>
         </button>
@@ -293,19 +328,54 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
             (myFilter === "received" ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard2 hover:border-cprimary/50")
           }
         >
-          <span className="block text-[10px] font-bold text-cmuted">دریافتی نیازمند اقدام</span>
-          <span className="num mt-0.5 block text-[18px] font-extrabold leading-none text-cwarn">
+          <span className="block text-[12px] font-bold text-cmuted">دریافتی نیازمند اقدام</span>
+          <span className="num mt-0.5 block text-[19px] font-extrabold leading-none text-cwarn">
             {toFa(needActionCount)}
           </span>
         </button>
+
+        <button
+          onClick={() => setLateOnly((v) => !v)}
+          aria-pressed={lateOnly}
+          className={
+            "flex-1 rounded-2xl border p-2.5 text-right transition-all active:scale-[0.97] " +
+            (lateOnly ? "border-cdanger bg-cdanger/10" : "border-cborder bg-ccard2 hover:border-cdanger/40")
+          }
+        >
+          <span className="block text-[12px] font-bold text-cmuted">دارای تأخیر</span>
+          <span className="num mt-0.5 block text-[19px] font-extrabold leading-none text-cdanger">
+            {toFa(assignments.filter((a) => a.docType === "memo" && isCircularLate(a)).length)}
+          </span>
+        </button>
       </div>
+
+      {/* گزارش اقدام مخاطبان — از همان فهرست فیلترشده */}
+      {actionByPerson.length > 0 && (
+        <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
+          <h3 className="text-[14.5px] font-extrabold">گزارش اقدام مخاطبان</h3>
+          <p className="mt-0.5 text-[11.5px] text-cmuted">در همین فهرست فیلترشده — مبنا: هر مخاطب در هر ابلاغیه</p>
+          <div className="mt-2 space-y-1.5">
+            {actionByPerson.slice(0, 8).map((row) => (
+              <div key={row.id} className="flex items-center gap-2">
+                <span className="w-28 shrink-0 truncate text-[12.5px] font-bold text-ctext">{row.name}</span>
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-cmuted/15">
+                  <div className="h-full rounded-full bg-csuccess" style={{ width: `${(row.done / row.total) * 100}%` }} />
+                </div>
+                <span className="num w-16 shrink-0 text-left text-[12px] font-bold text-cmuted">
+                  {toFa(row.done)}/{toFa(row.total)} اقدام
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ---------- ۲) جستجو و فیلترها ---------- */}
       <div className="mt-3">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="w-full rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 text-[12.5px] outline-none placeholder:text-cmuted focus:border-cprimary/60"
+          className="w-full rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14.5px] outline-none placeholder:text-cmuted focus:border-cprimary/60"
           placeholder="جستجو: موضوع، شماره، مرجع، مخاطب..."
           aria-label="جستجو در ابلاغیه‌ها"
         />
@@ -316,7 +386,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
               onClick={() => setPeriod(p.key)}
               aria-pressed={period === p.key}
               className={
-                "num shrink-0 rounded-full border px-3.5 py-1.5 text-[12px] font-bold transition-all active:scale-95 " +
+                "num shrink-0 rounded-full border px-3.5 py-1.5 text-[14px] font-bold transition-all active:scale-95 " +
                 (period === p.key ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
               }
             >
@@ -332,7 +402,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
           onClick={() => setView("cards")}
           aria-pressed={view === "cards"}
           className={
-            "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition-all active:scale-95 " +
+            "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12.5px] font-bold transition-all active:scale-95 " +
             (view === "cards" ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-cmuted")
           }
         >
@@ -343,7 +413,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
           onClick={() => setView("table")}
           aria-pressed={view === "table"}
           className={
-            "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition-all active:scale-95 " +
+            "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12.5px] font-bold transition-all active:scale-95 " +
             (view === "table" ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-cmuted")
           }
         >
@@ -353,7 +423,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
         <button
           onClick={exportCsv}
           disabled={list.length === 0}
-          className="ms-auto flex items-center gap-1 rounded-full border border-cborder bg-ccard2 px-2.5 py-1 text-[10.5px] font-bold text-cmuted transition-colors hover:text-cprimary disabled:opacity-50"
+          className="ms-auto flex items-center gap-1 rounded-full border border-cborder bg-ccard2 px-2.5 py-1 text-[12.5px] font-bold text-cmuted transition-colors hover:text-cprimary disabled:opacity-50"
         >
           <Download size={13} />
           خروجی CSV
@@ -388,12 +458,12 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
                     aria-hidden
                   />
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-[14px] font-bold leading-6">{a.title}</h3>
-                    <span className="num shrink-0 rounded-full bg-ccard px-2 py-0.5 text-[9.5px] font-bold text-cmuted">
+                    <h3 className="text-[16px] font-bold leading-6">{a.title}</h3>
+                    <span className="num shrink-0 rounded-full bg-ccard px-2 py-0.5 text-[11.5px] font-bold text-cmuted">
                       {a.letterNo}
                     </span>
                   </div>
-                  <p className="mt-1 truncate text-[11px] text-cmuted">
+                  <p className="mt-1 truncate text-[13px] text-cmuted">
                     ارسال: {personById(a.mainDgId).name} · تاریخ ابلاغ: {fmtJDate(a.circular?.publishDateKey ?? a.regDateKey)}
                     · مرجع: {a.circular?.source ?? "—"}
                   </p>
@@ -407,7 +477,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
                       return (
                         <div
                           key={idx}
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold ${color} ${isMy ? "ring-2 ring-cprimary/50" : ""}`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${color} ${isMy ? "ring-2 ring-cprimary/50" : ""}`}
                           title={`${p.name} - ${label}`}
                         >
                           <CheckCircle size={10} aria-hidden />
@@ -416,16 +486,16 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
                       );
                     })}
                     {circular?.recipients?.length && circular.recipients.length > 5 && (
-                      <span className="num rounded-full bg-ccard px-2 py-0.5 text-[9px] font-bold text-cmuted">
+                      <span className="num rounded-full bg-ccard px-2 py-0.5 text-[11px] font-bold text-cmuted">
                         +{toFa(circular.recipients.length - 5)}
                       </span>
                     )}
                   </div>
                   <div className="mt-2.5 flex items-center justify-between gap-2">
-                    <span className={"num rounded-full px-2 py-0.5 text-[10px] font-bold " + deadlineChipClass(dl.tone)}>
+                    <span className={"num rounded-full px-2 py-0.5 text-[12px] font-bold " + deadlineChipClass(dl.tone)}>
                       {dl.text}
                     </span>
-                    <span className="num rounded-full px-2 py-0.5 text-[10px] font-bold bg-cprimary-soft text-cprimary">
+                    <span className="num rounded-full px-2 py-0.5 text-[12px] font-bold bg-cprimary-soft text-cprimary">
                       {toFa(progress ?? 0)}٪ · {counts.acknowledged}/{counts.total} رؤیت
                     </span>
                   </div>
@@ -438,7 +508,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
                           acknowledgeCircular(a.id, myPersonId, "رؤیت شد - بررسی و اجرای 날까지");
                           toast.success("ابلاغیه رؤیت شد");
                         }}
-                        className="flex-1 rounded-xl bg-emerald-600 py-2 text-[11px] font-extrabold text-white transition-transform active:scale-[0.97]"
+                        className="flex-1 rounded-xl bg-emerald-600 py-2 text-[13px] font-extrabold text-white transition-transform active:scale-[0.97]"
                       >
                         رؤیت و تایید
                       </button>
@@ -448,7 +518,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
                           acknowledgeCircular(a.id, myPersonId, "رد شد - نیاز به توضیح بیشتر");
                           toast.info("ابلاغیه رد شد");
                         }}
-                        className="rounded-xl border border-red-600/60 px-4 py-2 text-[11px] font-extrabold text-red-500 transition-transform active:scale-[0.97]"
+                        className="rounded-xl border border-red-600/60 px-4 py-2 text-[13px] font-extrabold text-red-500 transition-transform active:scale-[0.97]"
                       >
                         رد
                       </button>
@@ -463,9 +533,9 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
         <EmptyState table />
       ) : (
         <div className="slim-scroll mt-1 overflow-x-auto rounded-2xl border border-cborder bg-ccard2">
-          <table className="w-full min-w-[560px] border-collapse text-right text-[11px]">
+          <table className="w-full min-w-[560px] border-collapse text-right text-[13px]">
             <thead>
-              <tr className="border-b border-cborder bg-ccard text-[10px] text-cmuted">
+              <tr className="border-b border-cborder bg-ccard text-[12px] text-cmuted">
                 <th className="px-2 py-2 font-bold">شماره</th>
                 <th className="px-2 py-2 font-bold">موضوع</th>
                 <th className="px-2 py-2 font-bold">مسئول</th>
@@ -493,15 +563,15 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
                     <td className="px-2 py-2 whitespace-nowrap">{a.circular?.source ?? "—"}</td>
                     <td className="num px-2 py-2 whitespace-nowrap">{counts.total}</td>
                     <td className="px-2 py-2 whitespace-nowrap">
-                      <span className="rounded-full bg-emerald-600/10 px-2 py-0.5 text-[9px] font-bold text-emerald-500">
+                      <span className="rounded-full bg-emerald-600/10 px-2 py-0.5 text-[11px] font-bold text-emerald-500">
                         {toFa(counts.acknowledged)}
                       </span>
-                      <span className="text-[9px] text-cmuted mx-1">/</span>
-                      <span className="rounded-full bg-amber-600/10 px-2 py-0.5 text-[9px] font-bold text-amber-500">
+                      <span className="text-[11px] text-cmuted mx-1">/</span>
+                      <span className="rounded-full bg-amber-600/10 px-2 py-0.5 text-[11px] font-bold text-amber-500">
                         {toFa(counts.declined)}
                       </span>
-                      <span className="text-[9px] text-cmuted mx-1">/</span>
-                      <span className="rounded-full bg-red-600/10 px-2 py-0.5 text-[9px] font-bold text-red-600">
+                      <span className="text-[11px] text-cmuted mx-1">/</span>
+                      <span className="rounded-full bg-red-600/10 px-2 py-0.5 text-[11px] font-bold text-red-600">
                         {toFa(counts.total - counts.acknowledged - counts.declined)}
                       </span>
                     </td>
@@ -509,7 +579,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
                     <td className="px-2 py-2 whitespace-nowrap">
                       <span
                         className={
-                          "rounded-full px-2 py-0.5 text-[9.5px] font-bold " +
+                          "rounded-full px-2 py-0.5 text-[11.5px] font-bold " +
                           (st === "completed" ? "bg-emerald-600/10 text-emerald-500" : st === "in_progress" ? "bg-cprimary-soft text-cprimary" : "bg-cwarn/10 text-cwarn")
                         }
                       >
@@ -526,19 +596,19 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
 
       {/* ---------- ۶) گزارش اختصاصی (از همان فهرست فیلترشده) ---------- */}
       <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="text-[12.5px] font-extrabold">توزیع ابلاغیه‌ها بر اساس مسئول ارسال</h3>
+        <h3 className="text-[14.5px] font-extrabold">توزیع ابلاغیه‌ها بر اساس مسئول ارسال</h3>
         {bySender.length === 0 ? (
-          <p className="py-3 text-center text-[11px] text-cmuted">داده‌ای برای نمایش نیست</p>
+          <p className="py-3 text-center text-[13px] text-cmuted">داده‌ای برای نمایش نیست</p>
         ) : (
           <div className="mt-2 space-y-1.5">
             {bySender.slice(0, 6).map((row) => (
               <div key={row.id} className="flex items-center gap-2">
                 <Avatar name={personById(row.id).name} color={personById(row.id).color} src={personById(row.id).photo} size={20} />
-                <span className="w-24 shrink-0 truncate text-[10.5px] font-bold text-ctext">{personById(row.id).name}</span>
+                <span className="w-24 shrink-0 truncate text-[12.5px] font-bold text-ctext">{personById(row.id).name}</span>
                 <div className="h-2 flex-1 overflow-hidden rounded-full bg-cmuted/15">
                   <div className="h-full rounded-full bg-cprimary" style={{ width: `${(row.count / maxSender) * 100}%` }} />
                 </div>
-                <span className="num w-5 shrink-0 text-left text-[10px] font-bold text-cmuted">{toFa(row.count)}</span>
+                <span className="num w-5 shrink-0 text-left text-[12px] font-bold text-cmuted">{toFa(row.count)}</span>
               </div>
             ))}
           </div>
@@ -546,28 +616,28 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
       </section>
 
       <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="text-[12.5px] font-extrabold">روند ثبت و تکمیل ابلاغیه‌ها — ۶ هفته اخیر</h3>
+        <h3 className="text-[14.5px] font-extrabold">روند ثبت و تکمیل ابلاغیه‌ها — ۶ هفته اخیر</h3>
         <div className="mt-3 flex items-end gap-3">
           {trend.map((t) => (
             <div key={t.label} className="flex flex-1 flex-col items-center">
-              <span className="num h-5 text-[11px] font-extrabold text-ctext">
+              <span className="num h-5 text-[13px] font-extrabold text-ctext">
                 {toFa(t.regs)}/{toFa(t.completed)}
               </span>
               <div className="flex h-28 w-full items-end gap-1" role="img" aria-label={`ثبت: ${t.regs}، تکمیل: ${t.completed} — ${t.label}`}>
                 <div className="w-full rounded-t-md bg-blue-600" style={{ height: `${Math.max((t.regs / maxTrend) * 95, 2)}%`, minHeight: 2 }} />
                 <div className="w-full rounded-t-md bg-emerald-600" style={{ height: `${Math.max((t.completed / maxTrend) * 95, 2)}%`, minHeight: 2 }} />
               </div>
-              <span className="mt-1.5 text-center text-[9.5px] leading-4 text-cmuted">{t.label}</span>
+              <span className="mt-1.5 text-center text-[11.5px] leading-4 text-cmuted">{t.label}</span>
             </div>
           ))}
         </div>
-        <div className="mt-2 flex items-center justify-center gap-4 text-[9.5px] text-cmuted">
+        <div className="mt-2 flex items-center justify-center gap-4 text-[11.5px] text-cmuted">
           <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm bg-blue-600" /> ثبت ابلاغیه</span>
           <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm bg-emerald-600" /> تکمیل (بررسی)</span>
         </div>
       </section>
 
-      <p className="mt-3 text-center text-[10px] text-cmuted">
+      <p className="mt-3 text-center text-[12px] text-cmuted">
         ثبت ابلاغیه جدید با دکمه (+) پایین صفحه انجام می‌شود؛ رؤیت و پیگیری با لمس هر ردیف افزوده می‌شود.
       </p>
     </div>
@@ -580,8 +650,8 @@ function EmptyState({ table = false }: { table?: boolean }) {
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ccard2 text-cmuted">
         <FileText size={26} />
       </span>
-      <p className="text-[12px] font-bold text-csoft">{table ? "ردیفی در جدول نیست" : "ابلاغیه‌ای ثبت نشده است"}</p>
-      <p className="text-[10.5px] leading-4 text-cmuted">
+      <p className="text-[14px] font-bold text-csoft">{table ? "ردیفی در جدول نیست" : "ابلاغیه‌ای ثبت نشده است"}</p>
+      <p className="text-[12.5px] leading-4 text-cmuted">
         برای ثبت ابلاغیه، از دکمه (+) پایین صفحه استفاده کنید و نوع «ابلاغیه» را انتخاب نمایید.
       </p>
     </div>

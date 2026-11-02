@@ -137,7 +137,7 @@ export function MissionsTab() {
     }
   };
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <AdminCard>
         <CardHeader
           title="ماموریت‌ها"
@@ -157,13 +157,13 @@ export function MissionsTab() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="جست‌وجوی عنوان یا مقصد..."
-              className="w-full bg-transparent text-[12px] font-semibold outline-none placeholder:text-cmuted/70"
+              className="w-full bg-transparent text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
             />
           </div>
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value as StatusFilter)}
-            className="max-w-[180px] rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[12.5px] font-semibold text-ctext outline-none focus:border-cprimary/60"
+            className="max-w-[180px] rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] font-semibold text-ctext outline-none focus:border-cprimary/60"
           >
             <option value="">همه</option>
             <option value="open">باز</option>
@@ -282,7 +282,7 @@ export function MissionsTab() {
           title="حذف ماموریت"
           subtitle={deleting.title}
         >
-          <p className="text-[12px] font-semibold leading-6 text-csoft">
+          <p className="text-[14px] font-semibold leading-6 text-csoft">
             با حذف، ماموریت برای همیشه پاک می‌شود و پیوند جلسات و تکالیف آن باز می‌شود.
             برای حفظ تاریخچه، بهتر است به‌جای حذف از «بستن» استفاده کنید.
           </p>
@@ -399,12 +399,12 @@ function MissionFormDialog({
           />
         </Field>
         <Field label="از تاریخ">
-          <button type="button" className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[12.5px] font-semibold text-ctext outline-none transition-colors focus:border-cprimary/60" onClick={() => setPickStart(true)}>
+          <button type="button" className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] font-semibold text-ctext outline-none transition-colors focus:border-cprimary/60" onClick={() => setPickStart(true)}>
             <span className="num">{fmtJDate(startKey)}</span>
           </button>
         </Field>
         <Field label="تا تاریخ">
-          <button type="button" className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[12.5px] font-semibold text-ctext outline-none transition-colors focus:border-cprimary/60" onClick={() => setPickEnd(true)}>
+          <button type="button" className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] font-semibold text-ctext outline-none transition-colors focus:border-cprimary/60" onClick={() => setPickEnd(true)}>
             <span className="num">{fmtJDate(endKey)}</span>
           </button>
         </Field>
@@ -423,7 +423,7 @@ function MissionFormDialog({
         </Field>
         <Field label="همسفران (اختیاری)" hint="از میان کاربران فعال سامانه" className="sm:col-span-2">
           {activeUsers.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-cborder px-4 py-3 text-center text-[11.5px] font-bold text-cmuted">
+            <p className="rounded-xl border border-dashed border-cborder px-4 py-3 text-center text-[13.5px] font-bold text-cmuted">
               کاربر فعالی برای انتخاب وجود ندارد
             </p>
           ) : (
@@ -436,7 +436,7 @@ function MissionFormDialog({
                     type="button"
                     onClick={() => toggleCompanion(u.id)}
                     aria-pressed={on}
-                    className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                    className={`rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors ${
                       on
                         ? "border-cprimary bg-cprimary-soft text-cprimary"
                         : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40"

@@ -237,13 +237,13 @@ export function MeetingFormDialog({
 
         {conflicts.length > 0 && (
           <div className="rounded-xl border border-cwarn/40 bg-cwarn/10 px-3 py-3">
-            <p className="flex items-center gap-2 text-[11.5px] font-extrabold text-cwarn">
+            <p className="flex items-center gap-2 text-[13.5px] font-extrabold text-cwarn">
               <AlertTriangle size={14} />
               تداخل زمانی با {toFa(conflicts.length)} جلسهٔ دیگر
             </p>
             <ul className="mt-1.5 space-y-1">
               {conflicts.slice(0, 4).map((c) => (
-                <li key={c.id} className="num text-[10.5px] text-csoft">
+                <li key={c.id} className="num text-[12.5px] text-csoft">
                   {fmtJDate(c.dateKey, { withYear: false })} · {fmtTime(c.start)}–{fmtTime(c.end)} · {c.title}
                 </li>
               ))}
@@ -255,7 +255,7 @@ export function MeetingFormDialog({
                   setStart(minToClock(suggestion.start));
                   setEnd(minToClock(suggestion.end));
                 }}
-                className="mt-2 rounded-xl bg-cwarn px-3 py-1.5 text-[11px] font-bold text-white transition-transform active:scale-95"
+                className="mt-2 rounded-xl bg-cwarn px-3 py-1.5 text-[13px] font-bold text-white transition-transform active:scale-95"
               >
                 پیشنهاد زمان بدون تداخل: {fmtTime(suggestion.start)} تا {fmtTime(suggestion.end)}
               </button>
@@ -314,7 +314,7 @@ export function MeetingFormDialog({
                   type="button"
                   onClick={() => setOwners((prev) => toggle(prev, u.id))}
                   aria-pressed={on}
-                  className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                  className={`rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors ${
                     on ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40"
                   }`}
                 >
@@ -335,7 +335,7 @@ export function MeetingFormDialog({
                   type="button"
                   onClick={() => setParticipants((prev) => toggle(prev, u.id))}
                   aria-pressed={on}
-                  className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                  className={`rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors ${
                     on ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40"
                   }`}
                 >
@@ -348,7 +348,7 @@ export function MeetingFormDialog({
 
         <Field label="حضور اجباری" hint="از میان شرکت‌کنندگان انتخاب‌شده">
           {participants.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-cborder px-4 py-3 text-center text-[11px] font-bold text-cmuted">
+            <p className="rounded-xl border border-dashed border-cborder px-4 py-3 text-center text-[13px] font-bold text-cmuted">
               ابتدا شرکت‌کننده انتخاب کنید
             </p>
           ) : (
@@ -363,7 +363,7 @@ export function MeetingFormDialog({
                       type="button"
                       onClick={() => setRequired((prev) => toggle(prev, u.id))}
                       aria-pressed={on}
-                      className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                      className={`rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors ${
                         on ? "border-cwarn bg-cwarn/12 text-cwarn" : "border-cborder bg-ccard2 text-csoft hover:border-cwarn/40"
                       }`}
                     >
@@ -387,7 +387,7 @@ export function MeetingFormDialog({
         </Field>
 
         <div className="rounded-xl border border-cborder bg-ccard2 p-3">
-          <label className="flex items-center gap-2 text-[12px] font-bold">
+          <label className="flex items-center gap-2 text-[14px] font-bold">
             <input
               type="checkbox"
               checked={recurring}
@@ -413,7 +413,7 @@ export function MeetingFormDialog({
                     key={p.key}
                     type="button"
                     onClick={() => setRecurPattern(p.key)}
-                    className={`flex-1 rounded-lg py-1.5 text-[11.5px] font-bold transition-colors ${
+                    className={`flex-1 rounded-lg py-1.5 text-[13.5px] font-bold transition-colors ${
                       recurPattern === p.key ? "bg-cprimary text-white" : "text-cmuted"
                     }`}
                   >
@@ -432,7 +432,7 @@ export function MeetingFormDialog({
                         onClick={() =>
                           setRecurDays((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]))
                         }
-                        className={`rounded-xl border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                        className={`rounded-xl border px-3 py-1.5 text-[13px] font-bold transition-colors ${
                           on ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard text-cmuted"
                         }`}
                       >

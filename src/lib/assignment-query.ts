@@ -216,7 +216,12 @@ export function averageHandlingDaysForVerbal(list: Assignment[]): number | null 
     (a) => a.docType === "verbal" && a.status === "archived" && a.closedDateKey,
   );
   if (closed.length === 0) return null;
-  const totalDays = closed.reduce((sum, a) => sum + Math.max(diffDaysKeys(a.closedDateKey!, a.regDateKey), 0), 0);
+  // مبنای محاسبه: تاریخ صدور دستور (و اگر نبود، تاریخ ثبت) تا تاریخ خاتمه؛
+  // فقط رکوردهایی که هر دو تاریخ را دارند وارد محاسبه می‌شوند.
+  const totalDays = closed.reduce((sum, a) => {
+    const startKey = a.verbal?.issueDateKey ?? a.regDateKey;
+    return sum + Math.max(diffDaysKeys(a.closedDateKey!, startKey), 0);
+  }, 0);
   return Math.round((totalDays / closed.length) * 10) / 10;
 }
 

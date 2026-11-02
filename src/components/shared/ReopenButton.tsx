@@ -44,7 +44,7 @@ export function ReopenButton({
       }}
       onBlur={reset}
       className={
-        "flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[12px] font-extrabold transition-all active:scale-[0.98] " +
+        "flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[14px] font-extrabold transition-all active:scale-[0.98] " +
         (armed ? "bg-cwarn text-white" : "border border-cwarn/50 text-cwarn")
       }
     >

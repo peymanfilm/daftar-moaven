@@ -22,7 +22,7 @@ export function FilterBar({ value, onChange }: { value: Filter; onChange: (f: Fi
             key={f.key}
             onClick={() => onChange(f.key)}
             className={
-              "shrink-0 rounded-full border px-3.5 py-1.5 text-[12px] font-bold transition-all active:scale-95 " +
+              "shrink-0 rounded-full border px-3.5 py-1.5 text-[14px] font-bold transition-all active:scale-95 " +
               (sel ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
             }
           >

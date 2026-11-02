@@ -150,7 +150,7 @@ export function CalendarTab() {
   }, [weekDayKeys]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <AdminCard>
         <CardHeader
           title="تقویم"
@@ -171,7 +171,7 @@ export function CalendarTab() {
               onClick={() => setView("day")}
               aria-pressed={view === "day"}
               className={
-                "flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[12px] font-bold transition-colors " +
+                "flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[14px] font-bold transition-colors " +
                 (view === "day" ? "bg-cprimary text-white" : "text-cmuted hover:text-csoft")
               }
             >
@@ -183,7 +183,7 @@ export function CalendarTab() {
               onClick={() => setView("week")}
               aria-pressed={view === "week"}
               className={
-                "flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[12px] font-bold transition-colors " +
+                "flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[14px] font-bold transition-colors " +
                 (view === "week" ? "bg-cprimary text-white" : "text-cmuted hover:text-csoft")
               }
             >
@@ -201,7 +201,7 @@ export function CalendarTab() {
             >
               <ChevronRight size={16} />
             </button>
-            <span className="num min-w-[150px] text-center text-[12px] font-bold text-csoft">
+            <span className="num min-w-[150px] text-center text-[14px] font-bold text-csoft">
               {weekLabel}
             </span>
             <button
@@ -216,7 +216,7 @@ export function CalendarTab() {
               <button
                 type="button"
                 onClick={() => setWeekOffset(0)}
-                className="rounded-lg border border-cborder bg-ccard2 px-2.5 py-1.5 text-[11px] font-bold text-csoft transition-colors hover:text-cprimary"
+                className="rounded-lg border border-cborder bg-ccard2 px-2.5 py-1.5 text-[13px] font-bold text-csoft transition-colors hover:text-cprimary"
               >
                 این هفته
               </button>
@@ -226,7 +226,7 @@ export function CalendarTab() {
 
         {/* فیلتر مدیران کل — معادل صفحهٔ مدیران کل اپ */}
         <div className="border-b border-cborder px-4 py-3">
-          <div className="mb-2 flex items-center gap-1.5 text-[11.5px] font-bold text-cmuted">
+          <div className="mb-2 flex items-center gap-1.5 text-[13.5px] font-bold text-cmuted">
             <Users size={13} />
             مدیران کل
           </div>
@@ -235,7 +235,7 @@ export function CalendarTab() {
               type="button"
               onClick={() => setSelectedDg("")}
               className={
-                "flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition-colors " +
+                "flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[13.5px] font-bold transition-colors " +
                 (selectedDg === ""
                   ? "border-cprimary bg-cprimary-soft text-cprimary"
                   : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
@@ -251,7 +251,7 @@ export function CalendarTab() {
                   type="button"
                   onClick={() => setSelectedDg(sel ? "" : d.id)}
                   className={
-                    "flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1.5 text-[11.5px] font-bold transition-colors " +
+                    "flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1.5 text-[13.5px] font-bold transition-colors " +
                     (sel
                       ? "border-cprimary bg-cprimary-soft text-cprimary"
                       : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
@@ -304,19 +304,19 @@ export function CalendarTab() {
                     className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-right transition-colors hover:bg-cprimary-soft/40"
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className={"text-[12.5px] font-extrabold " + (isT ? "text-cprimary" : "text-ctext")}>
+                      <span className={"text-[14.5px] font-extrabold " + (isT ? "text-cprimary" : "text-ctext")}>
                         {J_WEEKDAYS[wd]}
                       </span>
-                      <span className="num text-[11px] font-semibold text-cmuted">
+                      <span className="num text-[13px] font-semibold text-cmuted">
                         {toFa(j.jd)} {J_MONTHS[j.jm - 1]}
                       </span>
                       {isT && (
-                        <span className="rounded-full bg-cprimary px-2 py-0.5 text-[10px] font-bold text-white">
+                        <span className="rounded-full bg-cprimary px-2 py-0.5 text-[12px] font-bold text-white">
                           امروز
                         </span>
                       )}
                     </div>
-                    <span className="num text-[11px] font-bold text-cmuted">
+                    <span className="num text-[13px] font-bold text-cmuted">
                       {list.length > 0 ? `${toFa(list.length)} جلسه` : wd === 6 ? "تعطیل" : "بدون جلسه"}
                     </span>
                   </button>
@@ -331,12 +331,12 @@ export function CalendarTab() {
                             onClick={() => openMeeting(m.id)}
                             className="flex w-full items-center gap-3 border-b border-cborder py-2 text-right last:border-b-0 transition-colors hover:bg-cprimary-soft/30"
                           >
-                            <span className="num ltr text-[12px] font-semibold text-ctext">{fmtTime(m.start)}</span>
+                            <span className="num ltr text-[14px] font-semibold text-ctext">{fmtTime(m.start)}</span>
                             <span className={"h-8 w-1.5 shrink-0 rounded-full " + st.bg} />
-                            <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-ctext">
+                            <span className="min-w-0 flex-1 truncate text-[14.5px] font-bold text-ctext">
                               {m.title}
                             </span>
-                            <span className={"shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-bold text-white " + st.bg}>
+                            <span className={"shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold text-white " + st.bg}>
                               {st.short}
                             </span>
                           </button>
@@ -352,11 +352,11 @@ export function CalendarTab() {
           <div className="p-4">
             <div className="mb-3 flex items-center justify-center gap-2 rounded-2xl border border-cborder bg-ccard2 px-4 py-2.5">
               <CalendarDays size={16} className="shrink-0 text-cprimary" />
-              <span className="text-[12.5px] font-bold text-ctext">
+              <span className="text-[14.5px] font-bold text-ctext">
                 {fmtJDate(selectedDate, { withWeekday: true, withYear: true })}
               </span>
               {isToday && (
-                <span className="rounded-full bg-cprimary px-2.5 py-0.5 text-[10.5px] font-bold text-white">
+                <span className="rounded-full bg-cprimary px-2.5 py-0.5 text-[12.5px] font-bold text-white">
                   امروز
                 </span>
               )}
@@ -371,8 +371,8 @@ export function CalendarTab() {
             ) : (
               <div className="space-y-2.5">
                 <div className="flex items-baseline justify-between">
-                  <h3 className="text-[13px] font-extrabold text-ctext">برنامهٔ روز</h3>
-                  <span className="num text-[11px] font-bold text-cmuted">
+                  <h3 className="text-[15px] font-extrabold text-ctext">برنامهٔ روز</h3>
+                  <span className="num text-[13px] font-bold text-cmuted">
                     {toFa(dayMeetings.length)} جلسه
                   </span>
                 </div>
@@ -391,16 +391,16 @@ export function CalendarTab() {
                       }
                     >
                       <div className="flex w-14 shrink-0 flex-col items-center">
-                        <span className="num ltr text-[13px] font-extrabold text-ctext">{fmtTime(m.start)}</span>
-                        <span className="num ltr text-[10.5px] font-semibold text-cmuted">{fmtTime(m.end)}</span>
+                        <span className="num ltr text-[15px] font-extrabold text-ctext">{fmtTime(m.start)}</span>
+                        <span className="num ltr text-[12.5px] font-semibold text-cmuted">{fmtTime(m.end)}</span>
                       </div>
                       <span className={"h-11 w-1.5 shrink-0 rounded-full " + st.bg} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <span className="truncate text-[13px] font-extrabold text-ctext">{m.title}</span>
+                          <span className="truncate text-[15px] font-extrabold text-ctext">{m.title}</span>
                           {ongoing && <span className={"pulse-dot h-2 w-2 shrink-0 rounded-full " + st.bg} />}
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-semibold text-cmuted">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] font-semibold text-cmuted">
                           <span className="flex items-center gap-1">
                             <CalendarRange size={11} />
                             {MEETING_TYPE_LABEL[m.type]}

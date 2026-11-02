@@ -66,9 +66,9 @@ export function ReportsTab() {
   const paginatedWorkload = stats.workload.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[11.5px] text-cmuted">
+        <p className="text-[13.5px] text-cmuted">
           گزارش تا {fmtJFull(stats.todayKey)}
         </p>
         <div className="flex gap-2">
@@ -107,7 +107,7 @@ export function ReportsTab() {
           <CardHeader title="توزیع جلسات بر اساس نوع" subtitle={`${toFa(stats.meetings.total)} جلسهٔ ثبت‌شده`} />
           <div className="space-y-3 px-4 py-4">
             {stats.meetings.byType.length === 0 ? (
-              <p className="text-[12px] text-cmuted">داده‌ای موجود نیست</p>
+              <p className="text-[14px] text-cmuted">داده‌ای موجود نیست</p>
             ) : (
               stats.meetings.byType.map((t) => (
                 <BarRow
@@ -197,7 +197,7 @@ function BarRow({
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between text-[11.5px]">
+      <div className="mb-1 flex items-center justify-between text-[13.5px]">
         <span className="font-bold text-csoft">{label}</span>
         <span className="num text-cmuted">{toFa(value)}</span>
       </div>
@@ -227,11 +227,11 @@ function Metric({
   } as const;
   return (
     <div className="rounded-xl border border-cborder bg-ccard2 px-3 py-3">
-      <p className={`num text-[20px] font-extrabold ${tones[tone]}`}>
+      <p className={`num text-[21px] font-extrabold ${tones[tone]}`}>
         {toFa(value)}
         {suffix}
       </p>
-      <p className="mt-0.5 text-[10.5px] text-cmuted">{label}</p>
+      <p className="mt-0.5 text-[12.5px] text-cmuted">{label}</p>
     </div>
   );
 }

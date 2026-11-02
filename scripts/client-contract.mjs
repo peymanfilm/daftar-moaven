@@ -63,7 +63,7 @@ const TODAY = process.env.TEST_DATE_KEY ?? "1405-07-29";
 // ۱) ورود با رمز عبور سازمانی — مسیر اصلی LoginScreen
 const s = new Session();
 const loginRes = await s.req("/api/auth/verify", "POST", {
-  username: "rahimi",
+  username: "abedinejad",
   password: "1234",
 });
 check("ورود با نام کاربری و رمز عبور", loginRes.status === 200, `status=${loginRes.status}`);
@@ -86,6 +86,13 @@ for (let i = 0; i < paths.length; i += 1) {
 // ۴) فهرست کاربران: باید id/name/roleTitle/color/userRole داشته باشد (نگاشت toPerson)
 const users = results[5].json?.data?.users ?? [];
 const sample = users[0] ?? {};
+
+// شناسه‌های واقعی برای بدنهٔ آزمون (به‌جای شناسه‌های ثابت قدیمی)
+const idOf = (u) => users.find((x) => x.username === u)?.id;
+const BOSS_ID = idOf("abedinejad") ?? users.find((x) => x.userRole === "boss")?.id ?? sample.id;
+const DG_ID = idOf("abedi") ?? users.find((x) => x.userRole === "director")?.id ?? sample.id;
+const EXP_ID = idOf("kaydian") ?? users.find((x) => x.userRole === "expert")?.id ?? sample.id;
+const RZ_ID = idOf("salmani") ?? DG_ID;
 check(
   "شکل کاربر برای toPerson کامل است",
   Boolean(sample.id && sample.name && sample.roleTitle && sample.color && sample.userRole),
@@ -98,15 +105,17 @@ const meetingBody = {
   date: TODAY,
   start: 960,
   end: 1020,
-  type: "internal",
+  type: "internal_deputy",
   location: "اتاق جلسات اختصاصی معاونت",
   bufferBefore: 15,
   bufferAfter: 0,
   note: "",
-  owners: ["boss", "me"],
+  owners: [BOSS_ID],
   participants: [
-    { userId: "dg", status: "pending" },
-    { userId: "ali", status: "accepted" },
+    { userId: BOSS_ID, status: "pending" },
+    { userId: DG_ID, status: "pending" },
+    { userId: EXP_ID, status: "accepted" },
+    { userId: RZ_ID, status: "pending" },
   ],
   checklist: [{ text: "آزمون آیتم", isDone: false }],
   required: [],
@@ -121,19 +130,19 @@ if (meetingId) {
   const patchMeeting = await s.req(`/api/meetings/${meetingId}`, "PATCH", { title: "آزمون قرارداد — ویرایش‌شده" });
   check("PATCH /api/meetings/:id", patchMeeting.status === 200, `status=${patchMeeting.status}`);
 
-  // ۷) آیتم چک‌لیست — setChecklistItem
-  const itemId = patchMeeting.json?.data?.meeting?.checklist?.[0]?.id;
-  if (itemId) {
-    const toggle = await s.req(`/api/meetings/${meetingId}/checklist`, "PATCH", { itemId, isDone: true });
-    check("PATCH checklist با {itemId,isDone}", toggle.status === 200, `status=${toggle.status}`);
-  } else {
-    check("PATCH checklist با {itemId,isDone}", false, "شناسهٔ آیتم یافت نشد");
-  }
+  // ۷) آیتم چک‌لیست — این قابلیت در پروژه حذف شده و مسیر باید ۴۱۰ برگرداند
+  const clPost = await s.req(`/api/meetings/${meetingId}/checklist`, "POST", { text: "آزمون آیتم" });
+  const clPatch = await s.req(`/api/meetings/${meetingId}/checklist`, "PATCH", { itemId: "x", isDone: true });
+  check(
+    "چک‌لیست حذف شده → ۴۱۰",
+    clPost.status === 410 && clPatch.status === 410,
+    `post=${clPost.status} patch=${clPatch.status}`,
+  );
 
   // ۸) پاسخ به دعوت — respondToMeeting (فقط شرکت‌کنندهٔ همان جلسه مجاز است)
   //     `ali` در بدنهٔ بالا شرکت‌کنندهٔ accepted است؛ پس با نشست او پاسخ می‌دهیم.
   const ali = new Session();
-  await ali.req("/api/auth/verify", "POST", { username: "rezaei", password: "1234" });
+  await ali.req("/api/auth/verify", "POST", { username: "salmani", password: "1234" });
   const respond = await ali.req(`/api/meetings/${meetingId}/response`, "POST", { status: "declined" });
   check(
     "POST /response با {status} (نشست شرکت‌کننده)",
@@ -154,8 +163,8 @@ const assignmentBody = {
   letterNo: "۱۲۳/آزمون",
   regDate: TODAY,
   title: "آزمون قرارداد — تکلیف",
-  mainDgId: "dg",
-  cc: ["ali"],
+  mainDgId: DG_ID,
+  cc: [EXP_ID],
   importance: "normal",
   deadlineDate: TODAY,
   deadlineMin: 720,

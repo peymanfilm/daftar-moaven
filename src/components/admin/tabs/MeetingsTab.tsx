@@ -170,7 +170,7 @@ export function MeetingsTab() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <AdminCard>
         <CardHeader
           title="جلسات"
@@ -191,7 +191,7 @@ export function MeetingsTab() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="جست‌وجوی عنوان، مکان، نوع یا نام اعضا..."
-                className="w-full bg-transparent text-[12px] font-semibold outline-none placeholder:text-cmuted/70"
+                className="w-full bg-transparent text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
               />
             </div>
             <AdminSelect
@@ -225,7 +225,7 @@ export function MeetingsTab() {
                   type="button"
                   onClick={() => setScope(s.key)}
                   className={
-                    "shrink-0 rounded-full border px-3.5 py-1.5 text-[12px] font-bold transition-colors " +
+                    "shrink-0 rounded-full border px-3.5 py-1.5 text-[14px] font-bold transition-colors " +
                     (sel ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
                   }
                 >
@@ -265,7 +265,7 @@ export function MeetingsTab() {
                       <Td className="font-bold">{m.title}</Td>
                       <Td>
                         <span
-                          className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                          className="inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-bold text-white"
                           style={{ background: style.bg }}
                         >
                           {MEETING_TYPE_LABEL[m.type]}
@@ -390,7 +390,7 @@ function CancelDialog({
     <AdminDialog open onClose={onClose} title="لغو جلسه" subtitle={meeting.title}>
       <div className="mb-3 flex items-start gap-2 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2.5">
         <CalendarX size={16} className="mt-0.5 shrink-0 text-cdanger" />
-        <p className="text-[11.5px] font-semibold leading-5 text-cdanger">
+        <p className="text-[13.5px] font-semibold leading-5 text-cdanger">
           جلسه حذف فیزیکی نمی‌شود؛ فقط لغو شده و از تقویم کنار می‌رود. در صورت نیاز می‌توانید آن را احیا کنید.
         </p>
       </div>

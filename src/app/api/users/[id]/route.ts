@@ -4,7 +4,7 @@
 
 import { handler, ok, parseBody } from "@/server/http";
 import { updateUserSchema } from "@/server/validators";
-import { deactivateUser, getUser, revokeUserSessions, updateUser } from "@/server/services/users";
+import { deleteUser, getUser, revokeUserSessions, updateUser } from "@/server/services/users";
 import { requireRole } from "@/server/auth";
 import { serializeUser, toUserShape } from "@/server/serializers";
 
@@ -32,9 +32,8 @@ export const PATCH = handler(async (req: Request, { params }: Params) => {
 });
 
 export const DELETE = handler(async (_req: Request, { params }: Params) => {
-  await requireRole("boss", "secretary");
+  const actor = await requireRole("boss", "secretary");
   const { id } = await params;
-  const user = await deactivateUser(id);
-  await revokeUserSessions(id);
-  return ok({ user: serializeUser(toUserShape(user)) });
+  const result = await deleteUser(id, actor.id);
+  return ok(result);
 });
