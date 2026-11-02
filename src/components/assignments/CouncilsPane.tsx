@@ -16,7 +16,7 @@ import { councilProgressFromSteps, queryAssignments, type AssignmentQuery } from
 import { dateToKey, diffDaysKeys, fmtJDate, parseJKey } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
-import { deadlineChipClass, deadlineInfo } from "./ActivePane";
+import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
 
 type Period = "week" | "month" | "quarter" | "all";
 type StateFilter = "all" | "open" | "done" | "late";

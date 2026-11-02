@@ -247,6 +247,8 @@ export interface Assignment {
   attachments?: AssignmentAttachment[]; // مستندات ارجاعی/لینکی — بدون آپلود فایل تا زیرساخت سرور فراهم شود
   corr?: CorrInfo; // اطلاعات اختصاصی مکاتبه (فقط docType=note) — اختیاری برای سازگاری دادهٔ قدیمی
   council?: CouncilInfo; // اطلاعات اختصاصی مصوبه (فقط docType=council) — اختیاری برای سازگاری دادهٔ قدیمی
+  circular?: CircularInfo; // اطلاعات اختصاصی ابلاغیه (فقط docType=memo)
+  verbal?: VerbalInfo; // اطلاعات اختصاصی دستور شفاهی (فقط docType=verbal)
   createdAt: number;
   updatedAt: number;
   extRequest?: ExtRequest;
@@ -267,6 +269,8 @@ export interface NewAssignmentInput {
   docType: DocType;
   corr?: CorrInfo; // فقط برای مکاتبات (docType=note)
   council?: CouncilInfo; // فقط برای مصوبات (docType=council)
+  circular?: CircularInfo; // فقط برای ابلاغیه‌ها (docType=memo)
+  verbal?: VerbalInfo; // فقط برای دستورات شفاهی (docType=verbal)
   letterNo: string;
   regDateKey: string;
   title: string;
@@ -337,14 +341,57 @@ export const MEETING_GROUPS: Record<MeetingScope, MeetingType[]> = {
   external: ["external_teaching", "external_training", "external_applicant"],
 };
 
-// ابلاغیه (با مخاطب‌ها و وضعیت رؤیت)
-export type MemoStatus = "pending" | "acknowledged" | "declined";
+// ==================== ابلاغیه (با مخاطب‌ها و وضعیت رؤیت) ====================
 
-export interface MemoDoc {
+/** وضعیت یک مخاطب ابلاغیه — از ابتدای ثبت تا رؤیت/رد */
+export type CircularAckStatus = "not_acknowledged" | "acknowledged" | "declined";
+
+/** وضعیت کلی ابلاغیه — از نسبت رؤیت‌ها و تغییرات تکلیف محاسبه می‌شود */
+export type CircularStatus = "pending" | "in_progress" | "completed";
+
+/** یک مخاطب ابلاغیه — برای مخاطب خارجی، personId خالی و نام مستقل می‌آید */
+export interface CircularRecipient {
+  personId: string;
+  name?: string; // فقط برای مخاطب خارجی که در سامانه نیست
+  role?: string;
+  ackStatus: CircularAckStatus;
+  acknowledgedAt?: number; // لحظهٔ رؤیت (ms)
+  ackNote?: string;
+}
+
+/** اطلاعات اختصاصی ابلاغیه (فقط docType=memo) */
+export interface CircularInfo {
   description: string;
   publishDateKey: string;
   source: string;
-  recipients: { personId: string; name?: string; role?: string; ackStatus: MemoStatus }[];
-  result?: string;
+  recipients: CircularRecipient[];
+  result?: string; // نتیجه و مستندات اجرا
+  completionDateKey?: string;
+}
+
+export const CIRCULAR_STATUS_LABEL: Record<CircularStatus, string> = {
+  pending: "در انتظار رؤیت",
+  in_progress: "در حال بررسی",
+  completed: "تکمیل‌شده",
+};
+
+export const CIRCULAR_ACK_LABEL: Record<CircularAckStatus, string> = {
+  not_acknowledged: "در انتظار رؤیت",
+  acknowledged: "رؤیت‌شده",
+  declined: "رد‌شده",
+};
+
+// ==================== دستور شفاهی ====================
+
+/** اطلاعات اختصاصی دستور شفاهی (فقط docType=verbal) */
+export interface VerbalInfo {
+  issuerLabel: string; // صادرکننده (برچسب ناظمی سلسله‌مراتب)
+  issuerPersonId?: string;
+  receiverLabel: string; // دریافت‌کننده (برچسب)
+  receiverPersonId?: string;
+  registrantPersonId?: string; // ثبت‌کننده
+  issueDateKey: string;
+  issueTime: number; // دقیقه از نیمه‌شب
+  executionResult?: string;
   completionDateKey?: string;
 }

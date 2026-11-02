@@ -25,7 +25,7 @@ import {
 import { dateToKey, diffDaysKeys, parseJKey, fmtJDate } from "@/lib/jalali";
 import { toFa, fmtTime } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
-import { deadlineChipClass, deadlineInfo } from "./ActivePane";
+import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
 
 type Period = "week" | "month" | "quarter" | "all";
 type StateFilter = "all" | "open" | "in_progress" | "completed" | "late";
@@ -152,7 +152,7 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
   const maxOwner = Math.max(1, ...byOwner.map((b) => b.count));
 
   // میانگین زمان رسیدگی
-  const avgHandling = useMemo(() => averageHandlingDaysForVerbal(assignments, now), [assignments, now]);
+  const avgHandling = useMemo(() => averageHandlingDaysForVerbal(assignments), [assignments]);
 
   // خروجی جدولی CSV از فهرست فیلترشده
   const exportCsv = () => {
@@ -347,7 +347,7 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
                     </span>
                   </div>
                   <p className="mt-1 truncate text-[11px] text-cmuted">
-                    صادرکننده: {v.issuerLabel} · دریافت‌کننده: {v.receiverLabel} · ثبت‌کننده: {personById(v.registrantPersonId).name}
+                    صادرکننده: {v.issuerLabel} · دریافت‌کننده: {v.receiverLabel} · ثبت‌کننده: {personById(v.registrantPersonId ?? "").name}
                   </p>
                   <div className="mt-1.5 flex items-center gap-2">
                     <span className="num rounded-full bg-ccard px-2 py-0.5 text-[9.5px] font-bold text-cmuted">

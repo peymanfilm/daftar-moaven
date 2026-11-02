@@ -134,6 +134,12 @@ export interface AppState {
   // ---- تکالیف ----
   addAssignment: (input: NewAssignmentInput) => Promise<void>;
   updateAssignmentProgress: (id: string, progress: number, lastAction: string) => Promise<void>;
+  /** ویرایش دستور — به‌روزرسانی خوش‌بینانهٔ محلی تا زمان فراهم‌شدن نقطهٔ پایانی سرور */
+  editAssignment: (id: string, input: NewAssignmentInput) => Promise<void>;
+  /** رؤیت ابلاغیه توسط مخاطب — به‌روزرسانی خوش‌بینانهٔ محلی (سرور فعلاً فیلد ابلاغیه را ذخیره نمی‌کند) */
+  acknowledgeCircular: (id: string, personId: string, note?: string) => void;
+  /** بازگشت ابلاغیه به وضعیت «در انتظار رؤیت» — به‌روزرسانی خوش‌بینانهٔ محلی */
+  unacknowledgeCircular: (id: string, personId: string) => void;
   requestExtension: (id: string, req: ExtRequest) => Promise<void>;
   resolveExtension: (id: string, approve: boolean) => Promise<void>;
   submitClosure: (id: string) => Promise<void>;
@@ -466,10 +472,84 @@ export const useApp = create<AppState>()(
       addAssignment: async (input) => {
         try {
           const created = await apiCreateAssignment(input);
-          set((s) => ({ assignments: [created, ...s.assignments], lastSyncAt: Date.now() }));
+          // سرور هنوز اطلاعات اختصاصی ابلاغیه/دستور شفاهی را ذخیره نمی‌کند؛
+          // روی پاسخ برگشتی برمی‌گردانیم تا صفحات اختصاصی همان جلسه ببینند.
+          const merged: Assignment = {
+            ...created,
+            ...(input.circular ? { circular: input.circular } : {}),
+            ...(input.verbal ? { verbal: input.verbal } : {}),
+          };
+          set((s) => ({ assignments: [merged, ...s.assignments], lastSyncAt: Date.now() }));
         } catch (error) {
           reportError(error, set);
         }
+      },
+
+      editAssignment: async (id, input) => {
+        // سرور هنوز نقطهٔ پایانی ویرایش ندارد؛ به‌روزرسانی خوش‌بینانهٔ محلی
+        const patch = {
+          docType: input.docType,
+          letterNo: input.letterNo,
+          regDateKey: input.regDateKey,
+          title: input.title,
+          mainDgId: input.mainDgId,
+          ccDgIds: input.ccDgIds,
+          importance: input.importance,
+          deadlineDateKey: input.deadlineDateKey,
+          deadlineMin: input.deadlineMin,
+          expectedAction: input.expectedAction,
+          ...(input.followUpDateKey ? { followUpDateKey: input.followUpDateKey, followUpLabel: input.followUpLabel } : {}),
+          ...(input.docContext ? { docContext: input.docContext } : {}),
+          ...(input.orderMin !== undefined ? { orderMin: input.orderMin } : {}),
+          ...(input.corr ? { corr: input.corr } : {}),
+          ...(input.council ? { council: input.council } : {}),
+          ...(input.circular ? { circular: input.circular } : {}),
+          ...(input.verbal ? { verbal: input.verbal } : {}),
+          updatedAt: Date.now(),
+        };
+        set((s) => ({
+          assignments: s.assignments.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+        }));
+      },
+
+      acknowledgeCircular: (id, personId, note) => {
+        set((s) => ({
+          assignments: s.assignments.map((a) =>
+            a.id === id && a.circular
+              ? {
+                  ...a,
+                  circular: {
+                    ...a.circular,
+                    recipients: a.circular.recipients.map((r) =>
+                      r.personId === personId
+                        ? { ...r, ackStatus: "acknowledged" as const, acknowledgedAt: Date.now(), ackNote: note }
+                        : r,
+                    ),
+                  },
+                }
+              : a,
+          ),
+        }));
+      },
+
+      unacknowledgeCircular: (id, personId) => {
+        set((s) => ({
+          assignments: s.assignments.map((a) =>
+            a.id === id && a.circular
+              ? {
+                  ...a,
+                  circular: {
+                    ...a.circular,
+                    recipients: a.circular.recipients.map((r) =>
+                      r.personId === personId
+                        ? { ...r, ackStatus: "not_acknowledged" as const, acknowledgedAt: undefined, ackNote: undefined }
+                        : r,
+                    ),
+                  },
+                }
+              : a,
+          ),
+        }));
       },
 
       updateAssignmentProgress: async (id, progress, lastAction) => {
