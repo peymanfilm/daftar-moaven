@@ -237,6 +237,38 @@ export const missionListQuerySchema = z.object({
 
 export const docTypeEnum = z.enum(["verbal", "note", "council", "memo"]);
 export const importanceEnum = z.enum(["normal", "urgent", "critical"]);
+export const memoAckStatusEnum = z.enum(["not_acknowledged", "acknowledged", "declined"]);
+
+/** یک مخاطب ابلاغیه — برای مخاطب خارجی personId خالی و نام مستقل می‌آید */
+export const circularRecipientSchema = z.object({
+  personId: z.string(),
+  name: z.string().nullish(),
+  role: z.string().nullish(),
+  ackStatus: memoAckStatusEnum,
+});
+
+/** اطلاعات اختصاصی ابلاغیه (docType=memo) — تاریخ‌ها در قالب dateKey شمسی */
+export const circularInfoSchema = z.object({
+  description: z.string().min(1),
+  publishDateKey: dateKey,
+  source: z.string().min(1),
+  result: z.string().nullish(),
+  completionDateKey: dateKey.nullish(),
+  recipients: z.array(circularRecipientSchema).default([]),
+});
+
+/** اطلاعات اختصاصی دستور شفاهی (docType=verbal) — تاریخ در قالب dateKey شمسی */
+export const verbalInfoSchema = z.object({
+  issuerLabel: z.string().min(1),
+  issuerPersonId: id.nullish(),
+  receiverLabel: z.string().min(1),
+  receiverPersonId: id.nullish(),
+  registrantPersonId: id.nullish(),
+  issueDateKey: dateKey,
+  issueTime: minute,
+  executionResult: z.string().nullish(),
+  completionDateKey: dateKey.nullish(),
+});
 export const assignmentStatusEnum = z.enum([
   "active",
   "awaiting_ext",
@@ -260,6 +292,10 @@ const assignmentShape = {
   followUpLabel: z.string().nullish(),
   docContext: z.string().nullish(),
   orderMin: minute.nullish(),
+  /** اطلاعات اختصاصی ابلاغیه — فقط برای docType=memo */
+  circular: circularInfoSchema.nullish(),
+  /** اطلاعات اختصاصی دستور شفاهی — فقط برای docType=verbal */
+  verbal: verbalInfoSchema.nullish(),
 };
 
 export const createAssignmentSchema = z.object({
@@ -269,8 +305,12 @@ export const createAssignmentSchema = z.object({
   importance: assignmentShape.importance.default("normal"),
 });
 
-/** ویرایش جزئی تکلیف — فقط فیلدهای ارسالی تغییر می‌کنند */
-export const updateAssignmentSchema = z.object(assignmentShape).partial();
+/** رؤیت یک مخاطب ابلاغیه — ثبت توسط فرد یا دبیرخانه */
+export const circularAckSchema = z.object({
+  personId: z.string().min(1),
+  ackStatus: memoAckStatusEnum,
+  note: z.string().nullish(),
+});
 
 /** فیلترهای فهرست تکالیف (query string) */
 export const assignmentListQuerySchema = z.object({
@@ -344,6 +384,7 @@ export const updateSettingsSchema = z.object({
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateMeetingInput = z.infer<typeof createMeetingSchema>;
 export type UpdateMeetingInput = z.infer<typeof updateMeetingSchema>;
+export const updateAssignmentSchema = z.object(assignmentShape);
 export type CreateAssignmentInput = z.infer<typeof createAssignmentSchema>;
 export type UpdateAssignmentInput = z.infer<typeof updateAssignmentSchema>;
 export type CreateMissionInput = z.infer<typeof createMissionSchema>;

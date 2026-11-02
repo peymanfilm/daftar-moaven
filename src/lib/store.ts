@@ -49,6 +49,8 @@ import {
   patchMission,
   patchSettings,
   recordAssignmentProgress,
+  updateAssignment,
+  ackCircular,
   reopenAssignment as apiReopenAssignment,
   requestAssignmentExtension,
   resolveAssignmentClosure,
@@ -134,12 +136,12 @@ export interface AppState {
   // ---- تکالیف ----
   addAssignment: (input: NewAssignmentInput) => Promise<void>;
   updateAssignmentProgress: (id: string, progress: number, lastAction: string) => Promise<void>;
-  /** ویرایش دستور — به‌روزرسانی خوش‌بینانهٔ محلی تا زمان فراهم‌شدن نقطهٔ پایانی سرور */
+  /** ویرایش تکلیف — همگام‌سازی روی سرور با بازگشت به وضعیت خوش‌بینانهٔ محلی */
   editAssignment: (id: string, input: NewAssignmentInput) => Promise<void>;
-  /** رؤیت ابلاغیه توسط مخاطب — به‌روزرسانی خوش‌بینانهٔ محلی (سرور فعلاً فیلد ابلاغیه را ذخیره نمی‌کند) */
-  acknowledgeCircular: (id: string, personId: string, note?: string) => void;
-  /** بازگشت ابلاغیه به وضعیت «در انتظار رؤیت» — به‌روزرسانی خوش‌بینانهٔ محلی */
-  unacknowledgeCircular: (id: string, personId: string) => void;
+  /** رؤیت ابلاغیه توسط مخاطب/دبیرخانه — همگام‌سازی روی سرور با بازگشت */
+  acknowledgeCircular: (id: string, personId: string, note?: string | null) => Promise<void>;
+  /** بازگشت ابلاغیه به وضعیت «در انتظار رؤیت» — همگام‌سازی روی سرور با بازگشت */
+  unacknowledgeCircular: (id: string, personId: string) => Promise<void>;
   requestExtension: (id: string, req: ExtRequest) => Promise<void>;
   resolveExtension: (id: string, approve: boolean) => Promise<void>;
   submitClosure: (id: string) => Promise<void>;
@@ -486,7 +488,7 @@ export const useApp = create<AppState>()(
       },
 
       editAssignment: async (id, input) => {
-        // سرور هنوز نقطهٔ پایانی ویرایش ندارد؛ به‌روزرسانی خوش‌بینانهٔ محلی
+        // به‌روزرسانی خوش‌بینانهٔ محلی + تلاش برای همگام‌سازی روی سرور
         const patch = {
           docType: input.docType,
           letterNo: input.letterNo,
@@ -510,9 +512,17 @@ export const useApp = create<AppState>()(
         set((s) => ({
           assignments: s.assignments.map((a) => (a.id === id ? { ...a, ...patch } : a)),
         }));
+        try {
+          const updated = await updateAssignment(id, input);
+          set((s) => ({ assignments: replaceById(s.assignments, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          // اگر سرور هنوز endpoint نداشت، حذف نکنیم؛ خوش‌بینانه محلی می‌ماند
+          reportError(error, set);
+
+        }
       },
 
-      acknowledgeCircular: (id, personId, note) => {
+      acknowledgeCircular: async (id, personId, note) => {
         set((s) => ({
           assignments: s.assignments.map((a) =>
             a.id === id && a.circular
@@ -522,7 +532,7 @@ export const useApp = create<AppState>()(
                     ...a.circular,
                     recipients: a.circular.recipients.map((r) =>
                       r.personId === personId
-                        ? { ...r, ackStatus: "acknowledged" as const, acknowledgedAt: Date.now(), ackNote: note }
+                        ? { ...r, ackStatus: "acknowledged" as const, acknowledgedAt: Date.now(), ackNote: note ?? r.ackNote }
                         : r,
                     ),
                   },
@@ -530,9 +540,15 @@ export const useApp = create<AppState>()(
               : a,
           ),
         }));
+        try {
+          const updated = await ackCircular(id, { personId, ackStatus: "acknowledged", note: note ?? null });
+          set((s) => ({ assignments: replaceById(s.assignments, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
+        }
       },
 
-      unacknowledgeCircular: (id, personId) => {
+      unacknowledgeCircular: async (id, personId) => {
         set((s) => ({
           assignments: s.assignments.map((a) =>
             a.id === id && a.circular
@@ -550,6 +566,12 @@ export const useApp = create<AppState>()(
               : a,
           ),
         }));
+        try {
+          const updated = await ackCircular(id, { personId, ackStatus: "not_acknowledged", note: null });
+          set((s) => ({ assignments: replaceById(s.assignments, updated), lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
+        }
       },
 
       updateAssignmentProgress: async (id, progress, lastAction) => {

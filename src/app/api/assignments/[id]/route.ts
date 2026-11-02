@@ -2,8 +2,8 @@
 // PATCH /api/assignments/:id — ویرایش فیلدهای تکلیف
 
 import { handler, ok, parseBody } from "@/server/http";
-import { updateAssignmentSchema } from "@/server/validators";
 import { getAssignmentDetail, updateAssignment } from "@/server/services/assignments";
+import { updateAssignmentSchema } from "@/server/validators";
 import { requireRole, requireUser } from "@/server/auth";
 import { serializeAssignment, serializeAssignmentEvent } from "@/server/serializers";
 
@@ -28,6 +28,7 @@ export const PATCH = handler(async (req: Request, { params }: Params) => {
   // پیش‌تر هر کاربر واردشده می‌توانست هر تکلیفی را ویرایش کند (نقص کنترل دسترسی).
   await requireRole("boss", "secretary");
   const { id } = await params;
-  const patch = await parseBody(req, updateAssignmentSchema);
+  const patch = await parseBody(req, updateAssignmentSchema, { noUnknown: true });
+  const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, ...rest } = patch;
   return ok({ assignment: serializeAssignment(await updateAssignment(id, patch)) });
 });
