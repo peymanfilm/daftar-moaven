@@ -254,6 +254,8 @@ export async function createAssignment(input: NewAssignmentInput): Promise<Assig
     ...(input.followUpLabel ? { followUpLabel: input.followUpLabel } : {}),
     ...(input.docContext ? { docContext: input.docContext } : {}),
     ...(input.orderMin !== undefined ? { orderMin: input.orderMin } : {}),
+    ...(input.circular ? { circular: input.circular } : {}),
+    ...(input.verbal ? { verbal: input.verbal } : {}),
   });
   return data.assignment;
 }
@@ -315,6 +317,40 @@ export async function reopenAssignment(id: string): Promise<Assignment> {
 
 export async function sendAssignmentReminder(id: string): Promise<Assignment> {
   const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/reminder`);
+  return data.assignment;
+}
+
+export async function updateAssignment(
+  id: string,
+  input: Partial<NewAssignmentInput>,
+): Promise<Assignment> {
+  const data = await apiPatch<{ assignment: Assignment }>(`/api/assignments/${id}`, {
+    ...(input.docType !== undefined ? { docType: input.docType } : {}),
+    ...(input.letterNo !== undefined ? { letterNo: input.letterNo } : {}),
+    ...(input.regDateKey !== undefined ? { regDate: input.regDateKey } : {}),
+    ...(input.title !== undefined ? { title: input.title } : {}),
+    ...(input.mainDgId !== undefined ? { mainDgId: input.mainDgId } : {}),
+    ...(input.ccDgIds !== undefined ? { cc: input.ccDgIds } : {}),
+    ...(input.importance !== undefined ? { importance: input.importance } : {}),
+    ...(input.deadlineDateKey !== undefined ? { deadlineDate: input.deadlineDateKey } : {}),
+    ...(input.deadlineMin !== undefined ? { deadlineMin: input.deadlineMin } : {}),
+    ...(input.expectedAction !== undefined ? { expectedAction: input.expectedAction } : {}),
+    ...(input.missionId !== undefined ? { missionId: input.missionId } : {}),
+    ...(input.followUpDateKey !== undefined ? { followUpDate: input.followUpDateKey } : {}),
+    ...(input.followUpLabel !== undefined ? { followUpLabel: input.followUpLabel } : {}),
+    ...(input.docContext !== undefined ? { docContext: input.docContext } : {}),
+    ...(input.orderMin !== undefined ? { orderMin: input.orderMin } : {}),
+    ...(input.circular ? { circular: input.circular } : {}),
+    ...(input.verbal ? { verbal: input.verbal } : {}),
+  });
+  return data.assignment;
+}
+
+export async function ackCircular(
+  id: string,
+  input: { personId: string; ackStatus: "not_acknowledged" | "acknowledged" | "declined"; note?: string | null },
+): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/ack`, input);
   return data.assignment;
 }
 

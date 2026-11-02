@@ -1,6 +1,6 @@
 // منطق دامنهٔ تکالیف — چرخهٔ کامل اقدام، جدا از لایهٔ HTTP
 
-import type { AssignmentStatus, Prisma } from "@prisma/client";
+import type { AssignmentStatus, Prisma, MemoAckStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "../http";
 import { dateUTCToKey, keyToDateUTC, todayKey } from "../date";
@@ -16,7 +16,7 @@ export const assignmentInclude = {
   noteDoc: true,
   verbalDoc: true,
   councilDoc: true,
-  memoDoc: true,
+  memoDoc: { include: { recipients: true } },
 } satisfies Prisma.AssignmentInclude;
 
 /** روابط + تاریخچهٔ رویدادها (فقط برای صفحهٔ جزئیات) */
@@ -94,9 +94,72 @@ export async function getAssignmentDetail(id: string): Promise<AssignmentDetail>
   return a;
 }
 
+// ---------------- ساخت/به‌روزرسانی اسناد اختصاصی (ابلاغیه / دستور شفاهی) ----------------
+
+type VerbalInfoInput = NonNullable<CreateAssignmentInput["verbal"]>;
+type CircularInfoInput = NonNullable<CreateAssignmentInput["circular"]>;
+type CircularRecipientInput = CircularInfoInput["recipients"][number];
+
+/** دادهٔ ایجاد/به‌روزرسانی VerbalDoc از بارfare اختصاصی کلاینت */
+function verbalDocData(
+  v: VerbalInfoInput | null | undefined,
+  context: string | null | undefined,
+  orderMin: number | null | undefined,
+) {
+  return {
+    context: context ?? null,
+    orderMin: v?.issueTime ?? orderMin ?? null,
+    ...(v
+      ? {
+          issuerLabel: v.issuerLabel,
+          ...(v.issuerPersonId ? { issuerPersonId: v.issuerPersonId } : {}),
+          receiverLabel: v.receiverLabel,
+          ...(v.receiverPersonId ? { receiverPersonId: v.receiverPersonId } : {}),
+          ...(v.registrantPersonId ? { registrantPersonId: v.registrantPersonId } : {}),
+          issueDate: keyToDateUTC(v.issueDateKey),
+          ...(v.executionResult ? { executionResult: v.executionResult } : {}),
+          ...(v.completionDateKey ? { completionDate: keyToDateUTC(v.completionDateKey) } : {}),
+        }
+      : {}),
+  };
+}
+
+/** رکوردهای مخاطبان ابلاغیه — با فیلتر شناسه‌های تکراری */
+function memoRecipientCreateData(recs: CircularRecipientInput[]) {
+  const unique = new Map<string, CircularRecipientInput>();
+  for (const r of recs) if (!unique.has(r.personId)) unique.set(r.personId, r);
+  return [...unique.values()].map((r) => ({
+    personId: r.personId,
+    name: r.name ?? null,
+    role: r.role ?? null,
+    ackStatus: r.ackStatus,
+    acknowledgedAt: r.ackStatus === "not_acknowledged" ? null : new Date(),
+  }));
+}
+
+/** دادهٔ ایجاد MemoDoc از بارfare اختصاصی کلاینت */
+function memoDocData(
+  c: CircularInfoInput | null | undefined,
+  context: string | null | undefined,
+) {
+  return {
+    context: context ?? null,
+    ...(c
+      ? {
+          description: c.description,
+          source: c.source,
+          publishDate: keyToDateUTC(c.publishDateKey),
+          ...(c.result ? { result: c.result } : {}),
+          ...(c.completionDateKey ? { completionDate: keyToDateUTC(c.completionDateKey) } : {}),
+          recipients: { create: memoRecipientCreateData(c.recipients) },
+        }
+      : {}),
+  };
+}
+
 /** ثبت تکلیف جدید + رویداد «created» */
 export async function createAssignment(input: CreateAssignmentInput, actorId: string) {
-  const { cc, followUpDate, missionId, orderMin, docContext, followUpLabel, mainDgId, ...rest } = input;
+  const { cc, followUpDate, missionId, orderMin, docContext, followUpLabel, mainDgId, circular, verbal, ...rest } = input;
 
   return prisma.assignment.create({
     data: {
@@ -110,11 +173,11 @@ export async function createAssignment(input: CreateAssignmentInput, actorId: st
       ...(rest.docType === "note"
         ? { noteDoc: { create: { context: docContext ?? null } } }
         : rest.docType === "verbal"
-          ? { verbalDoc: { create: { context: docContext ?? null, orderMin: orderMin ?? null } } }
+          ? { verbalDoc: { create: verbalDocData(verbal, docContext, orderMin ?? null) } }
           : rest.docType === "council"
             ? { councilDoc: { create: { context: docContext ?? null } } }
             : rest.docType === "memo"
-              ? { memoDoc: { create: { context: docContext ?? null } } }
+              ? { memoDoc: { create: memoDocData(circular, docContext) } }
               : {}),
       progress: 0,
       lastAction: "ثبت و ابلاغ دستور به کارتابل مدیرکل",
@@ -138,7 +201,7 @@ export async function updateAssignment(
   patch: Partial<CreateAssignmentInput>,
 ) {
   const a = await getAssignment(id);
-  const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, ...rest } = patch;
+  const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, circular, verbal, ...rest } = patch;
 
   // Find which document field is relevant (existing doc on assignment takes priority)
   const docFieldFromAssignment =
@@ -167,9 +230,30 @@ export async function updateAssignment(
         ? { mission: missionId ? { connect: { id: missionId } } : { disconnect: true } }
         : {}),
       ...(cc ? { cc: { deleteMany: {}, create: cc.map((userId) => ({ userId })) } } : {}),
+      // اطلاعات اختصاصی ابلاغیه — در صورت ارسال بارfare جدید، سند را همان‌جا به‌روز می‌کنیم
+      ...(circular
+        ? {
+            memoDoc: a.memoDoc
+              ? {
+                  update: {
+                    ...memoDocData(circular, a.memoDoc.context ?? docContext),
+                    recipients: { deleteMany: {}, create: memoRecipientCreateData(circular.recipients) },
+                  },
+                }
+              : { create: memoDocData(circular, docContext) },
+          }
+        : {}),
+      // اطلاعات اختصاصی دستور شفاهی — در صورت ارسال بارfare جدید
+      ...(verbal
+        ? {
+            verbalDoc: a.verbalDoc
+              ? { update: verbalDocData(verbal, docContext, orderMin ?? null) }
+              : { create: verbalDocData(verbal, docContext, orderMin ?? null) },
+          }
+        : {}),
       ...(docChanged && relKey === "noteDoc"
         ? { noteDoc: { update: { context: docContext !== undefined ? docContext : a.noteDoc!.context } } }
-        : docChanged && relKey === "verbalDoc"
+        : docChanged && relKey === "verbalDoc" && !verbal
           ? {
               verbalDoc: {
                 update: {
@@ -180,7 +264,7 @@ export async function updateAssignment(
             }
           : docChanged && relKey === "councilDoc"
             ? { councilDoc: { update: { context: docContext !== undefined ? docContext : a.councilDoc!.context } } }
-            : docChanged && relKey === "memoDoc"
+            : docChanged && relKey === "memoDoc" && !circular
               ? { memoDoc: { update: { context: docContext !== undefined ? docContext : a.memoDoc!.context } } }
               : {}),
     },
@@ -489,4 +573,42 @@ export async function setAssignmentMission(
 /** تاریخ یک ستون @db.Date را به dateKey شمسی تبدیل می‌کند (کمکی داخلی) */
 function dateKeyOf(date: Date): string {
   return dateUTCToKey(date) as string;
+}
+
+// ---------------- رؤیت ابلاغیه ----------------
+
+/** ثبت رؤیت/رد یک مخاطب ابلاغیه — خودِ مخاطب یا دبیرخانه */
+export async function ackCircular(
+  id: string,
+  input: { personId: string; ackStatus: MemoAckStatus; note?: string | null },
+  user: AuthUser,
+) {
+  const a = await getAssignment(id);
+  if (a.docType !== "memo" || !a.memoDoc) {
+    throw ApiError.conflict("این تکلیف ابلاغیه نیست و وضعیت رؤیت ندارد");
+  }
+  const isSelf = input.personId === user.id;
+  if (!isSelf && !isDecisionMaker(user)) {
+    throw ApiError.forbidden("فقط خودِ مخاطب یا دبیرخانه می‌تواند رؤیت ثبت کند");
+  }
+
+  const acknowledgedAt = input.ackStatus === "not_acknowledged" ? null : new Date();
+
+  await prisma.memoRecipient.upsert({
+    where: { memoId_personId: { memoId: a.memoDoc.id, personId: input.personId } },
+    create: {
+      memoId: a.memoDoc.id,
+      personId: input.personId,
+      ackStatus: input.ackStatus,
+      acknowledgedAt,
+      ackNote: input.note ?? null,
+    },
+    update: {
+      ackStatus: input.ackStatus,
+      acknowledgedAt,
+      ackNote: input.note ?? null,
+    },
+  });
+
+  return prisma.assignment.findUnique({ where: { id }, include: assignmentInclude });
 }

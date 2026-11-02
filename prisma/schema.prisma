@@ -481,6 +481,16 @@ model VerbalDoc {
   id         String      @id @default(cuid())
   context    String?
   orderMin   Int?
+  /// صادرکننده/دریافت‌کننده/ثبت‌کننده دستور شفاهی — برچسب نمایشی + شناسه کاربر سامانه
+  issuerLabel       String?
+  issuerPersonId    String?
+  receiverLabel     String?
+  receiverPersonId  String?
+  registrantPersonId String?
+  /// تاریخ/ساعت صدور — تاریخ همان keyToDateUTC است و ساعت همان orderMin
+  issueDate DateTime?
+  executionResult  String?
+  completionDate   DateTime?
   assignment Assignment?
   @@map("verbal_docs")
 }
@@ -493,10 +503,42 @@ model CouncilDoc {
 }
 
 model MemoDoc {
-  id         String      @id @default(cuid())
+  id         String            @id @default(cuid())
   context    String?
+  /// متن کامل ابلاغیه و مرجع صادرکننده — history-level جزئیات ابلاغیه
+  description String?
+  source      String?
+  /// تاریخ ابلاغ و نتیجه/تکمیل
+  publishDate DateTime?
+  result      String?
+  completionDate DateTime?
+  recipients  MemoRecipient[]
   assignment Assignment?
   @@map("memo_docs")
+}
+
+/// یک مخاطب ابلاغیه — وضعیت رؤیت مجزا برای هر فرد
+model MemoRecipient {
+  id             String        @id @default(cuid())
+  memo           MemoDoc       @relation(fields: [memoId], references: [id], onDelete: Cascade)
+  memoId         String
+  /// شناسه کاربر سامانه — برای مخاطب خارجی خالی می‌آید و نام مستقل ثبت می‌شود
+  personId       String
+  name           String?
+  role           String?
+  ackStatus      MemoAckStatus @default(not_acknowledged)
+  acknowledgedAt DateTime?
+  ackNote        String?
+
+  @@unique([memoId, personId])
+  @@map("memo_recipients")
+}
+
+enum MemoAckStatus {
+  not_acknowledged
+  acknowledged
+  declined
+  @@map("memo_ack_status")
 }
 
 /// درخواست تمدید مهلت — یک‌به‌یک با تکلیف

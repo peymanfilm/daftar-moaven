@@ -21,6 +21,7 @@ import type {
   AppSetting,
   User,
   Location,
+  MemoRecipient,
 } from "@prisma/client";
 import { dateUTCToKey } from "./date";
 import { Prisma } from "@prisma/client";
@@ -173,7 +174,7 @@ type AssignmentWithRelations = Assignment & {
   noteDoc: NoteDoc | null;
   verbalDoc: VerbalDoc | null;
   councilDoc: CouncilDoc | null;
-  memoDoc: MemoDoc | null;
+  memoDoc: MemoDoc & { recipients: MemoRecipient[] } | null;
 };
 
 export function serializeAssignment(a: AssignmentWithRelations) {
@@ -218,6 +219,46 @@ export function serializeAssignment(a: AssignmentWithRelations) {
       a.memoDoc?.context ??
       undefined,
     orderMin: a.verbalDoc?.orderMin ?? undefined,
+    /* اطلاعات اختصاصی ابلاغیه — منبع واحد برای پنجرهٔ «ابلاغیه‌ها» */
+    circular: a.memoDoc
+      ? {
+          description: a.memoDoc.description ?? a.memoDoc.context ?? "",
+          publishDateKey: a.memoDoc.publishDate
+            ? dateUTCToKey(a.memoDoc.publishDate)!
+            : dateUTCToKey(a.regDate),
+          source: a.memoDoc.source ?? "—",
+          ...(a.memoDoc.result ? { result: a.memoDoc.result } : {}),
+          ...(a.memoDoc.completionDate
+            ? { completionDateKey: dateUTCToKey(a.memoDoc.completionDate) ?? undefined }
+            : {}),
+          recipients: a.memoDoc.recipients.map((r) => ({
+            personId: r.personId,
+            ...(r.name ? { name: r.name } : {}),
+            ...(r.role ? { role: r.role } : {}),
+            ackStatus: r.ackStatus as "not_acknowledged" | "acknowledged" | "declined",
+            ...(r.acknowledgedAt ? { acknowledgedAt: r.acknowledgedAt.getTime() } : {}),
+            ...(r.ackNote ? { ackNote: r.ackNote } : {}),
+          })),
+        }
+      : undefined,
+    /* اطلاعات اختصاصی دستور شفاهی — منبع واحد برای پنجرهٔ «دستورات شفاهی» */
+    verbal: a.verbalDoc
+      ? {
+          issuerLabel: a.verbalDoc.issuerLabel ?? "—",
+          ...(a.verbalDoc.issuerPersonId ? { issuerPersonId: a.verbalDoc.issuerPersonId } : {}),
+          receiverLabel: a.verbalDoc.receiverLabel ?? "—",
+          ...(a.verbalDoc.receiverPersonId ? { receiverPersonId: a.verbalDoc.receiverPersonId } : {}),
+          ...(a.verbalDoc.registrantPersonId ? { registrantPersonId: a.verbalDoc.registrantPersonId } : {}),
+          issueDateKey:
+            (a.verbalDoc.issueDate ? dateUTCToKey(a.verbalDoc.issueDate) : undefined) ??
+            dateUTCToKey(a.regDate),
+          issueTime: a.verbalDoc.orderMin ?? 0,
+          ...(a.verbalDoc.executionResult ? { executionResult: a.verbalDoc.executionResult } : {}),
+          ...(a.verbalDoc.completionDate
+            ? { completionDateKey: dateUTCToKey(a.verbalDoc.completionDate) ?? undefined }
+            : {}),
+        }
+      : undefined,
   };
 }
 
