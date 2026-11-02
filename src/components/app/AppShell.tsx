@@ -3,6 +3,8 @@
 // پوسته اصلی اپلیکیشن: مدیریت ناوبری، صفحات، موتور یادآوری و تم
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useMeetingReminders } from "@/hooks/use-meeting-reminders";
+import { toast } from "sonner";
 import { useApp, newId } from "@/lib/store";
 import type { Tab } from "./BottomNav";
 import { BottomNav } from "./BottomNav";
@@ -21,8 +23,7 @@ import { NotificationsScreen } from "./NotificationsScreen";
 import { StatusScreen } from "./StatusScreen";
 import { SettingsScreen, playChime } from "./SettingsScreen";
 import { dateToKey } from "@/lib/jalali";
-import { personById } from "@/lib/data";
->>>>>>> b732bb3 (مرحله 6 مصوبات: pagina خاص مصوبات، progress از مراحل، ذخیره نتیجه/موانع، گزارش و جدول، و آزمون test-council)
+import { usePersonLookup } from "@/hooks/use-people";
 import { initAndroidBack, initKeyboardFix, syncStatusBar, isNative, type ThemeName } from "@/lib/native";
 import { scheduleNativeReminders } from "@/lib/native-reminders";
 
@@ -31,8 +32,8 @@ type Overlay =
   | { kind: "create"; editId?: string; missionId?: string }
   | { kind: "detail"; meetingId: string }
   | { kind: "assignment-new"; editId?: string }
-  | { kind: "assignment-detail"; assignmentId: string };
->>>>>>> b732bb3 (مرحله 6 مصوبات: pagina خاص مصوبات، progress از مراحل، ذخیره نتیجه/موانع، گزارش و جدول، و آزمون test-council)
+  | { kind: "assignment-detail"; assignmentId: string }
+  | { kind: "trip"; missionId?: string };
 
 export function AppShell() {
   const hydrated = useApp((s) => s.hydrated);
@@ -83,9 +84,13 @@ function MainApp({
   overlay: Overlay;
   setOverlay: (o: Overlay) => void;
 }) {
+  const personById = usePersonLookup();
   // ---- موتور یادآوری جلسات (۱۵ دقیقه قبل + شروع جلسه) ----
   const settings = useApp((s) => s.settings);
-  useMeetingReminders(playChime);    const fa = (n: number | string) => String(n).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+  useMeetingReminders(playChime);
+
+  // یادآور خودکار (منطق هفتگی-روزانی دقیقاً در هوک useMeetingReminders مدیریت می‌شود)
+  const fa = (n: number | string) => String(n).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
     const check = () => {
       const { meetings, assignments: asgs, settings: st, firedReminders, pushNotif: push, markReminderFired: mark } = useApp.getState();
       const now = new Date();
@@ -137,10 +142,11 @@ function MainApp({
         });
       }
     };
+
+  useEffect(() => {
     check();
     const t = setInterval(check, 20000);
     return () => clearInterval(t);
->>>>>>> b732bb3 (مرحله 6 مصوبات: pagina خاص مصوبات، progress از مراحل، ذخیره نتیجه/موانع، گزارش و جدول، و آزمون test-council)
   }, []);
 
   // ---- اعمال تم ----
@@ -254,16 +260,10 @@ function MainApp({
           <AssignmentDetailOverlay
             assignmentId={overlay.assignmentId}
             onDone={() => setOverlay(null)}
-            onEdit={(id) => setOverlay({ kind: "assignment-new", editId: id })}
           />
         </div>
       )}
-      {overlay?.kind === "trip" && (
-        <div className="absolute inset-0 z-40 bg-cbg">
-          <TripModeScreen missionId={overlay.missionId} onDone={() => setOverlay(null)} />
-        </div>
-      )}
-    </PhoneFrame>
+      </PhoneFrame>
   );
 }
 

@@ -272,3 +272,30 @@ export function serializeSettings(s: AppSetting) {
     digestMin: s.digestMin,
   };
 }
+
+// استاندارد کردن کاربر از رکورد Prisma به UserShape
+export function toUserShape(u: {
+  id: string;
+  name: string | null;
+  roleTitle: string | null;
+  userRole: any;
+  username: string | null;
+  phone: string | null;
+  color: string;
+  photo: string | null;
+  outOfOffice: boolean | null;
+  isActive: boolean | null;
+}): UserShape {
+  return {
+    id: u.id,
+    name: u.name ?? "",
+    roleTitle: u.roleTitle ?? "",
+    userRole: (u.userRole ?? "secretary") as UserShape["userRole"],
+    username: u.username ?? "",
+    phone: u.phone ?? "",
+    color: u.color,
+    photo: u.photo,
+    outOfOffice: u.outOfOffice ?? false,
+    isActive: u.isActive ?? true,
+  };
+}

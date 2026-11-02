@@ -9,26 +9,22 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, FileText, LayoutList, Table2, CheckCircle, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
-import { personById } from "@/lib/data";
+
 import {
   type Assignment,
-  type CircularInfo,
-  type CircularStatus,
-  type CircularAckStatus,
+  type MemoDoc as CircularInfo,
+  type MemoStatus as CircularStatus,
   DOC_TYPE_LABEL,
 } from "@/lib/types";
 import {
   queryAssignments,
   type AssignmentQuery,
-  circularStatusOf,
-  circularProgressFromRecipients,
-  circularAckCounts,
 } from "@/lib/assignment-query";
-import { CIRCULAR_ACK_LABEL, CIRCULAR_STATUS_LABEL } from "@/lib/types";
 import { dateToKey, diffDaysKeys, parseJKey, fmtJDate } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
+
 import { Avatar } from "@/components/app/Avatar";
-import { deadlineChipClass, deadlineInfo } from "./ActivePane";
+import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
 
 type Period = "week" | "month" | "quarter" | "all";
 
@@ -39,7 +35,7 @@ const PERIODS: { key: Period; label: string }[] = [
   { key: "all", label: "همه" },
 ];
 
-const STATUS_FILTERS: { key: CircularStatus | "all"; label: string; color: string }[] = [
+const STATUS_FILTERS: { key: "pending" | "in_progress" | "completed" | "all"; label: string; color: string }[] = [
   { key: "pending", label: "در انتظار رؤیت", color: "var(--warn)" },
   { key: "in_progress", label: "در دسترسی", color: "var(--primary)" },
   { key: "completed", label: "تکمیل‌شده", color: "var(--success)" },
@@ -86,7 +82,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
   const list = useMemo(() => {
     const base: AssignmentQuery = {
       q: q || undefined,
-      docType: "circular" as const,
+      docType: "memo" as const,
       includeArchived: true,
     };
     return queryAssignments(assignments, base, now)

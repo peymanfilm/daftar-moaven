@@ -27,11 +27,24 @@ export const POST = handler(async (req: Request) => {
 
   const userId = await loginWithPassword(username, password);
 
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+  });
   if (!user) throw ApiError.notFound("کاربر یافت نشد");
 
   await createSession(userId, req);
   resetRateLimit(`login:user:${userKey}`);
 
-  return ok({ user: serializeUser(user) });
+  return ok({ user: serializeUser({
+    id: user.id,
+    name: user.name ?? "",
+    roleTitle: user.roleTitle ?? "",
+    userRole: (user.userRole ?? "secretary") as any,
+    username: user.username ?? "",
+    phone: user.phone ?? "",
+    color: user.color ?? "#000",
+    photo: user.photo ?? null,
+    outOfOffice: user.outOfOffice ?? false,
+    isActive: user.isActive ?? true,
+  }) });
 });
