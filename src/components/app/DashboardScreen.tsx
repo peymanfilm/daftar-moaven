@@ -81,8 +81,8 @@ export function DashboardScreen({
     return (
       <>
         <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-[14px] font-semibold text-ctext">برنامهٔ روز</h2>
-          <span className="num text-[11.5px] font-medium text-cmuted">{toFa(list.length)} جلسه</span>
+          <h2 className="text-[16px] font-semibold text-ctext">برنامهٔ روز</h2>
+          <span className="num text-[13.5px] font-medium text-cmuted">{toFa(list.length)} جلسه</span>
         </div>
         <TimelineView
           meetings={list}
@@ -188,8 +188,8 @@ export function DashboardScreen({
             <Users size={20} className="text-cprimary" strokeWidth={1.8} />
           </div>
           <div className="min-w-0 flex-1">
-            <span className="block text-[14px] font-semibold text-ctext">مدیران کل</span>
-            <span className="mt-0.5 block text-[12px] font-medium text-cmuted">
+            <span className="block text-[16px] font-semibold text-ctext">مدیران کل</span>
+            <span className="mt-0.5 block text-[14px] font-medium text-cmuted">
               فیلتر تفکیک‌شده جلسات هر مدیرکل
             </span>
           </div>
@@ -213,15 +213,15 @@ export function DashboardScreen({
                 <CalendarDays size={18} className="text-cprimary" />
               </div>
               <div className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-semibold text-ctext">
+                <span className="block truncate text-[16px] font-semibold text-ctext">
                   {fmtJDate(selectedDate, { withWeekday: true, withYear: true })}
                 </span>
                 {isToday && (
-                  <span className="mt-0.5 block text-[11px] font-medium text-cprimary">امروز</span>
+                  <span className="mt-0.5 block text-[13px] font-medium text-cprimary">امروز</span>
                 )}
               </div>
               {isToday && (
-                <span className="shrink-0 rounded-full bg-cprimary px-3 py-1.5 text-[11px] font-bold text-white">
+                <span className="shrink-0 rounded-full bg-cprimary px-3 py-1.5 text-[13px] font-bold text-white">
                   امروز
                 </span>
               )}
@@ -240,7 +240,7 @@ export function DashboardScreen({
           {!isToday && (
             <button
               onClick={goToday}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard px-4 py-3 text-[13px] font-semibold text-cprimary transition-all duration-200 active:bg-cprimary-soft cursor-pointer min-h-[48px]"
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard px-4 py-3 text-[15px] font-semibold text-cprimary transition-all duration-200 active:bg-cprimary-soft cursor-pointer min-h-[48px]"
               aria-label="بازگشت به امروز"
             >
               <CalendarClock size={16} aria-hidden />

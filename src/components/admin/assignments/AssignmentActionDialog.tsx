@@ -193,13 +193,13 @@ export function AssignmentActionDialog({
     return (
       <AdminDialog open onClose={onClose} title="تصمیم دربارهٔ تمدید" subtitle={a.title}>
         <div className="rounded-xl border border-cborder bg-ccard2 p-4">
-          <div className="flex items-center justify-between gap-3 border-b border-cborder/60 pb-2 text-[12px]">
+          <div className="flex items-center justify-between gap-3 border-b border-cborder/60 pb-2 text-[14px]">
             <span className="text-cmuted">مهلت درخواستی</span>
             <span className="num font-bold text-csoft">
               {fmtJDate(a.extRequest!.newDateKey)} — {fmtTime(a.extRequest!.newMin)}
             </span>
           </div>
-          <p className="mt-2 text-[12.5px] leading-6 text-csoft">{a.extRequest!.reason}</p>
+          <p className="mt-2 text-[14.5px] leading-6 text-csoft">{a.extRequest!.reason}</p>
         </div>
         <div className="mt-5 grid grid-cols-2 gap-3">
           <AdminButton tone="danger" busy={busy} onClick={() => run(() => resolveAssignmentExtension(a.id, false), "درخواست تمدید رد شد")}>
@@ -216,7 +216,7 @@ export function AssignmentActionDialog({
   if (kind === "closure-decide") {
     return (
       <AdminDialog open onClose={onClose} title="تصمیم دربارهٔ اختتام" subtitle={a.title}>
-        <p className="text-[12.5px] leading-6 text-csoft">
+        <p className="text-[14.5px] leading-6 text-csoft">
           مجری پایان اقدام را اعلام کرده است. در صورت تایید، تکلیف بایگانی می‌شود؛ در صورت نقص، آن را شرح دهید تا به چرخهٔ اقدام بازگردد.
         </p>
         <div className="mt-4 space-y-3">
@@ -268,7 +268,7 @@ export function AssignmentActionDialog({
 
   return (
     <AdminDialog open onClose={onClose} title={confirmMeta.title} subtitle={a.title}>
-      <p className="text-[12.5px] leading-6 text-csoft">{confirmMeta.body}</p>
+      <p className="text-[14.5px] leading-6 text-csoft">{confirmMeta.body}</p>
       <div className="mt-5 flex justify-end gap-2">
         <AdminButton onClick={onClose}>انصراف</AdminButton>
         <AdminButton tone={confirmMeta.tone} busy={busy} onClick={() => void runConfirm()}>

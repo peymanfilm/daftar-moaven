@@ -111,8 +111,8 @@ export function MeetingDetailDialog({
             <CalendarDays size={22} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-[15px] font-extrabold leading-6">{meeting.title}</h2>
-            <p className="num mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] font-bold text-cmuted">
+            <h2 className="text-[17px] font-extrabold leading-6">{meeting.title}</h2>
+            <p className="num mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] font-bold text-cmuted">
               <span className="flex items-center gap-1">
                 <CalendarDays size={13} /> {fmtJFull(meeting.dateKey)}
               </span>
@@ -130,7 +130,7 @@ export function MeetingDetailDialog({
           </div>
         </div>
 
-        <div className="mt-3 grid gap-2 text-[11.5px] font-semibold text-csoft sm:grid-cols-2">
+        <div className="mt-3 grid gap-2 text-[13.5px] font-semibold text-csoft sm:grid-cols-2">
           <p className="flex items-center gap-1.5">
             <MapPin size={13} className="shrink-0 text-cmuted" />
             {meeting.location || "—"}
@@ -148,7 +148,7 @@ export function MeetingDetailDialog({
         </div>
 
         {cancelled && meeting.cancelReason && (
-          <p className="mt-2.5 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2.5 text-[11px] font-semibold leading-5 text-cdanger">
+          <p className="mt-2.5 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2.5 text-[13px] font-semibold leading-5 text-cdanger">
             دلیل لغو: {meeting.cancelReason}
           </p>
         )}
@@ -156,8 +156,8 @@ export function MeetingDetailDialog({
 
       {meeting.type.endsWith("_teaching") && (
         <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-4">
-          <h3 className="mb-2 text-[12.5px] font-extrabold">اطلاعات تدریس</h3>
-          <div className="grid grid-cols-2 gap-2 text-[11.5px] font-semibold text-csoft sm:grid-cols-4">
+          <h3 className="mb-2 text-[14.5px] font-extrabold">اطلاعات تدریس</h3>
+          <div className="grid grid-cols-2 gap-2 text-[13.5px] font-semibold text-csoft sm:grid-cols-4">
             <p>ترم: <span className="num">{meeting.term || "—"}</span></p>
             <p>درس: {meeting.courseName || "—"}</p>
             <p>کلاس: {meeting.className || "—"}</p>
@@ -167,13 +167,13 @@ export function MeetingDetailDialog({
       )}
 
       <section className="mt-3">
-        <h3 className="mb-2 flex items-center gap-2 text-[12.5px] font-extrabold">
+        <h3 className="mb-2 flex items-center gap-2 text-[14.5px] font-extrabold">
           <Users size={15} className="text-cmuted" />
           شرکت‌کنندگان
-          <span className="num mr-auto text-[10.5px] font-bold text-cmuted">{toFa(meeting.participants.length)} نفر</span>
+          <span className="num mr-auto text-[12.5px] font-bold text-cmuted">{toFa(meeting.participants.length)} نفر</span>
         </h3>
         {meeting.participants.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-cborder px-4 py-3 text-center text-[11px] font-bold text-cmuted">
+          <p className="rounded-xl border border-dashed border-cborder px-4 py-3 text-center text-[13px] font-bold text-cmuted">
             شرکت‌کننده‌ای ثبت نشده است
           </p>
         ) : (
@@ -185,7 +185,7 @@ export function MeetingDetailDialog({
               const Icon = meta.icon;
               return (
                 <div key={st}>
-                  <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold" style={{ color: meta.color }}>
+                  <p className="mb-1.5 flex items-center gap-1.5 text-[13px] font-extrabold" style={{ color: meta.color }}>
                     <Icon size={13} />
                     {meta.label} ({toFa(list.length)})
                   </p>
@@ -196,7 +196,7 @@ export function MeetingDetailDialog({
                       return (
                         <span
                           key={p.personId}
-                          className="flex items-center gap-2 rounded-full border border-cborder bg-ccard px-2.5 py-1.5 text-[11px] font-bold"
+                          className="flex items-center gap-2 rounded-full border border-cborder bg-ccard px-2.5 py-1.5 text-[13px] font-bold"
                         >
                           <Avatar name={u?.name ?? p.personId} color={u?.color ?? "#5b7291"} src={u?.photo ?? undefined} size={20} />
                           {u?.name ?? p.personId}
@@ -213,11 +213,11 @@ export function MeetingDetailDialog({
       </section>
 
       <section className="mt-3 rounded-2xl border border-cwarn/40 bg-cwarn/10 p-4">
-        <h3 className="flex items-center gap-2 text-[12px] font-extrabold text-cwarn">
+        <h3 className="flex items-center gap-2 text-[14px] font-extrabold text-cwarn">
           <Lock size={15} />
           یادداشت اختصاصی و محرمانهٔ مسئول دفتر
         </h3>
-        <p className="mt-2 text-[11.5px] leading-6 text-csoft">{meeting.note || "—"}</p>
+        <p className="mt-2 text-[13.5px] leading-6 text-csoft">{meeting.note || "—"}</p>
       </section>
 
       <div className="mt-4 flex flex-wrap justify-end gap-2">
@@ -247,8 +247,8 @@ export function MeetingDetailDialog({
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cdanger/15 text-cdanger">
               <Trash2 size={22} />
             </span>
-            <h3 className="mt-3 text-[14px] font-extrabold">لغو این جلسه؟</h3>
-            <p className="mt-1.5 text-[11.5px] leading-5 text-cmuted">
+            <h3 className="mt-3 text-[16px] font-extrabold">لغو این جلسه؟</h3>
+            <p className="mt-1.5 text-[13.5px] leading-5 text-cmuted">
               «{meeting.title}» لغو و اطلاع‌رسانی به شرکت‌کنندگان انجام می‌شود. سابقهٔ جلسه حفظ می‌شود.
             </p>
             <div className="mt-4 flex gap-2">

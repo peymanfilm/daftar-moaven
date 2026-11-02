@@ -58,7 +58,7 @@ export const CLASS_NAMES = [
 ] as const;
 
 // کلاس یکدست «همهٔ» ساعت‌های خط زمانی: یک سایز، یک وزن، یک ارتفاع خط، ارقام هم‌عرض
-export const AXIS_TIME_CLASS = "num whitespace-nowrap text-[13px] font-extrabold leading-[19px] ltr";
+export const AXIS_TIME_CLASS = "num whitespace-nowrap text-[15px] font-extrabold leading-[19px] ltr";
 
 // آیتم‌های اختصاصی هر نوع سند در فرم «ثبت و ارجاع دستور» — شماره/تاریخ/زمینه بسته به نوع سند فرق می‌کند
 export const DOC_FIELD: Record<

@@ -44,8 +44,10 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
   const cancelMeeting = useApp((s) => s.cancelMeeting);
   const settings = useApp((s) => s.settings);
   const personById = usePersonLookup();
-  // یادداشت محرمانه و لغو/ویرایش جلسه فقط برای رئیس و مسئول دفتر است
-  const canManage = isAdminRole(useMe());
+  // مجوز مدیریت جلسه: دفتر (رئیس/مسئول دفتر) یا سازندهٔ همان جلسه.
+  // گرداننده/شرکت‌کننده بودن به‌تنهایی مجوز ویرایش یا لغو نیست.
+  const me = useMe();
+  const canManage = isAdminRole(me) || (!!me && meeting?.createdById === me.id);
 
   const now = useNow();
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -76,8 +78,10 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
     <div className="slide-in flex h-full flex-col bg-cbg">
       {/* هدر */}
       <header className="relative flex items-center justify-between border-b border-cborder px-4 py-3.5">
-        <h1 className="text-[15px] font-extrabold">جزئیات جلسه</h1>
+        <h1 className="text-[17px] font-extrabold">جزئیات جلسه</h1>
         <div className="flex items-center gap-2">
+          {canManage && (
+            <>
           <button
             onClick={() => setConfirmCancel(true)}
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors hover:border-cdanger/50 hover:text-cdanger"
@@ -91,7 +95,9 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
             aria-label="ویرایش جلسه"
           >
             <Pencil size={15} />
-          </button>
+            </button>
+            </>
+          )}
           <button
             onClick={onDone}
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
@@ -126,8 +132,8 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
               {meeting.type === "internal_training" ? <PrayerMark size={22} /> : <CalendarDays size={22} />}
             </span>
             <div className="flex-1">
-              <h2 className="text-[15px] font-extrabold leading-6">{meeting.title}</h2>
-              <div className="mt-2 space-y-1.5 text-[11.5px] text-csoft">
+              <h2 className="text-[17px] font-extrabold leading-6">{meeting.title}</h2>
+              <div className="mt-2 space-y-1.5 text-[13.5px] text-csoft">
                 <Row icon={<CalendarDays size={13} className="text-cprimary" />} text={fmtJFull(meeting.dateKey)} />
                 <Row icon={<Clock size={13} className="text-cprimary" />} text={<span className="num">{fmtTime(meeting.start)} تا {fmtTime(meeting.end)}</span>} />
                 <Row icon={<Timer size={13} className="text-cprimary" />} text={<span className="num">{fmtDuration(meeting.end - meeting.start)}</span>} />
@@ -147,19 +153,19 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
         >
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-[12px] font-bold text-csoft">
+              <div className="text-[14px] font-bold text-csoft">
                 {isTodayMeeting ? (ended ? "این جلسه برگزار شد" : started ? "جلسه در حال برگزاری است" : "زمان مانده تا شروع جلسه") : "زمان جلسه"}
               </div>
               <div
                 dir="auto"
-                className="num mt-1 text-[34px] font-extrabold leading-none tracking-wide"
+                className="num mt-1 text-[36px] font-extrabold leading-none tracking-wide"
                 style={{
                   color: started && !ended ? "var(--success)" : "var(--primary)",
                 }}
               >
                 {ended ? "۰۰:۰۰:۰۰" : started ? "در جریان" : fmtCountdown(remaining)}
               </div>
-              <div className="mt-1.5 text-[10px] text-cmuted">
+              <div className="mt-1.5 text-[12px] text-cmuted">
                 {ended
                   ? "گزارش جلسه آماده تکمیل است."
                   : started
@@ -178,7 +184,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
 
         {/* شرکت‌کنندگان */}
         <section className="glass-card px-4 py-4">
-          <h3 className="mb-3 flex items-center gap-2 text-[13px] font-extrabold">
+          <h3 className="mb-3 flex items-center gap-2 text-[15px] font-extrabold">
             <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-cprimary-soft text-cprimary">
               <CheckCircle2 size={13} />
             </span>
@@ -192,11 +198,11 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
               return (
                 <div key={st} className="rounded-2xl border px-3 py-2.5" style={{ borderColor: "var(--card-border)", background: meta.bg }}>
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-[12px] font-extrabold" style={{ color: meta.color }}>
+                    <span className="flex items-center gap-1.5 text-[14px] font-extrabold" style={{ color: meta.color }}>
                       <Icon size={14} />
                       {meta.label}
                     </span>
-                    <span className="num rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ color: meta.color, background: "color-mix(in srgb, currentColor 12%, transparent)" }}>
+                    <span className="num rounded-full px-2 py-0.5 text-[12px] font-bold" style={{ color: meta.color, background: "color-mix(in srgb, currentColor 12%, transparent)" }}>
                       {toFa(groups[st].length)} نفر
                     </span>
                   </div>
@@ -207,8 +213,8 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
                         <div key={p.personId} className="flex items-center gap-2.5">
                           <Avatar name={person.name} color={person.color} src={person.photo} size={34} />
                           <div className="flex-1">
-                            <div className="text-[12px] font-bold">{person.name}</div>
-                            <div className="text-[10px] text-cmuted">{person.role}</div>
+                            <div className="text-[14px] font-bold">{person.name}</div>
+                            <div className="text-[12px] text-cmuted">{person.role}</div>
                           </div>
                         </div>
                       );
@@ -223,10 +229,10 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
         {/* یادداشت محرمانه — فقط رئیس و مسئول دفتر (سرور هم برای بقیه خالی برمی‌گرداند) */}
         {canManage && (
           <section className="glass-card border-cwarn/30 px-4 py-4" style={{ borderColor: "color-mix(in srgb, var(--warn) 35%, transparent)" }}>
-            <h3 className="flex items-start gap-2 text-[12.5px] font-extrabold leading-5" style={{ color: "var(--warn)" }}>
+            <h3 className="flex items-start gap-2 text-[14.5px] font-extrabold leading-5" style={{ color: "var(--warn)" }}>
               <Lock size={16} className="mt-0.5 shrink-0" />
               یادداشت اختصاصی و محرمانه مسئول دفتر
-              <span className="rounded-full bg-cwarn/15 px-2 py-0.5 text-[9px] font-bold">فقط شما و رئیس</span>
+              <span className="rounded-full bg-cwarn/15 px-2 py-0.5 text-[11px] font-bold">فقط شما و رئیس</span>
             </h3>
             <textarea
               ref={noteRef}
@@ -234,9 +240,9 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
               onChange={(e) => setNote(meeting.id, e.target.value)}
               rows={3}
               placeholder="نکاتی که فقط شما و رئیس می‌بینید (سایر مدیران دسترسی ندارند)..."
-              className="mt-2.5 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[12px] leading-6 outline-none transition-colors placeholder:text-cmuted/70 focus:border-cwarn/50"
+              className="mt-2.5 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14px] leading-6 outline-none transition-colors placeholder:text-cmuted/70 focus:border-cwarn/50"
             />
-            <div className="mt-2 flex items-center gap-1.5 text-[10px] text-cmuted">
+            <div className="mt-2 flex items-center gap-1.5 text-[12px] text-cmuted">
               <ShieldCheck size={13} className="text-csuccess" />
               این یادداشت تنها برای رئیس و مسئول دفتر قابل نمایش است و سایر مدیران به آن دسترسی ندارند.
             </div>
@@ -252,14 +258,14 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           className="flex flex-col items-center gap-1.5 rounded-2xl bg-cprimary py-3 text-white transition-transform active:scale-95"
         >
           <Phone size={18} />
-          <span className="text-[10.5px] font-bold">تماس تلفنی سریع</span>
+          <span className="text-[12.5px] font-bold">تماس تلفنی سریع</span>
         </button>
         <button
           onClick={() => toast.success("پیامک هماهنگی ارسال شد", { description: "به همه شرکت‌کنندگان جلسه" })}
           className="flex flex-col items-center gap-1.5 rounded-2xl bg-csuccess py-3 text-white transition-transform active:scale-95"
         >
           <MessageSquareText size={18} />
-          <span className="text-[10.5px] font-bold">پیامک هماهنگی</span>
+          <span className="text-[12.5px] font-bold">پیامک هماهنگی</span>
         </button>
         <button
           onClick={() => {
@@ -270,7 +276,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           style={{ background: "var(--indigo)" }}
         >
           <StickyNote size={18} />
-          <span className="text-[10.5px] font-bold">یادداشت فوری</span>
+          <span className="text-[12.5px] font-bold">یادداشت فوری</span>
         </button>
       </div>
 
@@ -282,14 +288,14 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cdanger/15 text-cdanger">
               <Trash2 size={22} />
             </span>
-            <h3 className="mt-3 text-[14px] font-extrabold">لغو این جلسه؟</h3>
-            <p className="mt-1.5 text-[11.5px] leading-5 text-cmuted">
+            <h3 className="mt-3 text-[16px] font-extrabold">لغو این جلسه؟</h3>
+            <p className="mt-1.5 text-[13.5px] leading-5 text-cmuted">
               «{meeting.title}» لغو و اطلاع‌رسانی به همه شرکت‌کنندگان ارسال می‌شود.
             </p>
             <div className="mt-4 flex gap-2">
               <button
                 onClick={() => setConfirmCancel(false)}
-                className="flex-1 rounded-xl border border-cborder bg-ccard2 py-2.5 text-[12.5px] font-bold text-csoft"
+                className="flex-1 rounded-xl border border-cborder bg-ccard2 py-2.5 text-[14.5px] font-bold text-csoft"
               >
                 انصراف
               </button>
@@ -299,7 +305,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
                   toast.success("جلسه لغو و اطلاع‌رسانی شد");
                   onDone();
                 }}
-                className="flex-1 rounded-xl bg-cdanger py-2.5 text-[12.5px] font-bold text-white"
+                className="flex-1 rounded-xl bg-cdanger py-2.5 text-[14.5px] font-bold text-white"
               >
                 لغو جلسه
               </button>

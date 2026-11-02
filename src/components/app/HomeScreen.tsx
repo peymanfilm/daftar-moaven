@@ -6,8 +6,8 @@
 // توکن‌محور. سلسله‌مراتب اسکن‌محور:
 //   ۱) نوار بالای برنامه: نشان + نام + اعلان‌ها + پوسته
 //   ۲) کارت خوش‌آمد: سلام + ساعت زنده + «نبض امروز» (چهار سنجهٔ فشرده)
-//   ۳) جلسات امروز (سه آمار + بنر نماز + پیوند تقویم من)
-//   ۴) مصوبات (فشرده + پیشرفت + میان‌بر کارتابل)
+//   ۳) جلسات امروز (سه آمار + بنر نماز + پیوند همهٔ جلسات)
+//   ۴) تکالیف (فشرده + پیشرفت + میان‌بر کارتابل)
 //   ۵) بنر ماموریت
 //   ۶) شبکهٔ ماژول‌ها
 //   ۷) میان‌بر تنظیمات
@@ -86,8 +86,8 @@ function Pulse({
       <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={tonal(color)}>
         <Icon size={15} strokeWidth={2} />
       </span>
-      <span className="num text-[17px] font-extrabold leading-none">{toFa(value)}</span>
-      <span className="w-full truncate text-[9.5px] font-bold text-cmuted">{label}</span>
+      <span className="num text-[18.5px] font-extrabold leading-none">{toFa(value)}</span>
+      <span className="line-clamp-2 w-full text-[11.5px] font-bold leading-[1.2] text-cmuted">{label}</span>
     </button>
   );
 }
@@ -110,7 +110,7 @@ function CardHead({
         <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={tonal(color)}>
           <Icon size={16} strokeWidth={2} />
         </span>
-        <h2 className="text-[13px] font-extrabold text-ctext">{title}</h2>
+        <h2 className="text-[15px] font-extrabold text-ctext">{title}</h2>
       </div>
       {action}
     </div>
@@ -122,12 +122,12 @@ function StatCard({ value, label, color, live }: { value: string; label: string;
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-2 py-3">
       <span className="flex items-center gap-1.5">
-        <span className="num text-[18px] font-extrabold leading-none" style={color ? { color } : undefined}>
+        <span className="num text-[19px] font-extrabold leading-none" style={color ? { color } : undefined}>
           {value}
         </span>
         {live && <span className="h-1.5 w-1.5 rounded-full pulse-dot" style={{ background: "var(--primary)" }} />}
       </span>
-      <span className="mt-1.5 text-[10px] font-bold text-cmuted">{label}</span>
+      <span className="mt-1.5 text-[12px] font-bold text-cmuted">{label}</span>
     </div>
   );
 }
@@ -156,14 +156,14 @@ function Tile({
         <Icon size={22} strokeWidth={1.9} />
         {typeof badge === "number" && badge > 0 && (
           <span
-            className="num absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white"
+            className="num absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-white"
             style={{ background: color }}
           >
             {toFa(badge > 9 ? "۹+" : badge)}
           </span>
         )}
       </span>
-      <span className="w-full truncate text-center text-[11px] font-bold text-ctext">{title}</span>
+      <span className="w-full truncate text-center text-[13px] font-bold text-ctext">{title}</span>
     </button>
   );
 }
@@ -208,12 +208,6 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
     () => assignments.filter((a: Assignment) => a.status !== "archived"),
     [assignments],
   );
-  const briefAssignments = useMemo(() => {
-    const over = (a: Assignment) =>
-      diffDaysKeys(a.deadlineDateKey, todayKey) * MINUTES_PER_DAY + (a.deadlineMin - nowMin);
-    return [...liveAssignments].sort((a, b) => over(a) - over(b)).slice(0, 3);
-  }, [liveAssignments, todayKey, nowMin]);
-
   const overdueCount = useMemo(
     () =>
       assignments.filter(
@@ -239,6 +233,21 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
   );
   const unread = notifs.filter((n) => !n.read).length;
 
+  // موارد نیازمند اقدام فوری: تأخیردار، در انتظار تصمیم، نزدیک مهلت (حداکثر ۳ مورد)
+  const urgent = useMemo(() => {
+    const rank = (a: Assignment) => {
+      if (a.status === "awaiting_ext" || a.status === "awaiting_closure") return 0;
+      const mins = remainingMinutes(a, todayKey, nowMin);
+      if (a.status === "active" && mins < 0) return 1;
+      if (a.status === "active" && mins <= 2 * MINUTES_PER_DAY) return 2;
+      return 3;
+    };
+    return assignments
+      .filter((a) => a.status !== "archived" && rank(a) < 3)
+      .sort((a, b) => rank(a) - rank(b) || remainingMinutes(a, todayKey, nowMin) - remainingMinutes(b, todayKey, nowMin))
+      .slice(0, 3);
+  }, [assignments, todayKey, nowMin]);
+
   // ماموریت
   const mission = useMissionBanner(missions);
   const missionMeetings = mission ? meetings.filter((m) => m.missionId === mission.id).length : 0;
@@ -261,8 +270,8 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
               </svg>
             </div>
             <div className="min-w-0">
-              <p className="text-[14px] font-extrabold leading-5 text-ctext">دفتر معاونت</p>
-              <p className="text-[10.5px] font-bold text-cmuted">سامانهٔ کارساز</p>
+              <p className="text-[16px] font-extrabold leading-5 text-ctext">دفتر معاونت</p>
+              <p className="text-[12.5px] font-bold text-cmuted">سامانهٔ کارساز</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -274,7 +283,7 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
               <Bell size={20} />
               {unread > 0 && (
                 <span
-                  className="num absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white"
+                  className="num absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-white"
                   style={{ background: C.danger }}
                 >
                   {toFa(unread > 9 ? "۹+" : unread)}
@@ -295,12 +304,12 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
         <section className="mt-5 rounded-2xl border border-cborder bg-ccard p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[11.5px] font-bold text-cmuted">{greeting}،</p>
-              <h1 className="mt-1 text-[19px] font-extrabold leading-7 text-ctext">مسئول دفتر معاونت</h1>
+              <p className="text-[13.5px] font-bold text-cmuted">{greeting}،</p>
+              <h1 className="mt-1 text-[20px] font-extrabold leading-7 text-ctext">مسئول دفتر معاونت</h1>
             </div>
             <div className="shrink-0 text-left">
-              <p className="num text-[26px] font-extrabold leading-none text-cprimary">{fmtNow(now)}</p>
-              <p className="mt-1 whitespace-nowrap text-[10.5px] font-bold text-cmuted">{fmtJFull(todayKey)}</p>
+              <p className="num text-[27px] font-extrabold leading-none text-cprimary">{fmtNow(now)}</p>
+              <p className="mt-1 whitespace-nowrap text-[12.5px] font-bold text-cmuted">{fmtJFull(todayKey)}</p>
             </div>
           </div>
 
@@ -336,6 +345,91 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
           </div>
         </section>
 
+        {/* ===== ۲.۵) دو مدخل اصلی: تکالیف و جلسات ===== */}
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <button
+            onClick={() => onOpen("assignments")}
+            className="flex min-h-[96px] flex-col items-start justify-between rounded-2xl border border-cborder bg-ccard p-4 text-right transition-colors hover:border-cprimary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40 active:scale-[0.98]"
+            aria-label={`ورود به تکالیف — ${toFa(liveAssignments.length)} تکلیف فعال`}
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={tonal(C.indigo)}>
+              <ClipboardList size={20} strokeWidth={1.9} />
+            </span>
+            <span className="mt-2 flex w-full items-end justify-between gap-2">
+              <span className="text-[15px] font-extrabold text-ctext">تکالیف</span>
+              <span className="num text-[20px] font-extrabold leading-none" style={{ color: C.indigo }}>
+                {toFa(liveAssignments.length)}
+              </span>
+            </span>
+            <span className="mt-0.5 text-[12px] font-bold text-cmuted">
+              {overdueCount > 0 ? `${toFa(overdueCount)} دارای تأخیر` : "بدون تأخیر"}
+            </span>
+          </button>
+
+          <button
+            onClick={() => onOpen("dashboard")}
+            className="flex min-h-[96px] flex-col items-start justify-between rounded-2xl border border-cborder bg-ccard p-4 text-right transition-colors hover:border-cprimary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40 active:scale-[0.98]"
+            aria-label={`ورود به جلسات — ${toFa(todayMeetings.length)} جلسه امروز`}
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={tonal(C.primary)}>
+              <CalendarDays size={20} strokeWidth={1.9} />
+            </span>
+            <span className="mt-2 flex w-full items-end justify-between gap-2">
+              <span className="text-[15px] font-extrabold text-ctext">جلسات</span>
+              <span className="num text-[20px] font-extrabold leading-none" style={{ color: C.primary }}>
+                {toFa(todayMeetings.length)}
+              </span>
+            </span>
+            <span className="mt-0.5 text-[12px] font-bold text-cmuted">
+              {nextMeeting ? `جلسهٔ بعدی ${fmtTime(nextMeeting.start)}` : "جلسه‌ای در پیش نیست"}
+            </span>
+          </button>
+        </div>
+
+        {/* ===== ۲.۶) نیازمند اقدام فوری ===== */}
+        {urgent.length > 0 && (
+          <section className="mt-4 rounded-2xl border border-cborder bg-ccard p-4">
+            <CardHead
+              icon={AlertTriangle}
+              color={C.danger}
+              title="نیازمند اقدام فوری"
+              action={
+                <button
+                  onClick={() => onOpen("assignments")}
+                  className="flex items-center gap-1 rounded-lg px-1.5 py-1 text-[13px] font-bold text-cprimary transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40"
+                  aria-label="مشاهدهٔ همهٔ تکالیف"
+                >
+                  همه
+                  <ChevronLeft size={14} aria-hidden />
+                </button>
+              }
+            />
+            <ul className="space-y-2">
+              {urgent.map((a) => {
+                const dli = deadlineInfo(a, now);
+                const pending = a.status === "awaiting_ext" || a.status === "awaiting_closure";
+                return (
+                  <li key={a.id}>
+                    <button
+                      onClick={() => onOpen("assignments")}
+                      className="flex w-full items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-right transition-colors hover:border-cprimary/40"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-ctext">{a.title}</span>
+                      <span
+                        className={
+                          "num shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold " +
+                          (pending ? "bg-cwarning/10 text-cwarn" : deadlineChipClass(dli.tone))
+                        }
+                      >
+                        {pending ? "در انتظار تصمیم" : dli.text}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         {/* ===== ۳) جلسات امروز ===== */}
         <section className="mt-4 rounded-2xl border border-cborder bg-ccard p-4">
           <CardHead
@@ -345,17 +439,17 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
             action={
               <button
                 onClick={() => onOpen("dashboard")}
-                className="flex cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-bold text-cprimary transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40"
-                aria-label="ورود به تقویم من"
+                className="flex cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-[13px] font-bold text-cprimary transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40"
+                aria-label="مشاهدهٔ همهٔ جلسات"
               >
-                تقویم من
+                همهٔ جلسات
                 <ChevronLeft size={14} aria-hidden />
               </button>
             }
           />
 
           {todayMeetings.length === 0 ? (
-            <p className="py-2 text-center text-[11px] font-medium text-cmuted">
+            <p className="py-2 text-center text-[13px] font-medium text-cmuted">
               {prayer ? "امروز جلسهٔ اداری ثبت نشده است" : "امروز جلسه‌ای ثبت نشده است"}
             </p>
           ) : (
@@ -391,74 +485,14 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
                 <PrayerMark size={16} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12px] font-bold text-ctext">{prayer.title}</span>
-                <span className="num mt-0.5 block text-[10px] font-bold" style={{ color: "var(--free)" }}>
+                <span className="block truncate text-[14px] font-bold text-ctext">{prayer.title}</span>
+                <span className="num mt-0.5 block text-[12px] font-bold" style={{ color: "var(--free)" }}>
                   نماز و اذان · {fmtTime(prayer.start)} تا {fmtTime(prayer.end)}
                 </span>
               </span>
               <ChevronLeft size={16} className="shrink-0 text-cmuted" aria-hidden />
             </button>
           )}
-        </section>
-
-        {/* ===== ۴) مصوبات ===== */}
-        <section className="mt-4 rounded-2xl border border-cborder bg-ccard p-4">
-          <CardHead
-            icon={ClipboardList}
-            color={C.indigo}
-            title="مصوبات"
-            action={
-              <span className="num rounded-full px-2.5 py-1 text-[10px] font-bold" style={tonal(C.indigo)}>
-                {toFa(liveAssignments.length)} فعال
-              </span>
-            }
-          />
-
-          {briefAssignments.length === 0 ? (
-            <p className="py-2 text-center text-[11px] font-medium text-cmuted">تکلیف فعالی وجود ندارد</p>
-          ) : (
-            <div>
-              {briefAssignments.map((a, i) => {
-                const dli = deadlineInfo(a, now);
-                return (
-                  <div key={a.id} className={"py-2.5" + (i > 0 ? " border-t border-cborder/60" : "")}>
-                    <div className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-ctext">{a.title}</span>
-                      <span
-                        className={
-                          "num shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold " + deadlineChipClass(dli.tone)
-                        }
-                      >
-                        {dli.text}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex items-center gap-2">
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ccard2">
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{ width: `${a.progress}%`, background: C.indigo }}
-                        />
-                      </div>
-                      <span className="num w-9 shrink-0 text-left text-[10px] font-bold text-cmuted">
-                        {toFa(a.progress)}٪
-                      </span>
-                    </div>
-                    {a.lastAction && (
-                      <p className="mt-1 truncate text-[10px] font-medium text-cmuted">آخرین نتیجه: {a.lastAction}</p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          <button
-            onClick={() => onOpen("assignments")}
-            className="mt-3 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-cprimary-soft py-3 text-[12px] font-bold text-cprimary transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40 active:scale-[0.98]"
-          >
-            مشاهدهٔ کارتابل مصوبات
-            <ChevronLeft size={16} aria-hidden />
-          </button>
         </section>
 
         {/* ===== ۵) بنر ماموریت ===== */}
@@ -473,10 +507,10 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
           <span className="min-w-0 flex-1">
             {mission ? (
               <>
-                <span className="block truncate text-[13px] font-extrabold text-ctext">
+                <span className="block truncate text-[15px] font-extrabold text-ctext">
                   {mission.title} — {mission.destination}
                 </span>
-                <span className="num mt-0.5 block truncate text-[10.5px] font-medium text-cmuted">
+                <span className="num mt-0.5 block truncate text-[12.5px] font-medium text-cmuted">
                   {fmtJDate(mission.startDateKey, { withYear: false })} تا{" "}
                   {fmtJDate(mission.endDateKey, { withYear: false })} · {toFa(missionMeetings)} جلسه ·{" "}
                   {toFa(missionAssignments)} تکلیف
@@ -484,15 +518,15 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
               </>
             ) : (
               <>
-                <span className="block text-[13px] font-extrabold text-ctext">ماموریت‌ها</span>
-                <span className="mt-0.5 block text-[10.5px] font-medium text-cmuted">
+                <span className="block text-[15px] font-extrabold text-ctext">ماموریت‌ها</span>
+                <span className="mt-0.5 block text-[12.5px] font-medium text-cmuted">
                   ثبت سفر و مدیریت جلسات و کارهای آن
                 </span>
               </>
             )}
           </span>
           {mission ? (
-            <span className="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold" style={tonal(C.indigo)}>
+            <span className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold" style={tonal(C.indigo)}>
               {mission.startDateKey <= todayKey ? "در حال انجام" : "پیش‌رو"}
             </span>
           ) : (
@@ -503,18 +537,10 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
         {/* ===== ۶) شبکهٔ ماژول‌ها ===== */}
         <div className="mb-3 mt-6 flex items-center gap-2">
           <LayoutGrid size={15} className="text-cmuted" aria-hidden />
-          <h2 className="text-[14px] font-extrabold text-ctext">ماژول‌ها</h2>
+          <h2 className="text-[16px] font-extrabold text-ctext">ماژول‌ها</h2>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          <Tile title="تقویم من" icon={LayoutGrid} color={C.primary} onClick={() => onOpen("dashboard")} />
-          <Tile
-            title="مصوبات"
-            icon={ClipboardList}
-            color={C.indigo}
-            badge={liveAssignments.length}
-            onClick={() => onOpen("assignments")}
-          />
+        <div className="grid grid-cols-2 gap-3">
           <Tile title="ماموریت‌ها" icon={Plane} color={C.indigo} onClick={() => onOpen("missions")} />
           <Tile
             title="پیگیری‌ها"
@@ -536,7 +562,7 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={tonal(C.cyan)}>
             <Settings size={18} strokeWidth={1.8} />
           </span>
-          <span className="min-w-0 flex-1 text-[13px] font-bold text-ctext">تنظیمات</span>
+          <span className="min-w-0 flex-1 text-[15px] font-bold text-ctext">تنظیمات</span>
           <ChevronLeft size={16} className="shrink-0 text-cmuted" aria-hidden />
         </button>
       </div>

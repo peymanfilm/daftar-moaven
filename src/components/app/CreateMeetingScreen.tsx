@@ -146,14 +146,14 @@ export function CreateMeetingScreen({
           <ChevronRight size={18} aria-hidden />
         </button>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[15px] font-extrabold">
+          <h1 className="truncate text-[17px] font-extrabold">
             {editing ? "ویرایش رویداد" : " ثبت رویداد جديد"}
           </h1>
-          <p className="truncate text-[10px] text-cmuted">
+          <p className="truncate text-[12px] text-cmuted">
             {fmtJFull(dateKey)} • {fmtTime(start)} تا {fmtTime(end)}
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-cprimary-soft px-2.5 py-1 text-[11px] font-bold text-cprimary">
+        <span className="shrink-0 rounded-full bg-cprimary-soft px-2.5 py-1 text-[13px] font-bold text-cprimary">
           {MEETING_TYPE_LABEL[meetingType]}
         </span>
       </header>
@@ -176,14 +176,14 @@ export function CreateMeetingScreen({
             aria-describedby={titleError ? "meeting-title-error" : "meeting-title-hint"}
             placeholder="مثال: جلسهٔ هماهنگی معاونین"
             className={
-              "w-full rounded-xl border bg-ccard2 px-3.5 py-3 text-right text-[14px] font-bold outline-none transition-colors placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60 " +
+              "w-full rounded-xl border bg-ccard2 px-3.5 py-3 text-right text-[16px] font-bold outline-none transition-colors placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60 " +
               (titleError ? "border-cdanger" : "border-cborder")
             }
           />
           {titleError ? (
             <ErrorLine id="meeting-title-error">{titleError}</ErrorLine>
           ) : (
-            <p id="meeting-title-hint" className="mt-1.5 text-[9.5px] text-cmuted">
+            <p id="meeting-title-hint" className="mt-1.5 text-[11.5px] text-cmuted">
               همین عنوان در تقویم و کارتابل حاضرین نمایش داده می‌شود.
             </p>
           )}
@@ -194,7 +194,7 @@ export function CreateMeetingScreen({
           icon={Tag}
           title="نوع رویداد"
           aside={
-            <span className="flex items-center gap-1 rounded-full bg-ccard2 px-2 py-1 text-[11px] font-bold text-csoft">
+            <span className="flex items-center gap-1 rounded-full bg-ccard2 px-2 py-1 text-[13px] font-bold text-csoft">
               <TimeIcon size={11} />
               {MEETING_TYPE_LABEL[meetingType]}
             </span>
@@ -211,7 +211,7 @@ export function CreateMeetingScreen({
                   onClick={() => applyCategory(c.key)}
                   aria-pressed={sel}
                   className={
-                    "flex min-h-[62px] flex-col items-center justify-center gap-1.5 rounded-xl border px-1 py-2 text-[10.5px] font-bold transition-colors " +
+                    "flex min-h-[62px] flex-col items-center justify-center gap-1.5 rounded-xl border px-1 py-2 text-[12.5px] font-bold transition-colors " +
                     (sel
                       ? "border-cprimary bg-cprimary-soft text-cprimary"
                       : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40 hover:text-ctext")
@@ -244,7 +244,7 @@ export function CreateMeetingScreen({
           {/* زیرنوع — فقط برای «جلسهٔ درون‌سازمانی» چند گزینه دارد */}
           {topCategory === "jalaseh" && scope === "internal" && (
             <div className="mt-3">
-              <span className="mb-1.5 block text-[10px] text-cmuted">سطح برگزاری</span>
+              <span className="mb-1.5 block text-[12px] text-cmuted">سطح برگزاری</span>
               <div className="flex flex-wrap gap-2">
                 {JALASEH_SUBTYPES.map((t) => (
                   <Choice
@@ -265,7 +265,7 @@ export function CreateMeetingScreen({
           <Section icon={GraduationCap} title="مشخصات آموزشی">
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor="meeting-term" className="mb-1 block text-[9.5px] text-cmuted">
+                <label htmlFor="meeting-term" className="mb-1 block text-[11.5px] text-cmuted">
                   ترم
                 </label>
                 <input
@@ -273,11 +273,11 @@ export function CreateMeetingScreen({
                   value={term}
                   onChange={(e) => setTerm(e.target.value)}
                   placeholder="مثال: ۱۴۰۴-۲"
-                  className="num w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[12.5px] font-bold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60 focus:ring-2 focus:ring-cprimary/20"
+                  className="num w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] font-bold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60 focus:ring-2 focus:ring-cprimary/20"
                 />
               </div>
               <div>
-                <label htmlFor="meeting-course" className="mb-1 block text-[9.5px] text-cmuted">
+                <label htmlFor="meeting-course" className="mb-1 block text-[11.5px] text-cmuted">
                   نام درس
                 </label>
                 <input
@@ -285,7 +285,7 @@ export function CreateMeetingScreen({
                   value={courseName}
                   onChange={(e) => setCourseName(e.target.value)}
                   placeholder="مثال: ریاضی ۲"
-                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[12.5px] font-bold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60 focus:ring-2 focus:ring-cprimary/20"
+                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] font-bold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60 focus:ring-2 focus:ring-cprimary/20"
                 />
               </div>
             </div>
@@ -297,7 +297,7 @@ export function CreateMeetingScreen({
           icon={CalendarDays}
           title="تاریخ و زمان"
           aside={
-            <span className="num text-[10px] font-bold text-csoft">{fmtDuration(end - start)}</span>
+            <span className="num text-[12px] font-bold text-csoft">{fmtDuration(end - start)}</span>
           }
         >
           <div className="mb-2 flex gap-2">
@@ -329,8 +329,8 @@ export function CreateMeetingScreen({
             >
               <Clock size={15} className="text-cprimary" aria-hidden />
               <span>
-                <span className="block text-[9.5px] text-cmuted">شروع</span>
-                <span className="num block text-[14px] font-extrabold">{fmtTime(start)}</span>
+                <span className="block text-[11.5px] text-cmuted">شروع</span>
+                <span className="num block text-[16px] font-extrabold">{fmtTime(start)}</span>
               </span>
             </button>
             <button
@@ -343,15 +343,15 @@ export function CreateMeetingScreen({
             >
               <Clock size={15} className={timeError ? "text-cdanger" : "text-cprimary"} aria-hidden />
               <span>
-                <span className="block text-[9.5px] text-cmuted">پایان</span>
-                <span className="num block text-[14px] font-extrabold">{fmtTime(end)}</span>
+                <span className="block text-[11.5px] text-cmuted">پایان</span>
+                <span className="num block text-[16px] font-extrabold">{fmtTime(end)}</span>
               </span>
             </button>
           </div>
 
           {timeError && <ErrorLine id="meeting-time-error">{timeError}</ErrorLine>}
 
-          <span className="mb-1.5 mt-3 block text-[10px] text-cmuted">مدت جلسه</span>
+          <span className="mb-1.5 mt-3 block text-[12px] text-cmuted">مدت جلسه</span>
           <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
             {DURATIONS.map((d) => (
               <Choice
@@ -366,7 +366,7 @@ export function CreateMeetingScreen({
           </div>
 
           {isRecurring && (
-            <p className="mt-2 text-[9.5px] text-cmuted">
+            <p className="mt-2 text-[11.5px] text-cmuted">
               تاریخ و ساعت بالا برای نخستین تکرار ثبت می‌شود.
             </p>
           )}
@@ -374,13 +374,13 @@ export function CreateMeetingScreen({
           {/* هشدار تداخل — با پیشنهاد بازهٔ آزاد */}
           {conflicts.length > 0 && (
             <div className="mt-3 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2.5">
-              <p className="flex items-center gap-1.5 text-[11px] font-bold text-cdanger">
+              <p className="flex items-center gap-1.5 text-[13px] font-bold text-cdanger">
                 <AlertTriangle size={13} aria-hidden />
                 تداخل با {toFa(conflicts.length)} جلسهٔ دیگر
               </p>
               <ul className="mt-1 space-y-0.5">
                 {conflicts.slice(0, 2).map((c) => (
-                  <li key={c.meeting.id} className="truncate text-[9.5px] text-csoft">
+                  <li key={c.meeting.id} className="truncate text-[11.5px] text-csoft">
                     {personById(c.personId).name} — {c.meeting.title} (
                     <span className="num">
                       {fmtTime(c.meeting.start)}–{fmtTime(c.meeting.end)}
@@ -393,7 +393,7 @@ export function CreateMeetingScreen({
                 <button
                   type="button"
                   onClick={applySuggested}
-                  className="num mt-2 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-cdanger/40 bg-ccard px-2 py-1.5 text-[10.5px] font-bold text-cdanger transition-colors hover:bg-cdanger/10 focus:outline-none focus:ring-2 focus:ring-cdanger/30"
+                  className="num mt-2 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-cdanger/40 bg-ccard px-2 py-1.5 text-[12.5px] font-bold text-cdanger transition-colors hover:bg-cdanger/10 focus:outline-none focus:ring-2 focus:ring-cdanger/30"
                 >
                   <Clock size={12} aria-hidden />
                   استفاده از بازهٔ آزاد {fmtTime(suggested.start)}–{fmtTime(suggested.end)}
@@ -410,7 +410,7 @@ export function CreateMeetingScreen({
           aside={<Switch checked={isRecurring} onChange={toggleRecurring} />}
         >
           {!isRecurring ? (
-            <p className="text-[10px] text-cmuted">
+            <p className="text-[12px] text-cmuted">
               برای جلسات هفتگی یا ماهانه (شورا، هیئت، کلاس) فعال کنید.
             </p>
           ) : (
@@ -432,7 +432,7 @@ export function CreateMeetingScreen({
 
               {recurPattern === "weekly" ? (
                 <div>
-                  <span className="mb-1.5 block text-[10px] text-cmuted">روزهای تکرار</span>
+                  <span className="mb-1.5 block text-[12px] text-cmuted">روزهای تکرار</span>
                   <div className="flex justify-between gap-1">
                     {J_WEEKDAYS_SHORT.map((lbl, i) => {
                       const sel = recurDays.includes(i);
@@ -448,7 +448,7 @@ export function CreateMeetingScreen({
                           aria-pressed={sel}
                           aria-label={J_WEEKDAYS[i]}
                           className={
-                            "flex h-11 w-11 items-center justify-center rounded-full border text-[11px] font-bold transition-colors active:scale-95 focus:outline-none focus:ring-2 focus:ring-cprimary/30 " +
+                            "flex h-11 w-11 items-center justify-center rounded-full border text-[13px] font-bold transition-colors active:scale-95 focus:outline-none focus:ring-2 focus:ring-cprimary/30 " +
                             (sel
                               ? "border-cprimary bg-cprimary text-white"
                               : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
@@ -472,9 +472,9 @@ export function CreateMeetingScreen({
                     }
                     aria-label="روز ماه"
                     placeholder="۱ تا ۳۱"
-                    className="num w-24 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-center text-[13px] font-bold outline-none placeholder:text-[10px] placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60 focus:ring-2 focus:ring-cprimary/20"
+                    className="num w-24 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-center text-[15px] font-bold outline-none placeholder:text-[12px] placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60 focus:ring-2 focus:ring-cprimary/20"
                   />
-                  <span className="text-[11px] text-csoft">روز هر ماه</span>
+                  <span className="text-[13px] text-csoft">روز هر ماه</span>
                 </div>
               )}
 
@@ -487,7 +487,7 @@ export function CreateMeetingScreen({
                 muted={!recurEndDateKey}
               />
 
-              <p className="rounded-lg bg-ccard2 px-3 py-2 text-[10px] text-csoft">{recurSummary}</p>
+              <p className="rounded-lg bg-ccard2 px-3 py-2 text-[12px] text-csoft">{recurSummary}</p>
             </div>
           )}
         </Section>
@@ -501,7 +501,7 @@ export function CreateMeetingScreen({
               type="button"
               onClick={() => setPickPeople(true)}
               aria-label="افزودن حاضرین"
-              className="flex min-h-[32px] items-center gap-1 rounded-full border border-cprimary/40 bg-cprimary-soft px-2.5 py-1 text-[10px] font-bold text-cprimary transition-colors hover:bg-cprimary/15 focus:outline-none focus:ring-2 focus:ring-cprimary/30"
+              className="flex min-h-[32px] items-center gap-1 rounded-full border border-cprimary/40 bg-cprimary-soft px-2.5 py-1 text-[12px] font-bold text-cprimary transition-colors hover:bg-cprimary/15 focus:outline-none focus:ring-2 focus:ring-cprimary/30"
             >
               <Plus size={12} aria-hidden />
               افزودن
@@ -512,7 +512,7 @@ export function CreateMeetingScreen({
             <button
               type="button"
               onClick={() => setPickPeople(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-cborder bg-ccard2 px-3 py-4 text-[11px] font-bold text-cmuted transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-cborder bg-ccard2 px-3 py-4 text-[13px] font-bold text-cmuted transition-colors hover:border-cprimary/50 hover:text-cprimary"
             >
               <Users size={15} aria-hidden />
               هنوز کسی افزوده نشده — انتخاب حاضرین
@@ -528,9 +528,9 @@ export function CreateMeetingScreen({
                     className="flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 py-1 pl-1 pr-2"
                   >
                     <Avatar name={p.name} color={p.color} src={p.photo} size={24} />
-                    <span className="text-[11px] font-bold">{p.name}</span>
+                    <span className="text-[13px] font-bold">{p.name}</span>
                     {required && (
-                      <span className="rounded-full bg-cwarn/15 px-1.5 py-0.5 text-[8px] font-bold text-cwarn">
+                      <span className="rounded-full bg-cwarn/15 px-1.5 py-0.5 text-[10px] font-bold text-cwarn">
                         اجباری
                       </span>
                     )}
@@ -568,13 +568,13 @@ export function CreateMeetingScreen({
         <Section
           icon={MapPin}
           title="مأموریت مرتبط"
-          aside={<span className="text-[9px] text-cmuted">اختیاری</span>}
+          aside={<span className="text-[11px] text-cmuted">اختیاری</span>}
         >
           {selectedMission ? (
             <div className="flex items-center gap-2 rounded-xl border border-cwarn/30 bg-cwarn/10 px-3 py-2.5">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[12px] font-bold text-cwarn">{selectedMission.title}</p>
-                <p className="num truncate text-[9.5px] text-csoft">
+                <p className="truncate text-[14px] font-bold text-cwarn">{selectedMission.title}</p>
+                <p className="num truncate text-[11.5px] text-csoft">
                   {selectedMission.destination} — {fmtJDate(selectedMission.startDateKey, { withYear: false })} تا{" "}
                   {fmtJDate(selectedMission.endDateKey, { withYear: false })}
                 </p>
@@ -606,20 +606,20 @@ export function CreateMeetingScreen({
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
       >
         {blockReason && (
-          <p className="mb-1.5 text-center text-[9.5px] font-bold text-cmuted">{blockReason}</p>
+          <p className="mb-1.5 text-center text-[11.5px] font-bold text-cmuted">{blockReason}</p>
         )}
         <button
           type="button"
           onClick={handleSubmit}
           disabled={!canSubmit}
           className={
-            "flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-[14px] font-extrabold text-white transition-transform active:scale-[0.99] " +
+            "flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-[16px] font-extrabold text-white transition-transform active:scale-[0.99] " +
             (canSubmit ? "bg-cprimary" : "cursor-not-allowed bg-cmuted/40")
           }
         >
           <CheckCircle2 size={17} aria-hidden />
           {editing ? "ذخیرهٔ تغییرات رویداد" : " ثبت رویداد در تقویم"}
-          <span className="num text-[11px] font-bold opacity-80">
+          <span className="num text-[13px] font-bold opacity-80">
             {fmtTime(start)}–{fmtTime(end)}
           </span>
         </button>

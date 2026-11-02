@@ -67,11 +67,11 @@ export function DayChips({
                 : "border-cborder bg-ccard text-csoft active:bg-cprimary-soft active:text-ctext")
             }
           >
-            <span className={"text-[10.5px] font-medium " + (d.label === "امروز" && !sel ? "text-cprimary" : "")}>
+            <span className={"text-[12.5px] font-medium " + (d.label === "امروز" && !sel ? "text-cprimary" : "")}>
               {d.label}
             </span>
-            <span className={"num whitespace-nowrap text-[13px] font-semibold " + (sel ? "" : "text-ctext")}>
-              {toFa(j.jd)} <span className="text-[10px] font-normal opacity-75">{J_MONTHS[j.jm - 1]}</span>
+            <span className={"num whitespace-nowrap text-[15px] font-semibold " + (sel ? "" : "text-ctext")}>
+              {toFa(j.jd)} <span className="text-[12px] font-normal opacity-75">{J_MONTHS[j.jm - 1]}</span>
             </span>
           </button>
         );

@@ -73,41 +73,59 @@ const anonRes = await anon.req("/api/meetings");
 check("GET /api/meetings بدون ورود → 401", anonRes.status === 401, `status=${anonRes.status}`);
 
 console.log("\n=== ۲) ورود سه نقش ===");
-const boss = await login("rahimi");
-const dg = await login("karimi");
-const exp = await login("mohammadi");
+const boss = await login("abedinejad");
+const dg = await login("abedi");
+const exp = await login("kaydian");
 const me = await boss.req("/api/auth/me");
-check("GET /api/auth/me", me.json?.data?.user?.id === "boss", `role=${me.json?.data?.user?.userRole}`);
+check("GET /api/auth/me", me.json?.data?.user?.userRole === "boss", `role=${me.json?.data?.user?.userRole}`);
+
+// --- دادهٔ آزمون: تکلیف موقت (چون seed فقط کاربر می‌سازد) ---
+const usr = await boss.req("/api/users");
+// مجری همان کاربری است که با نام karimi وارد شده
+const dirUser = usr.json?.data?.users?.find((u) => u.username === "abedi") ?? usr.json?.data?.users?.[0];
+const createdAsg = await boss.req("/api/assignments", "POST", {
+  docType: "note",
+  letterNo: "SMOKE-LC-1",
+  regDate: "1405-08-11",
+  title: "تکلیف چرخهٔ آزمون دودی",
+  mainDgId: dirUser.id,
+  cc: [],
+  importance: "normal",
+  deadlineDate: "1405-08-20",
+  deadlineMin: 720,
+  expectedAction: "اقدام آزمون",
+});
+const as1 = createdAsg.json?.data?.assignment?.id;
 
 console.log("\n=== ۳) کنترل نقش ===");
-const expProgress = await exp.req("/api/assignments/as1/progress", "POST", {
+const expProgress = await exp.req(`/api/assignments/${as1}/progress`, "POST", {
   progress: 50,
   lastAction: "تست کارشناس",
 });
 check("کارشناس نمی‌تواند پیشرفت ثبت کند → 403", expProgress.status === 403, `status=${expProgress.status}`);
 
-const dgProgress = await dg.req("/api/assignments/as1/progress", "POST", {
+const dgProgress = await dg.req(`/api/assignments/${as1}/progress`, "POST", {
   progress: 100,
   lastAction: "اقدام انجام شد",
 });
 check("مجری می‌تواند پیشرفت ۱۰۰٪ ثبت کند", dgProgress.status === 200, `status=${dgProgress.json?.data?.assignment?.status}`);
 
 console.log("\n=== ۴) چرخهٔ اختتام ===");
-const expClose = await exp.req("/api/assignments/as1/closure", "PATCH", { approve: true });
+const expClose = await exp.req(`/api/assignments/${as1}/closure`, "PATCH", { approve: true });
 check("کارشناس نمی‌تواند اختتام را تایید کند → 403", expClose.status === 403, `status=${expClose.status}`);
 
-const bossClose = await boss.req("/api/assignments/as1/closure", "PATCH", { approve: true });
+const bossClose = await boss.req(`/api/assignments/${as1}/closure`, "PATCH", { approve: true });
 check(
   "رئیس اختتام را تایید می‌کند (بایگانی)",
   bossClose.status === 200 && bossClose.json?.data?.assignment?.status === "archived",
   `status=${bossClose.json?.data?.assignment?.status} delayDays=${bossClose.json?.data?.assignment?.delayDays}`,
 );
 
-const reopened = await boss.req("/api/assignments/as1/reopen", "POST");
+const reopened = await boss.req(`/api/assignments/${as1}/reopen`, "POST");
 check("بازگشایی تکلیف", reopened.json?.data?.assignment?.status === "active");
 
 console.log("\n=== ۵) تاریخچهٔ رویدادها ===");
-const detail = await boss.req("/api/assignments/as1");
+const detail = await boss.req(`/api/assignments/${as1}`);
 const actions = detail.json?.data?.events?.map((e) => e.action) ?? [];
 check("رویدادها ثبت شده‌اند", actions.includes("approve_closure") && actions.includes("reopen"), actions.join(","));
 check("نام actor در رویداد هست", Boolean(detail.json?.data?.events?.[0]?.actorName));
@@ -134,7 +152,26 @@ check("رئیس شمارهٔ همراه را می‌بیند", Boolean(ub.json?.
 check("کارشناس شمارهٔ همراه را نمی‌بیند", ub.json?.data?.users?.length === ue.json?.data?.users?.length && !ue.json?.data?.users?.[0]?.phone);
 
 console.log("\n=== ۹) جلسات ===");
-const meetings = await boss.req("/api/meetings");
+let meetings = await boss.req("/api/meetings");
+// محیط آزمون ممکن است هیچ جلسه‌ای نداشته باشد (seed فقط کاربر می‌سازد)؛
+// در این حالت یک جلسهٔ موقت می‌سازیم تا چرخهٔ جلسات واقعاً آزمون شود.
+if ((meetings.json?.data?.meetings?.length ?? 0) === 0) {
+  const us = await boss.req("/api/users");
+  const dir = us.json?.data?.users?.find((u) => u.userRole === "director") ?? us.json?.data?.users?.[0];
+  await boss.req("/api/meetings", "POST", {
+    title: "جلسهٔ آزمون دودی",
+    date: "1405-08-11",
+    start: 600,
+    end: 660,
+    type: "internal_deputy",
+    location: "سالن کنفرانس",
+    note: "",
+    owners: [dir.id],
+    participants: [],
+    required: [],
+  });
+  meetings = await boss.req("/api/meetings");
+}
 check("فهرست جلسات", (meetings.json?.data?.meetings?.length ?? 0) > 0, `count=${meetings.json?.data?.meetings?.length}`);
 const m1 = meetings.json.data.meetings[0];
 check("تاریخ به شمسی برگشته", /^\d{4}-\d{2}-\d{2}$/.test(m1.dateKey), m1.dateKey);
@@ -146,7 +183,13 @@ check("احیای جلسه", restored.json?.data?.meeting?.status === "scheduled
 
 console.log("\n=== ۱۰) رازداری یادداشت محرمانهٔ جلسه ===");
 // یادداشت جلسه «محرمانهٔ مسئول دفتر» است: رئیس/دفتر می‌بینند، بقیه خالی می‌گیرند
-const noteMeeting = meetings.json.data.meetings.find((m) => m.note && m.note.length > 0);
+let noteMeeting = meetings.json.data.meetings.find((m) => m.note && m.note.length > 0);
+if (!noteMeeting) {
+  // جلسهٔ آزمون بدون یادداشت است؛ یادداشت محرمانه می‌گذاریم تا آزمون واقعی اجرا شود
+  await boss.req(`/api/meetings/${m1.id}`, "PATCH", { note: "یادداشت محرمانهٔ آزمون" });
+  const re = await boss.req(`/api/meetings/${m1.id}`);
+  if (re.json?.data?.meeting?.note) noteMeeting = re.json.data.meeting;
+}
 if (noteMeeting) {
   const bossView = await boss.req(`/api/meetings/${noteMeeting.id}`);
   const dgView = await dg.req(`/api/meetings/${noteMeeting.id}`);
@@ -162,20 +205,40 @@ if (noteMeeting) {
   );
   // مدیرکل با PATCH نباید بتواند یادداشت محرمانه را بازنویسی کند
   const dgWrite = await dg.req(`/api/meetings/${noteMeeting.id}`, "PATCH", { note: "تلاش دستکاری" });
-  check("مدیرکل نمی‌تواند یادداشت محرمانه را تغییر دهد", dgWrite.status === 200 && dgWrite.json?.data?.meeting?.note === "");
+  // از مرحلهٔ نقش‌محور: مدیرکل اصلاً مجاز به ویرایش جلسهٔ ثبت‌شده توسط دفتر نیست
+  check("مدیرکل جلسهٔ دفتر را ویرایش نمی‌کند → 403", dgWrite.status === 403, `status=${dgWrite.status}`);
 } else {
   check("جلسهٔ دارای یادداشت محرمانه یافت شد", false, "برای آزمون رازداری داده لازم است");
 }
 
 console.log("\n=== ۱۱) کنترل دسترسی ویرایش تکلیف ===");
-const asBefore = await boss.req("/api/assignments/as1");
+// شناسهٔ تکلیف از API گرفته می‌شود (نه شناسهٔ ثابت قدیمی)؛ در نبود داده، یکی ساخته می‌شود
+let assignmentsList = (await boss.req("/api/assignments")).json?.data?.assignments ?? [];
+if (assignmentsList.length === 0) {
+  const us = await boss.req("/api/users");
+  const dir = us.json?.data?.users?.find((u) => u.userRole === "director") ?? us.json?.data?.users?.[0];
+  await boss.req("/api/assignments", "POST", {
+    docType: "note",
+    letterNo: "SMOKE-1",
+    regDate: "1405-08-11",
+    title: "تکلیف آزمون دودی",
+    mainDgId: dir.id,
+    cc: [],
+    importance: "normal",
+    deadlineDate: "1405-08-20",
+    deadlineMin: 720,
+    expectedAction: "اقدام آزمون",
+  });
+  assignmentsList = (await boss.req("/api/assignments")).json?.data?.assignments ?? [];
+}
+const asg = assignmentsList[0];
+const asBefore = await boss.req(`/api/assignments/${asg.id}`);
 const originalTitle = asBefore.json?.data?.assignment?.title;
-const dgPatch = await dg.req("/api/assignments/as1", "PATCH", { title: "تلاش دستکاری توسط مدیرکل" });
+const dgPatch = await dg.req(`/api/assignments/${asg.id}`, "PATCH", { title: "تلاش دستکاری توسط مدیرکل" });
 check("مدیرکل نمی‌تواند فیلدهای تکلیف را ویرایش کند → 403", dgPatch.status === 403, `status=${dgPatch.status}`);
-const bossPatch = await boss.req("/api/assignments/as1", "PATCH", { title: "ویرایش مجاز توسط دفتر" });
+const bossPatch = await boss.req(`/api/assignments/${asg.id}`, "PATCH", { title: "ویرایش مجاز توسط دفتر" });
 check("رئیس می‌تواند تکلیف را ویرایش کند → 200", bossPatch.status === 200, `status=${bossPatch.status}`);
-// بازگرداندن عنوان اصلی تا دادهٔ دمو تمیز بماند
-if (originalTitle) await boss.req("/api/assignments/as1", "PATCH", { title: originalTitle });
+if (originalTitle) await boss.req(`/api/assignments/${asg.id}`, "PATCH", { title: originalTitle });
 
 console.log("\n=== ۱۲) خروج ===");
 await boss.req("/api/auth/logout", "POST");

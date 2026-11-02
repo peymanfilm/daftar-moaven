@@ -152,7 +152,8 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
   const maxOwner = Math.max(1, ...byOwner.map((b) => b.count));
 
   // میانگین زمان رسیدگی
-  const avgHandling = useMemo(() => averageHandlingDaysForVerbal(assignments), [assignments]);
+  // میانگین روی همان فهرست فیلترشده محاسبه می‌شود تا با سایر شاخص‌ها هم‌خوان بماند
+  const avgHandling = useMemo(() => averageHandlingDaysForVerbal(list), [list]);
 
   // خروجی جدولی CSV از فهرست فیلترشده
   const exportCsv = () => {
@@ -225,8 +226,8 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
                 (sel ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard2 hover:border-cprimary/50")
               }
             >
-              <span className="block text-[10px] font-bold text-cmuted">{s.label}</span>
-              <span className="num mt-0.5 block text-[20px] font-extrabold leading-none" style={{ color: s.color }}>
+              <span className="block text-[12px] font-bold text-cmuted">{s.label}</span>
+              <span className="num mt-0.5 block text-[21px] font-extrabold leading-none" style={{ color: s.color }}>
                 {toFa(stats[s.key as keyof typeof stats])}
               </span>
             </button>
@@ -239,7 +240,7 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="w-full rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 text-[12.5px] outline-none placeholder:text-cmuted focus:border-cprimary/60"
+          className="w-full rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14.5px] outline-none placeholder:text-cmuted focus:border-cprimary/60"
           placeholder="جستجو: موضوع، صادرکننده، دریافت‌کننده..."
           aria-label="جستجو در دستورات شفاهی"
         />
@@ -251,7 +252,7 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
             onClick={() => setPeriod(p.key)}
             aria-pressed={period === p.key}
             className={
-              "num shrink-0 rounded-full border px-3.5 py-1.5 text-[12px] font-bold transition-all active:scale-95 " +
+              "num shrink-0 rounded-full border px-3.5 py-1.5 text-[14px] font-bold transition-all active:scale-95 " +
               (period === p.key ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
             }
           >
@@ -264,7 +265,7 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
             onClick={() => setImportanceFilter((prev) => (prev === imp ? "" : imp))}
             aria-pressed={importanceFilter === imp}
             className={
-              "num shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all active:scale-95 " +
+              "num shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-bold transition-all active:scale-95 " +
               (importanceFilter === imp ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
             }
           >
@@ -274,7 +275,7 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
         {(q.trim() || period !== "all" || stateFilter !== "all" || importanceFilter) && (
           <button
             onClick={clearFilters}
-            className="shrink-0 rounded-full border border-cdanger/40 bg-cdanger/10 px-3 py-1.5 text-[10.5px] font-bold text-cdanger transition-transform active:scale-95"
+            className="shrink-0 rounded-full border border-cdanger/40 bg-cdanger/10 px-3 py-1.5 text-[12.5px] font-bold text-cdanger transition-transform active:scale-95"
           >
             پاک‌سازی
           </button>
@@ -287,7 +288,7 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
           onClick={() => setView("cards")}
           aria-pressed={view === "cards"}
           className={
-            "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition-all active:scale-95 " +
+            "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12.5px] font-bold transition-all active:scale-95 " +
             (view === "cards" ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-cmuted")
           }
         >
@@ -298,7 +299,7 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
           onClick={() => setView("table")}
           aria-pressed={view === "table"}
           className={
-            "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition-all active:scale-95 " +
+            "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12.5px] font-bold transition-all active:scale-95 " +
             (view === "table" ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-cmuted")
           }
         >
@@ -308,7 +309,7 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
         <button
           onClick={exportCsv}
           disabled={list.length === 0}
-          className="ms-auto flex items-center gap-1 rounded-full border border-cborder bg-ccard2 px-2.5 py-1 text-[10.5px] font-bold text-cmuted transition-colors hover:text-cprimary disabled:opacity-50"
+          className="ms-auto flex items-center gap-1 rounded-full border border-cborder bg-ccard2 px-2.5 py-1 text-[12.5px] font-bold text-cmuted transition-colors hover:text-cprimary disabled:opacity-50"
         >
           <Download size={13} />
           خروجی CSV
@@ -341,28 +342,28 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
                     aria-hidden
                   />
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-[14px] font-bold leading-6">{a.title}</h3>
-                    <span className="num shrink-0 rounded-full bg-ccard px-2 py-0.5 text-[9.5px] font-bold text-cmuted">
+                    <h3 className="text-[16px] font-bold leading-6">{a.title}</h3>
+                    <span className="num shrink-0 rounded-full bg-ccard px-2 py-0.5 text-[11.5px] font-bold text-cmuted">
                       {a.letterNo}
                     </span>
                   </div>
-                  <p className="mt-1 truncate text-[11px] text-cmuted">
+                  <p className="mt-1 truncate text-[13px] text-cmuted">
                     صادرکننده: {v.issuerLabel} · دریافت‌کننده: {v.receiverLabel} · ثبت‌کننده: {personById(v.registrantPersonId ?? "").name}
                   </p>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <span className="num rounded-full bg-ccard px-2 py-0.5 text-[9.5px] font-bold text-cmuted">
+                    <span className="num rounded-full bg-ccard px-2 py-0.5 text-[11.5px] font-bold text-cmuted">
                       {fmtJDate(v.issueDateKey)} ساعت {fmtTime(v.issueTime)}
                     </span>
-                    <span className="num rounded-full bg-ccard px-2 py-0.5 text-[9.5px] font-bold text-cmuted">
+                    <span className="num rounded-full bg-ccard px-2 py-0.5 text-[11.5px] font-bold text-cmuted">
                       مسئول: {personById(a.mainDgId).name}
                     </span>
                   </div>
                   <div className="mt-2.5 flex items-center justify-between gap-2">
-                    <span className={"num rounded-full px-2 py-0.5 text-[10px] font-bold " + deadlineChipClass(dl.tone)}>
+                    <span className={"num rounded-full px-2 py-0.5 text-[12px] font-bold " + deadlineChipClass(dl.tone)}>
                       {dl.text}
                     </span>
                     <span
-                      className="rounded-full px-2 py-0.5 text-[9.5px] font-bold"
+                      className="rounded-full px-2 py-0.5 text-[11.5px] font-bold"
                       style={{
                         background: st === "late" ? "color-mix(in srgb, var(--danger) 12%, transparent)" : st === "completed" ? "color-mix(in srgb, var(--success) 12%, transparent)" : "color-mix(in srgb, var(--primary) 12%, transparent)",
                         color: st === "late" ? "var(--danger)" : st === "completed" ? "var(--success)" : "var(--primary)",
@@ -380,9 +381,9 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
         <EmptyState table />
       ) : (
         <div className="slim-scroll mt-1 overflow-x-auto rounded-2xl border border-cborder bg-ccard2">
-          <table className="w-full min-w-[560px] border-collapse text-right text-[11px]">
+          <table className="w-full min-w-[560px] border-collapse text-right text-[13px]">
             <thead>
-              <tr className="border-b border-cborder bg-ccard text-[10px] text-cmuted">
+              <tr className="border-b border-cborder bg-ccard text-[12px] text-cmuted">
                 <th className="px-2 py-2 font-bold">شماره</th>
                 <th className="px-2 py-2 font-bold">موضوع</th>
                 <th className="px-2 py-2 font-bold">صادرکننده</th>
@@ -414,7 +415,7 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
                     <td className="px-2 py-2 whitespace-nowrap">
                       <span
                         className={
-                          "rounded-full px-2 py-0.5 text-[9.5px] font-bold " +
+                          "rounded-full px-2 py-0.5 text-[11.5px] font-bold " +
                           (st === "late" ? "bg-cdanger/10 text-cdanger" : st === "completed" ? "bg-csuccess/10 text-csuccess" : st === "in_progress" ? "bg-cprimary-soft text-cprimary" : "bg-cwarn/10 text-cwarn")
                         }
                       >
@@ -431,9 +432,9 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
 
       {/* ---------- ۶) گزارش اختصاصی (از همان فهرست فیلترشده) ---------- */}
       <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="text-[12.5px] font-extrabold">توزیع بر اساس مسئول اجرا</h3>
+        <h3 className="text-[14.5px] font-extrabold">توزیع بر اساس مسئول اجرا</h3>
         {byOwner.length === 0 ? (
-          <p className="py-3 text-center text-[11px] text-cmuted">داده‌ای برای نمایش نیست</p>
+          <p className="py-3 text-center text-[13px] text-cmuted">داده‌ای برای نمایش نیست</p>
         ) : (
           <div className="mt-2 space-y-1.5">
             {byOwner.slice(0, 6).map((row) => {
@@ -441,11 +442,11 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
               return (
                 <div key={row.id} className="flex items-center gap-2">
                   <Avatar name={p.name} color={p.color} src={p.photo} size={20} />
-                  <span className="w-24 shrink-0 truncate text-[10.5px] font-bold text-ctext">{p.name}</span>
+                  <span className="w-24 shrink-0 truncate text-[12.5px] font-bold text-ctext">{p.name}</span>
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-cmuted/15">
                     <div className="h-full rounded-full bg-cprimary" style={{ width: `${(row.count / maxOwner) * 100}%` }} />
                   </div>
-                  <span className="num w-5 shrink-0 text-left text-[10px] font-bold text-cmuted">{toFa(row.count)}</span>
+                  <span className="num w-5 shrink-0 text-left text-[12px] font-bold text-cmuted">{toFa(row.count)}</span>
                 </div>
               );
             })}
@@ -454,14 +455,14 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
       </section>
 
       <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="text-[12.5px] font-extrabold">توزیع بر اساس فوریت</h3>
+        <h3 className="text-[14.5px] font-extrabold">توزیع بر اساس فوریت</h3>
         {byImportance.length === 0 ? (
-          <p className="py-3 text-center text-[11px] text-cmuted">داده‌ای برای نمایش نیست</p>
+          <p className="py-3 text-center text-[13px] text-cmuted">داده‌ای برای نمایش نیست</p>
         ) : (
           <div className="mt-2 flex flex-wrap gap-2">
             {byImportance.map((row) => (
               <div key={row.key} className="flex items-center gap-1.5">
-                <span className="text-[10px] font-bold text-cmuted">{IMPORTANCE_LABEL[row.key]}:</span>
+                <span className="text-[12px] font-bold text-cmuted">{IMPORTANCE_LABEL[row.key]}:</span>
                 <span className="num font-extrabold text-ctext">{toFa(row.count)}</span>
               </div>
             ))}
@@ -470,41 +471,41 @@ export function VerbalCommandsPane({ onOpenDetail }: { onOpenDetail: (id: string
       </section>
 
       <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="text-[12.5px] font-extrabold">روند ثبت و تکمیل دستورات شفاهی — ۶ هفته اخیر</h3>
+        <h3 className="text-[14.5px] font-extrabold">روند ثبت و تکمیل دستورات شفاهی — ۶ هفته اخیر</h3>
         <div className="mt-3 flex items-end gap-3">
           {trend.map((t) => (
             <div key={t.label} className="flex flex-1 flex-col items-center">
-              <span className="num h-5 text-[11px] font-extrabold text-ctext">
+              <span className="num h-5 text-[13px] font-extrabold text-ctext">
                 {toFa(t.regs)}/{toFa(t.completed)}
               </span>
               <div className="flex h-28 w-full items-end gap-1" role="img" aria-label={`ثبت: ${t.regs}، تکمیل: ${t.completed} — ${t.label}`}>
                 <div className="w-full rounded-t-md bg-blue-600" style={{ height: `${Math.max((t.regs / maxTrend) * 95, 2)}%`, minHeight: 2 }} />
                 <div className="w-full rounded-t-md bg-emerald-600" style={{ height: `${Math.max((t.completed / maxTrend) * 95, 2)}%`, minHeight: 2 }} />
               </div>
-              <span className="mt-1.5 text-center text-[9.5px] leading-4 text-cmuted">{t.label}</span>
+              <span className="mt-1.5 text-center text-[11.5px] leading-4 text-cmuted">{t.label}</span>
             </div>
           ))}
         </div>
-        <div className="mt-2 flex items-center justify-center gap-4 text-[9.5px] text-cmuted">
+        <div className="mt-2 flex items-center justify-center gap-4 text-[11.5px] text-cmuted">
           <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm bg-blue-600" /> ثبت دستور</span>
           <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm bg-emerald-600" /> تکمیل (خاتمه)</span>
         </div>
       </section>
 
       <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="flex items-center gap-1.5 text-[12.5px] font-extrabold">
+        <h3 className="flex items-center gap-1.5 text-[14.5px] font-extrabold">
           <Clock size={13} className="text-cprimary" aria-hidden />
           میانگین زمان رسیدگی به دستورات تکمیل‌شده
         </h3>
-        <p className="num mt-1 text-[22px] font-extrabold leading-none text-ctext">
+        <p className="num mt-1 text-[23px] font-extrabold leading-none text-ctext">
           {avgHandling === null ? "—" : `${toFa(avgHandling.toFixed(1)).replace(".", "٫")} روز`}
         </p>
-        <p className="mt-1 text-[9.5px] text-cmuted">
+        <p className="mt-1 text-[11.5px] text-cmuted">
           مبنای محاسبه: فاصلهٔ تاریخ صدور (فیلد verbal.issueDateKey) تا تاریخ خاتمه (closedDateKey)؛ فقط رکوردهای دارای هر دو تاریخ وارد محاسبه می‌شوند.
         </p>
       </section>
 
-      <p className="mt-3 text-center text-[10px] text-cmuted">
+      <p className="mt-3 text-center text-[12px] text-cmuted">
         ثبت دستور شفاهی جدید با دکمه (+) پایین صفحه انجام می‌شود؛ پیگیری و تأیید نهایی در شناسنامه انجام می‌شود.
       </p>
     </div>
@@ -517,8 +518,8 @@ function EmptyState({ table = false }: { table?: boolean }) {
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ccard2 text-cmuted">
         <FileText size={26} />
       </span>
-      <p className="text-[12px] font-bold text-csoft">{table ? "ردیفی در جدول نیست" : "دستور شفاهی ثبت نشده است"}</p>
-      <p className="text-[10.5px] leading-4 text-cmuted">
+      <p className="text-[14px] font-bold text-csoft">{table ? "ردیفی در جدول نیست" : "دستور شفاهی ثبت نشده است"}</p>
+      <p className="text-[12.5px] leading-4 text-cmuted">
         برای ثبت دستور شفاهی، از دکمه (+) پایین صفحه استفاده کنید و نوع «دستور شفاهی رئیس» را انتخاب نمایید.
       </p>
     </div>

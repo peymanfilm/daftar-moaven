@@ -20,7 +20,7 @@ export function MissionSheet({ open, onClose, value, onChange }: MissionSheetPro
     <Sheet open={open} onClose={onClose} title="مأموریت مرتبط">
       <div className="slim-scroll max-h-[52dvh] space-y-2 overflow-y-auto pb-2">
         {missions.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-cborder px-3 py-5 text-center text-[11px] text-cmuted">
+          <p className="rounded-xl border border-dashed border-cborder px-3 py-5 text-center text-[13px] text-cmuted">
             هنوز مأموریتی ثبت نشده
           </p>
         ) : (
@@ -42,8 +42,8 @@ export function MissionSheet({ open, onClose, value, onChange }: MissionSheetPro
                 }
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-[12.5px] font-bold">{m.title}</span>
-                  <span className="num mt-0.5 block truncate text-[9.5px] text-cmuted">
+                  <span className="block truncate text-[14.5px] font-bold">{m.title}</span>
+                  <span className="num mt-0.5 block truncate text-[11.5px] text-cmuted">
                     {m.destination} — {fmtJDate(m.startDateKey, { withYear: false })} تا{" "}
                     {fmtJDate(m.endDateKey, { withYear: false })}
                   </span>

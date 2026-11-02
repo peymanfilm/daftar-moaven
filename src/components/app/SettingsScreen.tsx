@@ -59,7 +59,7 @@ export function SettingsScreen() {
     <div className="flex h-full flex-col">
       {/* هدر */}
       <header className="relative flex items-center justify-between border-b border-cborder px-4 py-3.5">
-        <h1 className="text-[15px] font-extrabold">تنظیمات دفتر و دسترسی‌ها</h1>
+        <h1 className="text-[17px] font-extrabold">تنظیمات دفتر و دسترسی‌ها</h1>
         <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
             <circle cx="12" cy="12" r="3.2" />
@@ -75,8 +75,8 @@ export function SettingsScreen() {
             <CalendarDays size={19} />
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="text-[13.5px] font-extrabold">ساعات کاری معاونت</h3>
-            <p className="num mt-1 text-[11px] text-cmuted">
+            <h3 className="text-[15.5px] font-extrabold">ساعات کاری معاونت</h3>
+            <p className="num mt-1 text-[13px] text-cmuted">
               {daysLabel}، {fmtTime(settings.workStart)} تا {fmtTime(settings.workEnd)}
             </p>
           </div>
@@ -89,8 +89,8 @@ export function SettingsScreen() {
             <Volume2 size={19} />
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="text-[13.5px] font-extrabold">هشدار صوتی اختصاصی</h3>
-            <p className="mt-1 text-[11px] text-cmuted">جلسات فوق‌العاده و محرمانه (زنگ ویژه)</p>
+            <h3 className="text-[15.5px] font-extrabold">هشدار صوتی اختصاصی</h3>
+            <p className="mt-1 text-[13px] text-cmuted">جلسات فوق‌العاده و محرمانه (زنگ ویژه)</p>
           </div>
           <Switch
             checked={settings.specialAlert}
@@ -109,8 +109,8 @@ export function SettingsScreen() {
               <BellRing size={19} />
             </span>
             <div className="min-w-0 flex-1">
-              <h3 className="text-[13.5px] font-extrabold">یادآور اعلان سیستمی</h3>
-              <p className="mt-1 text-[11px] leading-5 text-cmuted">
+              <h3 className="text-[15.5px] font-extrabold">یادآور اعلان سیستمی</h3>
+              <p className="mt-1 text-[13px] leading-5 text-cmuted">
                 یادآوری جلسات حتی وقتی برنامه بسته است (اعلان اندروید)
               </p>
             </div>
@@ -137,7 +137,7 @@ export function SettingsScreen() {
           {settings.sysReminders && (
             <>
               {/* فاصله یادآوری */}
-              <p className="mb-2 mt-4 text-[11.5px] font-bold text-csoft">فاصله یادآوری قبل از جلسه</p>
+              <p className="mb-2 mt-4 text-[13.5px] font-bold text-csoft">فاصله یادآوری قبل از جلسه</p>
               <div className="grid grid-cols-4 gap-2">
                 {[5, 10, 15, 30].map((mm) => (
                   <button
@@ -147,14 +147,14 @@ export function SettingsScreen() {
                       toast.success(`یادآوری ${toFa(mm)} دقیقه قبل از جلسه`);
                     }}
                     className={
-                      "num flex items-center justify-center rounded-xl border py-2.5 text-[12px] font-extrabold transition-all " +
+                      "num flex items-center justify-center rounded-xl border py-2.5 text-[14px] font-extrabold transition-all " +
                       (settings.reminderLead === mm
                         ? "border-cprimary bg-cprimary-soft text-cprimary"
                         : "border-cborder bg-ccard2 text-cmuted")
                     }
                   >
                     {toFa(mm)}
-                    <span className="mr-1 text-[9px] font-bold">دقیقه</span>
+                    <span className="mr-1 text-[11px] font-bold">دقیقه</span>
                   </button>
                 ))}
               </div>
@@ -168,8 +168,8 @@ export function SettingsScreen() {
                   <Sunrise size={17} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h4 className="text-[12.5px] font-extrabold">خلاصه برنامه صبح</h4>
-                  <p className="num mt-0.5 text-[10.5px] text-cmuted">
+                  <h4 className="text-[14.5px] font-extrabold">خلاصه برنامه صبح</h4>
+                  <p className="num mt-0.5 text-[12.5px] text-cmuted">
                     هر روز ساعت {fmtTime(settings.digestMin)} — تعداد جلسات و تکالیف موعددار
                   </p>
                 </div>
@@ -186,15 +186,15 @@ export function SettingsScreen() {
                   onClick={() => setDigestPick(true)}
                   className="num mt-2.5 flex w-full items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
                 >
-                  <span className="text-[11px] text-cmuted">ساعت ارسال خلاصه</span>
-                  <span className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
+                  <span className="text-[13px] text-cmuted">ساعت ارسال خلاصه</span>
+                  <span className="flex items-center gap-1.5 text-[15.5px] font-extrabold">
                     <Clock size={13} className="text-cprimary" />
                     {fmtTime(settings.digestMin)}
                   </span>
                 </button>
               )}
 
-              <p className="mt-3 flex items-start gap-1.5 rounded-xl border border-cborder bg-ccard2/60 px-3 py-2.5 text-[10px] font-bold leading-4.5 text-cmuted">
+              <p className="mt-3 flex items-start gap-1.5 rounded-xl border border-cborder bg-ccard2/60 px-3 py-2.5 text-[12px] font-bold leading-4.5 text-cmuted">
                 <Info size={13} className="mt-0.5 shrink-0 text-cprimary" />
                 {!isNative()
                   ? "در پیش‌نمایش وب بی‌اثر است؛ روی گوشی (APK) اعلان‌های واقعی حتی با بسته بودن برنامه ارسال می‌شوند."
@@ -210,12 +210,12 @@ export function SettingsScreen() {
             <Server size={19} />
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="text-[13.5px] font-extrabold">وضعیت سرور سازمان</h3>
-            <p className="mt-1 flex items-center gap-1.5 text-[11px] font-bold text-csuccess">
+            <h3 className="text-[15.5px] font-extrabold">وضعیت سرور سازمان</h3>
+            <p className="mt-1 flex items-center gap-1.5 text-[13px] font-bold text-csuccess">
               <span className="h-1.5 w-1.5 rounded-full bg-csuccess pulse-dot" />
               متصل و همگام‌سازی لحظه‌ای
             </p>
-            <p className="num mt-0.5 text-[10px] text-cmuted">
+            <p className="num mt-0.5 text-[12px] text-cmuted">
               آخرین همگام‌سازی: {new Date(lastSyncAt || Date.now()).toLocaleTimeString("fa-IR")}
             </p>
           </div>
@@ -242,8 +242,8 @@ export function SettingsScreen() {
               {settings.theme === "dark" ? <Moon size={19} /> : <Sun size={19} />}
             </span>
             <div className="min-w-0 flex-1">
-              <h3 className="text-[13.5px] font-extrabold">حالت نمایش</h3>
-              <p className="mt-1 text-[11px] text-cmuted">
+              <h3 className="text-[15.5px] font-extrabold">حالت نمایش</h3>
+              <p className="mt-1 text-[13px] text-cmuted">
                 {settings.theme === "dark" ? "پوسته تیره سازمانی (مناسب نور کم)" : "پوسته روشن سازمانی"}
               </p>
             </div>
@@ -252,7 +252,7 @@ export function SettingsScreen() {
             <button
               onClick={() => applyTheme("dark")}
               className={
-                "flex items-center justify-center gap-2 rounded-xl border py-2.5 text-[12px] font-bold transition-all " +
+                "flex items-center justify-center gap-2 rounded-xl border py-2.5 text-[14px] font-bold transition-all " +
                 (settings.theme === "dark"
                   ? "border-cprimary bg-cprimary-soft text-cprimary"
                   : "border-cborder bg-ccard2 text-cmuted")
@@ -265,7 +265,7 @@ export function SettingsScreen() {
             <button
               onClick={() => applyTheme("light")}
               className={
-                "flex items-center justify-center gap-2 rounded-xl border py-2.5 text-[12px] font-bold transition-all " +
+                "flex items-center justify-center gap-2 rounded-xl border py-2.5 text-[14px] font-bold transition-all " +
                 (settings.theme === "light"
                   ? "border-cprimary bg-cprimary-soft text-cprimary"
                   : "border-cborder bg-ccard2 text-cmuted")
@@ -290,12 +290,12 @@ export function SettingsScreen() {
             <LogOut size={19} />
           </span>
           <div className="flex-1">
-            <h3 className="text-[13.5px] font-extrabold text-cdanger">خروج از حساب کاربری</h3>
-            <p className="mt-1 text-[10.5px] text-cmuted">پایان نشست مسئول دفتر معاونت</p>
+            <h3 className="text-[15.5px] font-extrabold text-cdanger">خروج از حساب کاربری</h3>
+            <p className="mt-1 text-[12.5px] text-cmuted">پایان نشست مسئول دفتر معاونت</p>
           </div>
         </button>
 
-        <p className="pt-2 text-center text-[10px] leading-5 text-cmuted">
+        <p className="pt-2 text-center text-[12px] leading-5 text-cmuted">
           نسخه ۱.۴.۰ — سامانه کارساز معاونت
           <br />
           همگام با تقویم سازمانی و سرور داخلی
@@ -342,7 +342,7 @@ function WorkHoursEditor({
   return (
     <div className="space-y-4">
       <div>
-        <p className="mb-2 text-[12px] font-bold text-csoft">روزهای کاری</p>
+        <p className="mb-2 text-[14px] font-bold text-csoft">روزهای کاری</p>
         <div className="flex flex-wrap gap-2">
           {J_WEEKDAYS.map((d, i) => {
             const sel = days.includes(i);
@@ -351,7 +351,7 @@ function WorkHoursEditor({
                 key={d}
                 onClick={() => setDays((ds) => (sel ? ds.filter((x) => x !== i) : [...ds, i]))}
                 className={
-                  "rounded-xl border px-3.5 py-2 text-[11.5px] font-bold transition-all active:scale-95 " +
+                  "rounded-xl border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
                   (sel ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-cmuted")
                 }
               >
@@ -367,8 +367,8 @@ function WorkHoursEditor({
           onClick={() => setPickStart(true)}
           className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
         >
-          <span className="text-[11px] text-cmuted">شروع کار</span>
-          <span className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
+          <span className="text-[13px] text-cmuted">شروع کار</span>
+          <span className="flex items-center gap-1.5 text-[15.5px] font-extrabold">
             <Clock size={13} className="text-cprimary" />
             {fmtTime(start)}
           </span>
@@ -377,8 +377,8 @@ function WorkHoursEditor({
           onClick={() => setPickEnd(true)}
           className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
         >
-          <span className="text-[11px] text-cmuted">پایان کار</span>
-          <span className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
+          <span className="text-[13px] text-cmuted">پایان کار</span>
+          <span className="flex items-center gap-1.5 text-[15.5px] font-extrabold">
             <Clock size={13} className="text-cprimary" />
             {fmtTime(end)}
           </span>
@@ -399,7 +399,7 @@ function WorkHoursEditor({
           toast.success("ساعات کاری ذخیره شد");
           onClose();
         }}
-        className="w-full rounded-xl bg-cprimary py-3 text-[13.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
+        className="w-full rounded-xl bg-cprimary py-3 text-[15.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
       >
         ذخیره تنظیمات
       </button>

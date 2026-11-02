@@ -68,7 +68,7 @@ export async function currentUser(): Promise<AuthUser | null> {
   });
 
   if (!session || session.revokedAt || session.expiresAt < new Date()) return null;
-  if (!session.user.isActive) return null;
+  if (!session.user.isActive || session.user.deletedAt) return null;
 
   const { id, name, roleTitle, userRole, username, phone, color, photo } = session.user;
   return { id, name, roleTitle, userRole, username, phone, color, photo };

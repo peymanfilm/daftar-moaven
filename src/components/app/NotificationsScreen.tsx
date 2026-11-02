@@ -60,7 +60,7 @@ export function NotificationsScreen() {
     <div className="flex h-full flex-col">
       {/* هدر */}
       <header className="flex items-center justify-between border-b border-cborder px-4 py-3">
-        <h1 className="text-[15px] font-extrabold">مرکز اعلان‌ها</h1>
+        <h1 className="text-[17px] font-extrabold">مرکز اعلان‌ها</h1>
         <button className="relative flex h-10 w-10 items-center justify-center rounded-xl text-csoft transition-colors hover:text-cprimary" aria-label="اعلان‌ها">
           <Bell size={20} />
           {news.length > 0 && (
@@ -75,13 +75,13 @@ export function NotificationsScreen() {
           <button
             onClick={() => setTab("new")}
             className={
-              "relative flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12.5px] font-bold transition-all " +
+              "relative flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-[14.5px] font-bold transition-all " +
               (tab === "new" ? "bg-cprimary text-white" : "text-cmuted")
             }
           >
             اعلان‌های جدید
             {news.length > 0 && (
-              <span className={"num rounded-full px-1.5 text-[9.5px] font-extrabold " + (tab === "new" ? "bg-white/25 text-white" : "bg-cdanger/15 text-cdanger")}>
+              <span className={"num rounded-full px-1.5 text-[11.5px] font-extrabold " + (tab === "new" ? "bg-white/25 text-white" : "bg-cdanger/15 text-cdanger")}>
                 {toFa(news.length)}
               </span>
             )}
@@ -89,7 +89,7 @@ export function NotificationsScreen() {
           <button
             onClick={() => setTab("history")}
             className={
-              "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12.5px] font-bold transition-all " +
+              "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-[14.5px] font-bold transition-all " +
               (tab === "history" ? "bg-cprimary text-white" : "text-cmuted")
             }
           >
@@ -100,7 +100,7 @@ export function NotificationsScreen() {
 
         {/* عنوان بخش */}
         <div className="mt-4 flex items-center justify-between px-1">
-          <h2 className="flex items-center gap-2 text-[13px] font-extrabold">
+          <h2 className="flex items-center gap-2 text-[15px] font-extrabold">
             <span className={"h-2 w-2 rounded-full " + (tab === "new" ? "bg-cprimary" : "bg-cmuted")} />
             {tab === "new" ? "اعلان‌های جدید" : "اعلان‌های گذشته"}
           </h2>
@@ -110,7 +110,7 @@ export function NotificationsScreen() {
                 markAllRead();
                 toast.success("همه اعلان‌ها خوانده شد");
               }}
-              className="flex items-center gap-1 text-[10.5px] font-bold text-cprimary transition-opacity hover:opacity-80"
+              className="flex items-center gap-1 text-[12.5px] font-bold text-cprimary transition-opacity hover:opacity-80"
             >
               <CheckCheck size={13} />
               خواندن همه
@@ -143,11 +143,11 @@ export function NotificationsScreen() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="truncate text-[13px] font-extrabold">{n.title}</h3>
+                      <h3 className="truncate text-[15px] font-extrabold">{n.title}</h3>
                       <Chevron />
                     </div>
-                    <p className="mt-1 text-[11px] leading-5 text-cmuted">{n.body}</p>
-                    <p className="num mt-1.5 text-[9.5px] text-cmuted/80">{fmtStamp(n.at)}</p>
+                    <p className="mt-1 text-[13px] leading-5 text-cmuted">{n.body}</p>
+                    <p className="num mt-1.5 text-[11.5px] text-cmuted/80">{fmtStamp(n.at)}</p>
                   </div>
                 </div>
               </button>
@@ -159,10 +159,10 @@ export function NotificationsScreen() {
               <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ccard2 text-cmuted">
                 <Bell size={24} />
               </span>
-              <p className="text-[13px] font-bold text-csoft">
+              <p className="text-[15px] font-bold text-csoft">
                 {tab === "new" ? "اعلان جدیدی ندارید" : "سابقه‌ای ثبت نشده است"}
               </p>
-              <p className="text-[11px] text-cmuted">
+              <p className="text-[13px] text-cmuted">
                 {tab === "new" ? "هشدارهای جلسات و تغییرات اینجا نمایش داده می‌شود." : "اعلان‌های خوانده‌شده به سوابق منتقل می‌شوند."}
               </p>
             </div>

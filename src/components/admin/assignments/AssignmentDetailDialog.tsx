@@ -20,9 +20,10 @@ import {
 } from "@/lib/types";
 import { DOC_FIELD, IMPORTANCE_STYLE } from "@/lib/constants";
 import type { ServerUser } from "@/lib/endpoints";
-import { fmtJDate } from "@/lib/jalali";
+import { dateToKey, fmtJDate } from "@/lib/jalali";
 import { fmtTime, fmtStamp, toFa } from "@/lib/format";
 import { AdminButton, AdminDialog, Badge } from "../ui";
+import { AdminAssignmentExtras } from "./AssignmentExtras";
 
 const FINAL_APPROVER_LABEL: Record<string, string> = {
   deputy: "معاون",
@@ -53,7 +54,7 @@ export function AssignmentDetailDialog({
     <AdminDialog open wide onClose={onClose} title="شناسنامهٔ تکلیف" subtitle={a.title}>
       <div className="flex flex-wrap items-center gap-2">
         <span
-          className="rounded-full px-2.5 py-1 text-[10.5px] font-bold"
+          className="rounded-full px-2.5 py-1 text-[12.5px] font-bold"
           style={{ background: imp.soft, color: imp.color }}
         >
           {IMPORTANCE_LABEL[a.importance]}
@@ -62,7 +63,7 @@ export function AssignmentDetailDialog({
           {ASSIGNMENT_STATUS_LABEL[a.status]}
         </Badge>
         <Badge tone="primary">{DOC_TYPE_LABEL[a.docType]}</Badge>
-        <span dir="ltr" className="num ms-auto text-left text-[11.5px] font-bold text-csoft">
+        <span dir="ltr" className="num ms-auto text-left text-[13.5px] font-bold text-csoft">
           {a.letterNo}
         </span>
       </div>
@@ -70,6 +71,11 @@ export function AssignmentDetailDialog({
       <div className="mt-3 grid gap-2 rounded-2xl border border-cborder bg-ccard2 p-4 sm:grid-cols-2">
         <MetaRow label={field.dateLabel} value={fmtJDate(a.regDateKey)} />
         <MetaRow label="مجری اصلی (پاسخگو)" value={byId[a.mainDgId] ?? a.mainDgId} />
+        <MetaRow
+          label="ثبت‌کننده"
+          value={a.createdByName ? `${a.createdByName}${a.createdByRole ? ` · ${a.createdByRole}` : ""}` : "—"}
+        />
+        <MetaRow label="زمان ثبت" value={fmtJDate(dateToKey(new Date(a.createdAt)))} />
         {field.ctxLabel && <MetaRow label={field.ctxLabel} value={a.docContext || "—"} />}
         {a.docType === "verbal" && a.orderMin != null && (
           <MetaRow label="ساعت دستور" value={fmtTime(a.orderMin)} />
@@ -101,7 +107,7 @@ export function AssignmentDetailDialog({
 
       {a.extRequest && (
         <div className="mt-3 rounded-2xl border border-cwarn/40 bg-cwarn/10 p-4">
-          <p className="flex items-center gap-2 text-[12px] font-extrabold text-cwarn">
+          <p className="flex items-center gap-2 text-[14px] font-extrabold text-cwarn">
             <CalendarClock size={15} />
             درخواست تمدید مهلت
           </p>
@@ -109,44 +115,46 @@ export function AssignmentDetailDialog({
             <MetaRow label="مهلت درخواستی" value={`${fmtJDate(a.extRequest.newDateKey)} — ${fmtTime(a.extRequest.newMin)}`} />
             <MetaRow label="زمان ثبت درخواست" value={fmtStamp(a.extRequest.requestedAt)} />
           </div>
-          <p className="mt-2 text-[11.5px] leading-6 text-csoft">{a.extRequest.reason}</p>
+          <p className="mt-2 text-[13.5px] leading-6 text-csoft">{a.extRequest.reason}</p>
         </div>
       )}
 
       {a.extRejectedReason && (
-        <p className="mt-3 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2.5 text-[11.5px] font-semibold leading-5 text-cdanger">
+        <p className="mt-3 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2.5 text-[13.5px] font-semibold leading-5 text-cdanger">
           دلیل رد تمدید: {a.extRejectedReason}
         </p>
       )}
 
       {a.defectNote && (
-        <p className="mt-3 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2.5 text-[11.5px] font-semibold leading-5 text-cdanger">
+        <p className="mt-3 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2.5 text-[13.5px] font-semibold leading-5 text-cdanger">
           نقص ثبت‌شده هنگام رد اختتام: {a.defectNote}
         </p>
       )}
 
       <div className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-4">
         <div className="flex items-center justify-between">
-          <p className="flex items-center gap-2 text-[12px] font-extrabold">
+          <p className="flex items-center gap-2 text-[14px] font-extrabold">
             <TrendingUp size={15} className="text-cprimary" />
             درصد پیشرفت
           </p>
-          <span className="num text-[13px] font-extrabold text-cprimary">{toFa(a.progress)}٪</span>
+          <span className="num text-[15px] font-extrabold text-cprimary">{toFa(a.progress)}٪</span>
         </div>
         <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-ccard">
           <div className="h-full rounded-full bg-cprimary" style={{ width: `${Math.min(100, Math.max(0, a.progress))}%` }} />
         </div>
-        <p className="mt-2.5 text-[11.5px] leading-6 text-csoft">
+        <p className="mt-2.5 text-[13.5px] leading-6 text-csoft">
           <span className="font-bold text-cmuted">شرح اقدام مورد انتظار: </span>
           {a.expectedAction || "—"}
         </p>
         {a.lastAction && (
-          <p className="mt-1.5 text-[11.5px] leading-6 text-csoft">
+          <p className="mt-1.5 text-[13.5px] leading-6 text-csoft">
             <span className="font-bold text-cmuted">آخرین اقدام ثبت‌شده: </span>
             {a.lastAction}
           </p>
         )}
       </div>
+
+      <AdminAssignmentExtras assignmentId={a.id} />
 
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <AdminButton onClick={() => onEdit(a)}>
@@ -159,7 +167,7 @@ export function AssignmentDetailDialog({
         </AdminButton>
       </div>
 
-      <p className="mt-3 flex items-center gap-1.5 text-[10.5px] text-cmuted">
+      <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-cmuted">
         <BellRing size={12} />
         <UserCheck size={12} />
         تذکر، تمدید، اختتام، خاتمه و بازگشایی از «اقدام‌های چرخهٔ کارتابل» انجام می‌شود.
@@ -171,8 +179,8 @@ export function AssignmentDetailDialog({
 function MetaRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-cborder/60 pb-1.5 last:border-0">
-      <span className="shrink-0 text-[11px] font-bold text-cmuted">{label}</span>
-      <span className="num text-left text-[11.5px] font-bold text-csoft">{value}</span>
+      <span className="shrink-0 text-[13px] font-bold text-cmuted">{label}</span>
+      <span className="num text-left text-[13.5px] font-bold text-csoft">{value}</span>
     </div>
   );
 }

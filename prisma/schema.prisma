@@ -36,38 +36,45 @@ enum UserRole {
 
 /// کاربر سامانه — معادل Person در کلاینت
 model User {
-  id          String   @id @default(cuid())
-  name        String
+  id           String    @id @default(cuid())
+  name         String
   /// عنوان سازمانی نمایشی (مثل «مدیرکل برنامه‌ریزی») — با UserRole فرق دارد
-  roleTitle   String
-  userRole    UserRole
+  roleTitle    String
+  userRole     UserRole
   /// نام کاربری ورود (لاتین، یکتا) — شناسهٔ اصلی احراز هویت
-  username    String   @unique
+  username     String    @unique
   /// شماره همراه — اطلاعات تماس؛ ورود با آن انجام نمی‌شود (یکتا تا از تکرار جلوگیری شود)
-  phone       String   @unique
+  phone        String    @unique
   /// هش رمز عبور سازمانی (scrypt)
   passwordHash String?
   /// رنگ آواتار (hex) — طبق قواعد طراحی، تنها در دیتابیس نگهداری می‌شود
-  color       String
+  color        String
   /// مسیر عکس؛ اگر خالی باشد کلاینت حروف اول نام را نشان می‌دهد
-  photo       String?
-  outOfOffice Boolean  @default(false)
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  photo        String?
+  outOfOffice  Boolean   @default(false)
+  isActive     Boolean   @default(true)
+  /// حذف نرم — کاربر از فهرست‌ها و ورود حذف می‌شود ولی تاریخچهٔ سازمانی حفظ می‌ماند
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
-  ownedMeetings    MeetingOwner[]
-  participations   Participant[]
-  requiredIn       RequiredParticipant[]
-  mainAssignments  Assignment[]          @relation("AssignmentMainDirector")
-  ccAssignments    AssignmentCc[]
-  createdNotifs    Notif[]               @relation("NotifAuthor")
-  notifReads       NotifRead[]
-  assignmentEvents AssignmentEvent[]
-  sessions         AuthSession[]
-  missionCompanions MissionCompanion[]
+  ownedMeetings      MeetingOwner[]
+  createdMeetings    Meeting[]              @relation("MeetingCreator")
+  participations     Participant[]
+  requiredIn         RequiredParticipant[]
+  mainAssignments    Assignment[]           @relation("AssignmentMainDirector")
+  createdAssignments Assignment[]           @relation("AssignmentCreator")
+  createdAttachments AssignmentAttachment[] @relation("AttachmentCreator")
+  createdFollowUps   AssignmentFollowUp[]   @relation("FollowUpCreator")
+  ccAssignments      AssignmentCc[]
+  createdNotifs      Notif[]                @relation("NotifAuthor")
+  notifReads         NotifRead[]
+  assignmentEvents   AssignmentEvent[]
+  sessions           AuthSession[]
+  missionCompanions  MissionCompanion[]
 
   @@index([userRole])
+  @@index([deletedAt])
   @@map("users")
 }
 
@@ -148,18 +155,18 @@ model Location {
 // ============================================================================
 
 model Mission {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   title       String
   destination String
   /// میلادی (فقط روز) — تبدیل به شمسی فقط در لایهٔ نمایش
   startDate   DateTime
   endDate     DateTime
-  note        String   @default("")
+  note        String    @default("")
   /// پایان‌یافته توسط کاربر (closed در کلاینت)
-  isClosed     Boolean   @default(false)
-  closedAt     DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  isClosed    Boolean   @default(false)
+  closedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   meetings    Meeting[]
   assignments Assignment[]
@@ -187,19 +194,19 @@ model MissionCompanion {
 }
 
 model TripStop {
-  id        String         @id @default(cuid())
+  id        String       @id @default(cuid())
   missionId String
   kind      TripStopKind
   title     String
   location  String?
   /// تاریخ میلادی (فقط روز) — تبدیل به dateKey شمسی در API
-  date      DateTime       
+  date      DateTime
   startMin  Int
   endMin    Int?
   note      String?
-  sort      Int            @default(0)
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  sort      Int          @default(0)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
 
   mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
 
@@ -243,7 +250,7 @@ model Meeting {
   id           String        @id @default(cuid())
   title        String
   /// تاریخ میلادی جلسه (فقط روز) — تبدیل به شمسی فقط در لایهٔ نمایش
-  date         DateTime      
+  date         DateTime
   /// دقیقه از نیمه‌شب
   start        Int
   end          Int
@@ -252,13 +259,16 @@ model Meeting {
   /// مقدار آن «عکس لحظه‌ای» نام مکان در زمان ثبت جلسه است (حفظ سابقهٔ تاریخی)
   location     String
   /// پیوند اختیاری به فهرست مرجع مکان‌ها (اگر نام با یک مکان فعال یکی باشد خودکار پر می‌شود)
-  locationRef  Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  locationRef  Location?     @relation(fields: [locationId], references: [id], onDelete: SetNull)
   locationId   String?
   /// یادداشت محرمانه
   note         String        @default("")
   status       MeetingStatus @default(scheduled)
   cancelledAt  DateTime?
   cancelReason String?
+  /// سازندهٔ جلسه — مبنای مجوز ویرایش/حذف برای مدیرکل (گرداننده با سازنده یکی نیست)
+  createdBy    User?         @relation("MeetingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById  String?
 
   // ---- فیلدهای اختصاصی نوع «تدریس» ----
   term          String?
@@ -277,6 +287,7 @@ model Meeting {
   required      RequiredParticipant[]
   recurrence    Recurrence?
   remindersSent ReminderDispatch[]
+  councilDocs   CouncilDoc[]
 
   @@index([date, start])
   @@index([missionId])
@@ -348,7 +359,7 @@ model Recurrence {
   /// 1..31 — فقط برای الگوی ماهانه
   dayOfMonth  Int?
   /// میلادی — تاریخ پایان تکرار
-  endDate     DateTime?         
+  endDate     DateTime?
   occurrences Int?
 
   @@map("recurrences")
@@ -361,7 +372,7 @@ model ReminderDispatch {
   meetingId String
   kind      ReminderKind
   /// روز جلسه (میلادی) تا یادآوری هر روز یک‌بار ارسال شود
-  date      DateTime     
+  date      DateTime
   sentAt    DateTime     @default(now())
 
   @@unique([meetingId, kind, date])
@@ -404,24 +415,24 @@ enum ApproverRole {
 }
 
 model Assignment {
-  id              String           @id @default(cuid())
-  docType         DocType
+  id             String           @id @default(cuid())
+  docType        DocType
   /// شماره نامه / اندیکاتور — برای «دستور شفاهی» مقدار «—»
-  letterNo        String
+  letterNo       String
   /// تاریخ ثبت (میلادی)
-  regDate         DateTime         
-  title           String
-  mainDg          User             @relation("AssignmentMainDirector", fields: [mainDgId], references: [id])
-  mainDgId        String
-  importance      Importance       @default(normal)
+  regDate        DateTime
+  title          String
+  mainDg         User             @relation("AssignmentMainDirector", fields: [mainDgId], references: [id])
+  mainDgId       String
+  importance     Importance       @default(normal)
   /// مهلت اقدام (میلادی) + ساعت به‌صورت دقیقه از نیمه‌شب
-  deadlineDate    DateTime         
-  deadlineMin     Int
-  expectedAction  String
+  deadlineDate   DateTime
+  deadlineMin    Int
+  expectedAction String
   /// 0..100 با گام ۱۰
-  progress        Int              @default(0)
-  lastAction      String           @default("")
-  status          AssignmentStatus @default(active)
+  progress       Int              @default(0)
+  lastAction     String           @default("")
+  status         AssignmentStatus @default(active)
 
   /// شمارندهٔ کش‌شدهٔ تذکرهای ارسالی (منبع حقیقت: AssignmentEvent)
   remindersSent Int @default(0)
@@ -436,99 +447,148 @@ model Assignment {
   extRejectedReason String?
 
   // ---- پیگیری ----
-  followUpDate    DateTime?
-  followUpLabel   String?
+  followUpDate  DateTime?
+  followUpLabel String?
 
   // ---- زمینهٔ اختصاصی نوع سند ----
   /// فرستنده نامه / محل دستور / عنوان جلسه / صادرکننده ابلاغیه
-  noteDocId    String?  @unique
-  verbalDocId  String?  @unique
-  councilDocId String?  @unique
-  memoDocId    String?  @unique
+  noteDocId    String? @unique
+  verbalDocId  String? @unique
+  councilDocId String? @unique
+  memoDocId    String? @unique
 
-  noteDoc     NoteDoc?     @relation(fields: [noteDocId], references: [id], onDelete: Cascade)
-  verbalDoc   VerbalDoc?   @relation(fields: [verbalDocId], references: [id], onDelete: Cascade)
-  councilDoc  CouncilDoc?  @relation(fields: [councilDocId], references: [id], onDelete: Cascade)
-  memoDoc     MemoDoc?     @relation(fields: [memoDocId], references: [id], onDelete: Cascade)
-
+  noteDoc    NoteDoc?    @relation(fields: [noteDocId], references: [id], onDelete: Cascade)
+  verbalDoc  VerbalDoc?  @relation(fields: [verbalDocId], references: [id], onDelete: Cascade)
+  councilDoc CouncilDoc? @relation(fields: [councilDocId], references: [id], onDelete: Cascade)
+  memoDoc    MemoDoc?    @relation(fields: [memoDocId], references: [id], onDelete: Cascade)
 
   mission   Mission? @relation(fields: [missionId], references: [id], onDelete: SetNull)
   missionId String?
 
+  /// ثبت‌کنندهٔ تکلیف — برای داده‌های قدیمی خالی می‌ماند (بدون حدس)
+  createdBy   User?   @relation("AssignmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  cc         AssignmentCc[]
-  extRequest ExtRequest?
-  events     AssignmentEvent[]
+  cc          AssignmentCc[]
+  extRequest  ExtRequest?
+  events      AssignmentEvent[]
+  attachments AssignmentAttachment[]
+  followUps   AssignmentFollowUp[]
 
   @@index([status, deadlineDate])
   @@index([mainDgId])
   @@index([missionId])
   @@index([docType])
+  @@index([createdById])
   @@map("assignments")
 }
 
-/// رونوشت / ادارات کل همکار (ccDgIds در کلاینت)
+/// نامه / مکاتبه — جزئیات اختصاصی تکلیفِ docType=«note»
+/// همهٔ فیلدهای جدید nullable/default هستند تا دادهٔ قدیمی بدون حدس معتبر بماند.
 model NoteDoc {
-  id         String      @id @default(cuid())
+  id         String        @id @default(cuid())
   context    String?
+  /// فرستنده و گیرندهٔ نامه (متن نمایشی)
+  sender     String?
+  receiver   String?
+  corrKind   NoteCorrKind?
+  /// آیا نیازمند پاسخ است؟ بدون نیاز به پاسخ هرگز تأخیردار محسوب نمی‌شود
+  needsReply Boolean       @default(false)
+  replyDate  DateTime?
+  replyNote  String?
   assignment Assignment?
+
   @@map("note_docs")
 }
 
+enum NoteCorrKind {
+  incoming
+  outgoing
+  internal
+
+  @@map("note_corr_kind")
+}
+
 model VerbalDoc {
-  id         String      @id @default(cuid())
-  context    String?
-  orderMin   Int?
+  id                 String      @id @default(cuid())
+  context            String?
+  orderMin           Int?
   /// صادرکننده/دریافت‌کننده/ثبت‌کننده دستور شفاهی — برچسب نمایشی + شناسه کاربر سامانه
-  issuerLabel       String?
-  issuerPersonId    String?
-  receiverLabel     String?
-  receiverPersonId  String?
+  issuerLabel        String?
+  issuerPersonId     String?
+  receiverLabel      String?
+  receiverPersonId   String?
   registrantPersonId String?
   /// تاریخ/ساعت صدور — تاریخ همان keyToDateUTC است و ساعت همان orderMin
-  issueDate DateTime?
-  executionResult  String?
-  completionDate   DateTime?
-  assignment Assignment?
+  issueDate          DateTime?
+  executionResult    String?
+  completionDate     DateTime?
+  assignment         Assignment?
+
   @@map("verbal_docs")
 }
 
 model CouncilDoc {
-  id         String      @id @default(cuid())
-  context    String?
-  assignment Assignment?
+  id          String      @id @default(cuid())
+  context     String?
+  /// متن مصوبه و مرجع تصویب
+  text        String?
+  authority   String?
+  adoptedDate DateTime?
+  /// ارتباط اختیاری با جلسه — ثبت مصوبه بدون جلسه هم ممکن است
+  meeting     Meeting?    @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  meetingId   String?
+  /// مراحل اجرا — آرایه‌ای از { id, title, done }
+  steps       Json?
+  /// موانع اجرا و توضیحات پیگیری
+  obstacles   String?
+  /// نتیجه نهایی — تاریخ تکمیل از closedDate چرخهٔ عمومی می‌آید
+  finalResult String?
+  assignment  Assignment?
+
+  @@index([meetingId])
   @@map("council_docs")
 }
 
 model MemoDoc {
-  id         String            @id @default(cuid())
-  context    String?
+  id             String          @id @default(cuid())
+  context        String?
   /// متن کامل ابلاغیه و مرجع صادرکننده — history-level جزئیات ابلاغیه
-  description String?
-  source      String?
+  description    String?
+  source         String?
   /// تاریخ ابلاغ و نتیجه/تکمیل
-  publishDate DateTime?
-  result      String?
+  publishDate    DateTime?
+  result         String?
   completionDate DateTime?
-  recipients  MemoRecipient[]
-  assignment Assignment?
+  /// ابلاغیهٔ اقدام‌دار — ابلاغیهٔ اطلاع‌رسانی (false) هرگز تأخیردار محسوب نمی‌شود
+  needsAction    Boolean         @default(true)
+  recipients     MemoRecipient[]
+  assignment     Assignment?
+
   @@map("memo_docs")
 }
 
 /// یک مخاطب ابلاغیه — وضعیت رؤیت مجزا برای هر فرد
 model MemoRecipient {
-  id             String        @id @default(cuid())
-  memo           MemoDoc       @relation(fields: [memoId], references: [id], onDelete: Cascade)
+  id             String           @id @default(cuid())
+  memo           MemoDoc          @relation(fields: [memoId], references: [id], onDelete: Cascade)
   memoId         String
   /// شناسه کاربر سامانه — برای مخاطب خارجی خالی می‌آید و نام مستقل ثبت می‌شود
   personId       String
   name           String?
   role           String?
-  ackStatus      MemoAckStatus @default(not_acknowledged)
+  ackStatus      MemoAckStatus    @default(not_acknowledged)
   acknowledgedAt DateTime?
   ackNote        String?
+  /// «رؤیت» با «اجرا» جداست — وضعیت اقدام هر مخاطب مستقل ثبت می‌شود
+  actionStatus   MemoActionStatus @default(pending)
+  actedAt        DateTime?
+  actionNote     String?
+  /// آیا personId کاربر واقعی سامانه است؟ برای مخاطب خارجی/ناشناس false
+  isInternal     Boolean          @default(true)
 
   @@unique([memoId, personId])
   @@map("memo_recipients")
@@ -538,7 +598,16 @@ enum MemoAckStatus {
   not_acknowledged
   acknowledged
   declined
+
   @@map("memo_ack_status")
+}
+
+/// وضعیت اقدام مخاطب — مستقل از رؤیت
+enum MemoActionStatus {
+  pending
+  done
+
+  @@map("memo_action_status")
 }
 
 /// درخواست تمدید مهلت — یک‌به‌یک با تکلیف
@@ -573,7 +642,7 @@ model ExtRequest {
   id           String     @id @default(cuid())
   assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   assignmentId String     @unique
-  newDate      DateTime   
+  newDate      DateTime
   newMin       Int
   reason       String
   requestedAt  DateTime   @default(now())
@@ -581,9 +650,7 @@ model ExtRequest {
   @@map("ext_requests")
 }
 
-
 model AssignmentEvent {
-
   id           String           @id @default(cuid())
   assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   assignmentId String
@@ -653,22 +720,73 @@ enum ThemeName {
 
 model AppSetting {
   /// همیشه «global» — تنظیمات سطح سازمان
-  id           String    @id @default("global")
+  id            String    @id @default("global")
   /// 0=شنبه ... 6=جمعه
-  workDays     Json
+  workDays      Json
   /// دقیقه از نیمه‌شب
-  workStart    Int       @default(480)
-  workEnd      Int       @default(900)
-  specialAlert Boolean   @default(true)
-  theme        ThemeName @default(dark)
-  autoSync     Boolean   @default(true)
-   sysReminders  Boolean   @default(true)
-   reminderLead  Int       @default(10)
-   morningDigest Boolean   @default(true)
-   digestMin    Int       @default(480)
-  updatedAt    DateTime  @updatedAt
+  workStart     Int       @default(480)
+  workEnd       Int       @default(900)
+  specialAlert  Boolean   @default(true)
+  theme         ThemeName @default(dark)
+  autoSync      Boolean   @default(true)
+  sysReminders  Boolean   @default(true)
+  reminderLead  Int       @default(10)
+  morningDigest Boolean   @default(true)
+  digestMin     Int       @default(480)
+  updatedAt     DateTime  @updatedAt
 
   @@map("app_settings")
 }
 
+// ============================================================================
+// ۸) زیرساخت مشترک تکالیف — پیوست/مستندات و پیگیری‌ها
+// ============================================================================
+// هر دو مدل «افزایشی» هستند: هیچ ستون موجودی تغییر نمی‌کند و رکوردهای قدیمی
+// بدون دادهٔ جدید معتبر می‌مانند.
+// کنترل دسترسی این دو، فقط برای ذی‌نفعان تکلیف (مسئول دفتر/رئیس + مجری اصلی +
+// رونوشت‌ها) در لایهٔ سرویس اعمال می‌شود؛ نه فقط در رابط کاربری.
 
+enum AttachmentKind {
+  /// ارجاع به سند بیرونی با آدرس (http/https)
+  link
+  /// ارجاع متنی (شمارهٔ نامه، شمارهٔ بایگانی، مبنا)
+  reference
+
+  @@map("attachment_kind")
+}
+
+/// پیوست/مستند مرجع تکلیف — بدون آپلود فایل؛ فقط لینک یا ارجاع متنی
+model AssignmentAttachment {
+  id           String         @id @default(cuid())
+  assignment   Assignment     @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  assignmentId String
+  kind         AttachmentKind @default(reference)
+  title        String
+  url          String?
+  refNo        String?
+  note         String?
+  createdBy    User?          @relation("AttachmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById  String?
+  createdAt    DateTime       @default(now())
+
+  @@index([assignmentId])
+  @@map("assignment_attachments")
+}
+
+/// ثبت پیگیری روی تکلیف — تاریخچهٔ پیگیری‌ها با امکان تعیین موعد بعدی
+model AssignmentFollowUp {
+  id           String     @id @default(cuid())
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  assignmentId String
+  note         String
+  /// درصد پیشرفت اعلامی در همین پیگیری (اختیاری، 0..100)
+  progress     Int?
+  /// موعد پیگیری بعدی (اختیاری)
+  dueDate      DateTime?
+  createdBy    User?      @relation("FollowUpCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById  String?
+  createdAt    DateTime   @default(now())
+
+  @@index([assignmentId])
+  @@map("assignment_followups")
+}

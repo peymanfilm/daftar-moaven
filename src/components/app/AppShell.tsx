@@ -6,10 +6,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMeetingReminders } from "@/hooks/use-meeting-reminders";
 import { useApp, newId } from "@/lib/store";
 import type { Tab } from "./BottomNav";
+import type { DocType } from "@/lib/types";
 import { BottomNav } from "./BottomNav";
 import { PhoneFrame } from "./PhoneFrame";
 import { LoginScreen } from "./LoginScreen";
+import { shouldEnterAdminPanel } from "@/lib/web-entry";
 import { HomeScreen } from "./HomeScreen";
+import { OverviewScreen } from "./OverviewScreen";
 import { DashboardScreen } from "./DashboardScreen";
 import { CreateMeetingScreen } from "./CreateMeetingScreen";
 import { MissionsScreen } from "./MissionsScreen";
@@ -25,6 +28,13 @@ import { dateToKey } from "@/lib/jalali";
 import { usePersonLookup } from "@/hooks/use-people";
 import { initAndroidBack, initKeyboardFix, syncStatusBar, isNative, type ThemeName } from "@/lib/native";
 import { scheduleNativeReminders } from "@/lib/native-reminders";
+import {
+  buildUrl,
+  onRouteChange,
+  pushUrl,
+  readPage,
+  type PageKey,
+} from "@/lib/url-route";
 
 type Overlay =
   | null
@@ -34,11 +44,40 @@ type Overlay =
   | { kind: "assignment-detail"; assignmentId: string }
   | { kind: "trip"; missionId?: string };
 
+/** نگاشت تب‌های پوسته به کلید مسیر در URL — خانه آدرس تخت `/` دارد */
+const TAB_TO_PAGE: Record<Tab, PageKey | null> = {
+  home: null,
+  overview: "overview",
+  dashboard: "meetings",
+  assignments: "assignments",
+  followups: "followups",
+  missions: "missions",
+  notifications: "notifications",
+  status: "directors",
+  settings: "settings",
+};
+
+const PAGE_TO_TAB: Record<PageKey, Tab> = {
+  overview: "overview",
+  meetings: "dashboard",
+  assignments: "assignments",
+  followups: "followups",
+  missions: "missions",
+  notifications: "notifications",
+  directors: "status",
+  settings: "settings",
+};
+
 export function AppShell() {
   const hydrated = useApp((s) => s.hydrated);
   const loggedIn = useApp((s) => s.loggedIn);
+  const me = useApp((s) => s.me);
   const seed = useApp((s) => s.seed);
-  const [tab, setTab] = useState<Tab>("home");
+  const [tab, setTab] = useState<Tab>(() => {
+    // لینک مستقیم: /?page=assignments — روی سرور صفحهٔ خانه است و کلاینت از آدرس می‌خواند
+    const page = readPage();
+    return page ? PAGE_TO_TAB[page] : "home";
+  });
   const [overlay, setOverlay] = useState<Overlay>(null);
 
   useEffect(() => {
@@ -46,6 +85,14 @@ export function AppShell() {
     useApp.persist.rehydrate();
     seed();
   }, [seed]);
+
+  // مدیر (رئیس/مسئول دفتر) در مرورگر دسکتاپ → پنل مدیریت.
+  // در اپ اندروید و عرض‌های موبایل، همان پوستهٔ موبایل میزبان می‌ماند.
+  useEffect(() => {
+    if (loggedIn && shouldEnterAdminPanel(me?.userRole)) {
+      window.location.replace("/admin");
+    }
+  }, [loggedIn, me?.userRole]);
 
   if (!hydrated) {
     return (
@@ -59,7 +106,7 @@ export function AppShell() {
               <path d="M60 62 L76 80 L100 50" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
-          <p className="text-[12px] font-bold text-cmuted">در حال بارگذاری میزکار...</p>
+          <p className="text-[14px] font-bold text-cmuted">در حال بارگذاری میزکار...</p>
         </div>
       </PhoneFrame>
     );
@@ -84,6 +131,29 @@ function MainApp({
   setOverlay: (o: Overlay) => void;
 }) {
   const personById = usePersonLookup();
+
+  /** ناوبری با ثبت آدرس — دکمهٔ بازگشت مرورگر/اندروید واقعاً کار می‌کند */
+  const go = useCallback(
+    (t: Tab) => {
+      setTab(t);
+      pushUrl(buildUrl(TAB_TO_PAGE[t]));
+    },
+    [setTab],
+  );
+  const goRef = useRef(go);
+  useEffect(() => {
+    goRef.current = go;
+  }, [go]);
+
+  // بازگشت/جلوی مرورگر → هم‌گام‌سازی تب با آدرس
+  useEffect(
+    () =>
+      onRouteChange(() => {
+        const page = readPage();
+        setTab(page ? PAGE_TO_TAB[page] : "home");
+      }),
+    [setTab],
+  );
   // ---- موتور یادآوری جلسات (۱۵ دقیقه قبل + شروع جلسه) ----
   const settings = useApp((s) => s.settings);
   useMeetingReminders(playChime);
@@ -143,7 +213,7 @@ function MainApp({
         return true;
       }
       if (tabRef.current !== "home") {
-        setTab("home");
+        goRef.current("home");
         return true;
       }
       return false;
@@ -163,14 +233,26 @@ function MainApp({
   const openNewAssignment = useCallback(() => setOverlay({ kind: "assignment-new" }), [setOverlay]);
   const openSettings = useCallback(() => setTab("settings"), [setTab]);
 
+  /** ورود مستقیم به یک دستهٔ تکالیف از داشبورد */
+  const openCat = useCallback(
+    (cat: DocType) => {
+      pushUrl(buildUrl("assignments", cat));
+      setTab("assignments");
+    },
+    [setTab],
+  );
+
   return (
     <PhoneFrame>
       <div key={tab} className="screen-in min-h-0 flex-1 overflow-hidden">
         {tab === "home" && (
           <HomeScreen
-            onOpen={setTab}
+            onOpen={go}
             onOpenTrip={() => setOverlay({ kind: "trip" })}
           />
+        )}
+        {tab === "overview" && (
+          <OverviewScreen onOpen={go} onOpenCat={openCat} />
         )}
         {tab === "dashboard" && (
           <DashboardScreen
@@ -195,7 +277,7 @@ function MainApp({
         {tab === "settings" && <SettingsScreen />}
       </div>
 
-      <BottomNav active={tab} onChange={setTab} />
+      <BottomNav active={tab} onChange={go} />
 
       {/* صفحات تمام‌صفحه روی پوسته */}
       {overlay?.kind === "create" && (

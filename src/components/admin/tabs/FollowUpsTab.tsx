@@ -105,7 +105,7 @@ export function FollowUpsTab() {
   const isEmpty = overdue.length === 0 && awaiting.length === 0 && scheduled.length === 0;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <AdminCard>
         <CardHeader
           title="پیگیری‌ها"
@@ -167,8 +167,8 @@ export function FollowUpsTab() {
 function SummaryCell({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
     <div className="rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-center">
-      <p className={`num text-[18px] font-extrabold leading-6 ${tone}`}>{toFa(value)}</p>
-      <p className="mt-0.5 text-[10px] font-bold text-cmuted">{label}</p>
+      <p className={`num text-[19px] font-extrabold leading-6 ${tone}`}>{toFa(value)}</p>
+      <p className="mt-0.5 text-[12px] font-bold text-cmuted">{label}</p>
     </div>
   );
 }
@@ -195,9 +195,9 @@ function Section({
         >
           {icon}
         </span>
-        <h2 className="text-[12.5px] font-extrabold text-ctext">{title}</h2>
+        <h2 className="text-[14.5px] font-extrabold text-ctext">{title}</h2>
         <span
-          className="num ms-auto rounded-full px-2 py-0.5 text-[9.5px] font-extrabold"
+          className="num ms-auto rounded-full px-2 py-0.5 text-[11.5px] font-extrabold"
           style={{ background: `color-mix(in srgb, ${tint} 12%, transparent)`, color: tint }}
         >
           {toFa(count)}
@@ -229,9 +229,9 @@ function FollowUpCard({
       <span className="absolute inset-y-0 right-0 w-1" style={{ background: imp.color }} aria-hidden />
 
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-[13.5px] font-bold leading-6 text-ctext">{a.title}</h3>
+        <h3 className="text-[15.5px] font-bold leading-6 text-ctext">{a.title}</h3>
         <span
-          className="shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-bold"
+          className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold"
           style={{ background: imp.soft, color: imp.color }}
         >
           {imp.label}
@@ -240,28 +240,28 @@ function FollowUpCard({
 
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         {main && <Avatar name={main.name} color={main.color} src={main.photo ?? undefined} size={20} />}
-        <span className="text-[11px] font-bold text-cmuted">{main?.name ?? "—"}</span>
+        <span className="text-[13px] font-bold text-cmuted">{main?.name ?? "—"}</span>
         {a.status !== "active" && (
           <span
             className={
-              "rounded-full px-2 py-0.5 text-[9.5px] font-bold " +
+              "rounded-full px-2 py-0.5 text-[11.5px] font-bold " +
               (a.status === "awaiting_ext" ? "bg-cwarn/10 text-cwarn" : "bg-cprimary-soft text-cprimary")
             }
           >
             {ASSIGNMENT_STATUS_LABEL[a.status]}
           </span>
         )}
-        <span className={"num ms-auto rounded-full px-2 py-0.5 text-[10px] font-bold " + deadlineChipClass(dl.tone)}>
+        <span className={"num ms-auto rounded-full px-2 py-0.5 text-[12px] font-bold " + deadlineChipClass(dl.tone)}>
           {dl.text}
         </span>
       </div>
 
       {a.lastAction && (
-        <p className="mt-2 line-clamp-2 text-[11px] leading-5 text-csoft">{a.lastAction}</p>
+        <p className="mt-2 line-clamp-2 text-[13px] leading-5 text-csoft">{a.lastAction}</p>
       )}
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="num text-[10px] text-cmuted">
+        <span className="num text-[12px] text-cmuted">
           {a.followUpDateKey
             ? `موعد پیگیری: ${fmtJDate(a.followUpDateKey, { withYear: false })}${a.followUpLabel ? ` — ${a.followUpLabel}` : ""}`
             : `آخرین به‌روزرسانی: ${fmtStamp(a.updatedAt)}`}

@@ -128,7 +128,7 @@ export function SearchScreen({
                 if (e.key === "Escape") onClose();
               }}
               placeholder="عنوان، مکان یا نام اعضا…"
-              className="h-10 w-full rounded-xl border border-cborder bg-ccard2 pe-3 ps-9 text-[13px] font-bold text-ctext outline-none transition-colors placeholder:font-semibold placeholder:text-cmuted focus:border-cprimary"
+              className="h-10 w-full rounded-xl border border-cborder bg-ccard2 pe-3 ps-9 text-[15px] font-bold text-ctext outline-none transition-colors placeholder:font-semibold placeholder:text-cmuted focus:border-cprimary"
             />
           </div>
         </div>
@@ -140,7 +140,7 @@ export function SearchScreen({
                 key={s.key}
                 onClick={() => setScope(s.key)}
                 className={
-                  "shrink-0 rounded-full border px-3.5 py-1.5 text-[12px] font-bold transition-all active:scale-95 " +
+                  "shrink-0 rounded-full border px-3.5 py-1.5 text-[14px] font-bold transition-all active:scale-95 " +
                   (sel ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
                 }
               >
@@ -158,8 +158,8 @@ export function SearchScreen({
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-cprimary-soft text-cprimary">
               <CalendarX2 size={26} />
             </span>
-            <div className="mt-1 text-[14px] font-extrabold text-ctext">چیزی پیدا نشد</div>
-            <p className="max-w-[260px] text-[11px] leading-5 text-cmuted">
+            <div className="mt-1 text-[16px] font-extrabold text-ctext">چیزی پیدا نشد</div>
+            <p className="max-w-[260px] text-[13px] leading-5 text-cmuted">
               {q.trim()
                 ? `برای «${q.trim()}» در بازهٔ انتخابی جلسه‌ای نیست. عبارت دیگری را امتحان کنید یا بازه را روی «همه» بگذارید.`
                 : "در این بازه جلسه‌ای ثبت نشده است. بازهٔ دیگری را انتخاب کنید."}
@@ -168,10 +168,10 @@ export function SearchScreen({
         ) : (
           <>
             <div className="mb-1 flex items-baseline justify-between">
-              <span className="text-[12px] font-extrabold text-ctext">
+              <span className="text-[14px] font-extrabold text-ctext">
                 {q.trim() ? `نتایج «${q.trim()}»` : "جلسات پیش‌رو"}
               </span>
-              <span className="num text-[11px] font-bold text-cmuted">{toFa(total)} جلسه</span>
+              <span className="num text-[13px] font-bold text-cmuted">{toFa(total)} جلسه</span>
             </div>
             {groups.map((g) => {
               const rel = diffDaysKeys(g.key, todayKey);
@@ -179,8 +179,8 @@ export function SearchScreen({
               return (
                 <section key={g.key}>
                   <div className="flex items-center gap-2 pb-0.5 pt-3">
-                    <span className={"text-[11.5px] font-extrabold " + (rel === 0 ? "text-cprimary" : "text-ctext")}>{relLabel}</span>
-                    <span className="num text-[10.5px] font-bold text-cmuted">{fmtJDate(g.key, { withYear: false })}</span>
+                    <span className={"text-[13.5px] font-extrabold " + (rel === 0 ? "text-cprimary" : "text-ctext")}>{relLabel}</span>
+                    <span className="num text-[12.5px] font-bold text-cmuted">{fmtJDate(g.key, { withYear: false })}</span>
                     <span className="h-px flex-1 bg-[var(--card-border)]" />
                   </div>
                   {g.items.map((m) => {
@@ -194,17 +194,17 @@ export function SearchScreen({
                         }}
                         className="flex w-full items-center gap-2.5 border-b border-cborder py-2.5 text-right transition-opacity active:opacity-60"
                       >
-                        <span className="num w-[92px] shrink-0 text-[11px] font-extrabold leading-[17px] text-ctext">
+                        <span className="num w-[92px] shrink-0 text-[13px] font-extrabold leading-[17px] text-ctext">
                           {fmtTime(m.start)}–{fmtTime(m.end)}
                         </span>
                         <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: color }} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">
                             {m.type === "internal_training" && <PrayerMark size={11} />}
-                            <span className="min-w-0 truncate text-[12.5px] font-bold leading-5 text-ctext">{m.title}</span>
+                            <span className="min-w-0 truncate text-[14.5px] font-bold leading-5 text-ctext">{m.title}</span>
                           </span>
                           {m.location && (
-                            <span className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-cmuted">
+                            <span className="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-cmuted">
                               <MapPin size={10} className="shrink-0" />
                               <span className="truncate">{m.location}</span>
                             </span>

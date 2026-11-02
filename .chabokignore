@@ -32,3 +32,27 @@ deploy.zip
 screenshots/
 *.apk
 scripts/*.png
+
+# --- موارد اضافه‌شده برای استقرار امن ---
+# وابستگی‌ها و خروجی بیلد روی هاست ساخته می‌شوند، نه آپلود
+node_modules/
+.next/
+out/
+
+# گیت و CI (روی هاست لازم نیست)
+.git/
+.github/
+
+# متغیرهای محیطی محلی — هاست از پنل خودش تزریق می‌کند
+.env
+.env.*
+!.env.example
+
+# فایل‌های موقت و آپلود محلی
+private_uploads/
+*.tsbuildinfo
+coverage/
+e2e/
+
+# پوشهٔ موقت بازگردانی وابستگی‌ها
+node_modules_*/

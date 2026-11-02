@@ -25,12 +25,13 @@ import {
   IMPORTANCE_LABEL,
   type Assignment,
   type AssignmentStatus,
+  type DocType,
   type Importance,
 } from "@/lib/types";
-import { fmtJDate } from "@/lib/jalali";
+import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
 import { deadlineInfo, minutesToDeadline } from "@/lib/deadlines";
 import { useNow } from "@/hooks/use-now";
-import type { ServerUser } from "@/lib/endpoints";
+import type { AssignmentListFilter, ServerUser } from "@/lib/endpoints";
 import type { Mission } from "@/lib/types";
 import { toFa } from "@/lib/format";
 
@@ -60,6 +61,16 @@ import {
 type StatusFilter = "" | AssignmentStatus;
 type ImportanceFilter = "" | Importance;
 
+/** دسته‌های تکالیف — برچسب جمع، هم‌راستا با صفحهٔ تکالیف در اپ موبایل */
+const CAT_LABEL: Record<DocType, string> = {
+  note: "مکاتبات",
+  council: "مصوبات",
+  memo: "ابلاغیه‌ها",
+  verbal: "دستورات شفاهی",
+};
+
+const CAT_ORDER: DocType[] = ["note", "council", "memo", "verbal"];
+
 const STATUS_TONE: Record<AssignmentStatus, "primary" | "warn" | "success" | "neutral"> = {
   active: "primary",
   awaiting_ext: "warn",
@@ -73,6 +84,11 @@ export function AssignmentsTab() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
   const [importance, setImportance] = useState<ImportanceFilter>("");
+  const [docType, setDocType] = useState<DocType | "">("");
+  // فیلترهای سمت سرور (مسئول / بازهٔ مهلت / مرتب‌سازی)
+  const [assignee, setAssignee] = useState("");
+  const [range, setRange] = useState<"" | "week" | "month" | "overdue" | "dueSoon">("");
+  const [sort, setSort] = useState<"deadline" | "created" | "priority">("deadline");
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Assignment | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -92,24 +108,57 @@ export function AssignmentsTab() {
     }
   };
 
+  // کاربران و ماموریت‌ها فقط یک‌بار بارگذاری می‌شوند
   useEffect(() => {
     void (async () => {
       try {
-        const [rs, us, ms] = await Promise.all([fetchAllAssignments(), fetchAllUsers(), fetchAllMissions()]);
-        setRows(rs);
+        const [us, ms] = await Promise.all([fetchAllUsers(), fetchAllMissions()]);
         setUsers(us);
         setMissions(ms);
       } catch (error) {
         toast.error(errorMessage(error));
-      } finally {
-        setLoading(false);
       }
     })();
   }, []);
 
+  // فهرست تکالیف با فیلترهای سمت سرور (مسئول / بازهٔ مهلت / مرتب‌سازی)
+  useEffect(() => {
+    let alive = true;
+    const todayKey = dateToKey(new Date());
+    const rangeFilter: Partial<AssignmentListFilter> =
+      range === "week"
+        ? { from: todayKey, to: addDaysKey(todayKey, 7) }
+        : range === "month"
+          ? { from: todayKey, to: addDaysKey(todayKey, 30) }
+          : range === "overdue"
+            ? { overdue: true }
+            : range === "dueSoon"
+              ? { dueSoon: true }
+              : {};
+    void (async () => {
+      try {
+        const rs = await fetchAllAssignments({
+          ...(assignee ? { mainDgId: assignee } : {}),
+          sort,
+          ...rangeFilter,
+        });
+        if (!alive) return;
+        setRows(rs);
+      } catch (error) {
+        toast.error(errorMessage(error));
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [assignee, sort, range]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((a) => {
+      if (docType && a.docType !== docType) return false;
       if (status && a.status !== status) return false;
       if (importance && a.importance !== importance) return false;
       if (!q) return true;
@@ -119,11 +168,11 @@ export function AssignmentsTab() {
         (a.docContext ?? "").toLowerCase().includes(q)
       );
     });
-  }, [rows, query, status, importance]);
+  }, [rows, query, status, importance, docType]);
 
   useEffect(() => {
     setPage(1);
-  }, [query, status, importance]);
+  }, [query, status, importance, docType, assignee, range, sort]);
 
   const paginated = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;
@@ -158,7 +207,7 @@ export function AssignmentsTab() {
   }, [rows, now]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <AnalyticsTile label="در حال اقدام" value={analytics.byStatus.active} tone="text-cprimary" />
         <AnalyticsTile label="در انتظار تمدید" value={analytics.byStatus.awaiting_ext} tone="text-cwarn" />
@@ -194,7 +243,7 @@ export function AssignmentsTab() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="جست‌وجوی موضوع، شماره یا زمینه..."
-              className="w-full bg-transparent text-[12px] font-semibold outline-none placeholder:text-cmuted/70"
+              className="w-full bg-transparent text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
             />
           </div>
           <AdminSelect
@@ -221,6 +270,81 @@ export function AssignmentsTab() {
               </option>
             ))}
           </AdminSelect>
+
+          <AdminSelect
+            value={assignee}
+            onChange={(e) => setAssignee(e.target.value)}
+            className="max-w-[200px]"
+            aria-label="فیلتر مسئول اصلی"
+          >
+            <option value="">همهٔ مسئولان</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </AdminSelect>
+
+          <AdminSelect
+            value={range}
+            onChange={(e) => setRange(e.target.value as typeof range)}
+            className="max-w-[170px]"
+            aria-label="بازهٔ مهلت"
+          >
+            <option value="">همهٔ بازه‌ها</option>
+            <option value="week">مهلت ۷ روز آینده</option>
+            <option value="month">مهلت ۳۰ روز آینده</option>
+            <option value="overdue">دارای تأخیر</option>
+            <option value="dueSoon">نزدیک موعد</option>
+          </AdminSelect>
+
+          <AdminSelect
+            value={sort}
+            onChange={(e) => setSort(e.target.value as typeof sort)}
+            className="max-w-[160px]"
+            aria-label="مرتب‌سازی"
+          >
+            <option value="deadline">مرتب‌سازی: مهلت</option>
+            <option value="created">مرتب‌سازی: جدیدترین</option>
+            <option value="priority">مرتب‌سازی: اولویت</option>
+          </AdminSelect>
+        </div>
+
+        {/* دسته‌های تکالیف — چهار docType واقعی مدل داده */}
+        <div
+          className="flex flex-wrap gap-2 border-b border-cborder px-4 py-2.5"
+          role="tablist"
+          aria-label="دسته‌های تکالیف"
+        >
+          <button
+            role="tab"
+            aria-selected={docType === ""}
+            onClick={() => setDocType("")}
+            className={
+              "rounded-full border px-3 py-1.5 text-[13.5px] font-bold transition-colors " +
+              (docType === ""
+                ? "border-cprimary bg-cprimary text-white"
+                : "border-cborder bg-ccard2 text-csoft hover:text-cprimary")
+            }
+          >
+            همه
+          </button>
+          {CAT_ORDER.map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={docType === t}
+              onClick={() => setDocType(t)}
+              className={
+                "rounded-full border px-3 py-1.5 text-[13.5px] font-bold transition-colors " +
+                (docType === t
+                  ? "border-cprimary bg-cprimary text-white"
+                  : "border-cborder bg-ccard2 text-csoft hover:text-cprimary")
+              }
+            >
+              {CAT_LABEL[t]}
+            </button>
+          ))}
         </div>
 
         {loading ? (
@@ -252,7 +376,7 @@ export function AssignmentsTab() {
                     </Td>
                     <Td className="text-csoft">{DOC_TYPE_LABEL[a.docType]}</Td>
                     <Td>
-                      <span dir="ltr" className="num block text-left text-[11.5px] text-csoft">
+                      <span dir="ltr" className="num block text-left text-[13.5px] text-csoft">
                         {a.letterNo}
                       </span>
                     </Td>
@@ -264,11 +388,11 @@ export function AssignmentsTab() {
                       </Badge>
                     </Td>
                     <Td>
-                      <span className="num block text-[11.5px] text-csoft">{fmtJDate(a.deadlineDateKey)}</span>
+                      <span className="num block text-[13.5px] text-csoft">{fmtJDate(a.deadlineDateKey)}</span>
                       {a.status !== "archived" && (
                         <span
                           className={
-                            "num text-[10px] font-bold " +
+                            "num text-[12px] font-bold " +
                             (dl.tone === "late"
                               ? "text-cdanger"
                               : dl.tone === "soon"
@@ -288,7 +412,7 @@ export function AssignmentsTab() {
                             style={{ width: `${a.progress}%` }}
                           />
                         </div>
-                        <span className="num text-[11px] text-csoft">{toFa(a.progress)}٪</span>
+                        <span className="num text-[13px] text-csoft">{toFa(a.progress)}٪</span>
                       </div>
                     </Td>
                     <Td>
@@ -298,7 +422,7 @@ export function AssignmentsTab() {
                       <div className="flex items-center justify-end gap-1.5">
                         <AdminButton
                           tone="ghost"
-                          className="px-2 py-1 text-[11px]"
+                          className="px-2 py-1 text-[13px]"
                           onClick={() => setDetailId(a.id)}
                         >
                           <Eye size={13} />
@@ -306,7 +430,7 @@ export function AssignmentsTab() {
                         </AdminButton>
                         <AdminButton
                           tone="ghost"
-                          className="px-2 py-1 text-[11px]"
+                          className="px-2 py-1 text-[13px]"
                           onClick={() => setEditTarget(a)}
                         >
                           <Pencil size={13} />
@@ -401,7 +525,7 @@ export function AssignmentsTab() {
         />
       )}
 
-      <p className="flex items-center gap-1.5 px-1 text-[11px] text-cmuted">
+      <p className="flex items-center gap-1.5 px-1 text-[13px] text-cmuted">
         <Info size={13} />
         ویرایش و اقدام‌های چرخهٔ کارتابل (پیشرفت، تمدید، اختتام، تذکر، خاتمه و بازگشایی) از همین صفحه قابل انجام است.
       </p>
@@ -412,8 +536,8 @@ export function AssignmentsTab() {
 function AnalyticsTile({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
     <div className="rounded-2xl border border-cborder bg-ccard px-4 py-3">
-      <p className={`num text-[22px] font-extrabold leading-7 ${tone}`}>{toFa(value)}</p>
-      <p className="mt-0.5 text-[10.5px] text-cmuted">{label}</p>
+      <p className={`num text-[23px] font-extrabold leading-7 ${tone}`}>{toFa(value)}</p>
+      <p className="mt-0.5 text-[12.5px] text-cmuted">{label}</p>
     </div>
   );
 }

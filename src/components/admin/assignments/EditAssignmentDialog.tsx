@@ -176,7 +176,7 @@ export function EditAssignmentDialog({
         </div>
         <Field label="رونوشت — ادارات کل همکار (اختیاری)">
           {directors.filter((d) => d.id !== mainDgId).length === 0 ? (
-            <p className="rounded-xl border border-dashed border-cborder px-4 py-3 text-center text-[11px] font-bold text-cmuted">
+            <p className="rounded-xl border border-dashed border-cborder px-4 py-3 text-center text-[13px] font-bold text-cmuted">
               مدیرکل دیگری برای رونوشت وجود ندارد
             </p>
           ) : (
@@ -191,7 +191,7 @@ export function EditAssignmentDialog({
                       type="button"
                       onClick={() => toggleCc(d.id)}
                       aria-pressed={on}
-                      className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                      className={`rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors ${
                         on
                           ? "border-cprimary bg-cprimary-soft text-cprimary"
                           : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40"

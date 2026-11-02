@@ -169,8 +169,8 @@ export function MissionDetailDialog({
             <Plane size={24} strokeWidth={1.8} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-[15px] font-extrabold leading-6">{mission.title}</h2>
-            <p className="mt-1 flex items-center gap-1.5 text-[11.5px] font-bold text-cmuted">
+            <h2 className="text-[17px] font-extrabold leading-6">{mission.title}</h2>
+            <p className="mt-1 flex items-center gap-1.5 text-[13.5px] font-bold text-cmuted">
               <MapPin size={13} className="shrink-0" style={{ color: "var(--indigo)" }} />
               {mission.destination}
               <span className="num">
@@ -181,7 +181,7 @@ export function MissionDetailDialog({
           <Badge tone={mission.closed ? "neutral" : "primary"}>{MISSION_STATUS[statusKey]}</Badge>
         </div>
         {mission.note && (
-          <p className="mt-2.5 rounded-xl border border-cborder bg-ccard px-3 py-2.5 text-[11px] font-medium leading-5 text-csoft">
+          <p className="mt-2.5 rounded-xl border border-cborder bg-ccard px-3 py-2.5 text-[13px] font-medium leading-5 text-csoft">
             {mission.note}
           </p>
         )}
@@ -190,7 +190,7 @@ export function MissionDetailDialog({
             <CalendarPlus size={14} />
             ثبت جلسه در ماموریت
           </AdminButton>
-          <span className="num text-[11px] text-cmuted">
+          <span className="num text-[13px] text-cmuted">
             {isOngoing
               ? `روز ${toFa(Math.min(Math.max(dayNo, 1), totalDays))} از ${toFa(totalDays)}`
               : ""}
@@ -205,8 +205,8 @@ export function MissionDetailDialog({
             <PhoneCall size={18} />
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="text-[13px] font-extrabold">پنجرهٔ دسترس‌پذیری</h3>
-            <p className="mt-0.5 text-[10.5px] leading-5 text-cmuted">
+            <h3 className="text-[15px] font-extrabold">پنجرهٔ دسترس‌پذیری</h3>
+            <p className="mt-0.5 text-[12.5px] leading-5 text-cmuted">
               تماس‌های دفتر فقط در این بازه وصل می‌شود؛ بقیهٔ زمان‌ها پیام بگیرند.
             </p>
           </div>
@@ -216,18 +216,18 @@ export function MissionDetailDialog({
             type="button"
             onClick={() => setPickContact("from")}
             disabled={busy}
-            className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard px-3 py-2.5 text-[12px] font-bold transition-colors hover:border-cprimary/50"
+            className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard px-3 py-2.5 text-[14px] font-bold transition-colors hover:border-cprimary/50"
           >
-            <span className="text-[10px] text-cmuted">از ساعت</span>
+            <span className="text-[12px] text-cmuted">از ساعت</span>
             {fmtTime(contactFrom)}
           </button>
           <button
             type="button"
             onClick={() => setPickContact("to")}
             disabled={busy}
-            className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard px-3 py-2.5 text-[12px] font-bold transition-colors hover:border-cprimary/50"
+            className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard px-3 py-2.5 text-[14px] font-bold transition-colors hover:border-cprimary/50"
           >
-            <span className="text-[10px] text-cmuted">تا ساعت</span>
+            <span className="text-[12px] text-cmuted">تا ساعت</span>
             {fmtTime(contactTo)}
           </button>
         </div>
@@ -236,7 +236,7 @@ export function MissionDetailDialog({
       {/* برنامهٔ ساعتی سفر */}
       <section className="mt-3">
         <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-[13px] font-extrabold">برنامهٔ ساعتی سفر</h3>
+          <h3 className="text-[15px] font-extrabold">برنامهٔ ساعتی سفر</h3>
           <AdminButton onClick={() => setAddOpen(true)}>
             <Plus size={13} />
             افزودن برنامهٔ مسیر
@@ -250,7 +250,7 @@ export function MissionDetailDialog({
               day.items.length === 0 ? null : (
                 <div key={day.dateKey}>
                   <div className="mb-1.5 flex items-center gap-2">
-                    <span className="num text-[11px] font-extrabold">{fmtJDate(day.dateKey, { withYear: false })}</span>
+                    <span className="num text-[13px] font-extrabold">{fmtJDate(day.dateKey, { withYear: false })}</span>
                     <span className="h-px flex-1 bg-cborder" />
                   </div>
                   <div className="space-y-2">
@@ -260,26 +260,26 @@ export function MissionDetailDialog({
                       return (
                         <div key={stop.id} className="flex items-start gap-3 rounded-2xl border border-cborder bg-ccard2 p-3">
                           <span className="num flex w-16 shrink-0 flex-col items-center rounded-xl px-1 py-1.5" style={{ background: tone.bg, color: tone.fg }}>
-                            <span className="text-[10.5px] font-extrabold leading-4">{fmtTime(stop.startMin)}</span>
-                            {stop.endMin != null && <span className="text-[9px] leading-3">تا {fmtTime(stop.endMin)}</span>}
+                            <span className="text-[12.5px] font-extrabold leading-4">{fmtTime(stop.startMin)}</span>
+                            {stop.endMin != null && <span className="text-[11px] leading-3">تا {fmtTime(stop.endMin)}</span>}
                           </span>
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: tone.bg, color: tone.fg }}>
                             <Icon size={16} />
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="min-w-0 truncate text-[12.5px] font-extrabold">{stop.title}</span>
-                              <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[8.5px] font-extrabold" style={{ background: tone.bg, color: tone.fg }}>
+                              <span className="min-w-0 truncate text-[14.5px] font-extrabold">{stop.title}</span>
+                              <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-extrabold" style={{ background: tone.bg, color: tone.fg }}>
                                 {TRIP_STOP_LABEL[stop.kind]}
                               </span>
                             </div>
                             {stop.location && (
-                              <span className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-cmuted">
+                              <span className="mt-0.5 flex items-center gap-1 text-[12px] font-bold text-cmuted">
                                 <MapPin size={10} className="shrink-0" />
                                 {stop.location}
                               </span>
                             )}
-                            {stop.note && <span className="mt-1 block text-[10px] font-medium leading-4 text-cmuted">{stop.note}</span>}
+                            {stop.note && <span className="mt-1 block text-[12px] font-medium leading-4 text-cmuted">{stop.note}</span>}
                           </div>
                           <button
                             type="button"
@@ -302,13 +302,13 @@ export function MissionDetailDialog({
 
       {/* جلسات ماموریت */}
       <section className="mt-4">
-        <h3 className="mb-2 flex items-center gap-2 text-[13px] font-extrabold">
+        <h3 className="mb-2 flex items-center gap-2 text-[15px] font-extrabold">
           <Plane size={15} style={{ color: "var(--indigo)" }} />
           برنامهٔ جلسات سفر
-          <span className="num mr-auto text-[10.5px] font-bold text-cmuted">{toFa(missionMeetings.length)} جلسه</span>
+          <span className="num mr-auto text-[12.5px] font-bold text-cmuted">{toFa(missionMeetings.length)} جلسه</span>
         </h3>
         {missionMeetings.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-cborder bg-ccard2/50 px-4 py-4 text-center text-[11.5px] font-bold text-cmuted">
+          <p className="rounded-2xl border border-dashed border-cborder bg-ccard2/50 px-4 py-4 text-center text-[13.5px] font-bold text-cmuted">
             هنوز جلسه‌ای برای این سفر ثبت نشده است
           </p>
         ) : (
@@ -321,12 +321,12 @@ export function MissionDetailDialog({
                 className="flex w-full items-center gap-3 rounded-2xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-right transition-colors hover:border-cprimary/40"
               >
                 <span className="num flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl" style={{ background: "color-mix(in srgb, var(--indigo) 13%, transparent)", color: "var(--indigo)" }}>
-                  <span className="text-[8.5px] font-bold leading-3">{fmtJDate(m.dateKey, { withYear: false })}</span>
-                  <span className="text-[10px] font-extrabold leading-4">{fmtTime(m.start)}</span>
+                  <span className="text-[10.5px] font-bold leading-3">{fmtJDate(m.dateKey, { withYear: false })}</span>
+                  <span className="text-[12px] font-extrabold leading-4">{fmtTime(m.start)}</span>
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12.5px] font-extrabold">{m.title}</span>
-                  <span className="num mt-0.5 block truncate text-[10px] font-bold text-cmuted">
+                  <span className="block truncate text-[14.5px] font-extrabold">{m.title}</span>
+                  <span className="num mt-0.5 block truncate text-[12px] font-bold text-cmuted">
                     {fmtTime(m.start)} تا {fmtTime(m.end)} — {m.location}
                   </span>
                 </span>
@@ -339,10 +339,10 @@ export function MissionDetailDialog({
       {/* تکالیف ماموریت */}
       <section className="mt-4">
         <div className="mb-2 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-[13px] font-extrabold">
+          <h3 className="flex items-center gap-2 text-[15px] font-extrabold">
             <ClipboardList size={15} style={{ color: "var(--indigo)" }} />
             تکالیف و کارهای سفر
-            <span className="num text-[10.5px] font-bold text-cmuted">{toFa(missionAssignments.length)} مورد</span>
+            <span className="num text-[12.5px] font-bold text-cmuted">{toFa(missionAssignments.length)} مورد</span>
           </h3>
           <AdminButton onClick={() => setLinkOpen(true)}>
             <Link2 size={13} />
@@ -350,7 +350,7 @@ export function MissionDetailDialog({
           </AdminButton>
         </div>
         {missionAssignments.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-cborder bg-ccard2/50 px-4 py-4 text-center text-[11.5px] font-bold text-cmuted">
+          <p className="rounded-2xl border border-dashed border-cborder bg-ccard2/50 px-4 py-4 text-center text-[13.5px] font-bold text-cmuted">
             تکلیفی به این ماموریت پیوند نخورده است
           </p>
         ) : (
@@ -358,8 +358,8 @@ export function MissionDetailDialog({
             {missionAssignments.map((a) => (
               <div key={a.id} className="flex items-center gap-3 rounded-2xl border border-cborder bg-ccard2 px-3.5 py-2.5">
                 <div className="min-w-0 flex-1">
-                  <span className="block truncate text-[12.5px] font-extrabold">{a.title}</span>
-                  <span className="mt-0.5 flex items-center gap-2 text-[10px] font-bold text-cmuted">
+                  <span className="block truncate text-[14.5px] font-extrabold">{a.title}</span>
+                  <span className="mt-0.5 flex items-center gap-2 text-[12px] font-bold text-cmuted">
                     <Badge tone={a.status === "archived" ? "neutral" : a.status === "active" ? "primary" : "warn"}>
                       {ASSIGNMENT_STATUS_LABEL[a.status]}
                     </Badge>
@@ -491,7 +491,7 @@ function AddStopDialog({
                   type="button"
                   onClick={() => setKind(k)}
                   className={
-                    "flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[9px] font-extrabold transition-colors " +
+                    "flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[11px] font-extrabold transition-colors " +
                     (sel ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-cmuted hover:border-cprimary/40")
                   }
                 >
@@ -517,7 +517,7 @@ function AddStopDialog({
                   type="button"
                   onClick={() => setDayIdx(i)}
                   className={
-                    "num rounded-xl border px-3 py-2 text-[10.5px] font-extrabold transition-colors " +
+                    "num rounded-xl border px-3 py-2 text-[12.5px] font-extrabold transition-colors " +
                     (dayIdx === i ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-cmuted")
                   }
                 >
@@ -537,7 +537,7 @@ function AddStopDialog({
             </Field>
           )}
         </div>
-        <label className="flex items-center gap-2 text-[11px] font-bold text-muted">
+        <label className="flex items-center gap-2 text-[13px] font-bold text-muted">
           <input type="checkbox" checked={hasEnd} onChange={(e) => setHasEnd(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
           زمان پایان دارد
         </label>
@@ -579,8 +579,8 @@ function LinkAssignmentDialog({
               className="flex w-full items-center justify-between gap-2 rounded-xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-right transition-colors hover:border-cprimary/50"
             >
               <span className="min-w-0">
-                <span className="block truncate text-[12px] font-bold">{a.title}</span>
-                <span className="num mt-0.5 block text-[10px] text-cmuted">
+                <span className="block truncate text-[14px] font-bold">{a.title}</span>
+                <span className="num mt-0.5 block text-[12px] text-cmuted">
                   مهلت: {fmtJDate(a.deadlineDateKey, { withYear: false })} — {ASSIGNMENT_STATUS_LABEL[a.status]}
                 </span>
               </span>

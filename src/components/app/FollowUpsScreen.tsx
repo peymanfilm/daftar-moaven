@@ -59,9 +59,9 @@ function SectionTitle({
       >
         <Icon size={14} strokeWidth={2} />
       </span>
-      <h2 className="text-[12.5px] font-extrabold text-ctext">{title}</h2>
+      <h2 className="text-[14.5px] font-extrabold text-ctext">{title}</h2>
       <span
-        className="num ms-auto rounded-full px-2 py-0.5 text-[9.5px] font-extrabold"
+        className="num ms-auto rounded-full px-2 py-0.5 text-[11.5px] font-extrabold"
         style={{ background: `color-mix(in srgb, ${tint} 12%, transparent)`, color: tint }}
       >
         {toFa(count)}
@@ -96,9 +96,9 @@ function FollowUpCard({
       <span className="absolute inset-y-0 right-0 w-1" style={{ background: imp.color }} aria-hidden />
 
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-[13.5px] font-bold leading-6 text-ctext">{a.title}</h3>
+        <h3 className="text-[15.5px] font-bold leading-6 text-ctext">{a.title}</h3>
         <span
-          className="shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-bold"
+          className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold"
           style={{ background: imp.soft, color: imp.color }}
         >
           {imp.label}
@@ -108,35 +108,35 @@ function FollowUpCard({
       {/* مجری اصلی + وضعیت + مهلت */}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <Avatar name={main.name} color={main.color} src={main.photo} size={20} />
-        <span className="text-[11px] font-bold text-cmuted">{main.name}</span>
+        <span className="text-[13px] font-bold text-cmuted">{main.name}</span>
         {a.status !== "active" && (
           <span
             className={
-              "rounded-full px-2 py-0.5 text-[9.5px] font-bold " +
+              "rounded-full px-2 py-0.5 text-[11.5px] font-bold " +
               (a.status === "awaiting_ext" ? "bg-cwarn/10 text-cwarn" : "bg-cprimary-soft text-cprimary")
             }
           >
             {ASSIGNMENT_STATUS_LABEL[a.status]}
           </span>
         )}
-        <span className={"num ms-auto rounded-full px-2 py-0.5 text-[10px] font-bold " + deadlineChipClass(dl.tone)}>
+        <span className={"num ms-auto rounded-full px-2 py-0.5 text-[12px] font-bold " + deadlineChipClass(dl.tone)}>
           {dl.text}
         </span>
       </div>
 
       {/* آخرین نتیجه ثبت‌شده */}
-      <p className="mt-2 truncate text-[10.5px] text-cmuted">آخرین نتیجه: {a.lastAction}</p>
+      <p className="mt-2 truncate text-[12.5px] text-cmuted">آخرین نتیجه: {a.lastAction}</p>
 
       {/* جزئیات درخواست تمدید */}
       {a.status === "awaiting_ext" && a.extRequest && (
-        <p className="num mt-1.5 rounded-xl border border-dashed border-cwarn/40 bg-cwarn/5 px-2.5 py-1.5 text-[10px] leading-4 text-cwarn">
+        <p className="num mt-1.5 rounded-xl border border-dashed border-cwarn/40 bg-cwarn/5 px-2.5 py-1.5 text-[12px] leading-4 text-cwarn">
           درخواست تمدید تا {fmtJDate(a.extRequest.newDateKey)} — {a.extRequest.reason}
         </p>
       )}
 
       {/* موعد پیگیری مشخص */}
       {a.followUpDateKey && (a.status === "active" || a.followUpLabel) && (
-        <p className="num mt-1.5 text-[10px] font-bold text-cprimary">
+        <p className="num mt-1.5 text-[12px] font-bold text-cprimary">
           {a.followUpLabel ? a.followUpLabel : `موعد پیگیری: ${fmtJDate(a.followUpDateKey)}`}
         </p>
       )}
@@ -149,16 +149,16 @@ function FollowUpCard({
               e.stopPropagation();
               onRemind(a);
             }}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-cdanger py-2 text-[11px] font-extrabold text-white transition-transform active:scale-95"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-cdanger py-2 text-[13px] font-extrabold text-white transition-transform active:scale-95"
           >
             <Send size={13} className="-scale-x-100" />
             ارسال تذکر فوری
             {a.remindersSent > 0 && (
-              <span className="num rounded-full bg-white/20 px-1.5 text-[9px]">{toFa(a.remindersSent)} تذکر</span>
+              <span className="num rounded-full bg-white/20 px-1.5 text-[11px]">{toFa(a.remindersSent)} تذکر</span>
             )}
           </button>
         ) : (
-          <span className="num flex-1 text-[9.5px] text-cmuted/80">
+          <span className="num flex-1 text-[11.5px] text-cmuted/80">
             ثبت: {fmtJDate(a.regDateKey)} · به‌روزرسانی: {fmtStamp(a.updatedAt)}
           </span>
         )}
@@ -167,7 +167,7 @@ function FollowUpCard({
             e.stopPropagation();
             onOpenDetail(a.id);
           }}
-          className="flex items-center gap-0.5 rounded-xl border border-cborder bg-ccard px-3 py-2 text-[11px] font-extrabold text-cprimary transition-transform active:scale-95"
+          className="flex items-center gap-0.5 rounded-xl border border-cborder bg-ccard px-3 py-2 text-[13px] font-extrabold text-cprimary transition-transform active:scale-95"
         >
           جزئیات
           <ChevronLeft size={13} aria-hidden />
@@ -205,8 +205,8 @@ export function FollowUpsScreen({ onOpenDetail }: { onOpenDetail: (id: string) =
       {/* هدر */}
       <header className="flex items-center justify-between border-b border-cborder px-4 py-3.5">
         <div className="min-w-0">
-          <h1 className="truncate text-[15px] font-extrabold">پیگیری‌ها</h1>
-          <p className="text-[10.5px] text-cmuted">رصد اقدام مجریان و تذکر به تاخیردارها</p>
+          <h1 className="truncate text-[17px] font-extrabold">پیگیری‌ها</h1>
+          <p className="text-[12.5px] text-cmuted">رصد اقدام مجریان و تذکر به تاخیردارها</p>
         </div>
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cprimary text-white">
           <AlarmClock size={19} />
@@ -217,16 +217,16 @@ export function FollowUpsScreen({ onOpenDetail }: { onOpenDetail: (id: string) =
         {/* خلاصه وضعیت */}
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-2xl border border-cborder bg-ccard px-2 py-2.5 text-center">
-            <p className="num text-[17px] font-extrabold leading-6 text-cdanger">{toFa(overdue.length)}</p>
-            <p className="mt-0.5 text-[9.5px] font-bold text-cmuted">تاخیردار</p>
+            <p className="num text-[18.5px] font-extrabold leading-6 text-cdanger">{toFa(overdue.length)}</p>
+            <p className="mt-0.5 text-[11.5px] font-bold text-cmuted">تاخیردار</p>
           </div>
           <div className="rounded-2xl border border-cborder bg-ccard px-2 py-2.5 text-center">
-            <p className="num text-[17px] font-extrabold leading-6 text-cwarn">{toFa(awaiting.length)}</p>
-            <p className="mt-0.5 text-[9.5px] font-bold text-cmuted">انتظار تصمیم</p>
+            <p className="num text-[18.5px] font-extrabold leading-6 text-cwarn">{toFa(awaiting.length)}</p>
+            <p className="mt-0.5 text-[11.5px] font-bold text-cmuted">انتظار تصمیم</p>
           </div>
           <div className="rounded-2xl border border-cborder bg-ccard px-2 py-2.5 text-center">
-            <p className="num text-[17px] font-extrabold leading-6 text-cprimary">{toFa(activeCount)}</p>
-            <p className="mt-0.5 text-[9.5px] font-bold text-cmuted">در حال اقدام</p>
+            <p className="num text-[18.5px] font-extrabold leading-6 text-cprimary">{toFa(activeCount)}</p>
+            <p className="mt-0.5 text-[11.5px] font-bold text-cmuted">در حال اقدام</p>
           </div>
         </div>
 
@@ -235,8 +235,8 @@ export function FollowUpsScreen({ onOpenDetail }: { onOpenDetail: (id: string) =
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ccard2 text-cmuted">
               <Inbox size={26} />
             </span>
-            <p className="text-[12px] font-bold text-csoft">موردی برای پیگیری نیست</p>
-            <p className="text-[10.5px] text-cmuted">همه تکالیف در مسیر اقدام و در مهلت هستند</p>
+            <p className="text-[14px] font-bold text-csoft">موردی برای پیگیری نیست</p>
+            <p className="text-[12.5px] text-cmuted">همه تکالیف در مسیر اقدام و در مهلت هستند</p>
           </div>
         ) : (
           <>

@@ -25,7 +25,7 @@ export interface OtpIssueResult {
 export async function issueOtp(phone: string): Promise<OtpIssueResult> {
   const user = await prisma.user.findUnique({ where: { phone } });
   if (!user) throw ApiError.notFound("کاربری با این شماره همراه ثبت نشده است");
-  if (!user.isActive) throw ApiError.forbidden("حساب کاربری شما غیرفعال است");
+  if (!user.isActive || user.deletedAt) throw ApiError.forbidden("حساب کاربری شما غیرفعال است");
 
   // کدهای مصرف‌نشدهٔ قبلی همین شماره باطل می‌شوند تا فقط آخرین کد معتبر باشد
   await prisma.otpCode.updateMany({
@@ -71,7 +71,7 @@ export async function verifyOtp(phone: string, code: string): Promise<string> {
   await prisma.otpCode.update({ where: { id: record.id }, data: { consumedAt: new Date() } });
 
   const user = await prisma.user.findUnique({ where: { phone } });
-  if (!user || !user.isActive) throw ApiError.forbidden("حساب کاربری شما در دسترس نیست");
+  if (!user || !user.isActive || user.deletedAt) throw ApiError.forbidden("حساب کاربری شما در دسترس نیست");
   return user.id;
 }
 
@@ -79,7 +79,7 @@ export async function verifyOtp(phone: string, code: string): Promise<string> {
 export async function loginWithPassword(username: string, password: string): Promise<string> {
   const user = await prisma.user.findUnique({ where: { username: normalizeUsername(username) } });
   // پیام یکسان برای «کاربر ناموجود» و «رمز غلط» تا وجود نام کاربری لو نرود
-  if (!user || !user.isActive) throw ApiError.unauthorized("نام کاربری یا رمز عبور نادرست است");
+  if (!user || !user.isActive || user.deletedAt) throw ApiError.unauthorized("نام کاربری یا رمز عبور نادرست است");
 
   const valid = await verifyPassword(password, user.passwordHash);
   if (!valid) throw ApiError.unauthorized("نام کاربری یا رمز عبور نادرست است");

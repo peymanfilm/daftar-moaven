@@ -1,34 +1,90 @@
-﻿// ============================================================================
-// اسکریپت Seed — کاربر ادمین (+ کاربران دمو با پرچم --demo)
+// ============================================================================
+// اسکریپت Seed — کاربران رسمی دفتر معاونت پژوهش
 //
-//   npm run db:seed        → فقط کاربر ادمین (امن برای پروداکشن)
-//   npm run db:seed:demo   → ادمین + ۱۰ کاربر دمو (فقط توسعه/آزمون)
+//   npm run db:seed
 //
-// هشدار: هرگز در پروداکشن با --demo اجرا نکنید؛ رمز همهٔ کاربران دمو 1234 است.
+// این اسکریپت داده‌های عملیاتی (جلسه/تکلیف/اعلان) را پاک می‌کند و فهرست
+// کاربران سازمانی را از نو می‌سازد. رمز اولیهٔ همهٔ کاربران: 1234
+// (باید از پنل «کاربران» تغییر کند).
 // ============================================================================
 
+import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
+
+// اگر DATABASE_URL در محیط نبود، از .env پروژه خوانده می‌شود (اسکریپت خام است، Next آن را لود نمی‌کند)
+if (!process.env.DATABASE_URL) {
+  try {
+    const env = readFileSync(new URL("../.env", import.meta.url), "utf8");
+    for (const line of env.split("\n")) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "").trim();
+    }
+  } catch {
+    /* .env وجود ندارد؛ ادامه می‌دهیم */
+  }
+}
 import { randomBytes, scrypt as _scrypt } from "node:crypto";
 import { promisify } from "node:util";
 
 const prisma = new PrismaClient();
 const scrypt = promisify(_scrypt);
 
-/** آیا کاربران دمو هم ساخته شوند؟ (پیش‌فرض: نه — فقط ادمین) */
-const WITH_DEMO = process.argv.includes("--demo") || process.env.SEED_DEMO === "1";
+/** رمز اولیه — با متغیر محیطی SEED_PASSWORD قابل تغییر است */
+const INITIAL_PASSWORD = process.env.SEED_PASSWORD ?? "1234";
 
-/** کاربران دموی توسعه/آزمون — رمز عبور همه: 1234 */
-const DEMO_USERS = [
-  { name: "مهندس رحیمی", roleTitle: "معاون اجرایی (رئیس)", userRole: "boss", phone: "09120000011", color: "#2f7df6", username: "rahimi" },
-  { name: "دکتر کریمی", roleTitle: "مدیرکل برنامه‌ریزی", userRole: "director", phone: "09120000012", color: "#7c3aed", username: "karimi" },
-  { name: "علی رضایی", roleTitle: "مدیر پارک فناوری", userRole: "director", phone: "09120000013", color: "#0ea5e9", username: "rezaei" },
-  { name: "مریم کریمی‌نیا", roleTitle: "مدیر اداری و مالی", userRole: "director", phone: "09120000014", color: "#db2777", username: "kariminia" },
-  { name: "حسین مرادی", roleTitle: "مدیر فناوری اطلاعات", userRole: "director", phone: "09120000015", color: "#059669", username: "moradi" },
-  { name: "فاطمه احمدی", roleTitle: "مدیر امور بین‌الملل", userRole: "director", phone: "09120000016", color: "#d97706", username: "ahmadi" },
-  { name: "سارا محمدی", roleTitle: "کارشناس ارشد", userRole: "expert", phone: "09120000017", color: "#e11d48", username: "mohammadi" },
-  { name: "محمد کاظمی", roleTitle: "کارشناس برنامه‌ریزی", userRole: "expert", phone: "09120000018", color: "#4f46e5", username: "kazemi" },
-  { name: "زهرا حسینی", roleTitle: "کارشناس ارشد", userRole: "expert", phone: "09120000019", color: "#0891b2", username: "hosseini" },
-  { name: "مسئول دفتر معاون", roleTitle: "مسئول دفتر معاون", userRole: "secretary", phone: "09120000010", color: "#64748b", username: "office" },
+/**
+ * کاربران رسمی سازمان — نقش‌ها بر پایهٔ ساختار موجود:
+ *   boss = معاون، secretary = مسئول دفتر، director = مدیرکل
+ */
+const USERS = [
+  {
+    name: "امین رضا عابدی نژاد",
+    roleTitle: "معاون پژوهش جامعه المصطفی",
+    userRole: "boss",
+    phone: "09124510903",
+    username: "abedinejad",
+    color: "#2f7df6",
+  },
+  {
+    name: "ابوالفضل مه آبادی",
+    roleTitle: "مسئول دفتر معاونت پژوهش",
+    userRole: "secretary",
+    phone: "09109663201",
+    username: "mehabadi",
+    color: "#64748b",
+  },
+  {
+    name: "احمد عابدی",
+    roleTitle: "مدیر کل دفتر منابع و رویدادهای پژوهشی",
+    userRole: "director",
+    phone: "09127584468",
+    username: "abedi",
+    color: "#7c3aed",
+  },
+  {
+    name: "مصطفی کایدیان",
+    roleTitle: "مدیر کل دفتر آثار پژوهشی",
+    userRole: "director",
+    phone: "09122520557",
+    username: "kaydian",
+    color: "#0ea5e9",
+  },
+  {
+    name: "مهدی نیکبخت",
+    roleTitle: "مدیر کل دفتر برنامه ریزی، ارزیابی و پشتیبانی پژوهشی",
+    userRole: "director",
+    phone: "09123535065",
+    username: "nikbakht",
+    color: "#059669",
+  },
+  {
+    name: "روح الله سلمانی",
+    roleTitle: "مدیر انتشارات",
+    userRole: "director",
+    phone: "09126528392",
+    username: "salmani",
+    color: "#d97706",
+  },
 ];
 
 async function hashPassword(password) {
@@ -44,6 +100,9 @@ async function main() {
   await prisma.assignmentEvent.deleteMany();
   await prisma.extRequest.deleteMany();
   await prisma.assignmentCc.deleteMany();
+  await prisma.assignmentAttachment.deleteMany();
+  await prisma.assignmentFollowUp.deleteMany();
+  await prisma.memoRecipient.deleteMany();
   await prisma.assignment.deleteMany();
   await prisma.noteDoc.deleteMany();
   await prisma.verbalDoc.deleteMany();
@@ -65,36 +124,18 @@ async function main() {
   await prisma.tripStop.deleteMany();
   await prisma.missionCompanion.deleteMany();
 
-  console.log("→ ایجاد کاربر ادمین…");
+  const passwordHash = await hashPassword(INITIAL_PASSWORD);
 
-  const passwordHash = await hashPassword("1234");
-
-  await prisma.user.create({
-    data: {
-      id: "admin",
-      name: "مدیر سیستم",
-      roleTitle: "مدیر کل",
-      userRole: "boss",
-      username: "maha",
-      phone: "09120000001",
-      passwordHash,
-      color: "#2f7df6",
-      isActive: true,
-    },
-  });
-
-  if (WITH_DEMO) {
-    console.log("→ ایجاد ۱۰ کاربر دموی توسعه…");
-    for (const u of DEMO_USERS) {
-      await prisma.user.create({ data: { ...u, userRole: u.userRole, passwordHash, isActive: true } });
-    }
+  console.log(`→ ایجاد ${USERS.length} کاربر سازمانی…`);
+  for (const u of USERS) {
+    await prisma.user.create({
+      data: { ...u, passwordHash, isActive: true },
+    });
   }
 
-  console.log("✔ دادهٔ اولیه با موفقیت درج شد:");
-  console.log("   کاربر ادمین: maha / 1234");
-  if (WITH_DEMO) {
-    console.log(`   کاربران دمو: ${DEMO_USERS.length} کاربر (رمز همه 1234) — فقط برای توسعه`);
-  }
+  console.log("✔ کاربران سازمانی درج شدند:");
+  for (const u of USERS) console.log(`   ${u.username} — ${u.name} (${u.roleTitle})`);
+  console.log(`   رمز اولیهٔ همه: ${INITIAL_PASSWORD === "1234" ? "1234" : "مقدار SEED_PASSWORD"}`);
 }
 
 main()

@@ -53,7 +53,7 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
         </button>
         <div className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard/50 px-3 py-2">
           <Users size={14} className="shrink-0 text-cmuted" />
-          <span className="text-[12.5px] font-extrabold text-ctext">مدیران کل</span>
+          <span className="text-[14.5px] font-extrabold text-ctext">مدیران کل</span>
         </div>
       </div>
 
@@ -77,18 +77,18 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
                 {dir.photo ? (
                   <img src={dir.photo} alt={dir.name} className="h-10 w-10 object-cover" />
                 ) : (
-                  <span className="flex h-full w-full items-center justify-center rounded-full font-bold text-[10px] text-white" style={{ background: dir.color }}>
+                  <span className="flex h-full w-full items-center justify-center rounded-full font-bold text-[12px] text-white" style={{ background: dir.color }}>
                     {dir.name.slice(0, 2)}
                   </span>
                 )}
                 {sel && (
                   <span className="absolute bottom-0 right-0 flex h-3 w-3 items-center justify-center rounded-full border-2 border-cbg bg-cprimary">
-                    <span className="text-[7px] text-white">●</span>
+                    <span className="text-[9px] text-white">●</span>
                   </span>
                 )}
               </div>
-              <span className="text-[11px] font-bold text-center leading-4 truncate w-full">{dir.name}</span>
-              <span className="text-[9px] font-bold text-cmuted">{toFa(dgMeetings.length)} جلسه</span>
+              <span className="text-[13px] font-bold text-center leading-4 truncate w-full">{dir.name}</span>
+              <span className="text-[11px] font-bold text-cmuted">{toFa(dgMeetings.length)} جلسه</span>
             </button>
           );
         })}
@@ -106,11 +106,11 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
       {/* تاریخ روز — باریک و زیبا */}
       <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard/50 px-3 py-2">
         <CalendarDays size={14} className="shrink-0 text-cmuted" />
-        <span className="text-[12.5px] font-medium text-ctext text-center">
+        <span className="text-[14.5px] font-medium text-ctext text-center">
           {fmtJDate(selectedDate, { withWeekday: true, withYear: true })}
         </span>
         {isToday && (
-          <span className="text-[10px] font-bold text-cprimary bg-cprimary/10 rounded-full px-2 py-0.5">
+          <span className="text-[12px] font-bold text-cprimary bg-cprimary/10 rounded-full px-2 py-0.5">
             امروز
           </span>
         )}
@@ -119,15 +119,15 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
       {/* محتوا: sessions مدیر انتخاب شده */}
       <div className="mt-4">
         <div className="mb-2 flex items-baseline justify-between">
-          <h2 className="text-[13px] font-extrabold text-ctext">
+          <h2 className="text-[15px] font-extrabold text-ctext">
             {selectedDg ? people.find((p) => p.id === selectedDg)?.name ?? "همه مدیران" : "همه جلسات مدیران کل"}
           </h2>
-          <span className="num text-[11px] font-bold text-cmuted">{toFa(dayMeetings.length)} جلسه</span>
+          <span className="num text-[13px] font-bold text-cmuted">{toFa(dayMeetings.length)} جلسه</span>
         </div>
 
         {dayMeetings.length === 0 ? (
           <div className="rounded-xl border border-cborder bg-ccard/50 p-4 text-center">
-            <p className="text-[11px] font-bold text-cmuted">هیچ جلسه‌ای برای این روز ثبت نشده است</p>
+            <p className="text-[13px] font-bold text-cmuted">هیچ جلسه‌ای برای این روز ثبت نشده است</p>
           </div>
         ) : (
           <TimelineView

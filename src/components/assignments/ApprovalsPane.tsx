@@ -68,7 +68,7 @@ export function ApprovalsPane() {
               key={s.key}
               onClick={() => setSeg(s.key)}
               className={
-                "flex flex-1 items-center justify-center gap-1 rounded-full border px-2 py-2 text-[11px] font-bold transition-all active:scale-95 " +
+                "flex flex-1 items-center justify-center gap-1 rounded-full border px-2 py-2 text-[13px] font-bold transition-all active:scale-95 " +
                 (sel ? "border-cprimary text-cprimary" : "border-transparent bg-ccard2 text-cmuted")
               }
               aria-pressed={sel}
@@ -76,7 +76,7 @@ export function ApprovalsPane() {
               <span className="leading-4">{s.label}</span>
               <span
                 className={
-                  "num flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold " +
+                  "num flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[11px] font-bold " +
                   (sel ? "bg-cprimary-soft text-cprimary" : "bg-cmuted/15 text-cmuted")
                 }
               >
@@ -97,18 +97,18 @@ export function ApprovalsPane() {
             return (
               <div key={a.id} className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-[14px] font-bold leading-6">{a.title}</h3>
+                  <h3 className="text-[16px] font-bold leading-6">{a.title}</h3>
                   <CalendarClock size={18} className="mt-0.5 shrink-0 text-cwarn" aria-hidden />
                 </div>
 
                 <div className="mt-2 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[11.5px] text-csoft">
+                  <div className="flex items-center gap-1.5 text-[13.5px] text-csoft">
                     <User size={13} className="shrink-0 text-cmuted" aria-hidden />
                     <span>
                       درخواست‌کننده: <span className="font-semibold">{main.name}</span>
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11.5px] text-csoft">
+                  <div className="flex items-center gap-1.5 text-[13.5px] text-csoft">
                     <CalendarDays size={13} className="shrink-0 text-cmuted" aria-hidden />
                     <span className="num">
                       مهلت فعلی: {jD(a.deadlineDateKey)}
@@ -118,7 +118,7 @@ export function ApprovalsPane() {
                       <span className="font-bold text-cwarn">{jD(req.newDateKey)}</span>
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11.5px] text-csoft">
+                  <div className="flex items-center gap-1.5 text-[13.5px] text-csoft">
                     <Info size={13} className="shrink-0 text-cmuted" aria-hidden />
                     <span>علت: {req.reason}</span>
                   </div>
@@ -127,13 +127,13 @@ export function ApprovalsPane() {
                 <div className="mt-3 flex items-center gap-2">
                   <button
                     onClick={() => approveExt(a.id)}
-                    className="flex-1 rounded-xl bg-csuccess py-2.5 text-[12px] font-extrabold text-white transition-transform active:scale-[0.97]"
+                    className="flex-1 rounded-xl bg-csuccess py-2.5 text-[14px] font-extrabold text-white transition-transform active:scale-[0.97]"
                   >
                     تایید تمدید مهلت
                   </button>
                   <button
                     onClick={() => rejectExt(a.id)}
-                    className="rounded-xl border border-cdanger px-6 py-2.5 text-[12px] font-extrabold text-cdanger transition-transform active:scale-[0.97]"
+                    className="rounded-xl border border-cdanger px-6 py-2.5 text-[14px] font-extrabold text-cdanger transition-transform active:scale-[0.97]"
                   >
                     رد
                   </button>
@@ -153,24 +153,24 @@ export function ApprovalsPane() {
             const main = personById(a.mainDgId);
             return (
               <div key={a.id} className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
-                <h3 className="text-[14px] font-bold leading-6">{a.title}</h3>
+                <h3 className="text-[16px] font-bold leading-6">{a.title}</h3>
 
                 {/* نوار پیشرفت ٪۱۰۰ */}
                 <div className="mt-2 flex items-center gap-2">
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-cmuted/20">
                     <span className="block h-full w-full rounded-full bg-csuccess" />
                   </span>
-                  <span className="num shrink-0 text-[10.5px] font-bold text-csuccess">پیشرفت: ٪{toFa(100)}</span>
+                  <span className="num shrink-0 text-[12.5px] font-bold text-csuccess">پیشرفت: ٪{toFa(100)}</span>
                 </div>
 
-                <div className="num mt-2 text-[11px] text-cmuted">
+                <div className="num mt-2 text-[13px] text-cmuted">
                   شماره: {a.letterNo} | مجری: {main.name}
                 </div>
 
                 <div className="mt-3 flex items-center gap-2">
                   <button
                     onClick={() => archiveClosure(a.id)}
-                    className="flex-1 rounded-xl bg-csuccess py-2.5 text-[12px] font-extrabold text-white transition-transform active:scale-[0.97]"
+                    className="flex-1 rounded-xl bg-csuccess py-2.5 text-[14px] font-extrabold text-white transition-transform active:scale-[0.97]"
                   >
                     تایید و بایگانی نهایی
                   </button>
@@ -179,7 +179,7 @@ export function ApprovalsPane() {
                       setDefectFor(a.id);
                       setDefectNote("");
                     }}
-                    className="rounded-xl border border-cdanger px-4 py-2.5 text-[11px] font-extrabold text-cdanger transition-transform active:scale-[0.97]"
+                    className="rounded-xl border border-cdanger px-4 py-2.5 text-[13px] font-extrabold text-cdanger transition-transform active:scale-[0.97]"
                   >
                     رد و بازگشت به چرخه
                   </button>
@@ -201,12 +201,12 @@ export function ApprovalsPane() {
         <textarea
           value={defectNote}
           onChange={(e) => setDefectNote(e.target.value)}
-          className="min-h-24 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[12.5px] leading-6 outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
+          className="min-h-24 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14.5px] leading-6 outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
           placeholder="نقص یا کمبود گزارش را شرح دهید تا تکلیف به مدیرکل مجری بازگردد..."
         />
         <button
           onClick={submitDefect}
-          className="mt-3 w-full rounded-xl bg-cprimary py-3 text-[13px] font-extrabold text-white transition-transform active:scale-[0.98]"
+          className="mt-3 w-full rounded-xl bg-cprimary py-3 text-[15px] font-extrabold text-white transition-transform active:scale-[0.98]"
         >
           ثبت نقص و بازگشت به چرخه اقدام
         </button>
@@ -221,7 +221,7 @@ function EmptyApprovals() {
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ccard2 text-csuccess">
         <CheckCircle2 size={26} />
       </span>
-      <p className="text-[12px] text-cmuted">درخواستی برای بررسی وجود ندارد</p>
+      <p className="text-[14px] text-cmuted">درخواستی برای بررسی وجود ندارد</p>
     </div>
   );
 }

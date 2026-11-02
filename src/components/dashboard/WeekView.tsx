@@ -57,22 +57,22 @@ export function WeekView({
               aria-label={"نمایش روز " + J_WEEKDAYS[wd]}
             >
               <div className="flex flex-col items-start gap-0.5">
-                <span className={"text-[12.5px] font-semibold " + (isToday ? "text-cprimary" : "text-ctext")}>
+                <span className={"text-[14.5px] font-semibold " + (isToday ? "text-cprimary" : "text-ctext")}>
                   {J_WEEKDAYS[wd]}
                 </span>
-                <span className="num text-[11px] font-medium text-cmuted">
+                <span className="num text-[13px] font-medium text-cmuted">
                   {toFa(j.jd)} {J_MONTHS[j.jm - 1]}
                 </span>
               </div>
               {isToday && (
-                <span className="mr-1 flex items-center gap-1 rounded-full bg-cprimary px-2.5 py-1 text-[10px] font-semibold text-white">
+                <span className="mr-1 flex items-center gap-1 rounded-full bg-cprimary px-2.5 py-1 text-[12px] font-semibold text-white">
                   امروز
                 </span>
               )}
               <span className="flex-1" />
               {real.length > 0 ? (
                 <>
-                  <span className="num text-[11px] font-medium text-cmuted">
+                  <span className="num text-[13px] font-medium text-cmuted">
                     {toFa(real.length)} جلسه · {fmtDuration(dayMin)}
                   </span>
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cprimary-soft">
@@ -80,7 +80,7 @@ export function WeekView({
                   </div>
                 </>
               ) : (
-                <span className="text-[11px] font-medium text-cmuted">
+                <span className="text-[13px] font-medium text-cmuted">
                   {wd === 6 ? "تعطیل" : "بدون جلسه"}
                 </span>
               )}
@@ -104,10 +104,10 @@ export function WeekView({
                     >
                       {/* زمان — M3 Typography */}
                       <div className="flex flex-col items-start gap-0.5">
-                        <span className="num text-[12px] font-semibold text-ctext ltr text-right">
+                        <span className="num text-[14px] font-semibold text-ctext ltr text-right">
                           {fmtTime(m.start)}
                         </span>
-                        <span className="num text-[10.5px] font-medium text-cmuted ltr text-right">
+                        <span className="num text-[12.5px] font-medium text-cmuted ltr text-right">
                           {fmtTime(m.end)}
                         </span>
                       </div>
@@ -122,13 +122,13 @@ export function WeekView({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           {m.type === "internal_training" && <PrayerMark size={12} />}
-                          <span className="truncate text-[13px] font-medium text-ctext">{m.title}</span>
+                          <span className="truncate text-[15px] font-medium text-ctext">{m.title}</span>
                           {ongoing && (
                             <span className="pulse-dot h-2 w-2 shrink-0 rounded-full" style={{ background: st.bg }} />
                           )}
                         </div>
                         {m.location && (
-                          <div className="mt-0.5 flex items-center gap-1 text-[10.5px] font-medium text-cmuted">
+                          <div className="mt-0.5 flex items-center gap-1 text-[12.5px] font-medium text-cmuted">
                             <MapPin size={10} className="shrink-0" />
                             <span className="truncate">{m.location}</span>
                           </div>
@@ -137,7 +137,7 @@ export function WeekView({
 
                       {/* چیپ نوع جلسه — M3 Assist Chip */}
                       <span
-                        className="shrink-0 rounded-full px-2 py-1 text-[9.5px] font-medium text-white"
+                        className="shrink-0 rounded-full px-2 py-1 text-[11.5px] font-medium text-white"
                         style={{ background: st.bg }}
                       >
                         {st.short}
@@ -152,7 +152,7 @@ export function WeekView({
       })}
 
       {/* راهنمای پرش به روز */}
-      <div className="flex items-center justify-center gap-1.5 pt-2 text-[11px] font-medium text-cmuted">
+      <div className="flex items-center justify-center gap-1.5 pt-2 text-[13px] font-medium text-cmuted">
         <ChevronLeft size={14} />
         برای برنامهٔ کامل هر روز، روی عنوان روز بزنید
       </div>

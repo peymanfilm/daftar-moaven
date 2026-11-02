@@ -40,6 +40,7 @@ export interface UserShape {
   photo: string | null;
   outOfOffice: boolean;
   isActive: boolean;
+  deletedAt?: Date | null;
 }
 
 export function serializeUser(u: UserShape) {
@@ -54,6 +55,7 @@ export function serializeUser(u: UserShape) {
     photo: u.photo,
     outOfOffice: u.outOfOffice,
     isActive: u.isActive,
+    deleted: Boolean(u.deletedAt),
   };
 }
 
@@ -115,6 +117,7 @@ export function serializeMeeting(m: MeetingWithRelations, viewer?: { userRole: s
     note: canSeeNote ? m.note : "",
     status: m.status,
     cancelReason: m.cancelReason,
+    createdById: m.createdById ?? null,
     missionId: m.missionId,
     term: m.term,
     courseName: m.courseName,
@@ -175,6 +178,7 @@ type AssignmentWithRelations = Assignment & {
   verbalDoc: VerbalDoc | null;
   councilDoc: CouncilDoc | null;
   memoDoc: MemoDoc & { recipients: MemoRecipient[] } | null;
+  createdBy?: { id: string; name: string; roleTitle: string } | null;
 };
 
 export function serializeAssignment(a: AssignmentWithRelations) {
@@ -196,6 +200,10 @@ export function serializeAssignment(a: AssignmentWithRelations) {
     missionId: a.missionId,
     createdAt: a.createdAt.getTime(),
     updatedAt: a.updatedAt.getTime(),
+    /* ثبت‌کننده و زمان ثبت — برای داده‌های قدیمی خالی است (بدون حدس) */
+    createdById: a.createdById ?? null,
+    createdByName: a.createdBy?.name ?? null,
+    createdByRole: a.createdBy?.roleTitle ?? null,
     extRequest: a.extRequest
       ? {
           newDateKey: dateUTCToKey(a.extRequest.newDate),
@@ -219,7 +227,38 @@ export function serializeAssignment(a: AssignmentWithRelations) {
       a.memoDoc?.context ??
       undefined,
     orderMin: a.verbalDoc?.orderMin ?? undefined,
-    /* اطلاعات اختصاصی ابلاغیه — منبع واحد برای پنجرهٔ «ابلاغیه‌ها» */
+    /* اطلاعات اختصاصی مصوبه — منبع واحد برای پنجرهٔ «مصوبات»
+       ردیف‌های قدیمی که هیچ دادهٔ مصوبه ندارند عمداً council نمی‌گیرند. */
+    council:
+      a.councilDoc && (a.councilDoc.text || a.councilDoc.authority || a.councilDoc.adoptedDate)
+        ? {
+            text: a.councilDoc.text ?? "",
+            adoptedDateKey: a.councilDoc.adoptedDate
+              ? (dateUTCToKey(a.councilDoc.adoptedDate) ?? dateUTCToKey(a.regDate)!)
+              : dateUTCToKey(a.regDate)!,
+            authority: a.councilDoc.authority ?? "—",
+            ...(a.councilDoc.meetingId ? { meetingId: a.councilDoc.meetingId } : {}),
+            steps: Array.isArray(a.councilDoc.steps)
+              ? (a.councilDoc.steps as unknown as { id: string; title: string; done: boolean }[])
+              : [],
+            ...(a.councilDoc.obstacles ? { obstacles: a.councilDoc.obstacles } : {}),
+            ...(a.councilDoc.finalResult ? { finalResult: a.councilDoc.finalResult } : {}),
+          }
+        : undefined,    /* اطلاعات اختصاصی مکاتبه — منبع واحد برای پنجرهٔ «مکاتبات»
+       ردیف‌های قدیمی که نوع مکاتبه ندارند عمداً corr نمی‌گیرند تا حدس نزنیم. */
+    corr:
+      a.noteDoc && a.noteDoc.corrKind
+        ? {
+            sender: a.noteDoc.sender ?? "",
+            receiver: a.noteDoc.receiver ?? "",
+            corrKind: a.noteDoc.corrKind,
+            needsReply: a.noteDoc.needsReply,
+            ...(a.noteDoc.replyNote ? { replyNote: a.noteDoc.replyNote } : {}),
+            ...(a.noteDoc.replyDate
+              ? { replyDateKey: dateUTCToKey(a.noteDoc.replyDate) ?? undefined }
+              : {}),
+          }
+        : undefined,    /* اطلاعات اختصاصی ابلاغیه — منبع واحد برای پنجرهٔ «ابلاغیه‌ها» */
     circular: a.memoDoc
       ? {
           description: a.memoDoc.description ?? a.memoDoc.context ?? "",
@@ -227,6 +266,7 @@ export function serializeAssignment(a: AssignmentWithRelations) {
             ? dateUTCToKey(a.memoDoc.publishDate)!
             : dateUTCToKey(a.regDate),
           source: a.memoDoc.source ?? "—",
+          needsAction: a.memoDoc.needsAction,
           ...(a.memoDoc.result ? { result: a.memoDoc.result } : {}),
           ...(a.memoDoc.completionDate
             ? { completionDateKey: dateUTCToKey(a.memoDoc.completionDate) ?? undefined }
@@ -236,6 +276,10 @@ export function serializeAssignment(a: AssignmentWithRelations) {
             ...(r.name ? { name: r.name } : {}),
             ...(r.role ? { role: r.role } : {}),
             ackStatus: r.ackStatus as "not_acknowledged" | "acknowledged" | "declined",
+            actionStatus: r.actionStatus as "pending" | "done",
+            isInternal: r.isInternal,
+            ...(r.actedAt ? { actedAt: r.actedAt.getTime() } : {}),
+            ...(r.actionNote ? { actionNote: r.actionNote } : {}),
             ...(r.acknowledgedAt ? { acknowledgedAt: r.acknowledgedAt.getTime() } : {}),
             ...(r.ackNote ? { ackNote: r.ackNote } : {}),
           })),
@@ -326,6 +370,7 @@ export function toUserShape(u: {
   photo: string | null;
   outOfOffice: boolean | null;
   isActive: boolean | null;
+  deletedAt?: Date | string | null;
 }): UserShape {
   return {
     id: u.id,
@@ -338,5 +383,58 @@ export function toUserShape(u: {
     photo: u.photo,
     outOfOffice: u.outOfOffice ?? false,
     isActive: u.isActive ?? true,
+    deletedAt: (u.deletedAt as Date | null | undefined) ?? null,
+  };
+}
+
+// ---------------- پیوست/مستند و پیگیری ----------------
+
+type ActorInfo = { id: string; name: string; roleTitle: string } | null;
+
+type AttachmentRow = {
+  id: string;
+  assignmentId: string;
+  kind: "link" | "reference";
+  title: string;
+  url: string | null;
+  refNo: string | null;
+  note: string | null;
+  createdAt: Date;
+  createdBy?: ActorInfo;
+};
+
+export function serializeAttachment(a: AttachmentRow) {
+  return {
+    id: a.id,
+    kind: a.kind,
+    title: a.title,
+    url: a.url ?? null,
+    refNo: a.refNo ?? null,
+    note: a.note ?? null,
+    createdAt: a.createdAt.getTime(),
+    createdByName: a.createdBy?.name ?? null,
+    createdByRole: a.createdBy?.roleTitle ?? null,
+  };
+}
+
+type FollowUpRow = {
+  id: string;
+  assignmentId: string;
+  note: string;
+  progress: number | null;
+  dueDate: Date | null;
+  createdAt: Date;
+  createdBy?: ActorInfo;
+};
+
+export function serializeFollowUp(f: FollowUpRow) {
+  return {
+    id: f.id,
+    note: f.note,
+    progress: f.progress ?? null,
+    dueDateKey: f.dueDate ? dateUTCToKey(f.dueDate) : null,
+    createdAt: f.createdAt.getTime(),
+    createdByName: f.createdBy?.name ?? null,
+    createdByRole: f.createdBy?.roleTitle ?? null,
   };
 }

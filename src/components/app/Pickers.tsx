@@ -51,7 +51,7 @@ export function Sheet({
         }}
       >
         <div className="flex items-center justify-between px-5 pt-4 pb-3">
-          <h3 className="text-[15px] font-bold">{title}</h3>
+          <h3 className="text-[17px] font-bold">{title}</h3>
           <button
             onClick={onClose}
             className="flex h-8 w-8 items-center justify-center rounded-full bg-ccard2 text-cmuted transition-colors hover:text-ctext"
@@ -125,7 +125,7 @@ export function JalaliDatePicker({
         </button>
       </div>
 
-      <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-cmuted">
+      <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[12px] font-semibold text-cmuted">
         {J_WEEKDAYS_SHORT.map((w, i) => (
           <div key={w} className={i === 6 ? "text-cdanger/80" : ""}>
             {w}
@@ -147,7 +147,7 @@ export function JalaliDatePicker({
                 onClose();
               }}
               className={
-                "num relative flex h-10 items-center justify-center rounded-xl text-[13px] font-semibold transition-all active:scale-90 " +
+                "num relative flex h-10 items-center justify-center rounded-xl text-[15px] font-semibold transition-all active:scale-90 " +
                 (isSel
                   ? "bg-cprimary text-white"
                   : isToday
@@ -301,10 +301,10 @@ function Wheel({
                 className={
                   "num flex h-[44px] w-full snap-center items-center justify-center transition-all duration-200 " +
                   (sel
-                    ? "scale-105 text-[17px] font-extrabold text-ctext"
+                    ? "scale-105 text-[18.5px] font-extrabold text-ctext"
                     : near
-                      ? "text-[15px] font-semibold text-csoft"
-                      : "text-[15px] text-cmuted/60")
+                      ? "text-[17px] font-semibold text-csoft"
+                      : "text-[17px] text-cmuted/60")
                 }
               >
                 {it}
@@ -314,7 +314,7 @@ function Wheel({
           <div aria-hidden className="h-[88px] shrink-0" />
         </div>
       </div>
-      <div className="mt-1.5 text-center text-[10px] font-semibold text-cmuted">{label}</div>
+      <div className="mt-1.5 text-center text-[12px] font-semibold text-cmuted">{label}</div>
     </div>
   );
 }
@@ -383,12 +383,12 @@ export function TimePickerSheet({
     <Sheet open={open} onClose={onClose} title="انتخاب ساعت">
       {/* پیش‌نمایش زنده */}
       <div className="flex flex-col items-center pb-1">
-        <span className="text-[11px] font-semibold text-cmuted">ساعت انتخاب‌شده</span>
-        <span className="num text-[32px] font-extrabold leading-tight text-ctext">{fmtTime(temp)}</span>
+        <span className="text-[13px] font-semibold text-cmuted">ساعت انتخاب‌شده</span>
+        <span className="num text-[34px] font-extrabold leading-tight text-ctext">{fmtTime(temp)}</span>
         <button
           type="button"
           onClick={setNow}
-          className="mt-1 flex items-center gap-1 rounded-full bg-cprimary-soft px-3 py-1 text-[11px] font-bold text-cprimary transition-transform active:scale-95"
+          className="mt-1 flex items-center gap-1 rounded-full bg-cprimary-soft px-3 py-1 text-[13px] font-bold text-cprimary transition-transform active:scale-95"
         >
           <Clock size={12} />
           همین حالا

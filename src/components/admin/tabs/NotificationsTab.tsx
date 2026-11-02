@@ -107,7 +107,7 @@ export function NotificationsTab() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="space-y-4">
       <AdminCard>
         <CardHeader
           title="مرکز اعلان‌ها"
@@ -131,14 +131,14 @@ export function NotificationsTab() {
             <button
               type="button"
               onClick={() => setTab("new")}
-              className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-[12px] font-bold transition-colors ${
+              className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-[14px] font-bold transition-colors ${
                 tab === "new" ? "bg-cprimary text-white" : "text-cmuted hover:text-ctext"
               }`}
             >
               اعلان‌های جدید
               {news.length > 0 && (
                 <span
-                  className={`num rounded-full px-1.5 text-[9.5px] font-extrabold ${
+                  className={`num rounded-full px-1.5 text-[11.5px] font-extrabold ${
                     tab === "new" ? "bg-white/25 text-white" : "bg-cdanger/15 text-cdanger"
                   }`}
                 >
@@ -149,7 +149,7 @@ export function NotificationsTab() {
             <button
               type="button"
               onClick={() => setTab("history")}
-              className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-[12px] font-bold transition-colors ${
+              className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-[14px] font-bold transition-colors ${
                 tab === "history" ? "bg-cprimary text-white" : "text-cmuted hover:text-ctext"
               }`}
             >
@@ -162,7 +162,7 @@ export function NotificationsTab() {
               type="button"
               onClick={() => void markAll()}
               disabled={busy}
-              className="flex items-center gap-1 text-[11px] font-bold text-cprimary transition-opacity hover:opacity-80 disabled:opacity-50"
+              className="flex items-center gap-1 text-[13px] font-bold text-cprimary transition-opacity hover:opacity-80 disabled:opacity-50"
             >
               <CheckCheck size={14} />
               خواندن همه
@@ -204,11 +204,11 @@ export function NotificationsTab() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="truncate text-[13px] font-extrabold">{n.title}</h3>
+                        <h3 className="truncate text-[15px] font-extrabold">{n.title}</h3>
                         <Badge tone={tab === "new" ? "primary" : "neutral"}>{meta.label}</Badge>
                       </div>
-                      <p className="mt-1 text-[11.5px] leading-5 text-cmuted">{n.body}</p>
-                      <p className="num mt-1.5 text-[10px] text-cmuted/80">{fmtStamp(n.at)}</p>
+                      <p className="mt-1 text-[13.5px] leading-5 text-cmuted">{n.body}</p>
+                      <p className="num mt-1.5 text-[12px] text-cmuted/80">{fmtStamp(n.at)}</p>
                     </div>
                   </div>
                 </button>

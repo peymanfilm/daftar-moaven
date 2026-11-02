@@ -30,6 +30,8 @@ export interface Person {
 
 export interface Meeting {
   id: string;
+  /** سازندهٔ جلسه — مبنای مجوز ویرایش/حذف برای مدیرکل */
+  createdById?: string | null;
   title: string;
   dateKey: string; // 1404-07-23
   start: number; // دقیقه از نیمه‌شب
@@ -255,6 +257,10 @@ export interface Assignment {
   extRejectedReason?: string;
   defectNote?: string; // نقص ذکرشده هنگام رد اختتام
   remindersSent: number;
+  /** ثبت‌کننده و زمان ثبت — برای داده‌های قدیمی خالی است */
+  createdById?: string | null;
+  createdByName?: string | null;
+  createdByRole?: string | null;
   closedDateKey?: string;
   finalApprover?: "deputy" | "office";
   delayDays?: number; // منفی=تعجیل، مثبت=تاخیر
@@ -357,6 +363,12 @@ export interface CircularRecipient {
   ackStatus: CircularAckStatus;
   acknowledgedAt?: number; // لحظهٔ رؤیت (ms)
   ackNote?: string;
+  /** «رؤیت» با «اقدام» جداست — هر مخاطب وضعیت اقدام مستقل دارد */
+  actionStatus?: "pending" | "done";
+  actedAt?: number;
+  actionNote?: string;
+  /** آیا هویت مخاطب در سامانه معلوم است؟ برای مخاطب خارجی false */
+  isInternal?: boolean;
 }
 
 /** اطلاعات اختصاصی ابلاغیه (فقط docType=memo) */
@@ -367,6 +379,8 @@ export interface CircularInfo {
   recipients: CircularRecipient[];
   result?: string; // نتیجه و مستندات اجرا
   completionDateKey?: string;
+  /** ابلاغیهٔ اقدام‌دار؛ ابلاغیهٔ اطلاع‌رسانی هرگز تأخیردار نیست */
+  needsAction?: boolean;
 }
 
 export const CIRCULAR_STATUS_LABEL: Record<CircularStatus, string> = {

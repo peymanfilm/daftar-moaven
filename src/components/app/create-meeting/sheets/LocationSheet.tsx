@@ -35,7 +35,7 @@ export function LocationSheet({ open, onClose, value, onChange }: LocationSheetP
                   : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
               }
             >
-              <span className="text-[12.5px] font-bold">{loc.name}</span>
+              <span className="text-[14.5px] font-bold">{loc.name}</span>
               {sel && <Check size={16} aria-hidden />}
             </button>
           );

@@ -6,7 +6,7 @@
 // کوکی نشست و قالب خطا یکسان بماند.
 
 import { apiDelete, apiGet, apiPatch, apiPost } from "./api";
-import type { ServerRole, ServerUser } from "./endpoints";
+import type { AssignmentListFilter, ServerRole, ServerUser } from "./endpoints";
 import type {
   CreateMeetingInput,
   CreateAssignmentInput,
@@ -74,9 +74,18 @@ export async function deactivateLocation(id: string): Promise<AdminLocation> {
 
 // ---------------- کاربران ----------------
 
-export async function fetchAllUsers(): Promise<ServerUser[]> {
+export async function deleteUser(id: string): Promise<{ mode: "deleted" | "archived"; references: number }> {
+  return apiDelete<{ mode: "deleted" | "archived"; references: number }>(`/api/users/${id}`);
+}
+
+export async function restoreUser(id: string): Promise<ServerUser> {
+  const data = await apiPost<{ user: ServerUser }>(`/api/users/${id}/restore`);
+  return data.user;
+}
+
+export async function fetchAllUsers(includeDeleted = false): Promise<ServerUser[]> {
   const data = await apiGet<{ users: ServerUser[] }>("/api/users", {
-    query: { includeInactive: "true" },
+    query: { includeInactive: "true", ...(includeDeleted ? { includeDeleted: "true" } : {}) },
   });
   return data.users;
 }
@@ -101,11 +110,6 @@ export async function createUser(input: UserInput): Promise<ServerUser> {
 
 export async function updateUser(id: string, patch: Partial<UserInput>): Promise<ServerUser> {
   const data = await apiPatch<{ user: ServerUser }>(`/api/users/${id}`, patch);
-  return data.user;
-}
-
-export async function deactivateUser(id: string): Promise<ServerUser> {
-  const data = await apiDelete<{ user: ServerUser }>(`/api/users/${id}`);
   return data.user;
 }
 
@@ -201,10 +205,17 @@ export async function sendAssignmentReminder(id: string): Promise<Assignment> {
   return data.assignment;
 }
 
-export async function fetchAllAssignments(): Promise<Assignment[]> {
-  const data = await apiGet<{ assignments: Assignment[] }>("/api/assignments", {
-    query: { includeArchived: "true" },
-  });
+export async function fetchAllAssignments(
+  filter?: Omit<AssignmentListFilter, "includeArchived">,
+): Promise<Assignment[]> {
+  const query: Record<string, string> = { includeArchived: "true" };
+  if (filter) {
+    for (const [k, v] of Object.entries(filter)) {
+      if (v === undefined || v === null || v === "") continue;
+      query[k] = typeof v === "boolean" ? (v ? "true" : "false") : String(v);
+    }
+  }
+  const data = await apiGet<{ assignments: Assignment[] }>("/api/assignments", { query });
   return data.assignments;
 }
 

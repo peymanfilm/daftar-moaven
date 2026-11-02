@@ -7,6 +7,7 @@
 //  ۴) M3 Typography
 
 import {
+  BarChart3,
   CalendarClock,
   CheckSquare,
   LayoutGrid,
@@ -20,6 +21,7 @@ import { minutesToDeadline } from "@/lib/deadlines";
 
 export type Tab =
   | "home"
+  | "overview"
   | "dashboard"
   | "assignments"
   | "followups"
@@ -30,8 +32,9 @@ export type Tab =
 
 const ITEMS: { key: Tab; label: string; icon: React.ElementType }[] = [
   { key: "home", label: "خانه", icon: LayoutGrid },
+  { key: "overview", label: "داشبورد", icon: BarChart3 },
   { key: "dashboard", label: "تقویم", icon: CalendarClock },
-  { key: "assignments", label: "مصوبات", icon: CheckSquare },
+  { key: "assignments", label: "تکالیف", icon: CheckSquare },
   { key: "followups", label: "پیگیری‌ها", icon: ListChecks },
   { key: "status", label: "مدیران", icon: Users },
   { key: "settings", label: "تنظیمات", icon: Settings },
@@ -77,23 +80,23 @@ export function BottomNav({
             <button
               key={it.key}
               onClick={() => onChange(it.key)}
-              className="relative flex flex-1 flex-col items-center gap-1 py-2 transition-all active:scale-95 min-h-[56px]"
+              className="relative flex flex-1 flex-col items-center gap-0.5 py-1.5 transition-all active:scale-95 min-h-[52px]"
               aria-current={isActive ? "page" : undefined}
             >
               {/* M3 Icon Container with Surface Tint */}
               <span
                 className={
-                  "flex h-10 w-10 items-center justify-center rounded-full transition-all " +
+                  "flex h-9 w-9 items-center justify-center rounded-full transition-all " +
                   (isActive
                     ? "bg-cprimary-soft text-cprimary"
                     : "text-cmuted")
                 }
               >
-                <Icon size={20} strokeWidth={isActive ? 2.2 : 1.8} />
+                <Icon size={18} strokeWidth={isActive ? 2.2 : 1.8} />
                 {/* M3 Badge */}
                 {badge > 0 && (
                   <span
-                    className="num absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-cdanger px-1 text-[9px] font-bold text-white"
+                    className="num absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-cdanger px-1 text-[11px] font-bold text-white"
                   >
                     {badge > 9 ? "۹+" : toFaDigits(badge)}
                   </span>
