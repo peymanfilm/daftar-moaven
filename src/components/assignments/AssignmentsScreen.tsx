@@ -10,6 +10,13 @@ import { useApp } from "@/lib/store";
 import { needsDecision } from "@/lib/deadlines";
 import { toFaDigits } from "@/lib/digits";
 import { ActivePane } from "./ActivePane";
+<<<<<<< HEAD
+=======
+import { CorrespondencePane } from "./CorrespondencePane";
+import { CouncilsPane } from "./CouncilsPane";
+import { CircularsPane } from "./CircularsPane";
+import { VerbalCommandsPane } from "./VerbalCommandsPane";
+>>>>>>> 01eeb77 (مرحله ۱۰: کنترل یکپارچه و رفع اشکالات — اصلاح برند از «کارساز» به «دفتر معاونت»، حذف ورود بیومتریک، به‌روزرسانی PROJECT_STATUS)
 import { ApprovalsPane } from "./ApprovalsPane";
 import { AnalyticsPane } from "./AnalyticsPane";
 import { ArchivePane } from "./ArchivePane";
@@ -23,6 +30,22 @@ const PANES: { key: Pane; label: string }[] = [
   { key: "archive", label: "آرشیو" },
 ];
 
+<<<<<<< HEAD
+=======
+const CATS: {
+  key: CatKey; // ایندیکاتور فیلتر — قابل ارجاع به docType استوری
+  label: string;
+  icon: React.ElementType;
+  accent: string; // توکن CSS رنگ تخت
+  docType?: DocType; // اگر موجود باشد، ورودی به فیلتر واقعی استور وصل است
+}[] = [
+  { key: "note", label: "مکاتبات", icon: Mail, accent: "--primary", docType: "note" },
+  { key: "council", label: "مصوبات", icon: Gavel, accent: "--violet", docType: "council" },
+  { key: "circular", label: "ابلاغیه‌ها", icon: BellRing, accent: "--warn", docType: "circular" },
+  { key: "verbal", label: "دستورات شفاهی", icon: Mic, accent: "--success", docType: "verbal" },
+];
+
+>>>>>>> 01eeb77 (مرحله ۱۰: کنترل یکپارچه و رفع اشکالات — اصلاح برند از «کارساز» به «دفتر معاونت»، حذف ورود بیومتریک، به‌روزرسانی PROJECT_STATUS)
 export function AssignmentsScreen({
   onNew,
   onOpenDetail,
@@ -32,7 +55,33 @@ export function AssignmentsScreen({
 }) {
   const [pane, setPane] = useState<Pane>("active");
   // تکالیف نیازمند تصمیم (تمدید/اختتام) — نشان روی چیپ «تاییدات»
+<<<<<<< HEAD
   const approvalsCount = useApp((s) => s.assignments.filter((a) => needsDecision(a.status)).length);
+=======
+  const approvalsCount = useApp(
+    (s) =>
+      s.assignments.filter(
+        (a) => a.status === "awaiting_ext" || a.status === "awaiting_closure",
+      ).length,
+  );
+  // شمارش واقعی هر دسته (بین تکالیف مختومه‌نشده) — برای نشان روی ورودی‌ها
+  const liveCounts = useApp((s): Record<DocType, number> => {
+    const c: Record<DocType, number> = { note: 0, council: 0, circular: 0, verbal: 0 };
+    for (const a of s.assignments) {
+      if (a.status === "archived") continue;
+      c[a.docType] = (c[a.docType] || 0) + 1;
+    }
+    return c;
+  });
+
+  const selectCat = (c: CatKey) => {
+    // انتخاب دسته، نمای «فعال» را باز می‌کند تا چهار دسته همیشه در یک مسیر در دسترس باشند
+    setPane("active");
+    setCat((prev) => (prev === c ? null : c)); // کلیک دوباره: بازگشت به همه
+  };
+
+  const catMeta = cat ? CATS.find((c) => c.key === cat) : undefined;
+>>>>>>> 01eeb77 (مرحله ۱۰: کنترل یکپارچه و رفع اشکالات — اصلاح برند از «کارساز» به «دفتر معاونت»، حذف ورود بیومتریک، به‌روزرسانی PROJECT_STATUS)
 
   return (
     <div className="relative flex h-full flex-col">
@@ -101,7 +150,31 @@ export function AssignmentsScreen({
 
       {/* محتوای زیرنما */}
       <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-32 pt-1">
+<<<<<<< HEAD
         {pane === "active" && <ActivePane onOpenDetail={onOpenDetail} />}
+=======
+        {pane === "active" &&
+          (cat === "verbal" ? (
+            /* دستورات شفاهی (مرحله ۸) — صفحهٔ اختصاصی روی زیرساخت مشترک تکالیف */
+            <VerbalCommandsPane onOpenDetail={onOpenDetail} />
+          ) : cat === "circular" ? (
+            /* ابلاغیه‌ها (مرحله ۷) — صفحهٔ اختصاصی روی زیرساخت مشترک تکالیف */
+            <CircularsPane onOpenDetail={onOpenDetail} />
+          ) : cat === "note" ? (
+            /* مکاتبات (مرحله ۵) — صفحهٔ اختصاصی روی زیرساخت مشترک تکالیف */
+            <CorrespondencePane onOpenDetail={onOpenDetail} />
+          ) : cat === "council" ? (
+            /* مصوبات (مرحله ۶) — صفحهٔ اختصاصی روی زیرساخت مشترک تکالیف */
+            <CouncilsPane onOpenDetail={onOpenDetail} />
+          ) : (
+            <ActivePane
+              onOpenDetail={onOpenDetail}
+              docTypeFilter={catMeta?.docType ?? null}
+              docTypeLabel={catMeta?.label}
+              onClearDocType={() => setCat(null)}
+            />
+          ))}
+>>>>>>> 01eeb77 (مرحله ۱۰: کنترل یکپارچه و رفع اشکالات — اصلاح برند از «کارساز» به «دفتر معاونت»، حذف ورود بیومتریک، به‌روزرسانی PROJECT_STATUS)
         {pane === "approvals" && <ApprovalsPane />}
         {pane === "analytics" && <AnalyticsPane />}
         {pane === "archive" && <ArchivePane />}

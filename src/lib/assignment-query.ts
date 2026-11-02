@@ -4,7 +4,7 @@
 // توابع خالص و بدون وابستگی به رابط — در نمای «فعال» و «آرشیو» استفاده می‌شود و
 // در صورت اتصال آینده به سرور (اعمال واقعی مجوزها) قابل استفاده در سمت سرور است.
 
-import { CORR_REPLY_LABEL, type Assignment, type AssignmentStatus, type CorrReplyState, type CouncilInfo, type DocType, type Importance } from "./types";
+import { CORR_REPLY_LABEL, type Assignment, type AssignmentStatus, type CorrReplyState, type CouncilInfo, type CircularInfo, type CircularStatus, type DocType, type Importance } from "./types";
 import { personById } from "./data";
 import { diffDaysKeys, dateToKey } from "./jalali";
 import { toEnDigits } from "./format";
@@ -80,6 +80,58 @@ export function councilProgressFromSteps(council: CouncilInfo | undefined): numb
   return Math.round((done / steps.length) * 100);
 }
 
+/**
+ * وضعیت کلی ابلاغیه: pending=در انتظار رؤیت، in_progress=تکیه‌فからないけど行われている，completed=تکمیل‌شده
+ * محاسبه می‌شود: اگر همه‌ی مخاطبان رؤیت کرده‌اند و نتیجه ثبت شده، completed است.
+ * اگر حداقل یک مخاطب رؤیت کرده، in_progress؛ در غیر این صورت pending.
+ * ابلاغیه‌های بدون مخاطب مشخص، وضعیت رؤیت ندارند.
+ */
+export function circularStatusOf(a: Assignment, now: Date): CircularStatus {
+  const c = a.circular;
+  if (!c || !c.recipients || c.recipients.length === 0) {
+    // اگر مخاطبی مشخص نشده، وضعیت رؤیت Rosen
+    return "pending";
+  }
+  const anyAckStatus = c.recipients.map((r) => r.ackStatus);
+  // اگر همه مخاطبان رؤیت یا رد کرده‌اند و نتیجه ثبت شده
+  const allDone = anyAckStatus.every((s) => s === "acknowledged" || s === "declined");
+  if (allDone && c.completionDateKey) {
+    return "completed";
+  }
+  // اگر حداقل یک مخاطب رؤیت کرده
+  if (anyAckStatus.some((s) => s === "acknowledged" || s === "declined")) {
+    return "in_progress";
+  }
+  return "pending";
+}
+
+/**
+ * درصد پیشرفت ابلاغیه بر اساس رؤیت مخاطبان
+ * محاسبه می‌شود: درصد مخاطبان که رؤیت یا رد کرده‌اند.
+ * اگر مخاطبی مشخص نشده باشد، پیشرفت ۰ است.
+ */
+export function circularProgressFromRecipients(circular: CircularInfo | undefined): number {
+  if (!circular || !circular.recipients || circular.recipients.length === 0) return 0;
+  const acknowledged = circular.recipients.filter(
+    (r) => r.ackStatus === "acknowledged" || r.ackStatus === "declined",
+  ).length;
+  return Math.round((acknowledged / circular.recipients.length) * 100);
+}
+
+/** ویزیت بازگشایی */
+export function isCircularAcknowledged(a: Assignment): boolean {
+  if (!a.circular || !a.circular.recipients) return false;
+  return a.circular.recipients.some((r) => r.ackStatus === "acknowledged");
+}
+
+/** شمارنده رؤیت‌شده/رد‌شده */
+export function circularAckCounts(a: Assignment): { acknowledged: number; declined: number; total: number } {
+  if (!a.circular || !a.circular.recipients) return { acknowledged: 0, declined: 0, total: 0 };
+  const acknowledged = a.circular.recipients.filter((r) => r.ackStatus === "acknowledged").length;
+  const declined = a.circular.recipients.filter((r) => r.ackStatus === "declined").length;
+  return { acknowledged, declined, total: a.circular.recipients.length };
+}
+
 /** برچسب فارسی وضعیت پاسخ‌گویی یک تکلیفِ مکاتبه */
 export function corrReplyLabel(a: Assignment, now: Date): string {
   return CORR_REPLY_LABEL[corrReplyStateOf(a, now)];
@@ -132,6 +184,31 @@ export function sortAssignments(list: Assignment[], by: AssignmentSort, now: Dat
     case "progress":
       return arr.sort((a, b) => b.progress - a.progress);
   }
+}
+
+/** وضعیت کلی دستور شفاهی: باز، در حال انجام، انجام‌شده، دارای تأخیر
+ * محاسبه می‌شود: اگر موعد گذشته باشد و وضعیت不再是 archived باشد hasLate=true.
+ * archived => completed (حتی اگر مهلت گذشته باشد، دستور انجام‌شده است).
+ * در غیر این صورت: diffMin<0 => late، progress>0 => in_progress، else open. */
+export function verbalStateOf(a: Assignment, now: Date): "open" | "in_progress" | "completed" | "late" {
+  if (a.status === "archived") return "completed";
+  const diffMin =
+    diffDaysKeys(a.deadlineDateKey, dateToKey(now)) * 1440 +
+    (a.deadlineMin - (now.getHours() * 60 + now.getMinutes()));
+  if (diffMin < 0) return "late";
+  if (a.progress > 0) return "in_progress";
+  return "open";
+}
+
+/** میانگین زمان رسیدگی به دستورات شفاهی تکمل‌شده (از تاریخ صدور تا تاریخ closures).
+ * فقط رکوردهایی که دارای issueDateKey و closedDateKey معتبر باشند وارد محاسبه می‌شوند.
+ * 결과입니다 null اگر هیچ‌کدام 유효하지 نباشند. */
+export function averageHandlingDaysForVerbal(list: Assignment[], now: Date): number | null {
+  const days = list
+    .filter((a) => a.docType === "verbal" && a.status === "archived" && a.verbal?.issueDateKey && a.closedDateKey)
+    .map((a) => diffDaysKeys(a.closedDateKey!, a.verbal!.issueDateKey!));
+  if (days.length === 0) return null;
+  return Math.round((days.reduce((s, v) => s + v, 0) / days.length) * 10) / 10;
 }
 
 /** فهرست نتیجهٔ پرس‌وجوی کامل (فیلتر + جستجو + مرتب‌سازی) — الگوی واحد برای هر دو نما */
