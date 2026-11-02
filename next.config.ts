@@ -69,6 +69,8 @@ const nextConfig: NextConfig = {
     ? { output: "export" as const, trailingSlash: true, images: { unoptimized: true } }
     : { output: "standalone" as const }),
   // در بیلد استاتیک فقط .tsx/.jsx به‌عنوان route شناسایی می‌شوند (بدون route.ts)
+  // خروجی استاتیک نمی‌تواند Route Handler داشته باشد، پس پسوند ts از pageExtensions حذف می‌شود
+  // تا پوشهٔ src/app/api/**\/route.ts هرگز به‌عنوان route شناسایی نشود.
   ...(isStaticExport ? { pageExtensions: ["tsx", "jsx"] } : {}),
   typescript: {
     // در پروداکشن خطاهای تایپ باید بیلد را متوقف کنند (هیچ خطای تایپی پنهان نمی‌ماند)
