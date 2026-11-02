@@ -145,14 +145,8 @@ export type MissionStatusKey = keyof typeof MISSION_STATUS;
 
 // ---------------- تکالیف و مصوبات (مدیریت پیگیری دستورات) ----------------
 
-<<<<<<< HEAD
 export type DocType = "verbal" | "note" | "council" | "memo"; // دستور شفاهی / نامه / مصوبه / ابلاغیه
-=======
-export type DocType = "verbal" | "note" | "council" | "circular"; // دستور شفاهی رئیس / پی‌نوشت نامه وارده / مصوبه جلسه شورا / ابلاغیه
->>>>>>> 01eeb77 (مرحله ۱۰: کنترل یکپارچه و رفع اشکالات — اصلاح برند از «کارساز» به «دفتر معاونت»، حذف ورود بیومتریک، به‌روزرسانی PROJECT_STATUS)
 export type Importance = "normal" | "urgent" | "critical"; // عادی / فوری / آنی و حائز اهمیت
-export type CircularStatus = "pending" | "in_progress" | "completed"; // منتظر رؤیت / در دسترسی / تکمیل‌شده (بررسی شده)
-export type CircularAckStatus = "not_acknowledged" | "acknowledged" | "declined"; // رؤیت نشده / رؤیت شده / رد شده
 export type AssignmentStatus = "active" | "awaiting_ext" | "awaiting_closure" | "archived";
 
 export interface ExtRequest {
@@ -231,36 +225,6 @@ export interface AssignmentAttachment {
   refNo?: string; // شماره/مبنای سند برای kind="reference"
   note?: string;
   createdAt: number;
-}export interface CircularReceiver {
-  personId: string; // اگر personId مشخص باشد، مخاطب در سامانه شناسایی می‌شود
-  name?: string; // نام مخاطب (برای مخاطب خارجی که در سامانه نیست)
-  role?: string; // سمت/سمت‌برگ مخاطب
-  ackStatus: CircularAckStatus;
-  acknowledgedAt?: number; //Epoch ms - زمانی که رؤیت شد
-  ackNote?: string; // یادداشت مخاطب حین رؤیت
-}
-
-export interface CircularInfo {
-  description: string; // متن یا شرح ابلاغیه
-  publishDateKey: string; // تاریخ ابلاغ (شمسی)
-  source: string; // مرجع صادرکننده (مثلاً: معاونت برنامه‌ریزی)
-  recipients: CircularReceiver[]; // مخاطبان - هر수신‌کننده با وضعیت رؤیت مجزا
-  result?: string; // نتیجه و مستندات اجرا
-  completionDateKey?: string; // تاریخ تکمیل و بررسی نهایی
-}
-
-/** اطلاعات اختصاصی دستور شفاهی رئیس روی تکلیف docType=«verbal» — اختیاری تا دادهٔ قدیمی بدون حدس حفظ شود.
- * سدهٔ ریاستی که Ні نیاز به جلسه یا نامه دارد؛ فقط صادرکننده، دریافت‌کننده، ثبت‌کننده، زمان صدور، مهلت، پیگیری، گزارش، resultado و تأیید نهایی. */
-export interface VerbalInfo {
-  issuerLabel: string; // برچسب صادرکننده (مثلاً: «رئیس سازمان» یا نام شخص)
-  issuerPersonId?: string; // اگر صادرکننده در سامانه شناسایی شود
-  receiverLabel: string; // برچسب دریافت‌کننده (نام یا سمت)
-  receiverPersonId?: string; // اگر دریافت‌کننده در سامانه شناسایی شود
-  registrantPersonId: string; // کسی که دستور را در سامانه ثبت کرده (ثبت‌کننده)
-  issueDateKey: string; // تاریخ صدور (شمسی)
-  issueTime: number; // دقیقه از نیمه‌شب زمان صدور
-  executionResult?: string; // نتیجهٔ اجرا و مستندات
-  completionDateKey?: string; // تاریخ تأیید/کامل‌شدن (وقتی تأیید نهایی رخ داده)
 }
 
 export interface Assignment {
@@ -283,8 +247,6 @@ export interface Assignment {
   attachments?: AssignmentAttachment[]; // مستندات ارجاعی/لینکی — بدون آپلود فایل تا زیرساخت سرور فراهم شود
   corr?: CorrInfo; // اطلاعات اختصاصی مکاتبه (فقط docType=note) — اختیاری برای سازگاری دادهٔ قدیمی
   council?: CouncilInfo; // اطلاعات اختصاصی مصوبه (فقط docType=council) — اختیاری برای سازگاری دادهٔ قدیمی
-  circular?: CircularInfo; // اطلاعات اختصاصی ابلاغیه (فقط docType=circular) — اختیاری برای سازگاری دادهٔ قدیمی
-  verbal?: VerbalInfo; // اطلاعات اختصاصی دستور شفاهی (فقط docType=verbal) — اختیاری برای سازگاری دادهٔ قدیمی
   createdAt: number;
   updatedAt: number;
   extRequest?: ExtRequest;
@@ -305,8 +267,6 @@ export interface NewAssignmentInput {
   docType: DocType;
   corr?: CorrInfo; // فقط برای مکاتبات (docType=note)
   council?: CouncilInfo; // فقط برای مصوبات (docType=council)
-  circular?: CircularInfo; // فقط برای ا블اغیه‌ها (docType=circular)
-  verbal?: VerbalInfo; // فقط برای دستورات شفاهی (docType=verbal)
   letterNo: string;
   regDateKey: string;
   title: string;
@@ -324,35 +284,17 @@ export interface NewAssignmentInput {
 }
 
 export const DOC_TYPE_LABEL: Record<DocType, string> = {
-<<<<<<< HEAD
   verbal: "دستور شفاهی",
   note: "نامه",
   council: "مصوبه",
   memo: "ابلاغیه",
-=======
-  verbal: "دستور شفاهی رئیس",
-  note: "پی‌نوشت نامه وارده",
-  council: "مصوبه جلسه شورا",
-  circular: "ابلاغیه",
->>>>>>> 01eeb77 (مرحله ۱۰: کنترل یکپارچه و رفع اشکالات — اصلاح برند از «کارساز» به «دفتر معاونت»، حذف ورود بیومتریک، به‌روزرسانی PROJECT_STATUS)
 };
+
 export const IMPORTANCE_LABEL: Record<Importance, string> = {
   normal: "عادی",
   urgent: "فوری",
   critical: "آنی و حائز اهمیت",
 };
-export const CIRCULAR_STATUS_LABEL: Record<CircularStatus, string> = {
-  pending: "در انتظار رؤیت",
-  in_progress: "در دسترسی",
-  completed: "تکمیل‌شده",
-};
-export const CIRCULAR_ACK_LABEL: Record<CircularAckStatus, string> = {
-  not_acknowledged: "رؤیت‌نشده",
-  acknowledged: "رؤیت‌شده",
-  declined: "رد‌شده",
-};
-
-
 
 export const ASSIGNMENT_STATUS_LABEL: Record<AssignmentStatus, string> = {
   active: "در حال اقدام",
@@ -394,3 +336,15 @@ export const MEETING_GROUPS: Record<MeetingScope, MeetingType[]> = {
   ],
   external: ["external_teaching", "external_training", "external_applicant"],
 };
+
+// ابلاغیه (با مخاطب‌ها و وضعیت رؤیت)
+export type MemoStatus = "pending" | "acknowledged" | "declined";
+
+export interface MemoDoc {
+  description: string;
+  publishDateKey: string;
+  source: string;
+  recipients: { personId: string; name?: string; role?: string; ackStatus: MemoStatus }[];
+  result?: string;
+  completionDateKey?: string;
+}
