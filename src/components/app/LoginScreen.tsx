@@ -7,14 +7,17 @@
 
 import { useState } from "react";
 import {
-  Fingerprint,
   Eye,
   EyeOff,
   Lock,
   User,
   LogIn,
   ShieldCheck,
+<<<<<<< HEAD
   Loader2,
+=======
+  KeyRound,
+>>>>>>> 01eeb77 (مرحله ۱۰: کنترل یکپارچه و رفع اشکالات — اصلاح برند از «کارساز» به «دفتر معاونت»، حذف ورود بیومتریک، به‌روزرسانی PROJECT_STATUS)
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
@@ -54,7 +57,10 @@ export function LoginScreen() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showSecret, setShowSecret] = useState(false);
+<<<<<<< HEAD
   const [busy, setBusy] = useState(false);
+=======
+>>>>>>> 01eeb77 (مرحله ۱۰: کنترل یکپارچه و رفع اشکالات — اصلاح برند از «کارساز» به «دفتر معاونت»، حذف ورود بیومتریک، به‌روزرسانی PROJECT_STATUS)
 
   const isDev = process.env.NODE_ENV === "development";
   const devQuickLoginEnabled = process.env.NEXT_PUBLIC_DEV_QUICK_LOGIN === "true";
@@ -94,11 +100,15 @@ export function LoginScreen() {
     }
   };
 
+<<<<<<< HEAD
   const biometric = () => {
     toast.info("ورود بیومتریک هنوز فعال نشده است", {
       description: "پس از استقرار روی اندروید، اثر انگشت فعال می‌شود.",
     });
   };
+=======
+
+>>>>>>> 01eeb77 (مرحله ۱۰: کنترل یکپارچه و رفع اشکالات — اصلاح برند از «کارساز» به «دفتر معاونت»، حذف ورود بیومتریک، به‌روزرسانی PROJECT_STATUS)
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-cbg" dir="rtl">
@@ -110,7 +120,11 @@ export function LoginScreen() {
           <img src="/logo.png" alt="لوگوی سازمان" width={84} height={84} className="h-[84px] w-[84px] object-contain" />
         </div>
         <h1 className="mt-3 text-[22px] font-extrabold">
+<<<<<<< HEAD
           مدیریت زمان <span className="text-cprimary">مدیران</span>
+=======
+          سامانهٔ <span className="text-cprimary">دفتر معاونت</span>
+>>>>>>> 01eeb77 (مرحله ۱۰: کنترل یکپارچه و رفع اشکالات — اصلاح برند از «کارساز» به «دفتر معاونت»، حذف ورود بیومتریک، به‌روزرسانی PROJECT_STATUS)
         </h1>
         <p className="mt-1.5 text-[12.5px] text-cmuted">برنامه‌ریزی هوشمند، بهره‌وری بیشتر</p>
       </div>
@@ -192,6 +206,7 @@ export function LoginScreen() {
             <span className="h-px flex-1 bg-cborder" />
           </div>
 
+<<<<<<< HEAD
           {/* ورود بیومتریک */}
           <button
             onClick={biometric}
@@ -204,6 +219,21 @@ export function LoginScreen() {
             جهت باز شدن آنی برنامه، ورود بیومتریک فقط برای رئیس فعال است.
           </p>
 
+=======
+          {/* تغییر روش ورود */}
+          <button
+            onClick={() => {
+              setMode(mode === "password" ? "otp" : "password");
+              setSecret("");
+              setOtpSent(null);
+            }}
+            className="mt-4 w-full text-center text-[11.5px] font-semibold text-cprimary/90 transition-colors hover:text-cprimary"
+          >
+            {mode === "password"
+              ? "ورود با کد یکبارمصرف پیامکی"
+              : "ورود با رمز عبور سازمانی"}
+          </button>
+>>>>>>> 01eeb77 (مرحله ۱۰: کنترل یکپارچه و رفع اشکالات — اصلاح برند از «کارساز» به «دفتر معاونت»، حذف ورود بیومتریک، به‌روزرسانی PROJECT_STATUS)
         </div>
 
         {/* امنیت */}
