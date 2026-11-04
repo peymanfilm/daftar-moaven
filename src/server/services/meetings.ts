@@ -130,7 +130,7 @@ export async function updateMeeting(
   patch: Partial<CreateMeetingInput>,
   actor?: { id: string; userRole: string },
 ) {
-  await getMeeting(id);
+  const existing = await getMeeting(id);
   const { date, owners, participants, required, recurrence, missionId, ...rest } = patch;
   // مدیرکل نمی‌تواند با ویرایش، گرداننده/سازنده را به دیگری تغییر دهد (دور زدن قاعدهٔ ایجاد)
   if (actor && !canManage(actor.userRole) && owners) {
@@ -185,7 +185,9 @@ export async function updateMeeting(
                 },
               },
             }
-          : { recurrence: { delete: true } }
+          : existing.recurrence
+            ? { recurrence: { delete: true } }
+            : {}
         : {}),
     },
     include: meetingInclude,
