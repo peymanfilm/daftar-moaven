@@ -1,6 +1,6 @@
-// GET   /api/meetings/:id — جزئیات جلسه
-// PATCH /api/meetings/:id — ویرایش جلسه
-// DELETE /api/meetings/:id — لغو جلسه (حذف نرم: status=cancelled)
+// GET   /api/meetings/:id — جزئیات رویداد
+// PATCH /api/meetings/:id — ویرایش رویداد
+// DELETE /api/meetings/:id — لغو رویداد (حذف نرم: status=cancelled)
 
 import { handler, ok, parseBody } from "@/server/http";
 import { cancelMeetingSchema, updateMeetingSchema } from "@/server/validators";

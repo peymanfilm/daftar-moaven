@@ -56,7 +56,7 @@ const CATEGORIES: {
   desc: string;
 }[] = [
   { key: "note", label: "مکاتبات", desc: "نامه‌های وارده و صادره" },
-  { key: "council", label: "مصوبات", desc: "مصوبات جلسات و شوراها" },
+  { key: "council", label: "مصوبات", desc: "مصوبات رویدادها و شوراها" },
   { key: "memo", label: "ابلاغیه‌ها", desc: "ابلاغیه با ثبت رؤیت" },
   { key: "verbal", label: "دستورات شفاهی", desc: "دستورهای ثبت‌شدهٔ شفاهی" },
 ];

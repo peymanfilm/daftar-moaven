@@ -50,7 +50,7 @@ export function Avatar({
   );
 }
 
-/** تصویرسازی ساده اتاق جلسات (جایگزین عکس، سبک و آفلاین) */
+/** تصویرسازی ساده اتاق رویدادها (جایگزین عکس، سبک و آفلاین) */
 export function RoomArt({ busy, size = 64 }: { busy: boolean; size?: number }) {
   return (
     <div

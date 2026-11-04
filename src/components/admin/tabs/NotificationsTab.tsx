@@ -178,7 +178,7 @@ export function NotificationsTab() {
             title={tab === "new" ? "اعلان جدیدی ندارید" : "سابقه‌ای ثبت نشده است"}
             hint={
               tab === "new"
-                ? "هشدارهای جلسات و تغییرات اینجا نمایش داده می‌شود."
+                ? "هشدارهای رویدادها و تغییرات اینجا نمایش داده می‌شود."
                 : "اعلان‌های خوانده‌شده به سوابق منتقل می‌شوند."
             }
           />
@@ -274,7 +274,7 @@ function ComposeNotifDialog({ onClose, onDone }: { onClose: () => void; onDone: 
           <AdminInput
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="مثال: جلسهٔ فوق‌العادهٔ معاونت"
+            placeholder="مثال: رویدادٔ فوق‌العادهٔ معاونت"
           />
         </Field>
         <Field label="متن اعلان">

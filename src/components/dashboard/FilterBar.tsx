@@ -8,7 +8,7 @@ export type Filter = "boss" | "me";
 
 // فیلترها بدون آیکون — خلوت‌تر و خواناتر
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "boss", label: "جلسات رئیس" },
+  { key: "boss", label: "رویدادها رئیس" },
   { key: "me", label: "تقویم من" },
 ];
 

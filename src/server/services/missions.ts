@@ -1,4 +1,4 @@
-// منطق دامنهٔ ماموریت‌ها — بازهٔ سفر و پیوند جلسات/تکالیف
+// منطق دامنهٔ ماموریت‌ها — بازهٔ سفر و پیوند رویدادها/تکالیف
 
 import type { Mission } from "@prisma/client";
 import type { Prisma } from "@prisma/client";
@@ -75,7 +75,7 @@ export async function updateMission(
 }
 
 /**
- * حذف ماموریت — پیوند جلسات و تکالیف باز می‌شود (SetNull) و خودِ ماموریت
+ * حذف ماموریت — پیوند رویدادها و تکالیف باز می‌شود (SetNull) و خودِ ماموریت
  * حذف می‌گردد. برای حفظ تاریخچه، «بستن» (`isClosed`) گزینهٔ ترجیحی است.
  */
 export async function removeMission(id: string): Promise<void> {
@@ -83,7 +83,7 @@ export async function removeMission(id: string): Promise<void> {
   await prisma.mission.delete({ where: { id } });
 }
 
-/** جلسات و تکالیف پیوندخورده به یک ماموریت */
+/** رویدادها و تکالیف پیوندخورده به یک ماموریت */
 export async function getMissionLinks(id: string) {
   await getMission(id);
   const [meetings, assignments] = await Promise.all([

@@ -1,8 +1,8 @@
 "use client";
 
 // حالت سفر (Trip Mode) — برنامه ساعتی سفر از نگاه مدیر دفتر
-// نکته کلیدی: جلسه در مسیر (ماشین/قطار/پرواز) هم مثل بقیه برنامه با ساعت دقیق
-// ثبت می‌شود و با یک لمس به تقویم جلسات (و یادآورها) هم می‌رود.
+// نکته کلیدی: رویداد در مسیر (ماشین/قطار/پرواز) هم مثل بقیه برنامه با ساعت دقیق
+// ثبت می‌شود و با یک لمس به تقویم رویدادها (و یادآورها) هم می‌رود.
 
 import { useMemo, useState } from "react";
 import {
@@ -154,7 +154,7 @@ function TripContent({ mission }: { mission: Mission }) {
       createdAt: Date.now(),
     };
     addMeeting(meeting);
-    toast.success("جلسه به تقویم اضافه شد", { description: "یادآور سیستمی هم برایش زمان‌بندی می‌شود." });
+    toast.success("رویداد به تقویم اضافه شد", { description: "یادآور سیستمی هم برایش زمان‌بندی می‌شود." });
   };
 
   // گروه‌بندی آیتم‌ها بر اساس روز
@@ -263,13 +263,13 @@ function TripContent({ mission }: { mission: Mission }) {
 
         <p className="mb-3 flex items-start gap-1.5 rounded-xl border border-cborder bg-ccard2/60 px-3 py-2.5 text-[12px] font-bold leading-4.5 text-cmuted">
           <Info size={13} className="mt-0.5 shrink-0 text-cprimary" />
-          جلسات ماشین و قطار هم مثل بقیه با ساعت دقیق ثبت می‌شوند و با یک لمس به تقویم و یادآورها می‌روند.
+          رویدادها ماشین و قطار هم مثل بقیه با ساعت دقیق ثبت می‌شوند و با یک لمس به تقویم و یادآورها می‌روند.
         </p>
 
         {stops.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-cborder bg-ccard2/50 px-4 py-6 text-center">
             <p className="text-[14px] font-bold text-cmuted">برنامه ساعتی این سفر خالی است</p>
-            <p className="mt-1 text-[12.5px] text-cmuted">پرواز، اسکان، بازدید و حتی جلسه در قطار را اضافه کنید</p>
+            <p className="mt-1 text-[12.5px] text-cmuted">پرواز، اسکان، بازدید و حتی رویداد در قطار را اضافه کنید</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -335,7 +335,7 @@ function TripContent({ mission }: { mission: Mission }) {
                                 registered ? (
                                   <span className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-csuccess/10 px-2 py-1 text-[11.5px] font-extrabold text-csuccess">
                                     <Check size={11} />
-                                    در تقویم جلسات ثبت شد
+                                    در تقویم رویدادها ثبت شد
                                   </span>
                                 ) : (
                                   <button
@@ -343,7 +343,7 @@ function TripContent({ mission }: { mission: Mission }) {
                                     className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-cprimary px-2.5 py-1.5 text-[11.5px] font-extrabold text-white transition-transform active:scale-95"
                                   >
                                     <BellRing size={11} />
-                                    ثبت در تقویم جلسات
+                                    ثبت در تقویم رویدادها
                                   </button>
                                 )
                               )}

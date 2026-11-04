@@ -445,7 +445,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
             </div>
 
             <label htmlFor="council-meeting" className="mb-1.5 mt-3 block text-[13.5px] font-bold text-csoft">
-              جلسهٔ مرتبط (اختیاری)
+              رویدادٔ مرتبط (اختیاری)
             </label>
             <select
               id="council-meeting"
@@ -453,7 +453,7 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
               onChange={(e) => setCouncilMeetingId(e.target.value)}
               className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] outline-none focus:border-cprimary/60"
             >
-              <option value="">بدون جلسه</option>
+              <option value="">بدون رویداد</option>
               {[...meetings]
                 .sort((x, y) => (y.dateKey + y.start).localeCompare(x.dateKey + x.start))
                 .slice(0, 40)

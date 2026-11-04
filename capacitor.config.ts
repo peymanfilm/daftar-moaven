@@ -6,7 +6,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  */
 const config: CapacitorConfig = {
   appId: "ir.karsaz.app",
-  appName: "کارساز",
+  appName: "کارساز — دفتر معاونت",
   webDir: "out",
   bundledWebRuntime: false,
   android: {

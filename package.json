@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/doctor.mjs",
+    "predev": "node scripts/doctor.mjs && node scripts/dev-db.mjs start && npx prisma migrate deploy",
     "doctor": "node scripts/doctor.mjs",
     "dev": "node --max-old-space-size=4096 ./node_modules/next/dist/bin/next dev -p 3000",
     "build": "next build",

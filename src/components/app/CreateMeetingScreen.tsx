@@ -1,6 +1,6 @@
 "use client";
 
-// صفحه ۳: ثبت و تنظیم جلسهٔ جدید — لایهٔ «نما» (Flat، توکن‌محور)
+// صفحه ۳: ثبت و تنظیم رویدادٔ جدید — لایهٔ «نما» (Flat، توکن‌محور)
 //
 // این صفحه دیگر منطق ندارد؛ همهٔ وضعیت و محاسبات در هوک useCreateMeeting،
 // اجزای کوچک در create-meeting/ui و برگه‌ها در create-meeting/sheets هستند.
@@ -170,11 +170,11 @@ export function CreateMeetingScreen({
               setTitle(e.target.value);
               if (titleError && e.target.value.trim()) setTitleError(null);
             }}
-            onBlur={() => setTitleError(title.trim() ? null : "عنوان جلسه را وارد کنید")}
+            onBlur={() => setTitleError(title.trim() ? null : "عنوان رویداد را وارد کنید")}
             dir="rtl"
             aria-invalid={!!titleError}
             aria-describedby={titleError ? "meeting-title-error" : "meeting-title-hint"}
-            placeholder="مثال: جلسهٔ هماهنگی معاونین"
+            placeholder="مثال: رویدادٔ هماهنگی معاونین"
             className={
               "w-full rounded-xl border bg-ccard2 px-3.5 py-3 text-right text-[16px] font-bold outline-none transition-colors placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60 " +
               (titleError ? "border-cdanger" : "border-cborder")
@@ -241,7 +241,7 @@ export function CreateMeetingScreen({
             </Choice>
           </div>
 
-          {/* زیرنوع — فقط برای «جلسهٔ درون‌سازمانی» چند گزینه دارد */}
+          {/* زیرنوع — فقط برای «رویدادٔ درون‌سازمانی» چند گزینه دارد */}
           {topCategory === "jalaseh" && scope === "internal" && (
             <div className="mt-3">
               <span className="mb-1.5 block text-[12px] text-cmuted">سطح برگزاری</span>
@@ -351,7 +351,7 @@ export function CreateMeetingScreen({
 
           {timeError && <ErrorLine id="meeting-time-error">{timeError}</ErrorLine>}
 
-          <span className="mb-1.5 mt-3 block text-[12px] text-cmuted">مدت جلسه</span>
+          <span className="mb-1.5 mt-3 block text-[12px] text-cmuted">مدت رویداد</span>
           <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
             {DURATIONS.map((d) => (
               <Choice
@@ -376,7 +376,7 @@ export function CreateMeetingScreen({
             <div className="mt-3 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2.5">
               <p className="flex items-center gap-1.5 text-[13px] font-bold text-cdanger">
                 <AlertTriangle size={13} aria-hidden />
-                تداخل با {toFa(conflicts.length)} جلسهٔ دیگر
+                تداخل با {toFa(conflicts.length)} رویدادٔ دیگر
               </p>
               <ul className="mt-1 space-y-0.5">
                 {conflicts.slice(0, 2).map((c) => (
@@ -406,12 +406,12 @@ export function CreateMeetingScreen({
         {/* ---- ۵) تکرار ---- */}
         <Section
           icon={Repeat}
-          title="جلسهٔ تکرارشونده"
+          title="رویدادٔ تکرارشونده"
           aside={<Switch checked={isRecurring} onChange={toggleRecurring} />}
         >
           {!isRecurring ? (
             <p className="text-[12px] text-cmuted">
-              برای جلسات هفتگی یا ماهانه (شورا، هیئت، کلاس) فعال کنید.
+              برای رویدادها هفتگی یا ماهانه (شورا، هیئت، کلاس) فعال کنید.
             </p>
           ) : (
             <div className="space-y-3">

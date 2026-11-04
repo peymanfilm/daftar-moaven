@@ -22,7 +22,6 @@ import { NewAssignmentOverlay } from "@/components/assignments/NewAssignmentOver
 import { AssignmentDetailOverlay } from "@/components/assignments/AssignmentDetailOverlay";
 import { FollowUpsScreen } from "./FollowUpsScreen";
 import { NotificationsScreen } from "./NotificationsScreen";
-import { StatusScreen } from "./StatusScreen";
 import { SettingsScreen, playChime } from "./SettingsScreen";
 import { dateToKey } from "@/lib/jalali";
 import { usePersonLookup } from "@/hooks/use-people";
@@ -53,7 +52,6 @@ const TAB_TO_PAGE: Record<Tab, PageKey | null> = {
   followups: "followups",
   missions: "missions",
   notifications: "notifications",
-  status: "directors",
   settings: "settings",
 };
 
@@ -64,7 +62,7 @@ const PAGE_TO_TAB: Record<PageKey, Tab> = {
   followups: "followups",
   missions: "missions",
   notifications: "notifications",
-  directors: "status",
+  directors: "home",
   settings: "settings",
 };
 
@@ -154,12 +152,12 @@ function MainApp({
       }),
     [setTab],
   );
-  // ---- موتور یادآوری جلسات (۱۵ دقیقه قبل + شروع جلسه) ----
+  // ---- موتور یادآوری رویدادها (۱۵ دقیقه قبل + شروع رویداد) ----
   const settings = useApp((s) => s.settings);
   useMeetingReminders(playChime);
 
   // ---- یادآور درون‌سامانه‌ای موعد تکالیف ----
-  // یادآوری جلسات به‌طور کامل در هوک useMeetingReminders مدیریت می‌شود؛
+  // یادآوری رویدادها به‌طور کامل در هوک useMeetingReminders مدیریت می‌شود؛
   // اینجا فقط تکالیف مختومه‌نشده که موعدشان امروز است، یک بار در روز با کلید یکتا اعلان می‌شوند.
   const check = () => {
     const { assignments: asgs, firedReminders, pushNotif: push, markReminderFired: mark } = useApp.getState();
@@ -231,7 +229,6 @@ function MainApp({
     [setOverlay],
   );
   const openNewAssignment = useCallback(() => setOverlay({ kind: "assignment-new" }), [setOverlay]);
-  const openSettings = useCallback(() => setTab("settings"), [setTab]);
 
   /** ورود مستقیم به یک دستهٔ تکالیف از داشبورد */
   const openCat = useCallback(
@@ -273,7 +270,6 @@ function MainApp({
         )}
         {tab === "followups" && <FollowUpsScreen onOpenDetail={openAssignment} />}
         {tab === "notifications" && <NotificationsScreen />}
-        {tab === "status" && <StatusScreen onSettings={openSettings} />}
         {tab === "settings" && <SettingsScreen />}
       </div>
 

@@ -1,7 +1,7 @@
 "use client";
 
-// جستجوی سراسری جلسات — اورلی تمام‌صفحه از میزکار
-// جستجو در: عنوان، مکان، نوع جلسه و نام اعضا + بازه‌های سریع (آینده/این هفته/این ماه/گذشته/همه)
+// جستجوی سراسری رویدادها — اورلی تمام‌صفحه از میزکار
+// جستجو در: عنوان، مکان، نوع رویداد و نام اعضا + بازه‌های سریع (آینده/این هفته/این ماه/گذشته/همه)
 // طراحی تخت هماهنگ با میزکار: بدون گرادیان، بدون سایه
 
 import { useMemo, useState } from "react";
@@ -107,7 +107,7 @@ export function SearchScreen({
   const total = groups.reduce((n, g) => n + g.items.length, 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[var(--bg)]" role="dialog" aria-modal="true" aria-label="جستجوی جلسات">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[var(--bg)]" role="dialog" aria-modal="true" aria-label="جستجوی رویدادها">
       {/* هدر: بازگشت + ورودی جستجو + بازه‌های سریع */}
       <div className="border-b border-cborder px-4 pb-3 pt-4">
         <div className="flex items-center gap-2">
@@ -161,17 +161,17 @@ export function SearchScreen({
             <div className="mt-1 text-[16px] font-extrabold text-ctext">چیزی پیدا نشد</div>
             <p className="max-w-[260px] text-[13px] leading-5 text-cmuted">
               {q.trim()
-                ? `برای «${q.trim()}» در بازهٔ انتخابی جلسه‌ای نیست. عبارت دیگری را امتحان کنید یا بازه را روی «همه» بگذارید.`
-                : "در این بازه جلسه‌ای ثبت نشده است. بازهٔ دیگری را انتخاب کنید."}
+                ? `برای «${q.trim()}» در بازهٔ انتخابی رویداد‌ای نیست. عبارت دیگری را امتحان کنید یا بازه را روی «همه» بگذارید.`
+                : "در این بازه رویداد‌ای ثبت نشده است. بازهٔ دیگری را انتخاب کنید."}
             </p>
           </div>
         ) : (
           <>
             <div className="mb-1 flex items-baseline justify-between">
               <span className="text-[14px] font-extrabold text-ctext">
-                {q.trim() ? `نتایج «${q.trim()}»` : "جلسات پیش‌رو"}
+                {q.trim() ? `نتایج «${q.trim()}»` : "رویدادها پیش‌رو"}
               </span>
-              <span className="num text-[13px] font-bold text-cmuted">{toFa(total)} جلسه</span>
+              <span className="num text-[13px] font-bold text-cmuted">{toFa(total)} رویداد</span>
             </div>
             {groups.map((g) => {
               const rel = diffDaysKeys(g.key, todayKey);

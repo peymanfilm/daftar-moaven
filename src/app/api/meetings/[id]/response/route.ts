@@ -1,4 +1,4 @@
-// POST /api/meetings/:id/response — پاسخ کاربر جاری به دعوت جلسه (حاضر/عذرخواهی)
+// POST /api/meetings/:id/response — پاسخ کاربر جاری به دعوت رویداد (حاضر/عذرخواهی)
 
 import { handler, ok, parseBody } from "@/server/http";
 import { participantResponseSchema } from "@/server/validators";

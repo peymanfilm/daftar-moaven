@@ -6,7 +6,7 @@
 // توکن‌محور. سلسله‌مراتب اسکن‌محور:
 //   ۱) نوار بالای برنامه: نشان + نام + اعلان‌ها + پوسته
 //   ۲) کارت خوش‌آمد: سلام + ساعت زنده + «نبض امروز» (چهار سنجهٔ فشرده)
-//   ۳) جلسات امروز (سه آمار + بنر نماز + پیوند همهٔ جلسات)
+//   ۳) رویدادها امروز (سه آمار + بنر نماز + پیوند همهٔ رویدادها)
 //   ۴) تکالیف (فشرده + پیشرفت + میان‌بر کارتابل)
 //   ۵) بنر ماموریت
 //   ۶) شبکهٔ ماژول‌ها
@@ -182,7 +182,7 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const greeting = useGreeting();
 
-  // جلسات امروز
+  // رویدادها امروز
   const todayMeetings = useMemo(
     () =>
       meetings
@@ -316,7 +316,7 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
           <div className="mt-3.5 grid grid-cols-4 gap-2">
             <Pulse
               icon={CalendarDays}
-              label="جلسات امروز"
+              label="رویدادها امروز"
               value={todayMeetings.length}
               color={C.primary}
               onClick={() => onOpen("dashboard")}
@@ -345,7 +345,7 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
           </div>
         </section>
 
-        {/* ===== ۲.۵) دو مدخل اصلی: تکالیف و جلسات ===== */}
+        {/* ===== ۲.۵) دو مدخل اصلی: تکالیف و رویدادها ===== */}
         <div className="mt-4 grid grid-cols-2 gap-3">
           <button
             onClick={() => onOpen("assignments")}
@@ -369,19 +369,19 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
           <button
             onClick={() => onOpen("dashboard")}
             className="flex min-h-[96px] flex-col items-start justify-between rounded-2xl border border-cborder bg-ccard p-4 text-right transition-colors hover:border-cprimary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40 active:scale-[0.98]"
-            aria-label={`ورود به جلسات — ${toFa(todayMeetings.length)} جلسه امروز`}
+            aria-label={`ورود به رویدادها — ${toFa(todayMeetings.length)} رویداد امروز`}
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={tonal(C.primary)}>
               <CalendarDays size={20} strokeWidth={1.9} />
             </span>
             <span className="mt-2 flex w-full items-end justify-between gap-2">
-              <span className="text-[15px] font-extrabold text-ctext">جلسات</span>
+              <span className="text-[15px] font-extrabold text-ctext">رویدادها</span>
               <span className="num text-[20px] font-extrabold leading-none" style={{ color: C.primary }}>
                 {toFa(todayMeetings.length)}
               </span>
             </span>
             <span className="mt-0.5 text-[12px] font-bold text-cmuted">
-              {nextMeeting ? `جلسهٔ بعدی ${fmtTime(nextMeeting.start)}` : "جلسه‌ای در پیش نیست"}
+              {nextMeeting ? `رویدادٔ بعدی ${fmtTime(nextMeeting.start)}` : "رویداد‌ای در پیش نیست"}
             </span>
           </button>
         </div>
@@ -430,19 +430,19 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
             </ul>
           </section>
         )}
-        {/* ===== ۳) جلسات امروز ===== */}
+        {/* ===== ۳) رویدادها امروز ===== */}
         <section className="mt-4 rounded-2xl border border-cborder bg-ccard p-4">
           <CardHead
             icon={CalendarDays}
             color={C.primary}
-            title="جلسات امروز"
+            title="رویدادها امروز"
             action={
               <button
                 onClick={() => onOpen("dashboard")}
                 className="flex cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-[13px] font-bold text-cprimary transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40"
-                aria-label="مشاهدهٔ همهٔ جلسات"
+                aria-label="مشاهدهٔ همهٔ رویدادها"
               >
-                همهٔ جلسات
+                همهٔ رویدادها
                 <ChevronLeft size={14} aria-hidden />
               </button>
             }
@@ -450,20 +450,20 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
 
           {todayMeetings.length === 0 ? (
             <p className="py-2 text-center text-[13px] font-medium text-cmuted">
-              {prayer ? "امروز جلسهٔ اداری ثبت نشده است" : "امروز جلسه‌ای ثبت نشده است"}
+              {prayer ? "امروز رویدادٔ اداری ثبت نشده است" : "امروز رویداد‌ای ثبت نشده است"}
             </p>
           ) : (
             <div className="flex items-stretch rounded-xl border border-cborder bg-ccard2">
               <div className="flex flex-1 border-l border-cborder">
-                <StatCard value={toFa(todayMeetings.length)} label="تعداد جلسات" />
+                <StatCard value={toFa(todayMeetings.length)} label="تعداد رویدادها" />
               </div>
               <div className="flex flex-1 border-l border-cborder">
-                <StatCard value={firstMeeting ? fmtTime(firstMeeting.start) : "—"} label="اولین جلسه" />
+                <StatCard value={firstMeeting ? fmtTime(firstMeeting.start) : "—"} label="اولین رویداد" />
               </div>
               <div className="flex flex-1">
                 <StatCard
                   value={nextMeeting ? fmtTime(nextMeeting.start) : "—"}
-                  label="جلسهٔ بعدی"
+                  label="رویدادٔ بعدی"
                   color={nextMeeting ? C.primary : undefined}
                   live={!!nextMeeting}
                 />
@@ -512,7 +512,7 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
                 </span>
                 <span className="num mt-0.5 block truncate text-[12.5px] font-medium text-cmuted">
                   {fmtJDate(mission.startDateKey, { withYear: false })} تا{" "}
-                  {fmtJDate(mission.endDateKey, { withYear: false })} · {toFa(missionMeetings)} جلسه ·{" "}
+                  {fmtJDate(mission.endDateKey, { withYear: false })} · {toFa(missionMeetings)} رویداد ·{" "}
                   {toFa(missionAssignments)} تکلیف
                 </span>
               </>
@@ -520,7 +520,7 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
               <>
                 <span className="block text-[15px] font-extrabold text-ctext">ماموریت‌ها</span>
                 <span className="mt-0.5 block text-[12.5px] font-medium text-cmuted">
-                  ثبت سفر و مدیریت جلسات و کارهای آن
+                  ثبت سفر و مدیریت رویدادها و کارهای آن
                 </span>
               </>
             )}
@@ -550,7 +550,7 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
             onClick={() => onOpen("followups")}
           />
           <Tile title="اعلان‌ها" icon={Bell} color={C.cyan} badge={unread} onClick={() => onOpen("notifications")} />
-          <Tile title="مدیران" icon={Users} color={C.success} onClick={() => onOpen("status")} />
+          <Tile title="تقویم" icon={CalendarDays} color={C.success} onClick={() => onOpen("dashboard")} />
         </div>
 
         {/* ===== ۷) میان‌بر تنظیمات ===== */}

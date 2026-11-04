@@ -1,4 +1,4 @@
-﻿// منطق دامنهٔ جلسات — چرخهٔ عمر، شرکت‌کنندگان، چک‌لیست و تکرار
+﻿// منطق دامنهٔ رویدادها — چرخهٔ عمر، شرکت‌کنندگان، چک‌لیست و تکرار
 
 import type { MeetingStatus, MeetingType, ParticipantStatus, Prisma } from "@prisma/client";
 
@@ -23,7 +23,7 @@ import { keyToDateUTC, todayKey } from "../date";
 import type { CreateMeetingInput } from "../validators";
 import { resolveLocationId } from "./locations";
 
-/** روابطی که همیشه همراه جلسه برگردانده می‌شوند */
+/** روابطی که همیشه همراه رویداد برگردانده می‌شوند */
 export const meetingInclude = {
   owners: true,
   participants: true,
@@ -33,7 +33,7 @@ export const meetingInclude = {
 
 export type MeetingRecord = Prisma.MeetingGetPayload<{ include: typeof meetingInclude }>;
 
-/** لیست جلسات — به‌صورت پیش‌فرض لغوشده‌ها حذف می‌شوند (حفظ تاریخچه در دیتابیس) */
+/** لیست رویدادها — به‌صورت پیش‌فرض لغوشده‌ها حذف می‌شوند (حفظ تاریخچه در دیتابیس) */
 export async function listMeetings(
   filter: {
   fromKey?: string;
@@ -70,19 +70,19 @@ export async function listMeetings(
 
 export async function getMeeting(id: string): Promise<MeetingRecord> {
   const m = await prisma.meeting.findUnique({ where: { id }, include: meetingInclude });
-  if (!m) throw ApiError.notFound("جلسه یافت نشد");
+  if (!m) throw ApiError.notFound("رویداد یافت نشد");
   return m;
 }
 
-/** ساخت جلسه جدید + روابط وابسته در یک تراکنش */
+/** ساخت رویداد جدید + روابط وابسته در یک تراکنش */
 export async function createMeeting(input: CreateMeetingInput, actor: { id: string; userRole: string }) {
   const { date, participants, required, recurrence, missionId, ...rest } = input;
-  // قاعدهٔ دسترسی: معاون/مسئول دفتر می‌توانند برای هر کس جلسه ثبت کنند؛ مدیرکل
+  // قاعدهٔ دسترسی: معاون/مسئول دفتر می‌توانند برای هر کس رویداد ثبت کنند؛ مدیرکل
   // فقط برای خودش. تلاش برای تعیین گردانندهٔ دیگران صریحاً رد می‌شود.
   if (!canManage(actor.userRole)) {
     const others = input.owners.filter((uid) => uid !== actor.id);
     if (others.length) {
-      throw ApiError.forbidden("ثبت جلسه برای دیگران فقط توسط معاون یا مسئول دفتر مجاز است");
+      throw ApiError.forbidden("ثبت رویداد برای دیگران فقط توسط معاون یا مسئول دفتر مجاز است");
     }
   }
   const owners = canManage(actor.userRole) && input.owners.length ? input.owners : [actor.id];
@@ -124,7 +124,7 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
   });
 }
 
-/** ویرایش جلسه — مجموعه‌های وابسته در صورت ارسال جایگزین می‌شوند */
+/** ویرایش رویداد — مجموعه‌های وابسته در صورت ارسال جایگزین می‌شوند */
 export async function updateMeeting(
   id: string,
   patch: Partial<CreateMeetingInput>,
@@ -136,7 +136,7 @@ export async function updateMeeting(
   if (actor && !canManage(actor.userRole) && owners) {
     const others = owners.filter((uid) => uid !== actor.id);
     if (others.length) {
-      throw ApiError.forbidden("تغییر گردانندهٔ جلسه فقط توسط معاون یا مسئول دفتر مجاز است");
+      throw ApiError.forbidden("تغییر گردانندهٔ رویداد فقط توسط معاون یا مسئول دفتر مجاز است");
     }
   }
   // اگر نام مکان تغییر کرد، پیوند مرجع هم بازمحاسبه می‌شود
@@ -192,10 +192,10 @@ export async function updateMeeting(
   });
 }
 
-/** لغو جلسه — حذف فیزیکی ممنوع؛ فقط وضعیت و دلیل ثبت می‌شود (حفظ تاریخچه) */
+/** لغو رویداد — حذف فیزیکی ممنوع؛ فقط وضعیت و دلیل ثبت می‌شود (حفظ تاریخچه) */
 export async function cancelMeeting(id: string, reason?: string) {
   const current = await getMeeting(id);
-  if (current.status === "cancelled") throw ApiError.conflict("این جلسه قبلاً لغو شده است");
+  if (current.status === "cancelled") throw ApiError.conflict("این رویداد قبلاً لغو شده است");
 
   return prisma.meeting.update({
     where: { id },
@@ -208,10 +208,10 @@ export async function cancelMeeting(id: string, reason?: string) {
   });
 }
 
-/** احیای جلسهٔ لغوشده */
+/** احیای رویدادٔ لغوشده */
 export async function restoreMeeting(id: string) {
   const current = await getMeeting(id);
-  if (current.status !== "cancelled") throw ApiError.badRequest("این جلسه لغو نشده است");
+  if (current.status !== "cancelled") throw ApiError.badRequest("این رویداد لغو نشده است");
 
   return prisma.meeting.update({
     where: { id },
@@ -229,7 +229,7 @@ export async function respondToInvite(
   const participant = await prisma.participant.findUnique({
     where: { meetingId_userId: { meetingId, userId } },
   });
-  if (!participant) throw ApiError.notFound("شما در فهرست شرکت‌کنندگان این جلسه نیستید");
+  if (!participant) throw ApiError.notFound("شما در فهرست شرکت‌کنندگان این رویداد نیستید");
 
   await prisma.participant.update({
     where: { meetingId_userId: { meetingId, userId } },

@@ -27,7 +27,7 @@ export function isOffice(role: string): boolean {
 export const seesEverything = isOffice;
 export const canManage = isOffice;
 
-// ─────────────────────────── جلسات ───────────────────────────
+// ─────────────────────────── رویدادها ───────────────────────────
 
 export function meetingVisibility(user: Viewer): Prisma.MeetingWhereInput {
   if (isOffice(user.userRole)) return {};
@@ -41,7 +41,7 @@ export function meetingVisibility(user: Viewer): Prisma.MeetingWhereInput {
   };
 }
 
-/** گردانندهٔ جلسه (owners) — فقط برای نمایش، نه مجوز مدیریت */
+/** گردانندهٔ رویداد (owners) — فقط برای نمایش، نه مجوز مدیریت */
 export function isMeetingOwner(
   meeting: { owners: { userId: string }[] },
   user: Viewer,
@@ -50,7 +50,7 @@ export function isMeetingOwner(
 }
 
 /**
- * کنترل دسترسی جلسه:
+ * کنترل دسترسی رویداد:
  *   view   → دفتر، سازنده، گرداننده، مهمان یا دعوت‌شده
  *   manage → دفتر یا **سازنده**؛ شرکت‌کننده بودن مجوز مدیریت نیست
  */
@@ -69,7 +69,7 @@ export function assertMeetingAccess(
   const isCreator = meeting.createdById === user.id;
   if (mode === "manage") {
     if (!isCreator) {
-      throw ApiError.forbidden("فقط سازندهٔ جلسه یا دفتر می‌تواند آن را تغییر دهد");
+      throw ApiError.forbidden("فقط سازندهٔ رویداد یا دفتر می‌تواند آن را تغییر دهد");
     }
     return;
   }
@@ -79,7 +79,7 @@ export function assertMeetingAccess(
     isMeetingOwner(meeting, user) ||
     meeting.participants.some((p) => p.userId === user.id) ||
     meeting.required.some((r) => r.userId === user.id);
-  if (!involved) throw ApiError.forbidden("این جلسه به شما مربوط نیست");
+  if (!involved) throw ApiError.forbidden("این رویداد به شما مربوط نیست");
 }
 
 // ─────────────────────────── تکالیف ───────────────────────────

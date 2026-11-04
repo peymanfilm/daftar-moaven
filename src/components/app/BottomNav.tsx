@@ -13,7 +13,6 @@ import {
   LayoutGrid,
   ListChecks,
   Settings,
-  Users,
 } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { toFaDigits } from "@/lib/digits";
@@ -27,7 +26,6 @@ export type Tab =
   | "followups"
   | "missions"
   | "notifications"
-  | "status"
   | "settings";
 
 const ITEMS: { key: Tab; label: string; icon: React.ElementType }[] = [
@@ -36,7 +34,6 @@ const ITEMS: { key: Tab; label: string; icon: React.ElementType }[] = [
   { key: "dashboard", label: "تقویم", icon: CalendarClock },
   { key: "assignments", label: "تکالیف", icon: CheckSquare },
   { key: "followups", label: "پیگیری‌ها", icon: ListChecks },
-  { key: "status", label: "مدیران", icon: Users },
   { key: "settings", label: "تنظیمات", icon: Settings },
 ];
 

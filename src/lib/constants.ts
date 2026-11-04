@@ -1,4 +1,4 @@
-// ثابت‌های مشترک بین صفحات — رنگ/برچسب نوع جلسه و کلاس یکدست ساعت‌های progenitor
+// ثابت‌های مشترک بین صفحات — رنگ/برچسب نوع رویداد و کلاس یکدست ساعت‌های progenitor
 
 import type { DocType, Importance, MeetingType, ParticipantStatus } from "@/lib/types";
 import type * as React from "react";
@@ -17,7 +17,7 @@ export const CARD_PARTICIPANT_STATUS: Record<ParticipantStatus, { label: string;
 
 import { BookOpen, GraduationCap, Building2, Send as SendIcon, User, Crown } from "lucide-react";
 
-// رنگ تختِ سازمانی هر نوع جلسه — بدون گرادیان، فقط از توکن‌های Tailwind/ globals.css
+// رنگ تختِ سازمانی هر نوع رویداد — بدون گرادیان، فقط از توکن‌های Tailwind/ globals.css
 export const TYPE_STYLE: Record<MeetingType, { bg: string; text: string; short: string }> = {
   // داخل سازمانی
   internal_teaching: { bg: "bg-cprimary", text: "text-cprimary", short: "تدریس" },
@@ -32,7 +32,7 @@ export const TYPE_STYLE: Record<MeetingType, { bg: string; text: string; short: 
   external_applicant: { bg: "bg-ccard2", text: "text-ctext", short: "ارباب رجوع" },
 };
 
-// آیکون هر نوع جلسه (فقط lucide-react — مطابق قواعد طراحی)
+// آیکون هر نوع رویداد (فقط lucide-react — مطابق قواعد طراحی)
 export const MEETING_TYPE_ICONS: Record<MeetingType, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
   // داخل سازمانی
   internal_teaching: BookOpen,
@@ -47,7 +47,7 @@ export const MEETING_TYPE_ICONS: Record<MeetingType, React.ComponentType<{ size?
   external_applicant: User,
 };
 
-// نام کلاس‌ها/رشته‌ها برای نوع جلسه تدریس
+// نام کلاس‌ها/رشته‌ها برای نوع رویداد تدریس
 export const CLASS_NAMES = [
   "دهم ریاضی",
   "دهم تجربی",
@@ -69,7 +69,7 @@ export const DOC_FIELD: Record<
     numPlaceholder: string;
     dateLabel: string; // برچسب تاریخ در شیت خلاصه و شناسنامه
     hint: string; // راهنمای زیر فیلد تاریخ
-    ctxLabel?: string; // برچسب فیلد زمینه (فرستنده/محل/عنوان جلسه) — برای ابلاغیه وجود ندارد
+    ctxLabel?: string; // برچسب فیلد زمینه (فرستنده/محل/عنوان رویداد) — برای ابلاغیه وجود ندارد
     ctxPlaceholder?: string;
     ctxOptions?: string[]; // اگر داشته باشد، به‌جای متن آزاد گزینه‌چینی نمایش داده می‌شود
   }
@@ -90,16 +90,16 @@ export const DOC_FIELD: Record<
     dateLabel: "تاریخ دستور",
     hint: "تاریخ و ساعت، لحظهٔ اعلام شفاهی دستور توسط رئیس است",
     ctxLabel: "محل و بستر دستور",
-    ctxPlaceholder: "مثال: حاشیه جلسه صبحگاهی دفتر معاونت",
+    ctxPlaceholder: "مثال: حاشیه رویداد صبحگاهی دفتر معاونت",
   },
   council: {
     hasNum: true,
     numLabel: "شماره مصوبه",
     numPlaceholder: "شماره مصوبه (مثال: ۱۲/شورا)",
-    dateLabel: "تاریخ جلسه شورا",
-    hint: "تاریخ، روز برگزاری جلسهٔ شوراست",
-    ctxLabel: "عنوان جلسه",
-    ctxPlaceholder: "مثال: جلسه عادی شورای پژوهش",
+    dateLabel: "تاریخ رویداد شورا",
+    hint: "تاریخ، روز برگزاری رویدادٔ شوراست",
+    ctxLabel: "عنوان رویداد",
+    ctxPlaceholder: "مثال: رویداد عادی شورای پژوهش",
   },
   memo: {
     hasNum: true,

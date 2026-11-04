@@ -70,7 +70,7 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
           <h1 className="mt-3 text-[25px] font-extrabold text-ctext">کارساز</h1>
           <p className="mt-1 text-[15px] font-bold text-csoft">پنل مدیریت دفتر معاونت</p>
           <p className="mt-1.5 text-[14px] leading-5 text-cmuted">
-            مدیریت کاربران، جلسات، تکالیف و تنظیمات سامانه
+            مدیریت کاربران، رویدادها، تکالیف و تنظیمات سامانه
           </p>
         </div>
 

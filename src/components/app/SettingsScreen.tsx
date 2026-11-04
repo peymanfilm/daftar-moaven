@@ -90,7 +90,7 @@ export function SettingsScreen() {
           </span>
           <div className="min-w-0 flex-1">
             <h3 className="text-[15.5px] font-extrabold">هشدار صوتی اختصاصی</h3>
-            <p className="mt-1 text-[13px] text-cmuted">جلسات فوق‌العاده و محرمانه (زنگ ویژه)</p>
+            <p className="mt-1 text-[13px] text-cmuted">رویدادها فوق‌العاده و محرمانه (زنگ ویژه)</p>
           </div>
           <Switch
             checked={settings.specialAlert}
@@ -111,7 +111,7 @@ export function SettingsScreen() {
             <div className="min-w-0 flex-1">
               <h3 className="text-[15.5px] font-extrabold">یادآور اعلان سیستمی</h3>
               <p className="mt-1 text-[13px] leading-5 text-cmuted">
-                یادآوری جلسات حتی وقتی برنامه بسته است (اعلان اندروید)
+                یادآوری رویدادها حتی وقتی برنامه بسته است (اعلان اندروید)
               </p>
             </div>
             <Switch
@@ -125,7 +125,7 @@ export function SettingsScreen() {
                   if (n === -1) {
                     toast.error("اجازه اعلان داده نشد", { description: "از تنظیمات اندروید، اجازه نوتیفیکیشن را بدهید." });
                   } else {
-                    toast.success("یادآور سیستمی فعال شد", { description: `${toFa(n)} اعلان برای جلسات پیش‌رو زمان‌بندی شد.` });
+                    toast.success("یادآور سیستمی فعال شد", { description: `${toFa(n)} اعلان برای رویدادها پیش‌رو زمان‌بندی شد.` });
                   }
                 } else {
                   toast.success("یادآور سیستمی فعال شد", { description: "روی گوشی (APK) اعلان‌های واقعی ارسال می‌شود." });
@@ -137,14 +137,14 @@ export function SettingsScreen() {
           {settings.sysReminders && (
             <>
               {/* فاصله یادآوری */}
-              <p className="mb-2 mt-4 text-[13.5px] font-bold text-csoft">فاصله یادآوری قبل از جلسه</p>
+              <p className="mb-2 mt-4 text-[13.5px] font-bold text-csoft">فاصله یادآوری قبل از رویداد</p>
               <div className="grid grid-cols-4 gap-2">
                 {[5, 10, 15, 30].map((mm) => (
                   <button
                     key={mm}
                     onClick={() => {
                       updateSettings({ reminderLead: mm });
-                      toast.success(`یادآوری ${toFa(mm)} دقیقه قبل از جلسه`);
+                      toast.success(`یادآوری ${toFa(mm)} دقیقه قبل از رویداد`);
                     }}
                     className={
                       "num flex items-center justify-center rounded-xl border py-2.5 text-[14px] font-extrabold transition-all " +
@@ -170,7 +170,7 @@ export function SettingsScreen() {
                 <div className="min-w-0 flex-1">
                   <h4 className="text-[14.5px] font-extrabold">خلاصه برنامه صبح</h4>
                   <p className="num mt-0.5 text-[12.5px] text-cmuted">
-                    هر روز ساعت {fmtTime(settings.digestMin)} — تعداد جلسات و تکالیف موعددار
+                    هر روز ساعت {fmtTime(settings.digestMin)} — تعداد رویدادها و تکالیف موعددار
                   </p>
                 </div>
                 <Switch
@@ -198,7 +198,7 @@ export function SettingsScreen() {
                 <Info size={13} className="mt-0.5 shrink-0 text-cprimary" />
                 {!isNative()
                   ? "در پیش‌نمایش وب بی‌اثر است؛ روی گوشی (APK) اعلان‌های واقعی حتی با بسته بودن برنامه ارسال می‌شوند."
-                  : "اعلان‌ها با تقویم شما سینک می‌مانند؛ با هر تغییر جلسه، زمان‌بندی خودکار به‌روز می‌شود."}
+                  : "اعلان‌ها با تقویم شما سینک می‌مانند؛ با هر تغییر رویداد، زمان‌بندی خودکار به‌روز می‌شود."}
               </p>
             </>
           )}
@@ -410,7 +410,7 @@ function WorkHoursEditor({
   );
 }
 
-/** زنگ هشدار جلسات فوق‌العاده (WebAudio، بدون فایل صوتی) */
+/** زنگ هشدار رویدادها فوق‌العاده (WebAudio، بدون فایل صوتی) */
 export function playChime() {
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;

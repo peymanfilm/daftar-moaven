@@ -1,0 +1,11 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>کارساز — کاف گره‌گشا</title>
+  <rect x="40" y="40" width="176" height="176" rx="44" fill="#2f7df6"/>
+  <g transform="translate(0 8)" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M200 52 L132 140 Q128 172 154 172 L62 172"/>
+    <path d="M50 114 L58 126 L78 98" stroke-width="30"/>
+  </g>
+</svg>
+
+
+

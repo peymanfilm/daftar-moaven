@@ -237,7 +237,7 @@ export function useCreateMeeting({
 
   const handleSubmit = useCallback(() => {
     if (!title.trim()) {
-      setTitleError("عنوان جلسه را وارد کنید");
+      setTitleError("عنوان رویداد را وارد کنید");
       titleRef.current?.focus();
       return;
     }
@@ -246,7 +246,7 @@ export function useCreateMeeting({
       return;
     }
     if (conflicts.length > 0) {
-      toast.error("تداخل با جلسات قبلی در این ساعت وجود دارد");
+      toast.error("تداخل با رویدادها قبلی در این ساعت وجود دارد");
       return;
     }
 
@@ -271,10 +271,10 @@ export function useCreateMeeting({
 
     if (editing) {
       updateMeeting(editing.id, payload);
-      toast.success("جلسه به‌روزرسانی شد");
+      toast.success("رویداد به‌روزرسانی شد");
     } else {
       addMeeting(payload);
-      toast.success("جلسه ثبت شد");
+      toast.success("رویداد ثبت شد");
     }
     onDone();
   }, [
@@ -285,8 +285,8 @@ export function useCreateMeeting({
 
   const canSubmit = Boolean(title.trim()) && !timeError && conflicts.length === 0;
   const blockReason = !title.trim()
-    ? "برای ثبت، عنوان جلسه را وارد کنید"
-    : (timeError ?? (conflicts.length ? "این بازه با جلسات موجود تداخل دارد" : null));
+    ? "برای ثبت، عنوان رویداد را وارد کنید"
+    : (timeError ?? (conflicts.length ? "این بازه با رویدادها موجود تداخل دارد" : null));
 
   return {
     title,

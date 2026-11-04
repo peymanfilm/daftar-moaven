@@ -1,4 +1,4 @@
-// محاسبهٔ وضعیت جلسه نسبت به «الان» — استخراج از DashboardScreen/MeetingCard/WeekView/StatusScreen
+// محاسبهٔ وضعیت رویداد نسبت به «الان» — استخراج از DashboardScreen/MeetingCard/WeekView/StatusScreen
 import { useMemo } from "react";
 import type { Meeting } from "@/lib/types";
 import { fmtTime } from "@/lib/format";
@@ -14,7 +14,7 @@ export interface MeetingStatusInfo {
 }
 
 /**
- * وضعیت یک جلسه در یک تاریخ خاص نسبت به دقیقهٔ فعلی.
+ * وضعیت یک رویداد در یک تاریخ خاص نسبت به دقیقهٔ فعلی.
  * - past: Sessions that have ended
  * - ongoing: Sessions currently in progress
  * - upcoming: Sessions that haven't started yet
@@ -29,7 +29,7 @@ export function useMeetingStatus(
     if (!meeting) {
       return {
         status: "free",
-        label: "بدون جلسه",
+        label: "بدون رویداد",
         isPrayer: false,
         ongoing: false,
         past: false,

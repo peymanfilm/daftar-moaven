@@ -9,7 +9,7 @@ export type MeetingType =
   | "internal_deputy"        // درون معاونتی
   | "internal_external_deputy" // برون معاونتی
   | "internal_applicant"     // ارباب رجوع (درون سازمانی)
-  | "internal_presidency"    // جلسات با ریاست
+  | "internal_presidency"    // رویدادها با ریاست
   // برون سازمانی
   | "external_teaching"      // تدریس (برون سازمانی)
   | "external_training"      // تحصیل (برون سازمانی)
@@ -30,7 +30,7 @@ export interface Person {
 
 export interface Meeting {
   id: string;
-  /** سازندهٔ جلسه — مبنای مجوز ویرایش/حذف برای مدیرکل */
+  /** سازندهٔ رویداد — مبنای مجوز ویرایش/حذف برای مدیرکل */
   createdById?: string | null;
   title: string;
   dateKey: string; // 1404-07-23
@@ -42,7 +42,7 @@ export interface Meeting {
   term?: string; // ترم تدریسی (مثلاً «۱۴۰۴-۲») — فقط برای نوع تدریس
   courseName?: string; // نام درس — فقط برای نوع تدریس
   className?: string; // کلاس/رشته (مثلاً «دهم ریاضی») — فقط برای نوع تدریس
-  sessionNumber?: number; // شماره جلسه در ترم — فقط برای نوع تدریس
+  sessionNumber?: number; // شماره رویداد در ترم — فقط برای نوع تدریس
   recurring?: { // تنظیمات تکرار شونده — برای شورا، هیئت، تدریس roles
     pattern: "weekly" | "monthly";
     daysOfWeek?: number[]; // 0=شنبه ... 6=جمعه (برای weekly)
@@ -51,14 +51,14 @@ export interface Meeting {
     occurrences?: number; // تعداد دفعات
   };
   requiredParticipants?: string[]; // حضور اجباری (مثلاً معاونین)
-  bufferBefore?: number; // بافر پیش از جلسه (دقیقه) — فقط کلاینت
-  bufferAfter?: number; // بافر پس از جلسه (دقیقه) — فقط کلاینت
+  bufferBefore?: number; // بافر پیش از رویداد (دقیقه) — فقط کلاینت
+  bufferAfter?: number; // بافر پس از رویداد (دقیقه) — فقط کلاینت
   location: string;
   participants: { personId: string; status: ParticipantStatus }[];
   note: string; // یادداشت محرمانه
-  /** وضعیت جلسه در سرور — `cancelled` یعنی لغو نرم (حذف فیزیکی وجود ندارد) */
+  /** وضعیت رویداد در سرور — `cancelled` یعنی لغو نرم (حذف فیزیکی وجود ندارد) */
   status?: "scheduled" | "cancelled";
-  /** دلیل لغو — فقط برای جلسات لغوشده */
+  /** دلیل لغو — فقط برای رویدادها لغوشده */
   cancelReason?: string | null;
   createdAt: number;
 }
@@ -82,14 +82,14 @@ export interface Settings {
   theme: "dark" | "light";
   autoSync: boolean;
   sysReminders: boolean; // یادآور اعلان سیستمی اندروید — حتی وقتی اپ بسته است
-  reminderLead: number; // چند دقیقه قبل از جلسه اعلان بیاید (۵/۱۰/۱۵/۳۰)
+  reminderLead: number; // چند دقیقه قبل از رویداد اعلان بیاید (۵/۱۰/۱۵/۳۰)
   morningDigest: boolean; // خلاصه برنامه امروز، صبح هر روز کاری
   digestMin: number; // ساعت ارسال خلاصه صبح (دقیقه از نیمه‌شب)
 }
 
 // ---------------- ماموریت‌ها (سفرهای استانی و خارج از شهر) ----------------
 
-/** ماموریت: بازه زمانی سفر؛ جلسات و تکالیف می‌توانند به آن پیوند بخورند */
+/** ماموریت: بازه زمانی سفر؛ رویدادها و تکالیف می‌توانند به آن پیوند بخورند */
 export interface Mission {
   id: string;
   title: string; // مثال: «سفر استانی اردبیل»
@@ -99,13 +99,13 @@ export interface Mission {
   note: string;
   closed: boolean; // پایان‌یافته توسط کاربر
   createdAt: number;
-  stops?: TripStop[]; // برنامه ساعتی سفر (حالت سفر) — حتی جلسه در قطار/خودرو
+  stops?: TripStop[]; // برنامه ساعتی سفر (حالت سفر) — حتی رویداد در قطار/خودرو
   companions?: string[]; // همسفران (personId از PEOPLE)
   contactFrom?: number; // پنجره دسترس‌پذیری: از ساعت (دقیقه)
   contactTo?: number; // پنجره دسترس‌پذیری: تا ساعت (دقیقه)
 }
 
-/** نوع آیتم‌های برنامه ساعتی سفر — جلسه در مسیر (ماشین/قطار) هم نوع اول‌شه */
+/** نوع آیتم‌های برنامه ساعتی سفر — رویداد در مسیر (ماشین/قطار) هم نوع اول‌شه */
 export type TripStopKind =
   | "flight"
   | "train"
@@ -122,7 +122,7 @@ export interface TripStop {
   location?: string;
   dateKey: string; // کدام روز سفر
   startMin: number; // دقیقه از نیمه‌شب
-  endMin?: number; // اختیاری — برای جلسه/بازدید طولانی
+  endMin?: number; // اختیاری — برای رویداد/بازدید طولانی
   note?: string;
 }
 
@@ -130,7 +130,7 @@ export const TRIP_STOP_LABEL: Record<TripStopKind, string> = {
   flight: "پرواز",
   train: "قطار",
   car: "خودرو",
-  meeting: "جلسه در مسیر",
+  meeting: "رویداد در مسیر",
   visit: "بازدید و مراسم",
   rest: "استراحت",
   checkin: "اسکان",
@@ -212,7 +212,7 @@ export interface CouncilInfo {
   text: string; // متن مصوبه
   adoptedDateKey: string; // تاریخ تصویب (شمسی، قالب استاندارد پروژه)
   authority: string; // مرجع تصویب (مثال: شورای فناوری)
-  meetingId?: string; // ارتباط اختیاری با جلسه — ثبت مصوبه بدون جلسه هم ممکن است
+  meetingId?: string; // ارتباط اختیاری با رویداد — ثبت مصوبه بدون رویداد هم ممکن است
   steps?: CouncilStep[]; // مراحل اجرا
   obstacles?: string; // موانع اجرا و توضیحات پیگیری
   finalResult?: string; // نتیجه نهایی — تاریخ تکمیل از closedDateKey چرخهٔ عمومی پوشش داده می‌شود
@@ -266,7 +266,7 @@ export interface Assignment {
   delayDays?: number; // منفی=تعجیل، مثبت=تاخیر
   followUpDateKey?: string; // تاریخ معین برای پیگیری / پاسخ مورد انتظار
   followUpLabel?: string; // لیبل پیگیری (مثلاً «پاسخ تا ۱۴۰۴-۰۵-۲۰»)
-  docContext?: string; // زمینهٔ اختصاصی نوع سند (فرستنده نامه / محل دستور / عنوان جلسه / صادرکننده ابلاغیه)
+  docContext?: string; // زمینهٔ اختصاصی نوع سند (فرستنده نامه / محل دستور / عنوان رویداد / صادرکننده ابلاغیه)
   orderMin?: number; // ساعت دستور شفاهی — فقط برای «دستور شفاهی»
 }
 
@@ -289,7 +289,7 @@ export interface NewAssignmentInput {
   missionId?: string;
   followUpDateKey?: string; // تاریخ معین برای پیگیری / پاسخ مورد انتظار
   followUpLabel?: string; // لیبل پیگیری (مثلاً «پاسخ تا ۱۴۰۴-۰۵-۲۰»)
-  docContext?: string; // زمینهٔ اختصاصی نوع سند (فرستنده نامه / محل دستور / عنوان جلسه / صادرکننده ابلاغیه)
+  docContext?: string; // زمینهٔ اختصاصی نوع سند (فرستنده نامه / محل دستور / عنوان رویداد / صادرکننده ابلاغیه)
   orderMin?: number; // ساعت دستور شفاهی — فقط برای «دستور شفاهی»
 }
 
@@ -314,7 +314,7 @@ export const ASSIGNMENT_STATUS_LABEL: Record<AssignmentStatus, string> = {
 };
 
 export const LOCATIONS = [
-  "اتاق جلسات اختصاصی معاونت",
+  "اتاق رویدادها اختصاصی معاونت",
   "دفتر مدیرکل",
   "سالن کنفرانس",
   "برگزاری آنلاین",
@@ -334,7 +334,7 @@ export const MEETING_TYPE_LABEL: Record<MeetingType, string> = {
   external_applicant: "ارباب رجوع",
 };
 
-/** گروه‌بندی نوع جلسه برای انتخاب دو‌مرحله‌ای در فرم ثبت جلسه */
+/** گروه‌بندی نوع رویداد برای انتخاب دو‌مرحله‌ای در فرم ثبت رویداد */
 export const MEETING_GROUPS: Record<MeetingScope, MeetingType[]> = {
   internal: [
     "internal_teaching",

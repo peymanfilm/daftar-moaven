@@ -1,7 +1,7 @@
-// منطق دامنهٔ «مکان‌های برگزاری جلسه» — فهرست مرجع مدیریت‌شده از پنل
+// منطق دامنهٔ «مکان‌های برگزاری رویداد» — فهرست مرجع مدیریت‌شده از پنل
 //
-// پیش از این، نام مکان در جلسات متن آزاد بود و تکرار/غلط‌املایی ایجاد می‌کرد.
-// اکنون یک جدول مرجع با کلید طبیعی «نام یکتا» داریم؛ جلسات نام را به‌عنوان
+// پیش از این، نام مکان در رویدادها متن آزاد بود و تکرار/غلط‌املایی ایجاد می‌کرد.
+// اکنون یک جدول مرجع با کلید طبیعی «نام یکتا» داریم؛ رویدادها نام را به‌عنوان
 // عکس لحظه‌ای نگه می‌دارند و در صورت تطابق، به رکورد مرجع پیوند می‌خورند.
 
 import type { LocationKind, Prisma } from "@prisma/client";
@@ -67,7 +67,7 @@ export async function updateLocation(
 
   const updated = await prisma.location.update({ where: { id }, data: patch });
 
-  // اگر نام مکان تغییر کرد، نام «عکس لحظه‌ای» جلسات پیوندخورده هم هم‌راستا می‌شود
+  // اگر نام مکان تغییر کرد، نام «عکس لحظه‌ای» رویدادها پیوندخورده هم هم‌راستا می‌شود
   if (patch.name) {
     await prisma.meeting.updateMany({
       where: { locationId: id },
@@ -79,7 +79,7 @@ export async function updateLocation(
 }
 
 /**
- * غیرفعال‌سازی (حذف نرم) — مکان از فرم‌های جدید حذف می‌شود ولی سابقهٔ جلسات
+ * غیرفعال‌سازی (حذف نرم) — مکان از فرم‌های جدید حذف می‌شود ولی سابقهٔ رویدادها
  * و پیوند تاریخی دست‌نخورده می‌ماند.
  */
 export async function deactivateLocation(id: string) {
@@ -92,7 +92,7 @@ export async function activateLocation(id: string) {
   return prisma.location.update({ where: { id }, data: { isActive: true } });
 }
 
-/** شمار جلسات پیوندخورده به هر مکان — برای نمایش در پنل */
+/** شمار رویدادها پیوندخورده به هر مکان — برای نمایش در پنل */
 export async function countMeetingsByLocation(): Promise<Record<string, number>> {
   const rows = await prisma.meeting.groupBy({
     by: ["locationId"],

@@ -136,7 +136,7 @@ export function OverviewScreen({
       onClick: () => onOpen("followups"),
     },
     {
-      label: "جلسات ۷ روز آینده",
+      label: "رویدادها ۷ روز آینده",
       value: upcomingMeetings.length,
       color: C.indigo,
       icon: CalendarDays,
@@ -150,7 +150,7 @@ export function OverviewScreen({
         <header className="flex items-center justify-between">
           <div>
             <h1 className="text-[17px] font-extrabold text-ctext">داشبورد</h1>
-            <p className="text-[12.5px] text-cmuted">شاخص‌ها و روند تکالیف و جلسات — {fmtJDate(todayKey)}</p>
+            <p className="text-[12.5px] text-cmuted">شاخص‌ها و روند تکالیف و رویدادها — {fmtJDate(todayKey)}</p>
           </div>
         </header>
 

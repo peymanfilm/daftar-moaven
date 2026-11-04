@@ -480,7 +480,7 @@ function EmptyState({ table = false }: { table?: boolean }) {
       </span>
       <p className="text-[14px] font-bold text-csoft">{table ? "ردیفی در جدول نیست" : "مصوبه‌ای ثبت نشده است"}</p>
       <p className="text-[12.5px] leading-4 text-cmuted">
-        برای ثبت، از دکمهٔ (+) پایین صفحه دستور جدید بگیرید و نوع «مصوبه جلسه شورا» را انتخاب نمایید.
+        برای ثبت، از دکمهٔ (+) پایین صفحه دستور جدید بگیرید و نوع «مصوبه رویداد شورا» را انتخاب نمایید.
       </p>
     </div>
   );

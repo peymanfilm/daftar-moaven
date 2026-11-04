@@ -36,8 +36,8 @@ function atMinutes(dateKey: string, min: number): Date {
 async function ensureChannel(): Promise<void> {
   await LocalNotifications.createChannel({
     id: REMINDER_CHANNEL,
-    name: "یادآور جلسات و برنامه",
-    description: "اعلان یادآور جلسات حتی وقتی برنامه بسته است",
+    name: "یادآور رویدادها و برنامه",
+    description: "اعلان یادآور رویدادها حتی وقتی برنامه بسته است",
     importance: 4, // Importance.High
     vibration: true,
     visibility: 1, // public روی صفحه قفل
@@ -57,7 +57,7 @@ export async function cancelNativeReminders(): Promise<void> {
   }
 }
 
-/** جلسات روزهای پیش‌رو (تا ۷ روز بعد) که ارزش یادآور دارند */
+/** رویدادها روزهای پیش‌رو (تا ۷ روز بعد) که ارزش یادآور دارند */
 function upcomingMeetings(meetings: Meeting[], todayKey: string): Meeting[] {
   const horizon = addDaysKey(todayKey, 7);
   return meetings.filter(
@@ -109,14 +109,14 @@ export async function scheduleNativeReminders(): Promise<number> {
     return id;
   };
 
-  // ۱) یادآور جلسات: lead دقیقه قبل از شروع
+  // ۱) یادآور رویدادها: lead دقیقه قبل از شروع
   for (const m of upcomingMeetings(meetings, todayKey)) {
     const startMs = atMinutes(m.dateKey, m.start).getTime();
     const fireAt = startMs - st.reminderLead * 60000;
     if (fireAt <= now + 30000) continue; // گذشته یا خیلی نزدیک
     items.push({
       id: takeId(`mtg-${m.id}-${m.dateKey}-${fireAt}`),
-      title: `${toFa(st.reminderLead)} دقیقه تا جلسه`,
+      title: `${toFa(st.reminderLead)} دقیقه تا رویداد`,
       body: `${m.title} — ساعت ${toFa(Math.floor(m.start / 60))}:${toFa(String(m.start % 60).padStart(2, "0"))}، ${m.location}`,
       at: new Date(fireAt),
     });
@@ -137,8 +137,8 @@ export async function scheduleNativeReminders(): Promise<number> {
       title: "برنامه امروز",
       body:
         todayMeetings.length === 0 && dueAssignments.length === 0
-          ? "امروز جلسه و تکلیف موعدداری ندارید."
-          : `${toFa(todayMeetings.length)} جلسه و ${toFa(dueAssignments.length)} تکلیف موعددار برای امروز دارید.`,
+          ? "امروز رویداد و تکلیف موعدداری ندارید."
+          : `${toFa(todayMeetings.length)} رویداد و ${toFa(dueAssignments.length)} تکلیف موعددار برای امروز دارید.`,
       everyDay: { hour: h, minute },
     });
   }

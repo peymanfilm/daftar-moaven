@@ -1,6 +1,6 @@
 "use client";
 
-// نمای هفته: ۷ بخش روزانه با جلسات فشرده — Material Design 3
+// نمای هفته: ۷ بخش روزانه با رویدادها فشرده — Material Design 3
 //  ۱) گوشه‌های گرد 28px (M3 Large Container)
 //  ۲) Surface Tint برای روز جاری
 //  ۳) تاچ تارگت ≥44px
@@ -73,7 +73,7 @@ export function WeekView({
               {real.length > 0 ? (
                 <>
                   <span className="num text-[13px] font-medium text-cmuted">
-                    {toFa(real.length)} جلسه · {fmtDuration(dayMin)}
+                    {toFa(real.length)} رویداد · {fmtDuration(dayMin)}
                   </span>
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cprimary-soft">
                     <ChevronLeft size={16} className="text-cprimary" />
@@ -81,12 +81,12 @@ export function WeekView({
                 </>
               ) : (
                 <span className="text-[13px] font-medium text-cmuted">
-                  {wd === 6 ? "تعطیل" : "بدون جلسه"}
+                  {wd === 6 ? "تعطیل" : "بدون رویداد"}
                 </span>
               )}
             </button>
 
-            {/* ردیف‌های فشردهٔ جلسات — M3 List Items */}
+            {/* ردیف‌های فشردهٔ رویدادها — M3 List Items */}
             {list.length > 0 && (
               <div className="border-t border-cborder px-4 py-1.5">
                 {list.map((m) => {
@@ -135,7 +135,7 @@ export function WeekView({
                         )}
                       </div>
 
-                      {/* چیپ نوع جلسه — M3 Assist Chip */}
+                      {/* چیپ نوع رویداد — M3 Assist Chip */}
                       <span
                         className="shrink-0 rounded-full px-2 py-1 text-[11.5px] font-medium text-white"
                         style={{ background: st.bg }}
