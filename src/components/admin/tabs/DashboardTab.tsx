@@ -36,7 +36,7 @@ export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => v
     <div className="space-y-5">
       <SectionTitle
         title="شاخص‌های کلیدی"
-        subtitle="نمای کلی وضعیت تکالیف و جلسات — برای جزئیات روی هر سنجه بزنید"
+        subtitle="نمای کلی وضعیت تکالیف و رویدادها — برای جزئیات روی هر سنجه بزنید"
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -57,9 +57,9 @@ export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => v
           onClick={() => onNavigate("followups")}
         />
         <StatTile
-          label="جلسات پیش‌رو"
+          label="رویدادها پیش‌رو"
           value={stats?.meetings.upcoming}
-          hint={stats ? `${toFa(stats.meetings.today)} جلسه امروز` : undefined}
+          hint={stats ? `${toFa(stats.meetings.today)} رویداد امروز` : undefined}
           icon={<CalendarDays size={16} />}
           tone="info"
           onClick={() => onNavigate("meetings")}
@@ -78,7 +78,7 @@ export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => v
         <div className="p-5">
           <SectionTitle
             title="گزارش‌های تفصیلی"
-            subtitle="وضعیت تکالیف، توزیع جلسات، بار کاری مدیران و نرخ تحقق در موعد"
+            subtitle="وضعیت تکالیف، توزیع رویدادها، بار کاری مدیران و نرخ تحقق در موعد"
           />
           <ReportsTab />
         </div>

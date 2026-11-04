@@ -84,7 +84,7 @@ export const userListQuerySchema = z.object({
   userRole: userRoleEnum.optional(),
 });
 
-// ---------------- مکان‌ها و اتاق‌های جلسه ----------------
+// ---------------- مکان‌ها و اتاق‌های رویداد ----------------
 
 export const locationKindEnum = z.enum(["room", "hall", "external", "online", "other"]);
 
@@ -109,7 +109,7 @@ export const locationListQuerySchema = z.object({
   kind: locationKindEnum.optional(),
 });
 
-// ---------------- جلسات ----------------
+// ---------------- رویدادها ----------------
 
 export const meetingTypeEnum = z.enum([
   "internal_teaching",
@@ -138,12 +138,12 @@ export const recurrenceSchema = z.object({
 // فیلدهای غایب را با مقدار پیش‌فرض بازنویسی می‌کند (مثلاً پاک‌شدن شرکت‌کنندگان).
 // راه‌حل: شکل پایه بدون default تعریف می‌شود و defaultها فقط در اسکیمای ایجاد می‌آیند.
 const meetingShape = {
-  title: z.string().min(2, "عنوان جلسه را وارد کنید"),
+  title: z.string().min(2, "عنوان رویداد را وارد کنید"),
   date: dateKey,
   start: minute,
   end: minute,
   type: meetingTypeEnum,
-  location: z.string().min(1, "مکان جلسه را وارد کنید"),
+  location: z.string().min(1, "مکان رویداد را وارد کنید"),
   note: z.string(),
   // گرداننده خالی مجاز است؛ سرویس در این حالت سازنده را گرداننده می‌کند (قاعدهٔ نقش‌محور)
   owners: ids,
@@ -181,7 +181,7 @@ export const participantResponseSchema = z.object({
   status: participantStatusEnum,
 });
 
-/** فیلترهای فهرست جلسات (query string — همه اختیاری) */
+/** فیلترهای فهرست رویدادها (query string — همه اختیاری) */
 export const meetingListQuerySchema = z.object({
   from: dateKey.optional(),
   to: dateKey.optional(),
@@ -265,7 +265,7 @@ export const councilInfoSchema = z.object({
   text: z.string().trim().max(4000).default(""),
   adoptedDateKey: dateKey,
   authority: z.string().trim().max(200).default(""),
-  /** ارتباط اختیاری با جلسه — ثبت مصوبه بدون جلسه ممکن است */
+  /** ارتباط اختیاری با رویداد — ثبت مصوبه بدون رویداد ممکن است */
   meetingId: id.nullish(),
   steps: z.array(councilStepSchema).max(50).default([]),
   obstacles: z.string().trim().max(2000).nullish(),

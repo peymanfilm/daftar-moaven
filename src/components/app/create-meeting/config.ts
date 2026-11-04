@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// کانفیگ و ثابت‌های صفحه ثبت جلسه
+// کانفیگ و ثابت‌های صفحه ثبت رویداد
 // ---------------------------------------------------------------------------
 
 import type { MeetingScope, MeetingType } from "@/lib/types";
@@ -28,7 +28,7 @@ export const TYPE_FOR: Record<TopCategory, Record<MeetingScope, MeetingType>> = 
   amoozesh: { internal: "internal_teaching", external: "external_teaching" },
 };
 
-// زیرنوع‌های «جلسهٔ درون‌سازمانی» — تنها شاخه‌ای که بیش از یک گزینه دارد
+// زیرنوع‌های «رویدادٔ درون‌سازمانی» — تنها شاخه‌ای که بیش از یک گزینه دارد
 export const JALASEH_SUBTYPES: MeetingType[] = [
   "internal_deputy",
   "internal_external_deputy",

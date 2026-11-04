@@ -94,7 +94,7 @@ export async function logoutSession(): Promise<void> {
   await apiPost<{ loggedOut: boolean }>("/api/auth/logout");
 }
 
-// ---------------- جلسات ----------------
+// ---------------- رویدادها ----------------
 
 export async function fetchMeetings(): Promise<Meeting[]> {
   const data = await apiGet<{ meetings: Meeting[] }>("/api/meetings");

@@ -96,7 +96,7 @@ export interface AppState {
   missions: Mission[];
   notifs: Notif[];
   settings: Settings;
-  /** فهرست مکان‌های جلسات (از API) */
+  /** فهرست مکان‌های رویدادها (از API) */
   locations: { id: string; name: string; kind: string }[];
   lastSyncAt: number;
   firedReminders: string[];
@@ -113,12 +113,12 @@ export interface AppState {
   /** همگام‌سازی کامل با سرور */
   refresh: (opts?: { silent?: boolean }) => Promise<void>;
 
-  // ---- جلسات ----
+  // ---- رویدادها ----
   addMeeting: (m: Meeting) => Promise<void>;
   updateMeeting: (id: string, patch: Partial<Meeting>) => Promise<void>;
   cancelMeeting: (id: string, reason?: string) => Promise<void>;
   restoreMeeting: (id: string) => Promise<void>;
-  /** پاسخ کاربر جاری به دعوت جلسه (حاضر/عذرخواهی) */
+  /** پاسخ کاربر جاری به دعوت رویداد (حاضر/عذرخواهی) */
   respondToMeeting: (
     meetingId: string,
     status: "accepted" | "pending" | "declined",
@@ -284,7 +284,7 @@ export const useApp = create<AppState>()(
       },
 
       // -----------------------------------------------------------------
-      // جلسات
+      // رویدادها
       // -----------------------------------------------------------------
 
       addMeeting: async (m) => {
@@ -318,7 +318,7 @@ export const useApp = create<AppState>()(
 
       cancelMeeting: async (id, reason) => {
         const before = get().meetings;
-        // حذف نرم در دیتابیس است؛ در UI جلسهٔ لغوشده از فهرست کنار می‌رود
+        // حذف نرم در دیتابیس است؛ در UI رویدادٔ لغوشده از فهرست کنار می‌رود
         set((s) => ({ meetings: s.meetings.filter((m) => m.id !== id) }));
         try {
           await apiCancelMeeting(id, reason);
@@ -348,7 +348,7 @@ export const useApp = create<AppState>()(
       },
 
       setNote: async (meetingId, note) => {
-        // یادداشت از طریق PATCH جلسه ذخیره می‌شود (خوش‌بینانه، بدون toast خطا در هر تایپ)
+        // یادداشت از طریق PATCH رویداد ذخیره می‌شود (خوش‌بینانه، بدون toast خطا در هر تایپ)
         set((s) => ({
           meetings: s.meetings.map((m) => (m.id === meetingId ? { ...m, note } : m)),
         }));
@@ -387,7 +387,7 @@ export const useApp = create<AppState>()(
 
       removeMission: async (id) => {
         const before = get();
-        // سرور پیوند جلسات/تکالیف را باز می‌کند (SetNull)
+        // سرور پیوند رویدادها/تکالیف را باز می‌کند (SetNull)
         set((s) => ({
           missions: s.missions.filter((m) => m.id !== id),
           meetings: s.meetings.map((m) =>
@@ -475,7 +475,7 @@ export const useApp = create<AppState>()(
         try {
           const created = await apiCreateAssignment(input);
           // سرور هنوز اطلاعات اختصاصی ابلاغیه/دستور شفاهی را ذخیره نمی‌کند؛
-          // روی پاسخ برگشتی برمی‌گردانیم تا صفحات اختصاصی همان جلسه ببینند.
+          // روی پاسخ برگشتی برمی‌گردانیم تا صفحات اختصاصی همان رویداد ببینند.
           const merged: Assignment = {
             ...created,
             ...(input.circular ? { circular: input.circular } : {}),

@@ -1,8 +1,8 @@
 "use client";
 
 // صفحه ماموریت‌ها — مدیریت سفرهای استانی و خارج از شهر
-// هر ماموریت یک بازه زمانی است که جلسات و تکالیف به آن پیوند می‌خورند
-// تا کل برنامه سفر (جلسات، کارها و زمان‌ها) از یک نگاه مدیریت شود
+// هر ماموریت یک بازه زمانی است که رویدادها و تکالیف به آن پیوند می‌خورند
+// تا کل برنامه سفر (رویدادها، کارها و زمان‌ها) از یک نگاه مدیریت شود
 
 import { useMemo, useState } from "react";
 import {
@@ -130,7 +130,7 @@ export function MissionsScreen({
       endDateKey: fEnd,
       note: fNote.trim(),
     });
-    toast.success("ماموریت ثبت شد", { description: "حالا جلسات و تکالیف سفر را به آن پیوند بزنید." });
+    toast.success("ماموریت ثبت شد", { description: "حالا رویدادها و تکالیف سفر را به آن پیوند بزنید." });
     setFTitle("");
     setFDest("");
     setFStart(todayKey);
@@ -174,7 +174,7 @@ export function MissionsScreen({
               removeMission(selected.id);
               setSelectedId(null);
               setConfirmDelete(false);
-              toast.success("ماموریت حذف شد", { description: "پیوند جلسات و تکالیف آن باز شد." });
+              toast.success("ماموریت حذف شد", { description: "پیوند رویدادها و تکالیف آن باز شد." });
             }}
             className={
               "flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[13.5px] font-bold transition-colors " +
@@ -245,7 +245,7 @@ export function MissionsScreen({
               className="flex items-center justify-center gap-2 rounded-2xl bg-cprimary py-3 text-[14.5px] font-extrabold text-white transition-transform active:scale-[0.97]"
             >
               <CalendarPlus size={16} />
-              ثبت جلسه در ماموریت
+              ثبت رویداد در ماموریت
             </button>
             <button
               onClick={() => setLinkMission(selected)}
@@ -256,18 +256,18 @@ export function MissionsScreen({
             </button>
           </div>
 
-          {/* جلسات ماموریت */}
+          {/* رویدادها ماموریت */}
           <h3 className="mb-2 mt-5 flex items-center justify-between px-0.5 text-[15px] font-extrabold text-ctext">
             <span className="flex items-center gap-2">
               <Plane size={15} style={{ color: "var(--indigo)" }} />
-              برنامه جلسات سفر
+              برنامه رویدادها سفر
             </span>
-            <span className="num text-[12.5px] font-bold text-cmuted">{toFa(mMeetings.length)} جلسه</span>
+            <span className="num text-[12.5px] font-bold text-cmuted">{toFa(mMeetings.length)} رویداد</span>
           </h3>
           {mMeetings.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-cborder bg-ccard2/50 px-4 py-5 text-center">
-              <p className="text-[13.5px] font-bold text-cmuted">هنوز جلسه‌ای برای این سفر ثبت نشده است</p>
-              <p className="mt-1 text-[12px] text-cmuted">با «ثبت جلسه در ماموریت» برنامه روزهای سفر را بچینید</p>
+              <p className="text-[13.5px] font-bold text-cmuted">هنوز رویداد‌ای برای این سفر ثبت نشده است</p>
+              <p className="mt-1 text-[12px] text-cmuted">با «ثبت رویداد در ماموریت» برنامه روزهای سفر را بچینید</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -378,7 +378,7 @@ export function MissionsScreen({
 
       <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-1">
         <p className="mb-3 px-0.5 text-[13px] font-bold leading-5 text-cmuted">
-          سفرهای استانی و خارج از شهر را اینجا ثبت کنید تا جلسات و کارهای هر سفر، با زمان دقیق‌شان یکجا مدیریت شود.
+          سفرهای استانی و خارج از شهر را اینجا ثبت کنید تا رویدادها و کارهای هر سفر، با زمان دقیق‌شان یکجا مدیریت شود.
         </p>
 
         {sorted.length === 0 ? (
@@ -394,7 +394,7 @@ export function MissionsScreen({
             </span>
             <p className="text-[15px] font-extrabold text-ctext">هنوز ماموریتی ثبت نشده است</p>
             <p className="text-[13px] font-bold leading-5 text-cmuted">
-              اولین سفر را ثبت کنید؛ بعد جلسات و تکالیفش را به آن پیوند بزنید تا همه‌چیز یکجا باشد.
+              اولین سفر را ثبت کنید؛ بعد رویدادها و تکالیفش را به آن پیوند بزنید تا همه‌چیز یکجا باشد.
             </p>
             <button
               onClick={() => setCreateOpen(true)}
@@ -438,7 +438,7 @@ export function MissionsScreen({
                   <div className="mt-2.5 flex items-center gap-2">
                     <span className="num flex items-center gap-1 rounded-full border border-cborder bg-ccard2 px-2 py-0.5 text-[11.5px] font-bold text-csoft">
                       <Plane size={10} style={{ color: "var(--indigo)" }} />
-                      {toFa(mc)} جلسه
+                      {toFa(mc)} رویداد
                     </span>
                     <span className="num flex items-center gap-1 rounded-full border border-cborder bg-ccard2 px-2 py-0.5 text-[11.5px] font-bold text-csoft">
                       <ClipboardList size={10} style={{ color: "var(--indigo)" }} />

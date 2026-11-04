@@ -144,7 +144,7 @@ export function SettingsTab() {
           <ToggleRow
             icon={<Bell size={17} />}
             title="هشدار صوتی یادآوری"
-            hint="پخش صدای هشدار پیش از شروع جلسات"
+            hint="پخش صدای هشدار پیش از شروع رویدادها"
             checked={settings.specialAlert}
             onChange={(v) => patch({ specialAlert: v })}
           />
@@ -199,7 +199,7 @@ export function SettingsTab() {
         {settings.sysReminders && (
           <div className="space-y-4 border-t border-cborder px-4 py-4">
             <div>
-              <p className="mb-2 text-[13px] font-bold text-csoft">فاصلهٔ یادآوری قبل از جلسه</p>
+              <p className="mb-2 text-[13px] font-bold text-csoft">فاصلهٔ یادآوری قبل از رویداد</p>
               <div className="grid grid-cols-4 gap-2">
                 {[5, 10, 15, 30].map((mm) => (
                   <button
@@ -228,7 +228,7 @@ export function SettingsTab() {
                 <div>
                   <p className="text-[14.5px] font-bold">خلاصهٔ برنامه صبح</p>
                   <p className="num text-[12.5px] text-cmuted">
-                    هر روز ساعت {fmtTime(settings.digestMin)} — تعداد جلسات و تکالیف موعددار
+                    هر روز ساعت {fmtTime(settings.digestMin)} — تعداد رویدادها و تکالیف موعددار
                   </p>
                 </div>
               </div>

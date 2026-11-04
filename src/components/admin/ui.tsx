@@ -170,9 +170,9 @@ export function AdminDialog({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:items-center" role="dialog" aria-modal>
-      <div className="fixed inset-0 bg-black/60" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/75" onClick={onClose} />
       <div
-        className={`relative my-auto w-full ${wide ? "max-w-3xl" : "max-w-lg"} rounded-2xl border border-cborder bg-ccard`}
+        className={`relative my-auto w-full ${wide ? "max-w-3xl" : "max-w-lg"} rounded-2xl border border-cborder bg-ccard-solid`}
       >
         <header className="flex items-start justify-between gap-3 border-b border-cborder px-4 py-3">
           <div className="min-w-0">

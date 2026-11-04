@@ -30,7 +30,7 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
   const todayKey = dateToKey(now);
   const isToday = selectedDate === todayKey;
 
-  // جلسات تاریخ انتخاب‌شده از کل داده‌ها (نه فقط هفتهٔ جاری) تا انتخاب هر روزی
+  // رویدادها تاریخ انتخاب‌شده از کل داده‌ها (نه فقط هفتهٔ جاری) تا انتخاب هر روزی
   // — از جمله روزهای هفتهٔ بعد — درست نمایش داده شود.
   const dayMeetings = useMemo(
     () =>
@@ -88,7 +88,7 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
                 )}
               </div>
               <span className="text-[13px] font-bold text-center leading-4 truncate w-full">{dir.name}</span>
-              <span className="text-[11px] font-bold text-cmuted">{toFa(dgMeetings.length)} جلسه</span>
+              <span className="text-[11px] font-bold text-cmuted">{toFa(dgMeetings.length)} رویداد</span>
             </button>
           );
         })}
@@ -120,14 +120,14 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
       <div className="mt-4">
         <div className="mb-2 flex items-baseline justify-between">
           <h2 className="text-[15px] font-extrabold text-ctext">
-            {selectedDg ? people.find((p) => p.id === selectedDg)?.name ?? "همه مدیران" : "همه جلسات مدیران کل"}
+            {selectedDg ? people.find((p) => p.id === selectedDg)?.name ?? "همه مدیران" : "همه رویدادها مدیران کل"}
           </h2>
-          <span className="num text-[13px] font-bold text-cmuted">{toFa(dayMeetings.length)} جلسه</span>
+          <span className="num text-[13px] font-bold text-cmuted">{toFa(dayMeetings.length)} رویداد</span>
         </div>
 
         {dayMeetings.length === 0 ? (
           <div className="rounded-xl border border-cborder bg-ccard/50 p-4 text-center">
-            <p className="text-[13px] font-bold text-cmuted">هیچ جلسه‌ای برای این روز ثبت نشده است</p>
+            <p className="text-[13px] font-bold text-cmuted">هیچ رویداد‌ای برای این روز ثبت نشده است</p>
           </div>
         ) : (
           <TimelineView

@@ -1,8 +1,8 @@
 "use client";
 
 // دیالوگ جزئیات ماموریت — معادل وب «صفحه ماموریت‌ها»ی اپ موبایل:
-// شناسنامهٔ سفر، پنجرهٔ دسترس‌پذیری، برنامهٔ ساعتی (حالت سفر)، جلسات و
-// تکالیف پیوندخورده، پیوند دوبارهٔ تکلیف و ثبت جلسه در ماموریت.
+// شناسنامهٔ سفر، پنجرهٔ دسترس‌پذیری، برنامهٔ ساعتی (حالت سفر)، رویدادها و
+// تکالیف پیوندخورده، پیوند دوبارهٔ تکلیف و ثبت رویداد در ماموریت.
 
 import { useMemo, useState } from "react";
 import {
@@ -188,7 +188,7 @@ export function MissionDetailDialog({
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <AdminButton onClick={() => setMeetingOpen(true)} tone="primary">
             <CalendarPlus size={14} />
-            ثبت جلسه در ماموریت
+            ثبت رویداد در ماموریت
           </AdminButton>
           <span className="num text-[13px] text-cmuted">
             {isOngoing
@@ -243,7 +243,7 @@ export function MissionDetailDialog({
           </AdminButton>
         </div>
         {stops.length === 0 ? (
-          <EmptyState icon={<Briefcase size={20} />} title="برنامهٔ مسیری ثبت نشده است" hint="با «افزودن برنامهٔ مسیر» پرواز، جلسه در مسیر و ... را بچینید" />
+          <EmptyState icon={<Briefcase size={20} />} title="برنامهٔ مسیری ثبت نشده است" hint="با «افزودن برنامهٔ مسیر» پرواز، رویداد در مسیر و ... را بچینید" />
         ) : (
           <div className="space-y-3">
             {byDay.map((day) =>
@@ -300,16 +300,16 @@ export function MissionDetailDialog({
         )}
       </section>
 
-      {/* جلسات ماموریت */}
+      {/* رویدادها ماموریت */}
       <section className="mt-4">
         <h3 className="mb-2 flex items-center gap-2 text-[15px] font-extrabold">
           <Plane size={15} style={{ color: "var(--indigo)" }} />
-          برنامهٔ جلسات سفر
-          <span className="num mr-auto text-[12.5px] font-bold text-cmuted">{toFa(missionMeetings.length)} جلسه</span>
+          برنامهٔ رویدادها سفر
+          <span className="num mr-auto text-[12.5px] font-bold text-cmuted">{toFa(missionMeetings.length)} رویداد</span>
         </h3>
         {missionMeetings.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-cborder bg-ccard2/50 px-4 py-4 text-center text-[13.5px] font-bold text-cmuted">
-            هنوز جلسه‌ای برای این سفر ثبت نشده است
+            هنوز رویداد‌ای برای این سفر ثبت نشده است
           </p>
         ) : (
           <div className="space-y-2">
@@ -478,7 +478,7 @@ function AddStopDialog({
   };
 
   return (
-    <AdminDialog open onClose={onClose} title="افزودن برنامهٔ مسیر" subtitle="پرواز، قطار، خودرو، جلسه در مسیر، بازدید و ...">
+    <AdminDialog open onClose={onClose} title="افزودن برنامهٔ مسیر" subtitle="پرواز، قطار، خودرو، رویداد در مسیر، بازدید و ...">
       <div className="space-y-3">
         <Field label="نوع">
           <div className="grid grid-cols-4 gap-1.5">
@@ -616,11 +616,11 @@ function MissionMeetingDialog({
 
   const submit = async () => {
     if (title.trim().length < 2) {
-      toast.error("عنوان جلسه را وارد کنید");
+      toast.error("عنوان رویداد را وارد کنید");
       return;
     }
     if (!ownerId) {
-      toast.error("مالک جلسه را انتخاب کنید");
+      toast.error("مالک رویداد را انتخاب کنید");
       return;
     }
     setBusy(true);
@@ -638,7 +638,7 @@ function MissionMeetingDialog({
         required: [],
         missionId: mission.id,
       });
-      toast.success("جلسهٔ ماموریت ثبت شد");
+      toast.success("رویدادٔ ماموریت ثبت شد");
       onDone();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -648,9 +648,9 @@ function MissionMeetingDialog({
   };
 
   return (
-    <AdminDialog open onClose={onClose} title="ثبت جلسه در ماموریت" subtitle={mission.title}>
+    <AdminDialog open onClose={onClose} title="ثبت رویداد در ماموریت" subtitle={mission.title}>
       <div className="space-y-3">
-        <Field label="عنوان جلسه">
+        <Field label="عنوان رویداد">
           <AdminInput value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
@@ -688,7 +688,7 @@ function MissionMeetingDialog({
       <div className="mt-5 flex justify-end gap-2">
         <AdminButton onClick={onClose}>انصراف</AdminButton>
         <AdminButton tone="primary" busy={busy} onClick={() => void submit()}>
-          ثبت جلسه
+          ثبت رویداد
         </AdminButton>
       </div>
     </AdminDialog>

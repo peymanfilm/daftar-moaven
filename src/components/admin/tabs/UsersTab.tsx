@@ -261,7 +261,7 @@ export function UsersTab({ me }: { me: ServerUser }) {
               آیا از حذف «<span className="font-extrabold text-ctext">{pendingDelete.name}</span>» مطمئن هستید؟
             </p>
             <p className="rounded-xl border border-cwarn/40 bg-cwarn/10 px-3 py-2.5 text-[13px] leading-5 text-cwarn">
-              اگر این کاربر سابقهٔ سازمانی داشته باشد (جلسه، تکلیف، پیوست یا رویداد)، به‌جای حذف کامل
+              اگر این کاربر سابقهٔ سازمانی داشته باشد (رویداد، تکلیف، پیوست یا رویداد)، به‌جای حذف کامل
               <span className="font-bold"> بایگانی </span>
               می‌شود تا تاریخچه از بین نرود و بعداً قابل بازیابی باشد.
             </p>

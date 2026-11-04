@@ -1,6 +1,6 @@
 "use client";
 
-// صفحه ۴: شناسنامه و اتاق وضعیت جلسه (Meeting Detail & Action)
+// صفحه ۴: شناسنامه و اتاق وضعیت رویداد (Meeting Detail & Action)
 
 import { useMemo, useRef, useState } from "react";
 import {
@@ -44,7 +44,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
   const cancelMeeting = useApp((s) => s.cancelMeeting);
   const settings = useApp((s) => s.settings);
   const personById = usePersonLookup();
-  // مجوز مدیریت جلسه: دفتر (رئیس/مسئول دفتر) یا سازندهٔ همان جلسه.
+  // مجوز مدیریت رویداد: دفتر (رئیس/مسئول دفتر) یا سازندهٔ همان رویداد.
   // گرداننده/شرکت‌کننده بودن به‌تنهایی مجوز ویرایش یا لغو نیست.
   const me = useMe();
   const canManage = isAdminRole(me) || (!!me && meeting?.createdById === me.id);
@@ -78,21 +78,21 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
     <div className="slide-in flex h-full flex-col bg-cbg">
       {/* هدر */}
       <header className="relative flex items-center justify-between border-b border-cborder px-4 py-3.5">
-        <h1 className="text-[17px] font-extrabold">جزئیات جلسه</h1>
+        <h1 className="text-[17px] font-extrabold">جزئیات رویداد</h1>
         <div className="flex items-center gap-2">
           {canManage && (
             <>
           <button
             onClick={() => setConfirmCancel(true)}
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors hover:border-cdanger/50 hover:text-cdanger"
-            aria-label="لغو جلسه"
+            aria-label="لغو رویداد"
           >
             <Trash2 size={16} />
           </button>
           <button
             onClick={() => onEdit(meeting.id)}
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors hover:text-cprimary"
-            aria-label="ویرایش جلسه"
+            aria-label="ویرایش رویداد"
           >
             <Pencil size={15} />
             </button>
@@ -110,7 +110,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
       </header>
 
       <div className="slim-scroll flex-1 space-y-3 overflow-y-auto px-4 pb-8 pt-3">
-        {/* شناسنامه جلسه */}
+        {/* شناسنامه رویداد */}
         <section className="glass-card relative overflow-hidden px-4 py-4">
           <div className="pointer-events-none absolute -left-8 -top-8 h-28 w-28 rounded-full bg-cprimary/10 blur-2xl" />
           <div className="flex items-start gap-3.5">
@@ -154,7 +154,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           <div className="flex items-center justify-between">
             <div>
               <div className="text-[14px] font-bold text-csoft">
-                {isTodayMeeting ? (ended ? "این جلسه برگزار شد" : started ? "جلسه در حال برگزاری است" : "زمان مانده تا شروع جلسه") : "زمان جلسه"}
+                {isTodayMeeting ? (ended ? "این رویداد برگزار شد" : started ? "رویداد در حال برگزاری است" : "زمان مانده تا شروع رویداد") : "زمان رویداد"}
               </div>
               <div
                 dir="auto"
@@ -167,9 +167,9 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
               </div>
               <div className="mt-1.5 text-[12px] text-cmuted">
                 {ended
-                  ? "گزارش جلسه آماده تکمیل است."
+                  ? "گزارش رویداد آماده تکمیل است."
                   : started
-                    ? "حضار در محل جلسه در حال جمع شدن هستند."
+                    ? "حضار در محل رویداد در حال جمع شدن هستند."
                     : "شمارشگر به‌صورت زنده به‌روزرسانی می‌شود."}
               </div>
             </div>
@@ -254,14 +254,14 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
       {/* اقدامات فوری */}
       <div className="absolute inset-x-0 bottom-0 grid grid-cols-3 gap-2 border-t border-cborder bg-cbg/95 px-4 pb-5 pt-3 backdrop-blur-xl" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}>
         <button
-          onClick={() => toast.info("در حال برقراری تماس با مسئول جلسه...", { description: "خط ویژه سازمانی — داخلی ۲۴۰" })}
+          onClick={() => toast.info("در حال برقراری تماس با مسئول رویداد...", { description: "خط ویژه سازمانی — داخلی ۲۴۰" })}
           className="flex flex-col items-center gap-1.5 rounded-2xl bg-cprimary py-3 text-white transition-transform active:scale-95"
         >
           <Phone size={18} />
           <span className="text-[12.5px] font-bold">تماس تلفنی سریع</span>
         </button>
         <button
-          onClick={() => toast.success("پیامک هماهنگی ارسال شد", { description: "به همه شرکت‌کنندگان جلسه" })}
+          onClick={() => toast.success("پیامک هماهنگی ارسال شد", { description: "به همه شرکت‌کنندگان رویداد" })}
           className="flex flex-col items-center gap-1.5 rounded-2xl bg-csuccess py-3 text-white transition-transform active:scale-95"
         >
           <MessageSquareText size={18} />
@@ -288,7 +288,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cdanger/15 text-cdanger">
               <Trash2 size={22} />
             </span>
-            <h3 className="mt-3 text-[16px] font-extrabold">لغو این جلسه؟</h3>
+            <h3 className="mt-3 text-[16px] font-extrabold">لغو این رویداد؟</h3>
             <p className="mt-1.5 text-[13.5px] leading-5 text-cmuted">
               «{meeting.title}» لغو و اطلاع‌رسانی به همه شرکت‌کنندگان ارسال می‌شود.
             </p>
@@ -302,12 +302,12 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
               <button
                 onClick={() => {
                   cancelMeeting(meeting.id, "به دستور رئیس لغو شد");
-                  toast.success("جلسه لغو و اطلاع‌رسانی شد");
+                  toast.success("رویداد لغو و اطلاع‌رسانی شد");
                   onDone();
                 }}
                 className="flex-1 rounded-xl bg-cdanger py-2.5 text-[14.5px] font-bold text-white"
               >
-                لغو جلسه
+                لغو رویداد
               </button>
             </div>
           </div>

@@ -1,5 +1,5 @@
-// GET  /api/meetings — فهرست جلسات با فیلتر
-// POST /api/meetings — ثبت جلسهٔ جدید
+// GET  /api/meetings — فهرست رویدادها با فیلتر
+// POST /api/meetings — ثبت رویدادٔ جدید
 
 import { handler, ok, parseBody, parseQuery } from "@/server/http";
 import { createMeetingSchema, meetingListQuerySchema } from "@/server/validators";

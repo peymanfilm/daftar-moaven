@@ -4,7 +4,7 @@
 //
 // • نمای روز و هفته (روز/هفته) هم‌راستا با اپ
 // • فیلتر تفکیک‌شدهٔ هر مدیرکل (معادل صفحهٔ مدیران کل)
-// • ثبت/ویرایش جلسه و مشاهدهٔ شناسنامهٔ جلسه
+// • ثبت/ویرایش رویداد و مشاهدهٔ شناسنامهٔ رویداد
 // • بر پایهٔ دادهٔ لایهٔ مدیریت (admin-api) و بدون وابستگی به استور موبایل
 
 import { useEffect, useMemo, useState } from "react";
@@ -107,7 +107,7 @@ export function CalendarTab() {
     [users],
   );
 
-  // جلسات پس از اعمال فیلتر مدیرکل
+  // رویدادها پس از اعمال فیلتر مدیرکل
   const scoped = useMemo(
     () => (selectedDg ? meetings.filter((m) => m.owners.includes(selectedDg)) : meetings),
     [meetings, selectedDg],
@@ -154,11 +154,11 @@ export function CalendarTab() {
       <AdminCard>
         <CardHeader
           title="تقویم"
-          subtitle={selectedDg ? "نمای فیلترشده برای مدیرکل انتخاب‌شده" : "نمای روز و هفتهٔ جلسات"}
+          subtitle={selectedDg ? "نمای فیلترشده برای مدیرکل انتخاب‌شده" : "نمای روز و هفتهٔ رویدادها"}
           action={
             <AdminButton tone="primary" onClick={() => setFormOpen(true)}>
               <Plus size={13} />
-              جلسهٔ جدید
+              رویدادٔ جدید
             </AdminButton>
           }
         />
@@ -317,7 +317,7 @@ export function CalendarTab() {
                       )}
                     </div>
                     <span className="num text-[13px] font-bold text-cmuted">
-                      {list.length > 0 ? `${toFa(list.length)} جلسه` : wd === 6 ? "تعطیل" : "بدون جلسه"}
+                      {list.length > 0 ? `${toFa(list.length)} رویداد` : wd === 6 ? "تعطیل" : "بدون رویداد"}
                     </span>
                   </button>
                   {list.length > 0 && (
@@ -373,7 +373,7 @@ export function CalendarTab() {
                 <div className="flex items-baseline justify-between">
                   <h3 className="text-[15px] font-extrabold text-ctext">برنامهٔ روز</h3>
                   <span className="num text-[13px] font-bold text-cmuted">
-                    {toFa(dayMeetings.length)} جلسه
+                    {toFa(dayMeetings.length)} رویداد
                   </span>
                 </div>
                 {dayMeetings.map((m) => {

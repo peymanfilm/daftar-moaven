@@ -79,7 +79,7 @@ switch (action) {
     child.unref();
 
     // انتظار کوتاه تا آماده‌شدن
-    const deadline = Date.now() + 20_000;
+    const deadline = Date.now() + 60_000;
     while (Date.now() < deadline) {
       if (isRunning()) break;
       sleepSync(400);

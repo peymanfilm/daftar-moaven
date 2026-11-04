@@ -8,7 +8,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 
 export const metadata: Metadata = {
   title: "پنل مدیریت | کارساز",
-  description: "پنل مدیریت کاربران، جلسات، تکالیف، ماموریت‌ها و تنظیمات دفتر معاونت",
+  description: "پنل مدیریت کاربران، رویدادها، تکالیف، ماموریت‌ها و تنظیمات دفتر معاونت",
 };
 
 export default function AdminPage() {

@@ -16,7 +16,6 @@ import {
   ClipboardList,
   ListChecks,
   Plane,
-  Activity,
   Bell,
   MapPin,
   Settings2,
@@ -39,7 +38,6 @@ import { CalendarTab } from "./tabs/CalendarTab";
 import { AssignmentsTab } from "./tabs/AssignmentsTab";
 import { FollowUpsTab } from "./tabs/FollowUpsTab";
 import { MissionsTab } from "./tabs/MissionsTab";
-import { StatusTab } from "./tabs/StatusTab";
 import { NotificationsTab } from "./tabs/NotificationsTab";
 import { LocationsTab } from "./tabs/LocationsTab";
 import { SettingsTab } from "./tabs/SettingsTab";
@@ -54,7 +52,6 @@ export type AdminTabKey =
   | "assignments"
   | "followups"
   | "missions"
-  | "status"
   | "notifications"
   | "locations"
   | "settings"
@@ -69,7 +66,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: "home", label: "صفحه اصلی", icon: House },
       { key: "dashboard", label: "داشبورد", icon: LayoutDashboard },
-      { key: "meetings", label: "جلسات", icon: CalendarDays },
+      { key: "meetings", label: "رویدادها", icon: CalendarDays },
       { key: "calendar", label: "تقویم", icon: CalendarRange },
       { key: "assignments", label: "تکالیف", icon: ClipboardList },
       { key: "followups", label: "پیگیری‌ها", icon: ListChecks },
@@ -81,7 +78,6 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: "users", label: "کاربران", icon: Users },
       { key: "locations", label: "مکان‌ها و اتاق‌ها", icon: MapPin },
-      { key: "status", label: "وضعیت", icon: Activity },
     ],
   },
   {
@@ -240,8 +236,6 @@ function TabBody({
       return <FollowUpsTab />;
     case "missions":
       return <MissionsTab />;
-    case "status":
-      return <StatusTab />;
     case "notifications":
       return <NotificationsTab />;
     case "locations":

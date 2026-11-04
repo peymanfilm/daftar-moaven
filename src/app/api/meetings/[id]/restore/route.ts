@@ -1,4 +1,4 @@
-// POST /api/meetings/:id/restore — احیای جلسهٔ لغوشده
+// POST /api/meetings/:id/restore — احیای رویدادٔ لغوشده
 
 import { handler, ok } from "@/server/http";
 import { getMeeting, restoreMeeting } from "@/server/services/meetings";

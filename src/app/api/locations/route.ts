@@ -1,4 +1,4 @@
-// GET  /api/locations — فهرست مکان‌های برگزاری جلسه
+// GET  /api/locations — فهرست مکان‌های برگزاری رویداد
 // POST /api/locations — افزودن مکان (فقط رئیس/مسئول دفتر)
 
 import { handler, ok, parseBody, parseQuery } from "@/server/http";
@@ -15,7 +15,7 @@ export const GET = handler(async (req: Request) => {
   const filter = parseQuery(req, locationListQuerySchema);
   const locations = await listLocations(filter);
 
-  // شمار جلسات پیوندخورده فقط برای نقش‌های مدیریتی محاسبه می‌شود (کار اضافه برای بقیه لازم نیست)
+  // شمار رویدادها پیوندخورده فقط برای نقش‌های مدیریتی محاسبه می‌شود (کار اضافه برای بقیه لازم نیست)
   const isAdmin = user.userRole === "boss" || user.userRole === "secretary";
   const counts = isAdmin ? await countMeetingsByLocation() : {};
 

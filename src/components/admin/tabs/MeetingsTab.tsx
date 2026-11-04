@@ -173,12 +173,12 @@ export function MeetingsTab() {
     <div className="space-y-4">
       <AdminCard>
         <CardHeader
-          title="جلسات"
-          subtitle={`${toFa(stats.total)} جلسه — ${toFa(stats.scheduled)} فعال، ${toFa(stats.cancelled)} لغوشده`}
+          title="رویدادها"
+          subtitle={`${toFa(stats.total)} رویداد — ${toFa(stats.scheduled)} فعال، ${toFa(stats.cancelled)} لغوشده`}
           action={
             <AdminButton tone="primary" onClick={() => setFormOpen(true)}>
               <Plus size={13} />
-              جلسهٔ جدید
+              رویداد جدید
             </AdminButton>
           }
         />
@@ -237,9 +237,9 @@ export function MeetingsTab() {
         </div>
 
         {loading ? (
-          <EmptyState icon={<CalendarDays size={20} />} title="در حال بارگذاری جلسات..." />
+          <EmptyState icon={<CalendarDays size={20} />} title="در حال بارگذاری رویدادها..." />
         ) : filtered.length === 0 ? (
-          <EmptyState icon={<CalendarDays size={20} />} title="جلسه‌ای یافت نشد" hint="فیلترها یا بازهٔ زمانی را تغییر دهید" />
+          <EmptyState icon={<CalendarDays size={20} />} title="رویدادی یافت نشد" hint="فیلترها یا بازهٔ زمانی را تغییر دهید" />
         ) : (
           <>
             <TableWrap>

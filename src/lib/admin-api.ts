@@ -27,12 +27,12 @@ export interface AdminLocation {
   isActive: boolean;
   sort: number;
   createdAt: number;
-  /** شمار جلسات پیوندخورده — فقط برای نقش‌های مدیریتی */
+  /** شمار رویدادها پیوندخورده — فقط برای نقش‌های مدیریتی */
   meetingCount?: number;
 }
 
 export const LOCATION_KIND_LABEL: Record<LocationKind, string> = {
-  room: "اتاق جلسه",
+  room: "اتاق رویداد",
   hall: "سالن",
   external: "بیرون سازمان",
   online: "برگزاری برخط",
@@ -113,7 +113,7 @@ export async function updateUser(id: string, patch: Partial<UserInput>): Promise
   return data.user;
 }
 
-// ---------------- جلسات ----------------
+// ---------------- رویدادها ----------------
 
 export async function fetchAllMeetings(): Promise<Meeting[]> {
   const data = await apiGet<{ meetings: Meeting[] }>("/api/meetings", {
@@ -139,7 +139,7 @@ export async function updateMeeting(id: string, patch: UpdateMeetingInput): Prom
   return data.meeting;
 }
 
-// ---------------- بازگردانی جلسه ----------------
+// ---------------- بازگردانی رویداد ----------------
 export async function restoreMeeting(id: string): Promise<Meeting> {
   const data = await apiPost<{ meeting: Meeting }>(`/api/meetings/${id}/restore`);
   return data.meeting;

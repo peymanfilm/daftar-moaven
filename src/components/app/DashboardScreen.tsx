@@ -82,7 +82,7 @@ export function DashboardScreen({
       <>
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-[16px] font-semibold text-ctext">برنامهٔ روز</h2>
-          <span className="num text-[13.5px] font-medium text-cmuted">{toFa(list.length)} جلسه</span>
+          <span className="num text-[13.5px] font-medium text-cmuted">{toFa(list.length)} رویداد</span>
         </div>
         <TimelineView
           meetings={list}
@@ -190,7 +190,7 @@ export function DashboardScreen({
           <div className="min-w-0 flex-1">
             <span className="block text-[16px] font-semibold text-ctext">مدیران کل</span>
             <span className="mt-0.5 block text-[14px] font-medium text-cmuted">
-              فیلتر تفکیک‌شده جلسات هر مدیرکل
+              فیلتر تفکیک‌شده رویدادها هر مدیرکل
             </span>
           </div>
           <ChevronLeft size={20} className="shrink-0 text-cmuted" aria-hidden />

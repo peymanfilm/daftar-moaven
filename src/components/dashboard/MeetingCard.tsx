@@ -1,6 +1,6 @@
 "use client";
 
-// کارت جلسه (تخت، کنتراست بالا) + شیت اعضای جلسه — میزکار
+// کارت رویداد (تخت، کنتراست بالا) + شیت اعضای رویداد — میزکار
 //  - tap آرام: باز شدن کارت برای نمایش اطلاعات بیشتر
 //  - tap دوم یا timeout: باز شدن صفحه جزئیات
 
@@ -90,7 +90,7 @@ export function MeetingCard({
       }
       aria-label={m.title}
     >
-      {/* نوار رنگی نوع جلسه — لبهٔ راست (شروع در RTL) */}
+      {/* نوار رنگی نوع رویداد — لبهٔ راست (شروع در RTL) */}
       <span className="absolute inset-y-0 right-0 w-1" style={{ background: isExpanded ? "var(--cprimary)" : st.bg }} />
 
       {/* محتوای کارت */}
@@ -131,7 +131,7 @@ export function MeetingCard({
                 }
               }}
               className="flex shrink-0 items-center cursor-pointer"
-              aria-label={"اعضای جلسه، " + toFa(m.participants.length) + " نفر"}
+              aria-label={"اعضای رویداد، " + toFa(m.participants.length) + " نفر"}
             >
               {m.participants.slice(0, 4).map((p, i) => {
                 const person = personById(p.personId);
@@ -216,9 +216,9 @@ export function MeetingCard({
   );
 }
 
-// ---------------- شیت اعضای جلسه (لمس علامت +) ----------------
+// ---------------- شیت اعضای رویداد (لمس علامت +) ----------------
 
-// چیپ وضعیت کارت: «در جریان» / «نماز» / برچسب نوع جلسه — استخراج‌شده برای خوانایی
+// چیپ وضعیت کارت: «در جریان» / «نماز» / برچسب نوع رویداد — استخراج‌شده برای خوانایی
 function StatusChip({ ongoing, isPrayer, solid, short }: { ongoing: boolean; isPrayer: boolean; solid: string; short: string }) {
   const cls = "shrink-0 rounded-md px-1.5 py-[3px] text-[11.5px] font-extrabold leading-none text-white";
   if (ongoing) {
@@ -265,7 +265,7 @@ export function MemberSheet({ meeting, onClose }: { meeting: Meeting | null; onC
         <div className="flex items-start justify-between gap-2 border-b border-cborder px-4 pb-3 pt-3.5">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h3 className="text-[15.5px] font-extrabold text-ctext">اعضای جلسه</h3>
+              <h3 className="text-[15.5px] font-extrabold text-ctext">اعضای رویداد</h3>
               <span className="num rounded-md bg-cprimary-soft px-1.5 py-0.5 text-[12px] font-extrabold text-cprimary">
                 {toFa(meeting.participants.length)} نفر
               </span>

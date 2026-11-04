@@ -153,6 +153,7 @@
   --bg-deep: #e3e9f4;
   --card: #ffffff;
   --card-2: #f2f6fd;
+  --card-solid: #ffffff;
   --card-border: rgba(23, 62, 129, 0.12);
   --text: #0c1c33;
   --text-soft: #43597a;
@@ -177,6 +178,7 @@
   --bg-deep: #02070f;
   --card: rgba(15, 34, 60, 0.72);
   --card-2: rgba(23, 48, 84, 0.55);
+  --card-solid: #0f223c;
   --card-border: rgba(110, 168, 254, 0.14);
   --text: #eaf1fb;
   --text-soft: #b7c7de;
@@ -204,6 +206,7 @@
   --color-cbg-deep: var(--bg-deep);
   --color-ccard: var(--card);
   --color-ccard2: var(--card-2);
+  --color-ccard-solid: var(--card-solid);
   --color-cborder: var(--card-border);
   --color-ctext: var(--text);
   --color-csoft: var(--text-soft);

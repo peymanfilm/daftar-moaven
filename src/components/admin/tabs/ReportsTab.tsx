@@ -1,6 +1,6 @@
 "use client";
 
-// تب گزارش‌ها — تحلیل تحقق تکالیف، تأخیرها، توزیع جلسات و بار کاری
+// تب گزارش‌ها — تحلیل تحقق تکالیف، تأخیرها، توزیع رویدادها و بار کاری
 //
 // نمودارها با HTML/CSS تخت ساخته شده‌اند (بدون کتابخانهٔ جدید و بدون گرادیان).
 
@@ -104,7 +104,7 @@ export function ReportsTab() {
         </AdminCard>
 
         <AdminCard>
-          <CardHeader title="توزیع جلسات بر اساس نوع" subtitle={`${toFa(stats.meetings.total)} جلسهٔ ثبت‌شده`} />
+          <CardHeader title="توزیع رویدادها بر اساس نوع" subtitle={`${toFa(stats.meetings.total)} رویدادٔ ثبت‌شده`} />
           <div className="space-y-3 px-4 py-4">
             {stats.meetings.byType.length === 0 ? (
               <p className="text-[14px] text-cmuted">داده‌ای موجود نیست</p>
