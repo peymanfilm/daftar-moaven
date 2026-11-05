@@ -1,8 +1,0 @@
-﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <title>کارساز — نسخه کوچک</title>
-  <rect width="256" height="256" fill="#2f7df6"/>
-  <g transform="translate(0 8) translate(128 128) scale(1.22) translate(-128 -128)" fill="none" stroke="#fff" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M198 54 L136 138 Q132 168 156 168 L68 168"/>
-  </g>
-</svg>
-

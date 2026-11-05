@@ -65,6 +65,22 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // ---------------------------------------------------------------------------
+  // بهینه‌سازی مصرف منابع در پروداکشن
+  // ---------------------------------------------------------------------------
+
+  // غیرفعال کردن Turbopack و استفاده از webpack برای کاهش مصرف RAM
+  // Turbopack سریع‌تره ولی حافظه بیشتری مصرف می‌کنه
+  Turbopack: false,
+
+  // بهینه‌سازی import پکیج‌های بزرگ (lucide, radix-ui, etc.)
+  experimental: {
+    optimizePackageImports: ['lucide-react', '@radix-ui/react-dialog', '@radix-ui/react-dropdown-menu', '@radix-ui/react-select', '@radix-ui/react-tabs', '@dnd-kit/core', '@dnd-kit/sortable', 'sonner', 'date-fns'],
+  },
+
+  // ---------------------------------------------------------------------------
+  // تنظیمات اصلی output
+  // ---------------------------------------------------------------------------
   ...(isStaticExport
     ? { output: "export" as const, trailingSlash: true, images: { unoptimized: true } }
     : { output: "standalone" as const }),

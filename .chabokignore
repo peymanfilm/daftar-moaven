@@ -1,58 +1,56 @@
-# Chabokan upload exclusions (used by `chabok deploy`)
-# The host runs the Next.js web/server app only; Android & local tooling are not needed there.
+# Environment files (set via service environment variables)
+.env
+.env.local
+.env.production
+.env.*.local
 
-# Android (built via Capacitor/APK pipeline, not deployed to host)
-android/
+# Logs and temporary files
+*.log
+logs/
+svc_logs*
+tsc*.log
+dev.log
+dev.err
+*.tsbuildinfo
 
-# Local dev clusters / data (never committed, never uploaded)
-.pgdata/
-db/
-dev.db
-prisma/dev.db
+# Backup files
+*.sql
+backup*
+*.bak
 
-# Local tool dirs & scratch
+# Agent and cache folders
+.claude/
 .kilo/
 .mimocode/
+.freebuff/
 .vscode/
-.agent-ctx/
-.tmp_*
-*.log
-dev.log
-dev.out.log
-dev-run.out
-dev-run.err
+skills/
+worktrees/
+.opencode/
 
-# Deployment archives (already ignored for git too)
-deploy.tar.gz
-deploy.zip
-*.tar.gz
-*.zip
+# Documentation (not needed on server)
+docs/
+*.md
+!AGENTS.md
+!README.md
 
-# Screenshots & other local artifacts
-screenshots/
-*.apk
-scripts/*.png
-
-# --- موارد اضافه‌شده برای استقرار امن ---
-# وابستگی‌ها و خروجی بیلد روی هاست ساخته می‌شوند، نه آپلود
-node_modules/
+# Build artifacts
 .next/
 out/
+android/
+.gradle/
+build/
+dist/
 
-# گیت و CI (روی هاست لازم نیست)
-.git/
-.github/
+# Database local files
+.pgdata/
+*.db
+dev.db
 
-# متغیرهای محیطی محلی — هاست از پنل خودش تزریق می‌کند
-.env
-.env.*
-!.env.example
+# OS files
+.DS_Store
+Thumbs.db
 
-# فایل‌های موقت و آپلود محلی
-private_uploads/
-*.tsbuildinfo
-coverage/
-e2e/
-
-# پوشهٔ موقت بازگردانی وابستگی‌ها
-node_modules_*/
+# Temporary files
+.tmp*
+*.tmp

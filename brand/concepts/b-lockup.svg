@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 256" width="760" height="256">
-  <title>ب — هماهنگی</title>
-  <g transform="translate(560 46) scale(0.64)">
-    <path fill="#000" fill-rule="evenodd" d="M56 36 H140 A16 16 0 0 1 156 52 V100 H184 A16 16 0 0 1 200 116 V204 A16 16 0 0 1 184 220 H100 A16 16 0 0 1 84 204 V156 H56 A16 16 0 0 1 40 140 V52 A16 16 0 0 1 56 36 Z M156 100 H124 A16 16 0 0 0 108 116 V156 H124 A16 16 0 0 1 140 172 V204 A16 16 0 0 0 156 220 H184 A16 16 0 0 0 200 204 V116 A16 16 0 0 0 184 100 Z"/>
-  </g>
-  <text x="522" y="128" text-anchor="end" font-family="Tahoma, Arial" font-size="58" font-weight="700" fill="#000">دفتر معاونت</text>
-  <text x="522" y="166" text-anchor="end" font-family="Tahoma, Arial" font-size="23" fill="#555">هماهنگی، پیگیری، نظم</text>
-</svg>
