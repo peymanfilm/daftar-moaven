@@ -125,7 +125,7 @@ npm run db:seed             # فقط بار اول (فقط کاربر ادمین
 
 # ۴) بیلد و اجرا
 npm run build               # standalone + کپی خودکار public و .next/static
-npm start                   # prisma migrate deploy && node .next/standalone/server.js
+npm start                   # node node_modules/prisma/build/index.js migrate deploy && node .next/standalone/server.js
 ```
 
 **متغیرهای محیطی مهم:**
