@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 256" width="760" height="256">
-  <title>ج — میمِ میز</title>
-  <g transform="translate(560 46) scale(0.64)">
-    <path fill="#000" fill-rule="evenodd" d="M48 196 H208 V208 A12 12 0 0 1 196 220 H60 A12 12 0 0 1 48 208 Z M60 196 V112 A62 62 0 0 1 122 50 H134 A62 62 0 0 1 196 112 V196 H162 V118 A22 22 0 0 0 140 96 H116 A22 22 0 0 0 94 118 V196 Z"/>
-  </g>
-  <text x="522" y="128" text-anchor="end" font-family="Tahoma, Arial" font-size="58" font-weight="700" fill="#000">دفتر معاونت</text>
-  <text x="522" y="166" text-anchor="end" font-family="Tahoma, Arial" font-size="23" fill="#555">هماهنگی، پیگیری، نظم</text>
-</svg>
