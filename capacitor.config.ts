@@ -29,6 +29,12 @@ const config: CapacitorConfig = {
       resize: "native",
       resizeOnFullScreen: true,
     },
+    // اعلان‌های سیستم: آیکون تک‌رنگ برند در نوار وضعیت و رنگ برند برای آیکون اعلان
+    // (آیکون با scripts/android-notification-icon.mjs در res/drawable ساخته می‌شود)
+    LocalNotifications: {
+      smallIcon: "ic_stat_karsaz",
+      iconColor: "#2f7df6",
+    },
   },
 };
 
