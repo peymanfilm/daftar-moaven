@@ -15,6 +15,7 @@ dev.err
 
 # Backup files
 *.sql
+!prisma/migrations/**/*.sql
 backup*
 *.bak
 
