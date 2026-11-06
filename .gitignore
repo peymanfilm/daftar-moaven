@@ -113,6 +113,13 @@ fix8_pickers.js
 icon.png
 splash.png
 
+# استثنا: تصاویر اسپلش اندروید باید در مخزن بمانند، چون styles.xml به
+# @drawable/splash ارجاع می‌دهد و نبودشان بیلد APK را می‌شکند.
+!android/app/src/main/res/drawable/splash.png
+!android/app/src/main/res/drawable-night/splash.png
+!android/app/src/main/res/drawable-port-*/splash.png
+!android/app/src/main/res/drawable-land-*/splash.png
+
 # ===== deploy hygiene — این‌ها هرگز نباید در بستهٔ استقرار بروند =====
 # پوشه‌های ابزارهای محلی (کپی کامل پروژه و تنظیمات ادیتور)
 /.kilo/
