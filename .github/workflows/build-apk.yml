@@ -1,5 +1,18 @@
 name: Build Android APK
 
+# ساخت APK سالم و امضاشده از همین مخزن.
+#
+# نکته‌های مهم:
+#   • پوشهٔ android/ در مخزن نگه داشته نمی‌شود؛ اگر نبود، خودِ ورک‌فلو با
+#     `npx cap add android` آن را می‌سازد.
+#   • قالب Capacitor هیچ signingConfig ندارد؛ بدون آن `assembleRelease`
+#     یک APK امضانشده می‌سازد که روی گوشی نصب نمی‌شود. اسکریپت
+#     scripts/android-signing.mjs این تنظیم را تزریق می‌کند.
+#   • برای امضای پایدار (به‌روزرسانی بدون حذف برنامه) این دو Secret را بسازید:
+#       ANDROID_KEYSTORE_BASE64  ← base64 فایل .jks
+#       KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+#     اگر نباشند، یک کلید موقت CI ساخته می‌شود تا بیلد سالم بماند.
+
 on:
   push:
     branches: [main]
@@ -7,6 +20,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-apk:
@@ -21,64 +38,94 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build static web export and sync Capacitor
-        env:
-          NEXT_PUBLIC_API_BASE: ${{ secrets.NEXT_PUBLIC_API_BASE || 'https://ghestet.ir' }}
-        run: npm run build:android
-
       - name: Setup JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Configure signing (keystore.properties)
-        shell: bash
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build static web export
+        env:
+          NEXT_PUBLIC_API_BASE: ${{ secrets.NEXT_PUBLIC_API_BASE || 'https://ghestet.ir' }}
+        run: npm run build:static
+
+      - name: Ensure Android platform exists
         run: |
-          set -e
-          if [ -n "${{ secrets.KEYSTORE_PASSWORD }}" ]; then
-            # Use the committed release keystore (android/app/daftar-release.jks) with secret password
-            cat > android/keystore.properties <<EOF
-          storeFile=daftar-release.jks
-          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
-          keyAlias=${{ secrets.KEY_ALIAS || 'daftar' }}
-          keyPassword=${{ secrets.KEY_PASSWORD || secrets.KEYSTORE_PASSWORD }}
-          EOF
-          else
-            # No secrets: generate a throwaway keystore so the build still succeeds
-            keytool -genkeypair -v \
-              -keystore android/app/ci-debug.jks \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -dname "CN=CI Debug, OU=CI, O=Karsaz, L=Tehran, C=IR" \
-              -keyalg RSA -keysize 2048 -validity 10000
-            cat > android/keystore.properties <<EOF
-          storeFile=ci-debug.jks
-          storePassword=android
-          keyAlias=androiddebugkey
-          keyPassword=android
-          EOF
+          if [ ! -d android ]; then
+            npx cap add android
           fi
+
+      - name: Sync Capacitor (web assets, plugins, notification icons)
+        run: npm run cap:sync
+
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          STORE_PASS="${KEYSTORE_PASSWORD:-karsaz-ci-store}"
+          KEY_PASS="${KEY_PASSWORD:-$STORE_PASS}"
+          ALIAS="${KEY_ALIAS:-karsaz}"
+
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            if [ -z "${KEYSTORE_PASSWORD:-}" ] || [ -z "${KEY_ALIAS:-}" ]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 تنظیم شده اما KEYSTORE_PASSWORD یا KEY_ALIAS خالی است."
+              exit 1
+            fi
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.jks
+            echo "استفاده از کلید امضای رسمی پروژه."
+          else
+            keytool -genkeypair -v \
+              -keystore android/app/release.jks \
+              -storepass "$STORE_PASS" \
+              -alias "$ALIAS" \
+              -keypass "$KEY_PASS" \
+              -dname "CN=Karsaz, OU=Mobile, O=Karsaz, L=Tehran, C=IR" \
+              -keyalg RSA -keysize 2048 -validity 10000
+            echo "::warning::کلید رسمی تنظیم نشده؛ کلید موقت CI ساخته شد (برای انتشار پایدار Secret اضافه کنید)."
+          fi
+
+          {
+            echo "storeFile=release.jks"
+            echo "storePassword=$STORE_PASS"
+            echo "keyAlias=$ALIAS"
+            echo "keyPassword=$KEY_PASS"
+          } > android/keystore.properties
+
+      - name: Inject signing config into build.gradle
+        run: node scripts/android-signing.mjs
 
       - name: Build debug APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Build release APK
+      - name: Build signed release APK
         working-directory: android
-        run: |
-          ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Verify release APK signature
-        shell: bash
         run: |
-          keytool -printcert -jarfile android/app/build/outputs/apk/release/app-release.apk | head -n 24
+          set -euo pipefail
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          if [ ! -f "$APK" ]; then
+            echo "::error::APK نسخهٔ انتشار ساخته نشد."
+            find android/app/build/outputs -name "*.apk" || true
+            exit 1
+          fi
+          BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
+          "${BUILD_TOOLS}apksigner" verify --print-certs "$APK"
+          ls -lh "$APK"
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
@@ -92,10 +139,10 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ vars.APK_VERSION_TAG || '1.4.1' }}
-          name: Karsaz ${{ vars.APK_VERSION_TAG || '1.4.1' }}
+          tag_name: v${{ vars.APK_VERSION_TAG || '1.4.2' }}
+          name: Karsaz ${{ vars.APK_VERSION_TAG || '1.4.2' }}
           body: |
-            ساختهشده خودکار توسط GitHub Actions — APK نصبپذیر (امضاشده با کلید رسمی پروژه)
+            ساخته‌شدهٔ خودکار توسط GitHub Actions — APK امضاشده و نصب‌پذیر.
           files: |
             android/app/build/outputs/apk/release/app-release.apk
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true

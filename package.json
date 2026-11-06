@@ -30,8 +30,8 @@
     "db:push": "prisma db push --accept-data-loss",
     "db:reset": "prisma migrate reset",
     "build:static": "node scripts/build-static.mjs",
-    "build:android": "npm run build:static && npx cap sync android",
-    "cap:sync": "cap sync android",
+    "build:android": "npm run build:static && npm run cap:sync",
+    "cap:sync": "node scripts/android-notification-icon.mjs && cap sync android",
     "cap:open": "cap open android",
     "cap:icons": "capacitor-assets generate --android"
   },

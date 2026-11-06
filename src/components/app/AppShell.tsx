@@ -26,7 +26,11 @@ import { SettingsScreen, playChime } from "./SettingsScreen";
 import { dateToKey } from "@/lib/jalali";
 import { usePersonLookup } from "@/hooks/use-people";
 import { initAndroidBack, initKeyboardFix, syncStatusBar, isNative, type ThemeName } from "@/lib/native";
-import { scheduleNativeReminders } from "@/lib/native-reminders";
+import {
+  initNativeNotifications,
+  scheduleNativeReminders,
+  type NotificationExtra,
+} from "@/lib/native-reminders";
 import {
   buildUrl,
   onRouteChange,
@@ -216,9 +220,42 @@ function MainApp({
       }
       return false;
     });
+
+    // ---- اعلان‌های سیستم: دکمه‌ها + ضربه روی اعلان → همان رویداد ----
+    const openFromNotification = (extra?: NotificationExtra) => {
+      goRef.current("dashboard");
+      if (extra?.kind === "meeting") {
+        const exists = useApp.getState().meetings.some((m) => m.id === extra.meetingId);
+        if (exists) setOverlay({ kind: "detail", meetingId: extra.meetingId });
+      }
+    };
+    const cleanupNotifs = initNativeNotifications(openFromNotification);
+
+    // ---- زمان‌بندی یادآورها: هنگام شروع و پس از هر تغییر داده/تنظیمات ----
+    let resyncTimer: ReturnType<typeof setTimeout> | undefined;
+    const resync = () => {
+      if (resyncTimer) clearTimeout(resyncTimer);
+      resyncTimer = setTimeout(() => {
+        scheduleNativeReminders().catch(() => {});
+      }, 1200);
+    };
+    resync();
+    const unsubscribe = useApp.subscribe((s, prev) => {
+      if (
+        s.meetings !== prev.meetings ||
+        s.assignments !== prev.assignments ||
+        s.settings !== prev.settings
+      ) {
+        resync();
+      }
+    });
+
     return () => {
       cleanupKb();
       cleanupBack();
+      cleanupNotifs();
+      unsubscribe();
+      if (resyncTimer) clearTimeout(resyncTimer);
     };
   }, []);
 

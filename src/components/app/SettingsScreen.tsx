@@ -24,7 +24,7 @@ import { J_WEEKDAYS } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { SYNC_TIMEOUT, NOTE_A5, NOTE_D6, NOTE_G6, AUDIO_NOTE_INTERVAL, AUDIO_NOTE_DURATION, AUDIO_NOTE_ATTACK, AUDIO_NOTE_TOTAL, AUDIO_CLOSE_TIMEOUT } from "@/lib/constants";
 import { isNative } from "@/lib/native";
-import { scheduleNativeReminders } from "@/lib/native-reminders";
+import { scheduleNativeReminders, sendTestNotification } from "@/lib/native-reminders";
 import { Switch } from "@/components/shared/Switch";
 import { Sheet, TimePickerSheet } from "./Pickers";
 
@@ -200,6 +200,28 @@ export function SettingsScreen() {
                   ? "در پیش‌نمایش وب بی‌اثر است؛ روی گوشی (APK) اعلان‌های واقعی حتی با بسته بودن برنامه ارسال می‌شوند."
                   : "اعلان‌ها با تقویم شما سینک می‌مانند؛ با هر تغییر رویداد، زمان‌بندی خودکار به‌روز می‌شود."}
               </p>
+
+              {/* پیش‌نمایش اعلان واقعی روی گوشی */}
+              {isNative() && (
+                <button
+                  onClick={async () => {
+                    const ok = await sendTestNotification().catch(() => false);
+                    if (ok) {
+                      toast.success("اعلان آزمایشی ارسال شد", {
+                        description: "چند ثانیهٔ دیگر روی گوشی ظاهر می‌شود.",
+                      });
+                    } else {
+                      toast.error("اجازهٔ اعلان داده نشد", {
+                        description: "از تنظیمات اندروید، اجازهٔ نوتیفیکیشن برنامه را فعال کنید.",
+                      });
+                    }
+                  }}
+                  className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard2 py-3 text-[13.5px] font-extrabold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+                >
+                  <BellRing size={15} className="text-cprimary" />
+                  ارسال اعلان آزمایشی
+                </button>
+              )}
             </>
           )}
         </section>
