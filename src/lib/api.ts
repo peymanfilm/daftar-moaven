@@ -40,6 +40,9 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+/** سقف انتظار برای هر درخواست — تا سرورِ نیمه‌مُرده اپ را روی صفحهٔ بارگذاری قفل نکند */
+const REQUEST_TIMEOUT_MS = 20_000;
+
 /** ساخت مسیر با پارامترهای query */
 function withQuery(path: string, query?: RequestOptions["query"]): string {
   if (!query) return path;
@@ -68,6 +71,15 @@ export async function apiRequest<T>(
   const headers: Record<string, string> = { accept: "application/json" };
   if (options.body !== undefined) headers["content-type"] = "application/json";
 
+  // تایم‌اوت + ترکیب با سیگنال لغو فراخواننده — بدون وابستگی به AbortSignal.timeout
+  const controller = new AbortController();
+  const forwardAbort = () => controller.abort();
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener("abort", forwardAbort, { once: true });
+  }
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   let res: Response;
   try {
     res = await fetch(apiUrl(withQuery(path, options.query)), {
@@ -76,11 +88,17 @@ export async function apiRequest<T>(
       credentials: "include",
       cache: "no-store",
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-      ...(options.signal ? { signal: options.signal } : {}),
+      signal: controller.signal,
     });
   } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    if (error instanceof DOMException && error.name === "AbortError") {
+      if (options.signal?.aborted) throw error;
+      throw new ApiClientError(0, "پاسخ سرور بیش از حد طول کشید؛ بعداً دوباره تلاش کنید");
+    }
     throw new ApiClientError(0, "ارتباط با سرور برقرار نشد؛ اتصال شبکه را بررسی کنید");
+  } finally {
+    clearTimeout(timer);
+    if (options.signal) options.signal.removeEventListener("abort", forwardAbort);
   }
 
   const text = await res.text();
