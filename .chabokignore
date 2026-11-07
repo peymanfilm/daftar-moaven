@@ -4,9 +4,11 @@
 .env.production
 .env.*.local
 
-# Local dependency cache and git metadata (server installs from package-lock.json)
-node_modules/
-.git/
+# Root dependency cache and git metadata (server installs from package-lock.json)
+# نکته: با / ابتدای الگو فقط پوشهٔ ریشه حذف می‌شود؛ node_modules داخلی
+# .next/standalone باید ارسال شود چون سرور prebuilt به آن وابسته است.
+/node_modules/
+/.git/
 
 # Logs and temporary files
 *.log
@@ -34,18 +36,23 @@ worktrees/
 .opencode/
 
 # Documentation (not needed on server)
-docs/
+/docs/
 *.md
 !AGENTS.md
 !README.md
 
-# Build artifacts
-.next/
-out/
-android/
-.gradle/
-build/
-dist/
+# Build artifacts — خروجی بیلد وب به‌صورت prebuilt ارسال می‌شود:
+#   .next/standalone  → سرور آمادهٔ اجرا (بیلد در CI انجام می‌شود)
+#   .next/static      → برای prepare-standalone سمت سرور لازم است
+# بقیهٔ محتویات .next (از جمله cache چندصد مگابایتی) ارسال نمی‌شود.
+.next/*
+!.next/standalone
+!.next/static
+/out/
+/android/
+/.gradle/
+/build/
+/dist/
 
 # Database local files
 .pgdata/

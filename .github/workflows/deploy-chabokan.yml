@@ -39,9 +39,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Install Chabokan CLI
         run: npm install -g @chabokan.net/cli
+
+      # استقرار prebuilt: بیلد سنگین Next.js اینجا (رانر ۷ گیگ RAM) انجام
+      # می‌شود و خروجی standalone همراه سورس آپلود می‌گردد. سمت چابکان فقط
+      # npm ci + کپی‌های prepare-standalone اجرا می‌شود (اسکریپت build با
+      # scripts/skip-build-if-standalone.mjs خودش را رد می‌کند).
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build standalone
+        run: npm run build
 
       - name: Deploy to service (from chabok.json)
         env:
@@ -71,20 +82,15 @@ jobs:
       # بیلد پلتفرم (npm ci → build → prepare-standalone) بعد از آپلود به‌صورت
       # ناهمگام روی سرویس اجرا می‌شود و ~۱۰ دقیقه طول می‌کشد. این گام تا
       # «Ready» شدن سرور Next.js صبر می‌کند تا وضعیت پایان کار روشن باشد.
-      - name: Wait for server Ready (up to 15 min)
+      # بیلد سمت چابکان (فقط npm ci + کپی‌ها) ~۸-۱۰ دقیقه طول می‌کشد.
+      # لاگ‌های قدیمی هم «Ready in» دارند، پس منتظر ناپدیدشدن لاگ‌های قبلی
+      # نمی‌شویم؛ صبر ثابت + چاپ آخرین لاگ‌ها به‌عنوان شواهد.
+      - name: Wait for platform install, then show logs
         env:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
         run: |
           set -euo pipefail
           SERVICE="$(node -p "require('./chabok.json').service")"
-          for i in $(seq 1 30); do
-            if chabok service logs --service "$SERVICE" 2>/dev/null | grep -q "Ready in"; then
-              echo "✓ سرور Next.js آماده است (تلاش $i)."
-              chabok service logs --service "$SERVICE" | tail -12
-              exit 0
-            fi
-            echo "[$i/30] هنوز آماده نشده — ۳۰ ثانیه صبر..."
-            sleep 30
-          done
-          echo "::warning::پس از ۱۵ دقیقه سرور Ready نشد — آخرین لاگ‌ها:"
-          chabok service logs --service "$SERVICE" | tail -40 || true
+          sleep 480
+          echo "=== لاگ سرویس پس از ۸ دقیقه ==="
+          chabok service logs --service "$SERVICE" | tail -18 || true
