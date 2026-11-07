@@ -1,0 +1,60 @@
+name: Deploy to Chabokan
+
+# استقرار خودکار وب‌اپ روی هاست ابری چابکان (hub.chabokan.net) پس از هر push به main.
+#
+# پیش‌نیاز یک‌باره (توسط مالک مخزن در خود گیت‌هاب — نه در چت):
+#   Settings → Secrets and variables → Actions → New repository secret
+#     Name:  CHABOK_TOKEN
+#     Value: توکن API پنل چابکان
+# تا وقتی این Secret ساخته نشده، این ورک‌فلو با پیام روشن متوقف می‌شود.
+#
+# ساخت اپ روی خود سرویس چابکان انجام می‌شود (npm ci → npm run build → npm start
+# طبق package.json و prepare-standalone)؛ این ورک‌فلو فقط سورس را با CLI رسمی
+# (@chabokan.net/cli) ارسال می‌کند و لاگ‌های اولیه سرویس را نشان می‌دهد.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: chabokan-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Chabokan CLI
+        run: npm install -g @chabokan.net/cli
+
+      - name: Deploy to service (from chabok.json)
+        env:
+          CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CHABOK_TOKEN" ]; then
+            echo "::error::Secret «CHABOK_TOKEN» تنظیم نشده است — در Settings → Secrets and variables → Actions بسازید (توکن API از پنل چابکان)."
+            exit 1
+          fi
+          SERVICE="$(node -p "require('./chabok.json').service")"
+          echo "سرویس مقصد: $SERVICE"
+          chabok login -t "$CHABOK_TOKEN"
+          chabok deploy --path . --service "$SERVICE"
+
+      - name: Tail service logs
+        env:
+          CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
+        run: |
+          set -euo pipefail
+          SERVICE="$(node -p "require('./chabok.json').service")"
+          sleep 20
+          chabok service logs --service "$SERVICE" | tail -40 || true

@@ -4,6 +4,10 @@
 .env.production
 .env.*.local
 
+# Local dependency cache and git metadata (server installs from package-lock.json)
+node_modules/
+.git/
+
 # Logs and temporary files
 *.log
 logs/
