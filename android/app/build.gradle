@@ -1,14 +1,17 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace "com.getcapacitor.myapp"
+    // بستهٔ اپ — باید با appId در capacitor.config.ts و پکیج MainActivity.java یکی باشد.
+    // نامقد‌نهداشتن این هم‌خوانی باعث می‌شود اپ نصب شود اما با ضربه روی آیکون، بی‌صدا ببندد
+    // (ClassNotFoundException برای .MainActivity در زمان اجرا).
+    namespace "ir.karsaz.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.getcapacitor.app"
+        applicationId "ir.karsaz.app"
+        versionCode 7
+        versionName "1.4.3"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
