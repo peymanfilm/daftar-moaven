@@ -16,6 +16,10 @@ name: Build Android APK
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.github/**'
+      - 'chabok.json'
   workflow_dispatch:
 
 permissions:
