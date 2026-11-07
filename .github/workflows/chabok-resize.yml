@@ -1,0 +1,44 @@
+name: Chabokan service resize (one-off)
+
+# ⚠️ تغییر منابع سرویس = تغییر هزینهٔ ماهانه.
+# فقط با workflow_dispatch و آگاهانه اجرا شود.
+# ورودی‌ها:
+#   ram: گیگابایت (گام ۰.۵) — برای بیلد Next.js حداقل ۲ توصیه می‌شود
+#   cpu: هسته (گام ۰.۵)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ram:
+        description: 'RAM in GB (0.5 steps)'
+        required: false
+        default: '2'
+      cpu:
+        description: 'CPU cores (0.5 steps)'
+        required: false
+        default: '1'
+
+concurrency:
+  group: chabokan-resize
+  cancel-in-progress: true
+
+jobs:
+  resize:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Chabokan CLI
+        run: npm install -g @chabokan.net/cli
+
+      - name: Resize service
+        env:
+          CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
+        run: |
+          set -euo pipefail
+          chabok login -t "$CHABOK_TOKEN"
+          echo "منابع جدید: RAM=${{ github.event.inputs.ram }}GB CPU=${{ github.event.inputs.cpu }}"
+          chabok service resize -s karsaz-app --ram "${{ github.event.inputs.ram }}" --cpu "${{ github.event.inputs.cpu }}" || echo "::warning::resize ناموفق — پیام بالا را ببینید."
