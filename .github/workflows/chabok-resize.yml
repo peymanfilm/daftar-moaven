@@ -17,6 +17,8 @@ on:
         description: 'CPU cores (0.5 steps)'
         required: false
         default: '1'
+      disk_note:
+        description: 'disk fixed to 5GB to avoid interactive prompt'
 
 concurrency:
   group: chabokan-resize
@@ -41,4 +43,4 @@ jobs:
           set -euo pipefail
           chabok login -t "$CHABOK_TOKEN"
           echo "منابع جدید: RAM=${{ github.event.inputs.ram }}GB CPU=${{ github.event.inputs.cpu }}"
-          chabok service resize -s karsaz-app --ram "${{ github.event.inputs.ram }}" --cpu "${{ github.event.inputs.cpu }}" || echo "::warning::resize ناموفق — پیام بالا را ببینید."
+          chabok service resize -s karsaz-app --ram "${{ github.event.inputs.ram }}" --cpu "${{ github.event.inputs.cpu }}" --disk 5 || echo "::warning::resize ناموفق — پیام بالا را ببینید."
