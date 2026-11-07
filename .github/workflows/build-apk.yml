@@ -120,6 +120,31 @@ jobs:
       - name: Inject signing config into build.gradle
         run: node scripts/android-signing.mjs
 
+      # تست صحت کلید پیش از بیلد: اگر رمز یا فایل Secret اشتباه باشد،
+      # بیلد فوراً با پیام روشن متوقف می‌شود (به‌جای شکست در پایان packageRelease).
+      - name: Verify keystore matches provided passwords
+        run: |
+          set -euo pipefail
+          STORE_PASS="$(grep '^storePassword=' android/keystore.properties | cut -d= -f2-)"
+          ALIAS="$(grep '^keyAlias=' android/keystore.properties | cut -d= -f2-)"
+          if [ ! -s android/app/release.jks ]; then
+            echo "::error::فایل release.jks خالی است — مقدار ANDROID_KEYSTORE_BASE64 را بازبینی کنید."
+            exit 1
+          fi
+          if keytool -list -keystore android/app/release.jks -storepass "$STORE_PASS" >/dev/null 2>&1; then
+            echo "✓ رمز ذخیره‌گاه با فایل کلید می‌خواند."
+          else
+            echo "::error::رمز KEYSTORE_PASSWORD با فایل ANDROID_KEYSTORE_BASE64 نمی‌خواند. هر دو Secret را با هم و از یک منبع تنظیم کنید."
+            exit 1
+          fi
+          if keytool -list -keystore android/app/release.jks -storepass "$STORE_PASS" -alias "$ALIAS" >/dev/null 2>&1; then
+            echo "✓ Alias «$ALIAS» در کلید پیدا شد."
+          else
+            echo "::error::Alias «$ALIAS» در keystore نیست. مقدار KEY_ALIAS را بازبینی کنید."
+            keytool -list -keystore android/app/release.jks -storepass "$STORE_PASS" || true
+            exit 1
+          fi
+
       - name: Build debug APK
         working-directory: android
         run: |
