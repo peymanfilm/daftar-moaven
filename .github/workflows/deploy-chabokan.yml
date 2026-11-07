@@ -77,9 +77,18 @@ jobs:
           else
             echo "دامنه سالم است — تغییری لازم نیست."
           fi
-          echo "--- راستی‌آزمایی نهایی HTTP ---"
+          echo "--- راستی‌آزمایی HTTP (پس از اتصال دامنه) ---"
           sleep 15
-          curl -sS -o /tmp/probe.txt -w "ghestet.ir/api/auth/me → HTTP %{http_code}\n" -m 20 --resolve ghestet.ir:443:45.135.241.131 "https://ghestet.ir/api/auth/me" || true
+          CODE2="$(curl -s -o /dev/null -w "%{http_code}" -m 20 --resolve ghestet.ir:443:45.135.241.131 "https://ghestet.ir/api/auth/me" || true)"
+          echo "پروب دوم: HTTP ${CODE2:-000}"
+          if [ "${CODE2:-000}" = "502" ] || [ "${CODE2:-000}" = "000" ]; then
+            echo "--- ری‌استارت سرویس برای ثبت upstream روی گیت‌وی ---"
+            chabok service restart --service "$SERVICE" || echo "::warning::ری‌استارت ناموفق."
+            sleep 60
+          fi
+          echo "--- راستی‌آزمایی نهایی HTTP ---"
+          sleep 10
+          curl -sS -o /tmp/probe.txt -w "ghestet.ir/api/auth/me → HTTP %{http_code}\n" -m 25 --resolve ghestet.ir:443:45.135.241.131 "https://ghestet.ir/api/auth/me" || true
           head -c 300 /tmp/probe.txt 2>/dev/null || true
           echo
 
