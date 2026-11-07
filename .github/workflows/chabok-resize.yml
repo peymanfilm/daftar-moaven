@@ -1,10 +1,10 @@
 name: Chabokan service resize (one-off)
 
 # ⚠️ تغییر منابع سرویس = تغییر هزینهٔ ماهانه.
-# فقط با workflow_dispatch و آگاهانه اجرا شود.
-# ورودی‌ها:
-#   ram: گیگابایت (گام ۰.۵) — برای بیلد Next.js حداقل ۲ توصیه می‌شود
-#   cpu: هسته (گام ۰.۵)
+# مستقیم به API هاب چابکان — چون CLI 0.9.1 فقط ram/cpu/disk می‌فرستد و API
+# فیلدهای بیشتری لازم دارد (backup_disk, backup_count, email_count,
+# domain_count, checkout_type, backup_cycle).
+# مقادیر بکاپ/ایمیل/دامنه عمداً صفر فرستاده می‌شود (بدون سرویس جانبی پولی).
 
 on:
   workflow_dispatch:
@@ -17,8 +17,6 @@ on:
         description: 'CPU cores (0.5 steps)'
         required: false
         default: '1'
-      disk_note:
-        description: 'disk fixed to 5GB to avoid interactive prompt'
 
 concurrency:
   group: chabokan-resize
@@ -33,15 +31,22 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install Chabokan CLI
-        run: npm install -g @chabokan.net/cli
-
-      - name: Resize service
+      - name: Resize service via hub API
         env:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
         run: |
           set -euo pipefail
-          export CHABOK_DEBUG=true
-          chabok login -t "$CHABOK_TOKEN"
-          echo "منابع جدید: RAM=${{ github.event.inputs.ram }}GB CPU=${{ github.event.inputs.cpu }}"
-          chabok service resize -s karsaz-app --ram "${{ github.event.inputs.ram }}" --cpu "${{ github.event.inputs.cpu }}" --disk 5 || echo "::warning::resize ناموفق — پیام بالا را ببینید."
+          RAM="${{ github.event.inputs.ram }}"
+          CPU="${{ github.event.inputs.cpu }}"
+          echo "درخواست: RAM=${RAM}GB CPU=${CPU} disk=5GB"
+          HTTP=$(curl -sS -o /tmp/resize_resp.json -w "%{http_code}" -X POST \
+            -H "Authorization: Token $CHABOK_TOKEN" \
+            -H "Content-Type: application/json" \
+            "https://apihub.chabokan.net/fa/api/v1/services/karsaz-app/resize/" \
+            -d "{\"ram\": ${RAM}, \"cpu\": ${CPU}, \"disk\": 5, \"backup_disk\": 0, \"backup_count\": 0, \"email_count\": 0, \"domain_count\": 0, \"checkout_type\": \"monthly\", \"backup_cycle\": \"disable\"}")
+          echo "HTTP $HTTP"
+          head -c 1200 /tmp/resize_resp.json || true
+          echo
+          if [ "$HTTP" != "200" ] && [ "$HTTP" != "201" ]; then
+            echo "::warning::resize با خطا مواجه شد — پیام بالا را ببینید."
+          fi
