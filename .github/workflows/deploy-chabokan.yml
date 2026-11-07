@@ -6,11 +6,14 @@ name: Deploy to Chabokan
 #   Settings → Secrets and variables → Actions → New repository secret
 #     Name:  CHABOK_TOKEN
 #     Value: توکن API پنل چابکان
-# تا وقتی این Secret ساخته نشده، این ورک‌فلو با پیام روشن متوقف می‌شود.
 #
 # ساخت اپ روی خود سرویس چابکان انجام می‌شود (npm ci → npm run build → npm start
 # طبق package.json و prepare-standalone)؛ این ورک‌فلو فقط سورس را با CLI رسمی
-# (@chabokan.net/cli) ارسال می‌کند و لاگ‌های اولیه سرویس را نشان می‌دهد.
+# (@chabokan.net/cli) ارسال می‌کند، دامنهٔ عمومی را وصل می‌کند و تا «Ready» شدن
+# سرور لاگ می‌گیرد.
+#
+# توجه: رانرهای گیت‌هاب به دلیل تحریم به IPهای چابکان وصل نمی‌شوند؛ پس پروب HTTP
+# از داخل ورک‌فلو ممکن نیست و راستی‌آزمایی نهایی باید بیرون انجام شود.
 
 on:
   push:
@@ -54,66 +57,34 @@ jobs:
           chabok login -t "$CHABOK_TOKEN"
           chabok deploy --path . --service "$SERVICE"
 
-      # دامنهٔ عمومی اپ — DNS از قبل به IPهای چابکان اشاره می‌کند؛ این گام
-      # دامنه را به سرویس ghestet.ir متصل می‌کند تا ۵۰۲ گیت‌وی رفع شود.
+      # دامنهٔ عمومی اپ — DNS از قبل به IPهای چابکان اشاره می‌کند. اگر دامنه از
+      # قبل متصل باشد API با ۴۰۰ پاسخ می‌دهد که بی‌خطر است و رد می‌شود.
       - name: Connect public domain (ghestet.ir)
         env:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
         run: |
           set -euo pipefail
-          export CHABOK_DEBUG=true
           SERVICE="$(node -p "require('./chabok.json').service")"
-          echo "--- وضعیت فعلی دامنهٔ ghestet.ir ---"
-          CODE="$(curl -s -o /dev/null -w "%{http_code}" -m 20 --resolve ghestet.ir:443:45.135.241.131 "https://ghestet.ir/api/auth/me" || true)"
-          echo "پروب اولیه: HTTP ${CODE:-000}"
-          if [ "${CODE:-000}" = "502" ] || [ "${CODE:-000}" = "000" ]; then
-            echo "--- چرخهٔ حذف/اتصال مجدد دامنه ---"
-            for S in sisi-app sisi-db karsaz-db karsaz-app; do
-              chabok service domain remove --service "$S" --domain ghestet.ir || true
-            done
-            echo "انتظار برای رفع محدودیت زمانی API چابکان (۱۳۵ ثانیه)..."
-            sleep 135
-            chabok service domain add --service "$SERVICE" --domain ghestet.ir || echo "::warning::اتصال دامنه ناموفق — پیام بالا را ببینید."
-          else
-            echo "دامنه سالم است — تغییری لازم نیست."
-          fi
-          echo "--- راستی‌آزمایی HTTP (پس از اتصال دامنه) ---"
-          sleep 15
-          CODE2="$(curl -s -o /dev/null -w "%{http_code}" -m 20 --resolve ghestet.ir:443:45.135.241.131 "https://ghestet.ir/api/auth/me" || true)"
-          echo "پروب دوم: HTTP ${CODE2:-000}"
-          if [ "${CODE2:-000}" = "502" ] || [ "${CODE2:-000}" = "000" ]; then
-            echo "--- ری‌استارت سرویس برای ثبت upstream روی گیت‌وی ---"
-            chabok service restart --service "$SERVICE" || echo "::warning::ری‌استارت ناموفق."
-            sleep 60
-          fi
-          echo "--- راستی‌آزمایی نهایی HTTP ---"
-          sleep 10
-          curl -sS -o /tmp/probe.txt -w "ghestet.ir/api/auth/me → HTTP %{http_code}\n" -m 25 --resolve ghestet.ir:443:45.135.241.131 "https://ghestet.ir/api/auth/me" || true
-          head -c 300 /tmp/probe.txt 2>/dev/null || true
-          echo
+          chabok service domain add --service "$SERVICE" --domain ghestet.ir \
+            || echo "::notice::دامنه یا از قبل متصل است یا اتصال ناموفق بود — اگر سرویس سالم باشد مهم نیست."
 
-      - name: Tail service logs
+      # بیلد پلتفرم (npm ci → build → prepare-standalone) بعد از آپلود به‌صورت
+      # ناهمگام روی سرویس اجرا می‌شود و ~۱۰ دقیقه طول می‌کشد. این گام تا
+      # «Ready» شدن سرور Next.js صبر می‌کند تا وضعیت پایان کار روشن باشد.
+      - name: Wait for server Ready (up to 15 min)
         env:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
         run: |
           set -euo pipefail
           SERVICE="$(node -p "require('./chabok.json').service")"
-          sleep 20
-          echo "=== فهرست سرویس‌ها ==="
-          chabok service list || true
-          echo "=== وضعیت سرویس $SERVICE ==="
-          chabok service info --service "$SERVICE" || true
-          echo "=== جزئیات خام سرویس از API هاب (دامنه/وضعیت) ==="
-          SERVICE_NAME="$(node -p "require('./chabok.json').service")"
-          curl -sS -H "Authorization: Token $CHABOK_TOKEN" "https://apihub.chabokan.net/fa/api/v1/services/" -o /tmp/services.json || true
-          curl -sS -H "Authorization: Token $CHABOK_TOKEN" "https://apihub.chabokan.net/fa/api/v1/services/$SERVICE_NAME/" -o /tmp/svc.json || true
-          echo "--- service detail ---"
-          head -c 3000 /tmp/svc.json || true
-          echo
-          curl -sS -H "Authorization: Token $CHABOK_TOKEN" "https://apihub.chabokan.net/fa/api/v1/services/$SERVICE_NAME/domains/" -o /tmp/dom.json || true
-          echo "--- domains ---"
-          head -c 1500 /tmp/dom.json || true
-          echo
-          SVC="$SERVICE_NAME" python3 -c "import json,os;d=json.load(open('/tmp/services.json'));[print(json.dumps(s,ensure_ascii=False,indent=1)[:4000]) for s in d.get('services',[]) if s.get('main_name')==os.environ.get('SVC')]" || true
-          echo "=== لاگ‌های سرویس ==="
-          chabok service logs --service "$SERVICE" | tail -60 || true
+          for i in $(seq 1 30); do
+            if chabok service logs --service "$SERVICE" 2>/dev/null | grep -q "Ready in"; then
+              echo "✓ سرور Next.js آماده است (تلاش $i)."
+              chabok service logs --service "$SERVICE" | tail -12
+              exit 0
+            fi
+            echo "[$i/30] هنوز آماده نشده — ۳۰ ثانیه صبر..."
+            sleep 30
+          done
+          echo "::warning::پس از ۱۵ دقیقه سرور Ready نشد — آخرین لاگ‌ها:"
+          chabok service logs --service "$SERVICE" | tail -40 || true
