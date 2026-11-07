@@ -41,6 +41,7 @@ jobs:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
         run: |
           set -euo pipefail
+          export CHABOK_DEBUG=true
           chabok login -t "$CHABOK_TOKEN"
           echo "منابع جدید: RAM=${{ github.event.inputs.ram }}GB CPU=${{ github.event.inputs.cpu }}"
           chabok service resize -s karsaz-app --ram "${{ github.event.inputs.ram }}" --cpu "${{ github.event.inputs.cpu }}" --disk 5 || echo "::warning::resize ناموفق — پیام بالا را ببینید."
