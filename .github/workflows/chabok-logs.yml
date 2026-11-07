@@ -31,5 +31,6 @@ jobs:
         run: |
           set -euo pipefail
           SERVICE="$(node -p "require('./chabok.json').service")"
+          chabok login -t "$CHABOK_TOKEN"
           echo "=== آخرین ۸۰ خط لاگ سرویس $SERVICE ==="
           chabok service logs --service "$SERVICE" | tail -80 || true
