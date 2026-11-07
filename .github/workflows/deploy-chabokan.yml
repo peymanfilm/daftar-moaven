@@ -68,12 +68,17 @@ jobs:
             R="$(curl -sS -m 15 -H "Authorization: Token $CHABOK_TOKEN" "https://apihub.chabokan.net/fa/api/v1/services/$S/domain/" || true)"
             echo "$S → $(echo "$R" | head -c 300)"
           done
-          echo "--- حذف دامنه از سرویس‌های دیگر (اگر اشتباهی متصل باشد) ---"
-          for S in sisi-app sisi-db karsaz-db; do
+          echo "--- حذف دامنه از همهٔ سرویس‌ها (چرخهٔ اتصال مجدد تمیز) ---"
+          for S in sisi-app sisi-db karsaz-db karsaz-app; do
             chabok service domain remove --service "$S" --domain ghestet.ir || true
           done
           echo "--- اتصال دامنه به $SERVICE ---"
           chabok service domain add --service "$SERVICE" --domain ghestet.ir || echo "::warning::اتصال دامنه ناموفق — پیام خطای بالا را ببینید."
+          echo "--- راستی‌آزمایی HTTP روی دامنهٔ عمومی ---"
+          sleep 15
+          curl -sS -o /tmp/probe.txt -w "ghestet.ir/api/auth/me → HTTP %{http_code}\n" -m 20 "https://ghestet.ir/api/auth/me" || true
+          head -c 300 /tmp/probe.txt 2>/dev/null || true
+          echo
 
       - name: Tail service logs
         env:
