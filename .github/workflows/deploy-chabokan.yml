@@ -63,20 +63,23 @@ jobs:
           set -euo pipefail
           export CHABOK_DEBUG=true
           SERVICE="$(node -p "require('./chabok.json').service")"
-          echo "--- وضعیت اتصال دامنه در همهٔ سرویس‌ها ---"
-          for S in karsaz-app karsaz-db sisi-app sisi-db; do
-            R="$(curl -sS -m 15 -H "Authorization: Token $CHABOK_TOKEN" "https://apihub.chabokan.net/fa/api/v1/services/$S/domain/" || true)"
-            echo "$S → $(echo "$R" | head -c 300)"
-          done
-          echo "--- حذف دامنه از همهٔ سرویس‌ها (چرخهٔ اتصال مجدد تمیز) ---"
-          for S in sisi-app sisi-db karsaz-db karsaz-app; do
-            chabok service domain remove --service "$S" --domain ghestet.ir || true
-          done
-          echo "--- اتصال دامنه به $SERVICE ---"
-          chabok service domain add --service "$SERVICE" --domain ghestet.ir || echo "::warning::اتصال دامنه ناموفق — پیام خطای بالا را ببینید."
-          echo "--- راستی‌آزمایی HTTP روی دامنهٔ عمومی ---"
+          echo "--- وضعیت فعلی دامنهٔ ghestet.ir ---"
+          CODE="$(curl -s -o /dev/null -w "%{http_code}" -m 20 --resolve ghestet.ir:443:45.135.241.131 "https://ghestet.ir/api/auth/me" || true)"
+          echo "پروب اولیه: HTTP ${CODE:-000}"
+          if [ "${CODE:-000}" = "502" ] || [ "${CODE:-000}" = "000" ]; then
+            echo "--- چرخهٔ حذف/اتصال مجدد دامنه ---"
+            for S in sisi-app sisi-db karsaz-db karsaz-app; do
+              chabok service domain remove --service "$S" --domain ghestet.ir || true
+            done
+            echo "انتظار برای رفع محدودیت زمانی API چابکان (۱۳۵ ثانیه)..."
+            sleep 135
+            chabok service domain add --service "$SERVICE" --domain ghestet.ir || echo "::warning::اتصال دامنه ناموفق — پیام بالا را ببینید."
+          else
+            echo "دامنه سالم است — تغییری لازم نیست."
+          fi
+          echo "--- راستی‌آزمایی نهایی HTTP ---"
           sleep 15
-          curl -sS -o /tmp/probe.txt -w "ghestet.ir/api/auth/me → HTTP %{http_code}\n" -m 20 "https://ghestet.ir/api/auth/me" || true
+          curl -sS -o /tmp/probe.txt -w "ghestet.ir/api/auth/me → HTTP %{http_code}\n" -m 20 --resolve ghestet.ir:443:45.135.241.131 "https://ghestet.ir/api/auth/me" || true
           head -c 300 /tmp/probe.txt 2>/dev/null || true
           echo
 
