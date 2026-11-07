@@ -68,6 +68,14 @@ jobs:
           echo "=== جزئیات خام سرویس از API هاب (دامنه/وضعیت) ==="
           SERVICE_NAME="$(node -p "require('./chabok.json').service")"
           curl -sS -H "Authorization: Token $CHABOK_TOKEN" "https://apihub.chabokan.net/fa/api/v1/services/" -o /tmp/services.json || true
+          curl -sS -H "Authorization: Token $CHABOK_TOKEN" "https://apihub.chabokan.net/fa/api/v1/services/$SERVICE_NAME/" -o /tmp/svc.json || true
+          echo "--- service detail ---"
+          head -c 3000 /tmp/svc.json || true
+          echo
+          curl -sS -H "Authorization: Token $CHABOK_TOKEN" "https://apihub.chabokan.net/fa/api/v1/services/$SERVICE_NAME/domains/" -o /tmp/dom.json || true
+          echo "--- domains ---"
+          head -c 1500 /tmp/dom.json || true
+          echo
           SVC="$SERVICE_NAME" python3 -c "import json,os;d=json.load(open('/tmp/services.json'));[print(json.dumps(s,ensure_ascii=False,indent=1)[:4000]) for s in d.get('services',[]) if s.get('main_name')==os.environ.get('SVC')]" || true
           echo "=== لاگ‌های سرویس ==="
           chabok service logs --service "$SERVICE" | tail -60 || true
