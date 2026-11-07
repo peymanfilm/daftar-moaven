@@ -6,9 +6,9 @@
 // تا تاریخچهٔ جلسات سازمانی حفظ شود.
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, CalendarX, RotateCcw, CalendarDays, Ban, Plus } from "lucide-react";
+import { Search, CalendarX, RotateCcw, CalendarDays, Ban, Plus, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { cancelMeeting, createMeeting, fetchAllMeetings, restoreMeeting, fetchAllUsers, fetchLocations } from "@/lib/admin-api";
+import { cancelMeeting, createMeeting, fetchAllMeetings, restoreMeeting, fetchAllUsers, fetchLocations, updateMeeting } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import type { Meeting } from "@/lib/types";
 import { MEETING_TYPE_LABEL } from "@/lib/types";
@@ -23,16 +23,12 @@ import {
   AdminCard,
   AdminDialog,
   AdminInput,
-  AdminPagination,
   AdminSelect,
   Badge,
   CardHeader,
   EmptyState,
   Field,
   inputClass,
-  TableWrap,
-  Td,
-  Th,
 } from "../ui";
 
 type StatusFilter = "" | "scheduled" | "cancelled";
@@ -44,10 +40,9 @@ export function MeetingsTab() {
   const [status, setStatus] = useState<StatusFilter>("");
   const [cancelTarget, setCancelTarget] = useState<Meeting | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingMeeting, setEditingMeeting] = useState<Meeting | null>(null);
   const [users, setUsers] = useState<ServerUser[]>([]);
   const [locations, setLocations] = useState<AdminLocation[]>([]);
-  const [page, setPage] = useState(1);
-  const PAGE_SIZE = 12;
 
   const load = async () => {
     setLoading(true);
@@ -67,10 +62,6 @@ export function MeetingsTab() {
     void load();
   }, []);
 
-  useEffect(() => {
-    setPage(1);
-  }, [query, status]);
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const rows = meetings.filter((m) => {
@@ -84,13 +75,23 @@ export function MeetingsTab() {
         m.dateKey.includes(q)
       );
     });
-    return rows.sort((a, b) => (a.dateKey < b.dateKey ? 1 : a.dateKey > b.dateKey ? -1 : b.start - a.start));
+    // نزدیک‌ترین روز و ساعت در بالا، سپس بقیه
+    return rows.sort((a, b) =>
+      a.dateKey === b.dateKey ? a.start - b.start : a.dateKey < b.dateKey ? -1 : 1
+    );
   }, [meetings, query, status]);
 
-  const paginated = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE;
-    return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, page]);
+  // گروه‌بندی جلسات بر اساس روز
+  const groups = useMemo(() => {
+    const map: Record<string, Meeting[]> = {};
+    for (const m of filtered) {
+      (map[m.dateKey] ??= []).push(m);
+    }
+    return Object.keys(map).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map((key) => ({
+      key,
+      items: map[key],
+    }));
+  }, [filtered]);
 
   const restore = async (m: Meeting) => {
     try {
@@ -149,62 +150,77 @@ export function MeetingsTab() {
           <EmptyState icon={<CalendarDays size={20} />} title="جلسه‌ای یافت نشد" />
         ) : (
           <>
-            <TableWrap>
-            <thead>
-              <tr>
-                <Th>عنوان</Th>
-                <Th>نوع</Th>
-                <Th>تاریخ</Th>
-                <Th>ساعت</Th>
-                <Th>مکان</Th>
-                <Th>حاضران</Th>
-                <Th>وضعیت</Th>
-                <Th className="text-left">عملیات</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginated.map((m) => {
-                const cancelled = m.status === "cancelled";
-                const style = TYPE_STYLE[m.type];
-                return (
-                  <tr key={m.id} className={cancelled ? "opacity-60" : ""}>
-                    <Td className="font-bold">{m.title}</Td>
-                    <Td>
-                      <span
-                        className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
-                        style={{ background: style.solid }}
-                      >
-                        {MEETING_TYPE_LABEL[m.type]}
-                      </span>
-                    </Td>
-                    <Td className="num text-csoft">{fmtJDate(m.dateKey)}</Td>
-                    <Td className="num text-csoft">
-                      {fmtTime(m.start)} - {fmtTime(m.end)}
-                    </Td>
-                    <Td className="text-csoft">{m.location}</Td>
-                    <Td className="num text-csoft">{toFa(m.participants.length)} نفر</Td>
-                    <Td>
-                      {cancelled ? <Badge tone="danger">لغوشده</Badge> : <Badge tone="success">فعال</Badge>}
-                    </Td>
-                    <Td className="text-left">
-                      {cancelled ? (
-                        <AdminButton onClick={() => void restore(m)}>
-                          <RotateCcw size={13} />
-                          احیا
-                        </AdminButton>
-                      ) : (
-                        <AdminButton tone="danger" onClick={() => setCancelTarget(m)}>
-                          <Ban size={13} />
-                          لغو
-                        </AdminButton>
-                      )}
-                    </Td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            </TableWrap>
-            <AdminPagination page={page} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />
+            {groups.map((g) => (
+              <section key={g.key} className="mt-4">
+                <div className="flex items-center gap-2 px-4 py-1.5 border-b border-cborder/50 bg-ccard/30">
+                  <span className="text-[11px] font-extrabold text-cmuted">{fmtJDate(g.key, { withWeekday: true, withYear: false })}</span>
+                  <span className="num text-[10px] font-bold text-cmuted">{toFa(g.items.length)} جلسه</span>
+                </div>
+                <div className="overflow-x-auto border border-cborder rounded-xl">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="text-[10px] font-bold text-cmuted bg-ccard/30">
+                        <th className="px-3 py-2">عنوان</th>
+                        <th className="px-3 py-2">نوع</th>
+                        <th className="px-3 py-2">ساعت</th>
+                        <th className="px-3 py-2">مکان</th>
+                        <th className="px-3 py-2">حاضران</th>
+                        <th className="px-3 py-2">وضعیت</th>
+                        <th className="px-3 py-2">عملیات</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-cborder/50">
+                      {g.items.map((m) => {
+                        const cancelled = m.status === "cancelled";
+                        const style = TYPE_STYLE[m.type];
+                        return (
+                          <tr key={m.id} className={cancelled ? "opacity-60" : ""}>
+                            <td className="px-3 py-2.5 font-bold">{m.title}</td>
+                            <td className="px-3 py-2.5">
+                              <span
+                                className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                                style={{ background: style.solid }}
+                              >
+                                {MEETING_TYPE_LABEL[m.type]}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 num text-csoft">
+                              {fmtTime(m.start)} - {fmtTime(m.end)}
+                            </td>
+                            <td className="px-3 py-2.5 text-csoft">{m.location}</td>
+                            <td className="px-3 py-2.5 num text-csoft">{toFa(m.participants.length)} نفر</td>
+                            <td className="px-3 py-2.5">
+                              {cancelled ? <Badge tone="danger">لغوشده</Badge> : <Badge tone="success">فعال</Badge>}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <div className="flex gap-2">
+                                {!cancelled && (
+                                  <AdminButton onClick={() => { setEditingMeeting(m); setCreateOpen(true); }}>
+                                    <Pencil size={13} />
+                                    ویرایش
+                                  </AdminButton>
+                                )}
+                                {cancelled ? (
+                                  <AdminButton onClick={() => void restore(m)}>
+                                    <RotateCcw size={13} />
+                                    احیا
+                                  </AdminButton>
+                                ) : (
+                                  <AdminButton tone="danger" onClick={() => setCancelTarget(m)}>
+                                    <Ban size={13} />
+                                    لغو
+                                  </AdminButton>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ))}
           </>
         )}
       </AdminCard>
@@ -213,11 +229,9 @@ export function MeetingsTab() {
         <CreateMeetingDialog
           users={users}
           locations={locations}
-          onClose={() => setCreateOpen(false)}
-          onDone={() => {
-            setCreateOpen(false);
-            void load();
-          }}
+          onClose={() => { setCreateOpen(false); setEditingMeeting(null); }}
+          onDone={() => { setCreateOpen(false); setEditingMeeting(null); void load(); }}
+          meeting={editingMeeting}
         />
       )}
 
@@ -289,27 +303,64 @@ function toMinutes(t: string): number {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
 }
+function minutesToTime(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
 
 function CreateMeetingDialog({
   users,
   locations,
   onClose,
   onDone,
+  meeting,
 }: {
   users: ServerUser[];
   locations: AdminLocation[];
   onClose: () => void;
   onDone: () => void;
+  meeting?: Meeting | null;
 }) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(dateToKey(new Date()));
   const [start, setStart] = useState("10:00");
-  const [end, setEnd] = useState("11:30");
+  const [durationMin, setDurationMin] = useState(60);
   const [type, setType] = useState("internal");
   const [location, setLocation] = useState(locations[0]?.name ?? "");
   const [ownerId, setOwnerId] = useState(users[0]?.id ?? "");
+  const [participantIds, setParticipantIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [pickDate, setPickDate] = useState(false);
+
+  const allUserIds = useMemo(() => users.map((u) => u.id), [users]);
+  const isSelectAll = participantIds.length > 0 && participantIds.length === allUserIds.length;
+
+  useEffect(() => {
+    if (!meeting) return;
+    setTitle(meeting.title);
+    setDate(meeting.dateKey);
+    setStart(minutesToTime(meeting.start));
+    setDurationMin(meeting.end - meeting.start);
+    setType(meeting.type);
+    setLocation(meeting.location);
+    setOwnerId(meeting.owners[0] ?? users[0]?.id ?? "");
+    setParticipantIds(meeting.participants.map((p) => p.personId));
+  }, [meeting, users]);
+
+  const toggleParticipant = (userId: string) => {
+    setParticipantIds((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (isSelectAll) {
+      setParticipantIds([]);
+    } else {
+      setParticipantIds([...allUserIds]);
+    }
+  };
 
   const submit = async () => {
     if (!title.trim()) {
@@ -322,22 +373,36 @@ function CreateMeetingDialog({
     }
     setBusy(true);
     try {
-      await createMeeting({
-        title: title.trim(),
-        date,
-        start: toMinutes(start),
-        end: toMinutes(end),
-        type,
-        location: location || locations[0]?.name || "—",
-        owners: [ownerId],
-        participants: [],
-        bufferBefore: 0,
-        bufferAfter: 0,
-        note: "",
-        required: [],
-        checklist: [],
-      });
-      toast.success("جلسه ثبت شد");
+      if (meeting) {
+        await updateMeeting(meeting.id, {
+          title: title.trim(),
+          date,
+          start: toMinutes(start),
+          end: toMinutes(start) + durationMin,
+          type,
+          location: location || locations[0]?.name || "—",
+          owners: [ownerId],
+          participants: participantIds.map((userId) => ({ userId, status: "pending" })),
+        });
+        toast.success("جلسه به‌روزرسانی شد");
+      } else {
+        await createMeeting({
+          title: title.trim(),
+          date,
+          start: toMinutes(start),
+          end: toMinutes(start) + durationMin,
+          type,
+          location: location || locations[0]?.name || "—",
+          owners: [ownerId],
+          participants: participantIds.map((userId) => ({ userId, status: "pending" })),
+          bufferBefore: 0,
+          bufferAfter: 0,
+          note: "",
+          required: [],
+          checklist: [],
+        });
+        toast.success("جلسه ثبت شد");
+      }
       onDone();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -355,7 +420,7 @@ function CreateMeetingDialog({
         <div className="grid grid-cols-2 gap-3">
           <Field label="تاریخ">
             <button type="button" className={inputClass} onClick={() => setPickDate(true)}>
-              <span className="num">{fmtJDate(date)}</span>
+              <span className="num">{fmtJDate(date, { withWeekday: true })}</span>
             </button>
           </Field>
           <Field label="نوع">
@@ -372,8 +437,26 @@ function CreateMeetingDialog({
           <Field label="شروع">
             <AdminInput type="time" value={start} onChange={(e) => setStart(e.target.value)} />
           </Field>
-          <Field label="پایان">
-            <AdminInput type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+          <Field label="مدت جلسه">
+            <div className="flex gap-2">
+              {[15, 30, 60, 120].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setDurationMin(m)}
+                  className={`flex-1 items-center justify-center rounded-xl border py-2 text-[11px] font-bold transition-colors ${
+                    durationMin === m
+                      ? "bg-cprimary text-white border-cprimary"
+                      : "bg-ccard text-ctext border-cborder"
+                  }`}
+                >
+                  {m >= 60 ? `${toFa(Math.floor(m / 60))} ساعت` : `${toFa(m)} دقیقه`}
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-cmuted">
+              پایان به صورت خودکار {fmtTime(toMinutes(start) + durationMin)} قرار می‌گیرد
+            </p>
           </Field>
         </div>
         <Field label="مکان">
@@ -384,6 +467,36 @@ function CreateMeetingDialog({
               </option>
             ))}
           </AdminSelect>
+        </Field>
+        <Field label="شرکت‌کنندگان">
+          <div className="flex items-center gap-2 mb-2">
+            <button
+              type="button"
+              onClick={toggleSelectAll}
+              className="flex items-center gap-1 rounded-xl border border-cborder bg-ccard px-2.5 py-1 text-[11px] font-bold transition-colors hover:bg-cprimary/5"
+            >
+              {isSelectAll ? "انتخاب هیچ‌کدام" : "انتخاب همه"}
+            </button>
+            <span className="num text-[10px] font-bold text-cmuted">
+              {toFa(participantIds.length)} / {toFa(users.length)} نفر
+            </span>
+          </div>
+          <div className="slim-scroll max-h-32 overflow-y-auto border border-cborder rounded-xl bg-ccard/50 p-1.5 space-y-1">
+            {users.map((u) => {
+              const checked = participantIds.includes(u.id);
+              return (
+                <label key={u.id} className="flex items-center gap-2 rounded-lg p-1.5 cursor-pointer transition-colors hover:bg-cprimary/5">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleParticipant(u.id)}
+                    className="rounded border-cborder text-cprimary focus:ring-cprimary bg-ccard"
+                  />
+                  <span className="text-[11px] font-semibold text-ctext truncate">{u.name}</span>
+                </label>
+              );
+            })}
+          </div>
         </Field>
         <Field label="مالک تقویم">
           <AdminSelect value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>

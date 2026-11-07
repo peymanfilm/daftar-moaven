@@ -394,10 +394,10 @@ export function TimePickerSheet({
         </button>
       </div>
 
-      {/* چرخ ساعت و دقیقه — در RTL فرزند اول (ساعت) سمت راست است */}
+      {/* چرخ ساعت و دقیقه — در RTL فرزند اول (دقیقه) سمت راست است */}
       <div className="mt-2 flex gap-3" onKeyDown={onKey}>
-        <Wheel items={hourItems} index={hour} onIndexChange={setHour} label="ساعت" ariaLabel="ستون ساعت" />
         <Wheel items={minItems} index={minIdx} onIndexChange={setMinuteIdx} label="دقیقه" ariaLabel="ستون دقیقه" />
+        <Wheel items={hourItems} index={hour} onIndexChange={setHour} label="ساعت" ariaLabel="ستون ساعت" />
       </div>
 
       {/* پریست‌های پرکاربرد */}

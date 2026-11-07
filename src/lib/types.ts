@@ -227,11 +227,11 @@ export const LOCATIONS = [
 ];
 
 export const MEETING_TYPE_LABEL: Record<MeetingType, string> = {
-  urgent: "فوری / محرمانه",
+  urgent: "فوری",
   internal: "جلسه داخلی",
   guest: "ملاقات ارباب‌رجوع",
   prayer: "نماز و استراحت",
-  teaching: "تدریس / درس شرکتی",
+  teaching: "تدریس",
   council: "شورای المصطفی",
   headship: "هیئت ریاسه",
 };

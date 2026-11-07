@@ -255,7 +255,9 @@ export const useApp = create<AppState>()(
             fetchUsers(),
           ]);
           set({
-            meetings,
+            meetings: [...meetings].sort((a, b) =>
+              a.dateKey === b.dateKey ? a.start - b.start : a.dateKey < b.dateKey ? -1 : 1,
+            ),
             assignments,
             missions,
             notifs,
@@ -277,7 +279,7 @@ export const useApp = create<AppState>()(
 
       addMeeting: async (m) => {
         const optimistic: Meeting = { ...m, id: m.id || tempId("mtg") };
-        set((s) => ({ meetings: [...s.meetings, optimistic] }));
+        set((s) => ({ meetings: [...s.meetings, optimistic].sort((a, b) => a.dateKey === b.dateKey ? a.start - b.start : a.dateKey < b.dateKey ? -1 : 1) }));
         try {
           const created = await apiCreateMeeting(m);
           set((s) => ({
@@ -293,7 +295,9 @@ export const useApp = create<AppState>()(
       updateMeeting: async (id, patch) => {
         const before = get().meetings.find((m) => m.id === id);
         set((s) => ({
-          meetings: s.meetings.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+          meetings: s.meetings.map((m) => (m.id === id ? { ...m, ...patch } : m)).sort((a, b) =>
+            a.dateKey === b.dateKey ? a.start - b.start : a.dateKey < b.dateKey ? -1 : 1,
+          ),
         }));
         try {
           const updated = await patchMeeting(id, patch);

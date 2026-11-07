@@ -5,7 +5,7 @@
 // طراحی تخت هماهنگ با میزکار: بدون گرادیان، بدون سایه
 
 import { useMemo, useState } from "react";
-import { ArrowRight, CalendarX2, MapPin, Search } from "lucide-react";
+import { ArrowRight, CalendarX2, MapPin, Search, Edit } from "lucide-react";
 import type { Meeting } from "@/lib/types";
 import { MEETING_TYPE_LABEL } from "@/lib/types";
 import { usePersonLookup } from "@/hooks/use-people";
@@ -210,6 +210,9 @@ export function SearchScreen({
                             </span>
                           )}
                         </span>
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-csoft/60">
+                        <Edit size={12} />
+                      </span>
                       </button>
                     );
                   })}
