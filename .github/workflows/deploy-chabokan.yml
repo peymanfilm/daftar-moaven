@@ -61,9 +61,12 @@ jobs:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
         run: |
           set -euo pipefail
+          export CHABOK_DEBUG=true
           SERVICE="$(node -p "require('./chabok.json').service")"
-          chabok service domain add --service "$SERVICE" --domain ghestet.ir \
-            || echo "::warning::اتصال دامنه ناموفق بود — احتمالاً از قبل به سرویس دیگری متصل است؛ لاگ بالا را ببینید."
+          echo "--- تلاش حذف دامنه از karsaz-db (اگر اشتباهی آنجا متصل باشد) ---"
+          chabok service domain remove --service karsaz-db --domain ghestet.ir || true
+          echo "--- اتصال دامنه به $SERVICE ---"
+          chabok service domain add --service "$SERVICE" --domain ghestet.ir || echo "::warning::اتصال دامنه ناموفق — پیام خطای بالا را ببینید."
 
       - name: Tail service logs
         env:
