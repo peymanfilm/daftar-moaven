@@ -63,8 +63,15 @@ jobs:
           set -euo pipefail
           export CHABOK_DEBUG=true
           SERVICE="$(node -p "require('./chabok.json').service")"
-          echo "--- تلاش حذف دامنه از karsaz-db (اگر اشتباهی آنجا متصل باشد) ---"
-          chabok service domain remove --service karsaz-db --domain ghestet.ir || true
+          echo "--- وضعیت اتصال دامنه در همهٔ سرویس‌ها ---"
+          for S in karsaz-app karsaz-db sisi-app sisi-db; do
+            R="$(curl -sS -m 15 -H "Authorization: Token $CHABOK_TOKEN" "https://apihub.chabokan.net/fa/api/v1/services/$S/domain/" || true)"
+            echo "$S → $(echo "$R" | head -c 300)"
+          done
+          echo "--- حذف دامنه از سرویس‌های دیگر (اگر اشتباهی متصل باشد) ---"
+          for S in sisi-app sisi-db karsaz-db; do
+            chabok service domain remove --service "$S" --domain ghestet.ir || true
+          done
           echo "--- اتصال دامنه به $SERVICE ---"
           chabok service domain add --service "$SERVICE" --domain ghestet.ir || echo "::warning::اتصال دامنه ناموفق — پیام خطای بالا را ببینید."
 
