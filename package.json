@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node --max-old-space-size=2048 ./node_modules/next/dist/bin/next dev -p 3000",
-    "build": "node --max-old-space-size=2048 ./node_modules/next/dist/bin/next build",
+    "build": "node scripts/skip-build-if-standalone.mjs || node --max-old-space-size=2048 ./node_modules/next/dist/bin/next build",
     "postbuild": "node scripts/prepare-standalone.mjs && npm prune --omit=dev",
     "start": "node ./node_modules/prisma/build/index.js migrate deploy && node .next/standalone/server.js",
     "postinstall": "prisma generate",
