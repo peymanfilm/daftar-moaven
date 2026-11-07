@@ -15,6 +15,10 @@ name: Deploy to Chabokan
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.github/**'
+      - 'android/**'
   workflow_dispatch:
 
 concurrency:
@@ -57,4 +61,9 @@ jobs:
           set -euo pipefail
           SERVICE="$(node -p "require('./chabok.json').service")"
           sleep 20
-          chabok service logs --service "$SERVICE" | tail -40 || true
+          echo "=== فهرست سرویس‌ها ==="
+          chabok service list || true
+          echo "=== وضعیت سرویس $SERVICE ==="
+          chabok service info --service "$SERVICE" || true
+          echo "=== لاگ‌های سرویس ==="
+          chabok service logs --service "$SERVICE" | tail -60 || true
