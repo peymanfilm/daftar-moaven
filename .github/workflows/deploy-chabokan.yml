@@ -54,6 +54,17 @@ jobs:
           chabok login -t "$CHABOK_TOKEN"
           chabok deploy --path . --service "$SERVICE"
 
+      # دامنهٔ عمومی اپ — DNS از قبل به IPهای چابکان اشاره می‌کند؛ این گام
+      # دامنه را به سرویس ghestet.ir متصل می‌کند تا ۵۰۲ گیت‌وی رفع شود.
+      - name: Connect public domain (ghestet.ir)
+        env:
+          CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
+        run: |
+          set -euo pipefail
+          SERVICE="$(node -p "require('./chabok.json').service")"
+          chabok service domain add --service "$SERVICE" --domain ghestet.ir \
+            || echo "::warning::اتصال دامنه ناموفق بود — احتمالاً از قبل به سرویس دیگری متصل است؛ لاگ بالا را ببینید."
+
       - name: Tail service logs
         env:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
