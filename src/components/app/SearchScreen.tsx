@@ -5,9 +5,9 @@
 // طراحی تخت هماهنگ با کارساز: بدون گرادیان، بدون سایه
 
 import { useMemo, useState } from "react";
-import { ArrowRight, CalendarX2, MapPin, Search } from "lucide-react";
+import { ArrowRight, CalendarX2, CheckCircle2, MapPin, Search, XCircle } from "lucide-react";
 import type { Meeting } from "@/lib/types";
-import { MEETING_TYPE_LABEL } from "@/lib/types";
+import { MEETING_TYPE_LABEL, MEETING_STATUS_META, type MeetingStatus } from "@/lib/types";
 import { usePersonLookup } from "@/hooks/use-people";
 import {
   addDaysKey,
@@ -185,6 +185,10 @@ export function SearchScreen({
                   </div>
                   {g.items.map((m) => {
                     const color = (TYPE_STYLE[m.type] ?? TYPE_STYLE.internal_deputy).bg;
+                    // بج وضعیت — هماهنگ با وب و کارت رویداد (انجام شد / انجام نشد)
+                    const life: MeetingStatus = m.status ?? "scheduled";
+                    const isDone = life === "done";
+                    const isCancelled = life === "cancelled";
                     return (
                       <button
                         key={m.id}
@@ -192,16 +196,39 @@ export function SearchScreen({
                           onOpenMeeting(m.id);
                           onClose();
                         }}
-                        className="flex w-full items-center gap-2.5 border-b border-cborder py-2.5 text-right transition-opacity active:opacity-60"
+                        className={
+                          "flex w-full items-center gap-2.5 border-b border-cborder py-2.5 text-right transition-opacity active:opacity-60 " +
+                          (isDone ? "opacity-70 " : "") +
+                          (isCancelled ? "opacity-55 " : "")
+                        }
                       >
                         <span className="num w-[92px] shrink-0 text-[13px] font-extrabold leading-[17px] text-ctext">
                           {fmtTime(m.start)}–{fmtTime(m.end)}
                         </span>
-                        <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: color }} />
+                        <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: isDone ? "var(--success)" : isCancelled ? "var(--danger)" : color }} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">
                             {m.type === "internal_training" && <PrayerMark size={11} />}
-                            <span className="min-w-0 truncate text-[14.5px] font-bold leading-5 text-ctext">{m.title}</span>
+                            <span
+                              className={
+                                "min-w-0 truncate text-[14.5px] font-bold leading-5 text-ctext " +
+                                (isCancelled ? "line-through decoration-cdanger/60" : "")
+                              }
+                            >
+                              {m.title}
+                            </span>
+                            {isDone && (
+                              <span className="flex shrink-0 items-center gap-0.5 rounded-md bg-csuccess/12 px-1.5 py-[3px] text-[11px] font-extrabold leading-none text-csuccess">
+                                <CheckCircle2 size={10.5} aria-hidden />
+                                {MEETING_STATUS_META.done.label}
+                              </span>
+                            )}
+                            {isCancelled && (
+                              <span className="flex shrink-0 items-center gap-0.5 rounded-md bg-cdanger/12 px-1.5 py-[3px] text-[11px] font-extrabold leading-none text-cdanger">
+                                <XCircle size={10.5} aria-hidden />
+                                {MEETING_STATUS_META.cancelled.label}
+                              </span>
+                            )}
                           </span>
                           {m.location && (
                             <span className="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-cmuted">

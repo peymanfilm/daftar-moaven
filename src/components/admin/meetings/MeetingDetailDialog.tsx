@@ -20,9 +20,15 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import { cancelMeeting, restoreMeeting } from "@/lib/admin-api";
+import { cancelMeeting, markMeetingDone, restoreMeeting } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
-import { meetingBadgeLabel, type Meeting, type ParticipantStatus } from "@/lib/types";
+import {
+  meetingBadgeLabel,
+  MEETING_STATUS_META,
+  type Meeting,
+  type MeetingStatus,
+  type ParticipantStatus,
+} from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
 import { TYPE_STYLE } from "@/lib/constants";
 import { dateToKey, fmtJFull } from "@/lib/jalali";
@@ -69,6 +75,7 @@ export function MeetingDetailDialog({
   }, [meeting.participants]);
 
   const cancelled = meeting.status === "cancelled";
+  const st: MeetingStatus = meeting.status ?? "scheduled";
   const style = TYPE_STYLE[meeting.type];
   const isToday = meeting.dateKey === dateToKey(new Date());
 
@@ -76,7 +83,7 @@ export function MeetingDetailDialog({
     setBusy(true);
     try {
       await cancelMeeting(meeting.id, "به دستور رئیس لغو شد");
-      toast.success("جلسه لغو شد");
+      toast.success("رویداد به‌عنوان «انجام نشد» ثبت شد");
       onChanged();
       onClose();
     } catch (error) {
@@ -90,7 +97,21 @@ export function MeetingDetailDialog({
     setBusy(true);
     try {
       await restoreMeeting(meeting.id);
-      toast.success("جلسه احیا شد");
+      toast.success("به حالت «تنظیم‌شده» بازگشت");
+      onChanged();
+      onClose();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doMarkDone = async () => {
+    setBusy(true);
+    try {
+      await markMeetingDone(meeting.id);
+      toast.success("«انجام شد» ثبت شد", { description: "رویداد برگزار و تمام شده است" });
       onChanged();
       onClose();
     } catch (error) {
@@ -125,8 +146,8 @@ export function MeetingDetailDialog({
             </p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
-            {cancelled ? <Badge tone="danger">لغوشده</Badge> : <Badge tone="success">فعال</Badge>}
-            {isToday && !cancelled && <Badge tone="primary">امروز</Badge>}
+            <StatusBadge status={st} reason={meeting.cancelReason} />
+            {isToday && st === "scheduled" && <Badge tone="primary">امروز</Badge>}
           </div>
         </div>
 
@@ -145,7 +166,13 @@ export function MeetingDetailDialog({
 
         {cancelled && meeting.cancelReason && (
           <p className="mt-2.5 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2.5 text-[13px] font-semibold leading-5 text-cdanger">
-            دلیل لغو: {meeting.cancelReason}
+            دلیل: {meeting.cancelReason}
+          </p>
+        )}
+        {st === "done" && (
+          <p className="mt-2.5 flex items-center gap-1.5 rounded-xl border border-csuccess/40 bg-csuccess/10 px-3 py-2.5 text-[13px] font-semibold leading-5 text-csuccess">
+            <CheckCircle2 size={15} className="shrink-0" />
+            این رویداد برگزار و تمام شده است — در آمار «انجام شد» شمرده می‌شود.
           </p>
         )}
       </section>
@@ -217,22 +244,27 @@ export function MeetingDetailDialog({
       </section>
 
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        {cancelled ? (
-          <AdminButton onClick={() => void doRestore()} busy={busy}>
-            <RotateCcw size={14} />
-            احیای جلسه
-          </AdminButton>
-        ) : (
+        {st === "scheduled" && (
           <>
+            <AdminButton tone="success" onClick={() => void doMarkDone()} busy={busy} title="رویداد برگزار و تمام شده است">
+              <CheckCircle2 size={14} />
+              ثبت «انجام شد»
+            </AdminButton>
             <AdminButton onClick={() => onEdit(meeting)}>
               <Pencil size={14} />
               ویرایش
             </AdminButton>
-            <AdminButton tone="danger" onClick={() => setConfirmCancel(true)}>
+            <AdminButton tone="danger" onClick={() => setConfirmCancel(true)} title="رویداد برگزار نشد">
               <Trash2 size={14} />
-              لغو جلسه
+              ثبت «انجام نشد»
             </AdminButton>
           </>
+        )}
+        {st !== "scheduled" && (
+          <AdminButton onClick={() => void doRestore()} busy={busy} title="بازگردانی به حالت تنظیم‌شده">
+            <RotateCcw size={14} />
+            بازگردانی به تنظیم‌شده
+          </AdminButton>
         )}
       </div>
 
@@ -243,21 +275,43 @@ export function MeetingDetailDialog({
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cdanger/15 text-cdanger">
               <Trash2 size={22} />
             </span>
-            <h3 className="mt-3 text-[16px] font-extrabold">لغو این جلسه؟</h3>
+            <h3 className="mt-3 text-[16px] font-extrabold">ثبت «انجام نشد» این رویداد؟</h3>
             <p className="mt-1.5 text-[13.5px] leading-5 text-cmuted">
-              «{meeting.title}» لغو و اطلاع‌رسانی به شرکت‌کنندگان انجام می‌شود. سابقهٔ جلسه حفظ می‌شود.
+              «{meeting.title}» به‌عنوان رویدادی که با وجود تنظیم وقت، برگزار نشد ثبت می‌شود. سابقهٔ رویداد حفظ می‌شود.
             </p>
             <div className="mt-4 flex gap-2">
               <AdminButton onClick={() => setConfirmCancel(false)} className="flex-1">
                 انصراف
               </AdminButton>
               <AdminButton tone="danger" busy={busy} className="flex-1" onClick={() => void doCancel()}>
-                لغو جلسه
+                تأیید «انجام نشد»
               </AdminButton>
             </div>
           </div>
         </div>
       )}
     </AdminDialog>
+  );
+}
+
+/** بج وضعیت — مشترک با MeetingsTab (هماهنگی وب/موبایل الزامی است) */
+function StatusBadge({ status, reason }: { status: MeetingStatus; reason?: string | null }) {
+  const meta = MEETING_STATUS_META[status];
+  const isDone = status === "done";
+  const isCancelled = status === "cancelled";
+  const cls = isDone
+    ? "border border-csuccess/30 bg-csuccess/10 text-csuccess"
+    : isCancelled
+      ? "border border-cdanger/30 bg-cdanger/10 text-cdanger"
+      : "border border-cborder bg-ccard2 text-csoft";
+  const Icon = isDone ? CheckCircle2 : isCancelled ? XCircle : Clock3;
+  return (
+    <span
+      title={isCancelled && reason ? `دلیل: ${reason}` : meta.hint}
+      className={"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-bold " + cls}
+    >
+      <Icon size={11.5} aria-hidden />
+      {meta.label}
+    </span>
   );
 }

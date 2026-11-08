@@ -242,8 +242,10 @@ enum MeetingType {
 }
 
 /// وضعیت چرخهٔ عمر جلسه — جایگزین حذف فیزیکی (حفظ تاریخچه)
+/// scheduled = تنظیم‌شده (منتظر برگزاری) · done = انجام شد · cancelled = انجام نشد (لغو)
 enum MeetingStatus {
   scheduled
+  done
   cancelled
 }
 

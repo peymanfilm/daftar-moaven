@@ -145,6 +145,12 @@ export async function restoreMeeting(id: string): Promise<Meeting> {
   return data.meeting;
 }
 
+/** ثبت «انجام شد» — جلسه برگزار و تمام شده است */
+export async function markMeetingDone(id: string): Promise<Meeting> {
+  const data = await apiPost<{ meeting: Meeting }>(`/api/meetings/${id}/complete`);
+  return data.meeting;
+}
+
 // ---------------- تکالیف ----------------
 export async function createAssignment(input: CreateAssignmentInput): Promise<Assignment> {
   const data = await apiPost<{ assignment: Assignment }>("/api/assignments", input);

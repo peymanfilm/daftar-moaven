@@ -5,13 +5,13 @@
 //  - tap دوم یا timeout: باز شدن صفحه جزئیات
 
 import { useEffect, useRef, useState } from "react";
-import { Clock, MapPin, X, ChevronDown, ChevronUp, Users, Pencil } from "lucide-react";
+import { CheckCircle2, Clock, MapPin, X, ChevronDown, ChevronUp, Users, Pencil, XCircle } from "lucide-react";
 import type { Meeting } from "@/lib/types";
 import { usePersonLookup } from "@/hooks/use-people";
 import { Avatar } from "@/components/app/Avatar";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
 import { TYPE_STYLE, CARD_PARTICIPANT_STATUS as P_STATUS } from "@/lib/constants";
-import { meetingBadgeLabel } from "@/lib/types";
+import { meetingBadgeLabel, MEETING_STATUS_META, type MeetingStatus } from "@/lib/types";
 import { PrayerMark } from "./PrayerMark";
 import { pushBackHandler } from "@/lib/back-handler";
 import { useMeetingStatus } from "@/hooks/use-meeting-status";
@@ -39,6 +39,10 @@ export function MeetingCard({
   const personById = usePersonLookup();
   const st = TYPE_STYLE[m.type] ?? TYPE_STYLE.internal_deputy;
   const { isPrayer, ongoing, past } = useMeetingStatus(m, nowMin, isToday);
+  // وضعیت چرخهٔ عمر — انجام‌شده کم‌رنگ اما خوانا؛ لغوشده با خط خوردگی عنوان
+  const lifeStatus: MeetingStatus = m.status ?? "scheduled";
+  const isDone = lifeStatus === "done";
+  const isCancelled = lifeStatus === "cancelled";
 
   const [isExpanded, setIsExpanded] = useState(false);
   const expandTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,8 +82,9 @@ export function MeetingCard({
       onClick={handleTap}
       className={
         "relative block w-full overflow-hidden rounded-2xl border text-right transition-all duration-300 cursor-pointer " +
-        (past ? "opacity-55 saturate-[.5] " : "") +
-        (ongoing ? "" : "border-cborder ") +
+        (past || isDone ? "opacity-70 saturate-[.65] " : "") +
+        (isCancelled ? "opacity-60 " : "") +
+        (ongoing ? "" : isDone ? "border-csuccess/30 " : isCancelled ? "border-cdanger/30 " : "border-cborder ") +
         (isExpanded
           ? "bg-ccard border-cprimary/30 shadow-sm"
           : "bg-ccard2")
@@ -103,13 +108,21 @@ export function MeetingCard({
           <span className={"num whitespace-nowrap text-[14px] font-extrabold leading-[18px] text-ctext"}>
             {fmtTime(m.start)} تا {fmtTime(m.end)}
           </span>
-          <StatusChip ongoing={ongoing} isPrayer={isPrayer} solid={st.bg} label={meetingBadgeLabel(m.type)} />
+          <StatusChip
+            ongoing={ongoing}
+            isPrayer={isPrayer}
+            solid={st.bg}
+            label={meetingBadgeLabel(m.type)}
+            lifeStatus={lifeStatus}
+          />
         </div>
 
         {/* عنوان */}
         <div className="mt-1 flex items-center gap-1.5">
           {isPrayer && <PrayerMark size={13} />}
-          <div className="min-w-0 flex-1 truncate text-[16px] font-bold leading-6 text-ctext">{m.title}</div>
+          <div className="min-w-0 flex-1 truncate text-[16px] font-bold leading-6 text-ctext">
+            <span className={isCancelled ? "line-through decoration-cdanger/60" : ""}>{m.title}</span>
+          </div>
           {m.owners.includes("boss") && (
             <span className="text-[11px] font-bold text-cdanger bg-cdanger/10 rounded-full px-2 py-0.5 whitespace-nowrap border border-cdanger/20 flex-shrink-0">
               با رئیس
@@ -234,9 +247,38 @@ export function MeetingCard({
 
 // ---------------- شیت اعضای رویداد (لمس علامت +) ----------------
 
-// چیپ وضعیت کارت: «در جریان» / «نماز» / برچسب نوع رویداد — استخراج‌شده برای خوانایی
-function StatusChip({ ongoing, isPrayer, solid, label }: { ongoing: boolean; isPrayer: boolean; solid: string; label: string }) {
+// چیپ وضعیت کارت: «انجام شد» / «انجام نشد» / «در جریان» / «نماز» / برچسب نوع — استخراج‌شده برای خوانایی
+function StatusChip({
+  ongoing,
+  isPrayer,
+  solid,
+  label,
+  lifeStatus,
+}: {
+  ongoing: boolean;
+  isPrayer: boolean;
+  solid: string;
+  label: string;
+  lifeStatus: MeetingStatus;
+}) {
   const cls = "shrink-0 rounded-md px-1.5 py-[3px] text-[11.5px] font-extrabold leading-none text-white";
+  // وضعیت چرخهٔ عمر اولویت دارد — نتیجهٔ رویداد مهم‌تر از نوع آن است
+  if (lifeStatus === "done") {
+    return (
+      <span className={"flex items-center gap-1 " + cls} style={{ background: "var(--success)" }}>
+        <CheckCircle2 size={11} aria-hidden />
+        {MEETING_STATUS_META.done.label}
+      </span>
+    );
+  }
+  if (lifeStatus === "cancelled") {
+    return (
+      <span className={"flex items-center gap-1 " + cls} style={{ background: "var(--danger)" }}>
+        <XCircle size={11} aria-hidden />
+        {MEETING_STATUS_META.cancelled.label}
+      </span>
+    );
+  }
   if (ongoing) {
     return (
       <span className={"flex items-center gap-1 " + cls} style={{ background: solid }}>

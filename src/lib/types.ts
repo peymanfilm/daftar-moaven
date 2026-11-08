@@ -57,8 +57,8 @@ export interface Meeting {
   location: string;
   participants: { personId: string; status: ParticipantStatus }[];
   note: string; // یادداشت محرمانه
-  /** وضعیت رویداد در سرور — `cancelled` یعنی لغو نرم (حذف فیزیکی وجود ندارد) */
-  status?: "scheduled" | "cancelled";
+  /** وضعیت رویداد در سرور — `done` یعنی برگزار و تمام شده، `cancelled` یعنی انجام نشد (لغو نرم) */
+  status?: "scheduled" | "done" | "cancelled";
   /** دلیل لغو — فقط برای رویدادها لغوشده */
   cancelReason?: string | null;
   createdAt: number;
@@ -355,6 +355,19 @@ export const MEETING_DOMAIN_LABEL: Record<MeetingType, string> = {
 export function meetingBadgeLabel(type: MeetingType): string {
   return `${MEETING_TYPE_LABEL[type]} — ${MEETING_DOMAIN_LABEL[type]}`;
 }
+
+/** وضعیت رویداد — همان enum سمت سرور */
+export type MeetingStatus = "scheduled" | "done" | "cancelled";
+
+/** برچسب و توضیح وضعیت رویداد — مشترک وب و موبایل (هماهنگی نمایش الزامی است) */
+export const MEETING_STATUS_META: Record<
+  MeetingStatus,
+  { label: string; short: string; hint: string }
+> = {
+  scheduled: { label: "تنظیم‌شده", short: "تنظیم‌شده", hint: "منتظر برگزاری" },
+  done: { label: "انجام شد", short: "انجام شد", hint: "برگزار و تمام شده" },
+  cancelled: { label: "انجام نشد", short: "انجام نشد", hint: "با وجود تنظیم وقت، برگزار نشد" },
+};
 
 /** گروه‌بندی نوع رویداد برای انتخاب دو‌مرحله‌ای در فرم ثبت رویداد */
 export const MEETING_GROUPS: Record<MeetingScope, MeetingType[]> = {

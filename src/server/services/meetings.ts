@@ -80,7 +80,8 @@ export async function listMeetings(
         ? { status: filter.status }
         : filter.includeCancelled
           ? {}
-          : { status: "scheduled" }),
+          // پیش‌فرض: رویدادهای تنظیم‌شده + انجام‌شده؛ لغوشده فقط با includeCancelled
+          : { status: { in: ["scheduled", "done"] as const } }),
     },
     include: meetingInclude,
     orderBy: [{ date: "asc" }, { start: "asc" }],
@@ -257,10 +258,22 @@ export async function cancelMeeting(id: string, reason?: string) {
   });
 }
 
-/** احیای رویدادٔ لغوشده */
+/** ثبت «انجام شد» — جلسه برگزار و تمام شده است (تاریخچه حفظ می‌شود) */
+export async function markMeetingDone(id: string) {
+  const current = await getMeeting(id);
+  if (current.status === "done") throw ApiError.conflict("این رویداد قبلاً «انجام شد» ثبت شده است");
+
+  return prisma.meeting.update({
+    where: { id },
+    data: { status: "done", cancelledAt: null, cancelReason: null },
+    include: meetingInclude,
+  });
+}
+
+/** احیای رویداد — بازگردانی رویدادٔ لغوشده یا انجام‌شده به حالت تنظیم‌شده */
 export async function restoreMeeting(id: string) {
   const current = await getMeeting(id);
-  if (current.status !== "cancelled") throw ApiError.badRequest("این رویداد لغو نشده است");
+  if (current.status === "scheduled") throw ApiError.badRequest("این رویداد از قبل فعال است");
 
   return prisma.meeting.update({
     where: { id },
