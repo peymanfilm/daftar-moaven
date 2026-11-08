@@ -23,7 +23,8 @@ export const CATEGORIES: CategoryDef[] = [
 
 export const TYPE_FOR: Record<TopCategory, Record<MeetingScope, MeetingType>> = {
   malalez: { internal: "internal_applicant", external: "external_applicant" },
-  jalaseh: { internal: "internal_deputy", external: "external_applicant" },
+  // جلسهٔ برون‌سازمانی نوع مستقل دارد (external_meeting) — دیگر «ارباب رجوع» تحمیل نمی‌شود
+  jalaseh: { internal: "internal_deputy", external: "external_meeting" },
   bazdid: { internal: "internal_training", external: "external_training" },
   amoozesh: { internal: "internal_teaching", external: "external_teaching" },
 };
@@ -59,8 +60,9 @@ export const LEGACY_TYPE_MAP: Record<string, MeetingType> = {
   council: "internal_presidency",
 };
 
-// مدت‌های پرکاربرد برای تنظیم سریع زمان پایان
-export const DURATIONS = [30, 45, 60, 90, 120];
+// مدت‌های انتخاب سریع — چیپ‌های رسمی دستورالعمل: ۱۵ دقیقه، ۳۰ دقیقه، ۱ ساعت، ۲ ساعت
+// با انتخاب هر چیپ، زمان پایان آنی و خودکار محاسبه می‌شود (فیلد درج دستی حذف شده است)
+export const DURATIONS = [15, 30, 60, 120];
 
 export function durationChipLabel(min: number): string {
   return min % 60 === 0 ? `${toFa(min / 60)} ساعت` : `${toFa(min)} دقیقه`;

@@ -121,6 +121,7 @@ export const meetingTypeEnum = z.enum([
   "external_teaching",
   "external_training",
   "external_applicant",
+  "external_meeting",
 ]);
 
 export const participantStatusEnum = z.enum(["accepted", "pending", "declined"]);

@@ -231,13 +231,14 @@ enum TripStopKind {
 enum MeetingType {
   internal_teaching // تدریس (درون سازمانی)
   internal_training // تحصیل (درون سازمانی)
-  internal_deputy // درون معاونتی
-  internal_external_deputy // برون معاونتی
-  internal_applicant // ارباب رجوع (درون سازمانی)
+  internal_deputy // جلسه درون معاونتی
+  internal_external_deputy // جلسه برون معاونتی (درون سازمان)
+  internal_applicant // ملاقات / ارباب رجوع (درون سازمانی)
   internal_presidency // جلسات با ریاست
   external_teaching // تدریس (برون سازمانی)
   external_training // تحصیل (برون سازمانی)
-  external_applicant // ارباب رجوع (برون سازمانی)
+  external_applicant // ملاقات / ارباب رجوع (برون سازمانی)
+  external_meeting // جلسه برون‌سازمانی — نوع مستقل بدون برچسب تحمیلی ارباب رجوع
 }
 
 /// وضعیت چرخهٔ عمر جلسه — جایگزین حذف فیزیکی (حفظ تاریخچه)
