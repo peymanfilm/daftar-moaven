@@ -1,6 +1,6 @@
 "use client";
 
-// حالت خالی میزکار — Material Design 3 Empty State
+// حالت خالی کارساز — Material Design 3 Empty State
 //  ۱) گوشه‌های گرد 28px
 //  ۲) Surface Container با Surface Tint
 //  ۳) M3 Filled Button با accent color (نارنجی - CTA)

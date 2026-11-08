@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
+import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Plus, SlidersHorizontal, Users, X } from "lucide-react";
 import { useApp } from "@/lib/store";
-import type { Meeting } from "@/lib/types";
+import type { Meeting, MeetingScope } from "@/lib/types";
 import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
 import { useLiveDate } from "@/hooks/use-live-date";
-import { JalaliDatePicker } from "./Pickers";
+import { JalaliDatePicker, Sheet } from "./Pickers";
 import { SearchScreen } from "./SearchScreen";
+import { CATEGORIES, categoryOf, type TopCategory } from "./create-meeting/config";
 
 import { EmptyDay } from "@/components/dashboard/EmptyDay";
 import { TimelineView } from "@/components/dashboard/TimelineRow";
@@ -22,9 +23,11 @@ const ANIM_EASING = "cubic-bezier(0.16, 1, 0.3, 1)";
 export function DashboardScreen({
   onOpenMeeting,
   onCreate,
+  onEditMeeting,
 }: {
   onOpenMeeting: (id: string) => void;
   onCreate: () => void;
+  onEditMeeting: (id: string) => void;
 }) {
   const meetings = useApp((s) => s.meetings);
   const settings = useApp((s) => s.settings);
@@ -32,6 +35,14 @@ export function DashboardScreen({
   const [membersOf, setMembersOf] = useState<Meeting | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showDirectors, setShowDirectors] = useState(false);
+
+  // فیلتر پیشرفته (نوع، دامنه، وضعیت) — کشویی/Modal مطابق دستورالعمل موبایل
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [fType, setFType] = useState<"" | TopCategory>("");
+  const [fDomain, setFDomain] = useState<"" | MeetingScope>("");
+  const [fStatus, setFStatus] = useState<"" | "scheduled" | "cancelled">("");
+  const filterCount =
+    (fType ? 1 : 0) + (fDomain ? 1 : 0) + (fStatus ? 1 : 0);
 
   // Swipe state
   const [dragOffset, setDragOffset] = useState(0);
@@ -67,12 +78,21 @@ export function DashboardScreen({
   const isToday = selectedDate === todayKey;
 
   const renderDay = useCallback((dateKey: string) => {
-    const list = meetings.filter((m) => m.dateKey === dateKey).sort((a, b) => a.start - b.start);
+    const list = meetings
+      .filter((m) => m.dateKey === dateKey)
+      .filter((m) => (fType ? categoryOf(m.type) === fType : true))
+      .filter((m) =>
+        fDomain === "internal" ? !m.type.startsWith("external") : fDomain === "external" ? m.type.startsWith("external") : true,
+      )
+      .filter((m) =>
+        fStatus === "scheduled" ? m.status !== "cancelled" : fStatus === "cancelled" ? m.status === "cancelled" : true,
+      )
+      .sort((a, b) => a.start - b.start);
     const isThisToday = dateKey === todayKey;
     if (list.length === 0) {
       return (
         <EmptyDay
-          filteredOut={false}
+          filteredOut={filterCount > 0}
           dateLabel={fmtJDate(dateKey, { withYear: false, withWeekday: true })}
           onCreate={onCreate}
         />
@@ -92,10 +112,11 @@ export function DashboardScreen({
           workEnd={settings.workEnd}
           onOpenMeeting={onOpenMeeting}
           onShowMembers={setMembersOf}
+          onEditMeeting={(m) => onEditMeeting(m.id)}
         />
       </>
     );
-  }, [meetings, todayKey, nowMin, settings.workStart, settings.workEnd, onOpenMeeting, onCreate]);
+  }, [meetings, todayKey, nowMin, settings.workStart, settings.workEnd, onOpenMeeting, onCreate, onEditMeeting, fType, fDomain, fStatus, filterCount]);
 
   const navigate = useCallback((dir: "next" | "prev") => {
     if (isAnimating) return;
@@ -208,6 +229,24 @@ export function DashboardScreen({
               <ChevronRight size={22} aria-hidden />
             </button>
 
+            <button
+              onClick={() => setFilterOpen(true)}
+              className={
+                "relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border transition-all duration-200 active:scale-95 cursor-pointer min-h-[48px] min-w-[48px] " +
+                (filterCount > 0
+                  ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
+                  : "border-cborder bg-ccard text-csoft")
+              }
+              aria-label={"فیلتر پیشرفته" + (filterCount > 0 ? ` — ${filterCount} فیلتر فعال` : "")}
+            >
+              <SlidersHorizontal size={20} aria-hidden />
+              {filterCount > 0 && (
+                <span className="num absolute -top-1.5 -left-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-cprimary px-1 text-[11px] font-black text-white">
+                  {filterCount}
+                </span>
+              )}
+            </button>
+
             <div className="flex h-[60px] min-w-0 flex-1 items-center justify-center gap-3 rounded-2xl border border-cborder bg-ccard px-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cprimary-soft">
                 <CalendarDays size={18} className="text-cprimary" />
@@ -306,6 +345,53 @@ export function DashboardScreen({
       {/* Meeting members sheet */}
       <MemberSheet meeting={membersOf} onClose={() => setMembersOf(null)} />
 
+      {/* فیلتر پیشرفته — کشویی (Modal) */}
+      <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title="فیلتر پیشرفته رویدادها">
+        <div className="space-y-4 px-4 pb-6 pt-1">
+          <div>
+            <span className="mb-2 block text-[12.5px] font-bold text-cmuted">نوع رویداد</span>
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+              <Chip selected={fType === ""} onClick={() => setFType("")}>همه</Chip>
+              {CATEGORIES.map((c) => (
+                <Chip key={c.key} selected={fType === c.key} onClick={() => setFType(c.key)}>
+                  {c.label}
+                </Chip>
+              ))}
+            </div>
+          </div>
+          <div>
+            <span className="mb-2 block text-[12.5px] font-bold text-cmuted">دامنه رویداد</span>
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+              <Chip selected={fDomain === ""} onClick={() => setFDomain("")}>همه</Chip>
+              <Chip selected={fDomain === "internal"} onClick={() => setFDomain("internal")}>درون‌سازمانی</Chip>
+              <Chip selected={fDomain === "external"} onClick={() => setFDomain("external")}>برون‌سازمانی</Chip>
+            </div>
+          </div>
+          <div>
+            <span className="mb-2 block text-[12.5px] font-bold text-cmuted">وضعیت</span>
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+              <Chip selected={fStatus === ""} onClick={() => setFStatus("")}>همه</Chip>
+              <Chip selected={fStatus === "scheduled"} onClick={() => setFStatus("scheduled")}>فعال</Chip>
+              <Chip selected={fStatus === "cancelled"} onClick={() => setFStatus("cancelled")}>لغوشده</Chip>
+            </div>
+          </div>
+          {filterCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setFType("");
+                setFDomain("");
+                setFStatus("");
+              }}
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard2 text-[15px] font-bold text-csoft transition-colors active:scale-[0.98] cursor-pointer"
+            >
+              <X size={16} aria-hidden />
+              پاک‌کردن همهٔ فیلترها
+            </button>
+          )}
+        </div>
+      </Sheet>
+
       {/* Directors screen */}
       {showDirectors && (
         <div className="absolute inset-0 z-50 bg-cbg">
@@ -313,5 +399,32 @@ export function DashboardScreen({
         </div>
       )}
     </div>
+  );
+}
+
+/** چیپ انتخاب فیلتر — هدف لمسی ≥۴۴px، استایل تخت هماهنگ با کارساز */
+function Chip({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={
+        "shrink-0 rounded-full border px-4 py-2.5 text-[14px] font-bold transition-all active:scale-95 cursor-pointer min-h-[44px] " +
+        (selected
+          ? "border-cprimary bg-cprimary text-white"
+          : "border-cborder bg-ccard2 text-csoft")
+      }
+    >
+      {children}
+    </button>
   );
 }

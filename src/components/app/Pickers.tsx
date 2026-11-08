@@ -365,7 +365,7 @@ export function TimePickerSheet({
     setTemp(snap5(d.getHours() * 60 + d.getMinutes()));
   };
 
-  // کیبورد: بالا/پایین = دقیقه، چپ/راست = ساعت (RTL)، Enter = تایید
+  // کیبورد: بالا/پایین = دقیقه، چپ/راست = ساعت (چیدمان عددی LTR: راست = جلو)، Enter = تایید
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -375,7 +375,7 @@ export function TimePickerSheet({
       setMinuteIdx(minIdx + (e.key === "ArrowDown" ? 1 : -1));
     } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
-      setHour(hour + (e.key === "ArrowLeft" ? 1 : -1));
+      setHour(hour + (e.key === "ArrowRight" ? 1 : -1));
     }
   };
 
@@ -395,8 +395,9 @@ export function TimePickerSheet({
         </button>
       </div>
 
-      {/* چرخ ساعت و دقیقه — در RTL فرزند اول (ساعت) سمت راست است */}
-      <div className="mt-2 flex gap-3" onKeyDown={onKey}>
+      {/* چرخ ساعت و دقیقه — ترتیب فارسی/عددی «HH:MM»: ساعت سمت چپ، دقیقه سمت راست
+          (هم‌راستا با پیش‌نمایش بالای شیت؛ dir=ltr ترتیب ستون‌ها را عددی می‌کند) */}
+      <div className="mt-2 flex gap-3" dir="ltr" onKeyDown={onKey}>
         <Wheel items={hourItems} index={hour} onIndexChange={setHour} label="ساعت" ariaLabel="ستون ساعت" />
         <Wheel items={minItems} index={minIdx} onIndexChange={setMinuteIdx} label="دقیقه" ariaLabel="ستون دقیقه" />
       </div>

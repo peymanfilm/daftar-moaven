@@ -520,7 +520,7 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
               <>
                 <span className="block text-[15px] font-extrabold text-ctext">ماموریت‌ها</span>
                 <span className="mt-0.5 block text-[12.5px] font-medium text-cmuted">
-                  ثبت سفر و مدیریت رویدادها و کارهای آن
+                  ثبت ماموریت و مدیریت رویدادها و کارهای آن
                 </span>
               </>
             )}

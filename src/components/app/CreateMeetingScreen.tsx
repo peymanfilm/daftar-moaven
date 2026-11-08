@@ -30,8 +30,8 @@ import {
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { usePersonLookup } from "@/hooks/use-people";
-import { MEETING_TYPE_LABEL } from "@/lib/types";
-import { J_WEEKDAYS, J_WEEKDAYS_SHORT, addDaysKey, fmtJDate, fmtJFull } from "@/lib/jalali";
+import { meetingBadgeLabel } from "@/lib/types";
+import { J_WEEKDAYS, J_WEEKDAYS_SHORT, addDaysKey, fmtJDate, fmtJDateLong } from "@/lib/jalali";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
 import { JalaliDatePicker, TimePickerSheet } from "./Pickers";
 import { Avatar } from "./Avatar";
@@ -103,8 +103,6 @@ export function CreateMeetingScreen({
     setPickDate,
     pickStart,
     setPickStart,
-    pickEnd,
-    setPickEnd,
     pickLoc,
     setPickLoc,
     pickPeople,
@@ -150,11 +148,11 @@ export function CreateMeetingScreen({
             {editing ? "ویرایش رویداد" : " ثبت رویداد جديد"}
           </h1>
           <p className="truncate text-[12px] text-cmuted">
-            {fmtJFull(dateKey)} • {fmtTime(start)} تا {fmtTime(end)}
+            {fmtJDateLong(dateKey)} • {fmtTime(start)} تا {fmtTime(end)}
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-cprimary-soft px-2.5 py-1 text-[13px] font-bold text-cprimary">
-          {MEETING_TYPE_LABEL[meetingType]}
+          {meetingBadgeLabel(meetingType)}
         </span>
       </header>
 
@@ -196,7 +194,7 @@ export function CreateMeetingScreen({
           aside={
             <span className="flex items-center gap-1 rounded-full bg-ccard2 px-2 py-1 text-[13px] font-bold text-csoft">
               <TimeIcon size={11} />
-              {MEETING_TYPE_LABEL[meetingType]}
+              {meetingBadgeLabel(meetingType)}
             </span>
           }
         >
@@ -316,38 +314,22 @@ export function CreateMeetingScreen({
           <PickerRow
             icon={CalendarDays}
             label="تاریخ برگزاری"
-            value={fmtJDate(dateKey, { withWeekday: true })}
+            value={fmtJDateLong(dateKey)}
             placeholder="انتخاب تاریخ"
             onClick={() => setPickDate(true)}
           />
 
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setPickStart(true)}
-              className="flex min-h-[48px] items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-right transition-colors hover:border-cprimary/40 focus:outline-none focus:ring-2 focus:ring-cprimary/30"
-            >
-              <Clock size={15} className="text-cprimary" aria-hidden />
-              <span>
-                <span className="block text-[11.5px] text-cmuted">شروع</span>
-                <span className="num block text-[16px] font-extrabold">{fmtTime(start)}</span>
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setPickEnd(true)}
-              className={
-                "flex min-h-[48px] items-center gap-2 rounded-xl border bg-ccard2 px-3 py-2.5 text-right transition-colors focus:outline-none focus:ring-2 focus:ring-cprimary/30 " +
-                (timeError ? "border-cdanger" : "border-cborder hover:border-cprimary/40")
-              }
-            >
-              <Clock size={15} className={timeError ? "text-cdanger" : "text-cprimary"} aria-hidden />
-              <span>
-                <span className="block text-[11.5px] text-cmuted">پایان</span>
-                <span className="num block text-[16px] font-extrabold">{fmtTime(end)}</span>
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setPickStart(true)}
+            className="mt-2 flex min-h-[48px] w-full items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-right transition-colors hover:border-cprimary/40 focus:outline-none focus:ring-2 focus:ring-cprimary/30"
+          >
+            <Clock size={15} className="text-cprimary" aria-hidden />
+            <span>
+              <span className="block text-[11.5px] text-cmuted">ساعت شروع</span>
+              <span className="num block text-[16px] font-extrabold">{fmtTime(start)}</span>
+            </span>
+          </button>
 
           {timeError && <ErrorLine id="meeting-time-error">{timeError}</ErrorLine>}
 
@@ -637,12 +619,6 @@ export function CreateMeetingScreen({
         onClose={() => setPickStart(false)}
         value={start}
         onChange={setStart}
-      />
-      <TimePickerSheet
-        open={pickEnd}
-        onClose={() => setPickEnd(false)}
-        value={end}
-        onChange={setEnd}
       />
       <JalaliDatePicker
         open={pickRecurEnd}
