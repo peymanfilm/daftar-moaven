@@ -60,6 +60,7 @@ jobs:
       - name: Deploy to service (from chabok.json)
         env:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
+          CHABOK_DEBUG: 'true' 
         run: |
           set -euo pipefail
           if [ -z "$CHABOK_TOKEN" ]; then
