@@ -38,10 +38,14 @@ import {
   type TripStopKind,
 } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
-import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
+import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate, fmtJDateLong } from "@/lib/jalali";
 import { clockToMin, fmtTime, minToClock, toFa } from "@/lib/format";
 import { AdminButton, AdminDialog, AdminInput, AdminSelect, AdminTextarea, Badge, EmptyState, Field, inputClass } from "../ui";
 import { TimeField } from "../TimeField";
+import {
+  DURATIONS,
+  durationChipLabel,
+} from "@/components/app/create-meeting/config";
 
 const KIND_ICON: Record<TripStopKind, React.ElementType> = {
   flight: Plane,
@@ -611,16 +615,11 @@ function MissionMeetingDialog({
   const [start, setStart] = useState("10:00");
   const [end, setEnd] = useState("11:00");
   const [location, setLocation] = useState(mission.destination);
-  const [ownerId, setOwnerId] = useState(users[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
     if (title.trim().length < 2) {
       toast.error("عنوان رویداد را وارد کنید");
-      return;
-    }
-    if (!ownerId) {
-      toast.error("مالک رویداد را انتخاب کنید");
       return;
     }
     setBusy(true);
@@ -633,7 +632,7 @@ function MissionMeetingDialog({
         type: "internal_deputy",
         location: location.trim() || mission.destination,
         note: "",
-        owners: [ownerId],
+        owners: [],
         participants: [],
         required: [],
         missionId: mission.id,
@@ -658,7 +657,7 @@ function MissionMeetingDialog({
             <AdminSelect value={date} onChange={(e) => setDate(e.target.value)}>
               {dayKeys.map((dk) => (
                 <option key={dk} value={dk}>
-                  {fmtJDate(dk)}
+                  {fmtJDateLong(dk)}
                 </option>
               ))}
             </AdminSelect>
@@ -667,23 +666,37 @@ function MissionMeetingDialog({
             <AdminInput value={location} onChange={(e) => setLocation(e.target.value)} />
           </Field>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="شروع">
             <TimeField value={start} onChange={setStart} ariaLabel="ساعت شروع" />
           </Field>
-          <Field label="پایان">
-            <TimeField value={end} onChange={setEnd} ariaLabel="ساعت پایان" />
+          <Field label="مدت رویداد">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+              {DURATIONS.map((d) => {
+                const selected = clockToMin(end) - clockToMin(start) === d;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setEnd(minToClock(Math.min(24 * 60, clockToMin(start) + d)))}
+                    aria-pressed={selected}
+                    className={
+                      "shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors " +
+                      (selected
+                        ? "border-cprimary bg-cprimary text-white"
+                        : "border-cborder bg-ccard text-csoft hover:border-cprimary/40 hover:text-ctext")
+                    }
+                  >
+                    {durationChipLabel(d)}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="num mt-1 text-[11.5px] font-bold text-cmuted">
+              پایان: {fmtTime(clockToMin(end))}
+            </p>
           </Field>
         </div>
-        <Field label="مالک تقویم">
-          <AdminSelect value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </AdminSelect>
-        </Field>
       </div>
       <div className="mt-5 flex justify-end gap-2">
         <AdminButton onClick={onClose}>انصراف</AdminButton>

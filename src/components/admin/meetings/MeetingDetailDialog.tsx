@@ -22,7 +22,7 @@ import {
 import { toast } from "sonner";
 import { cancelMeeting, restoreMeeting } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
-import { MEETING_TYPE_LABEL, type Meeting, type ParticipantStatus } from "@/lib/types";
+import { meetingBadgeLabel, type Meeting, type ParticipantStatus } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
 import { TYPE_STYLE } from "@/lib/constants";
 import { dateToKey, fmtJFull } from "@/lib/jalali";
@@ -101,7 +101,7 @@ export function MeetingDetailDialog({
   };
 
   return (
-    <AdminDialog open wide onClose={onClose} title="جزئیات جلسه" subtitle={`${MEETING_TYPE_LABEL[meeting.type]} — ${meeting.title}`}>
+    <AdminDialog open wide onClose={onClose} title="جزئیات جلسه" subtitle={`${meetingBadgeLabel(meeting.type)} — ${meeting.title}`}>
       <section className="rounded-2xl border border-cborder bg-ccard2 p-4">
         <div className="flex items-start gap-3">
           <span
@@ -134,10 +134,6 @@ export function MeetingDetailDialog({
           <p className="flex items-center gap-1.5">
             <MapPin size={13} className="shrink-0 text-cmuted" />
             {meeting.location || "—"}
-          </p>
-          <p className="flex items-center gap-1.5">
-            <Users size={13} className="shrink-0 text-cmuted" />
-            مالک تقویم: {meeting.owners.map((id) => byId[id]?.name ?? id).join("، ") || "—"}
           </p>
           {meeting.missionId && (
             <p className="flex items-center gap-1.5 sm:col-span-2">

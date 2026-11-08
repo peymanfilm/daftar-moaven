@@ -23,7 +23,7 @@ import {
 import { errorMessage } from "@/lib/api";
 import { MISSION_STATUS, type Assignment, type Meeting, type Mission } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
-import { clockToMin, minToClock, toFa } from "@/lib/format";
+import { clockToMin, minToClock, missionDayCount, toFa } from "@/lib/format";
 import { dateToKey, fmtJDate } from "@/lib/jalali";
 import { JalaliDatePicker } from "@/components/app/Pickers";
 import {
@@ -184,6 +184,7 @@ export function MissionsTab() {
                   <Th>مقصد</Th>
                   <Th>از تاریخ</Th>
                   <Th>تا تاریخ</Th>
+                  <Th>روزها</Th>
                   <Th>وضعیت</Th>
                   <Th className="text-left">عملیات</Th>
                 </tr>
@@ -195,6 +196,11 @@ export function MissionsTab() {
                     <Td className="text-csoft">{m.destination}</Td>
                     <Td className="num text-csoft">{fmtJDate(m.startDateKey)}</Td>
                     <Td className="num text-csoft">{fmtJDate(m.endDateKey)}</Td>
+                    <Td>
+                      <span className="num inline-flex items-center rounded-full bg-cprimary-soft px-2 py-0.5 text-[12px] font-black text-cprimary">
+                        {toFa(missionDayCount(m.startDateKey, m.endDateKey))} روز
+                      </span>
+                    </Td>
                     <Td>
                       {m.closed ? (
                         <Badge tone="neutral">{MISSION_STATUS.closed}</Badge>

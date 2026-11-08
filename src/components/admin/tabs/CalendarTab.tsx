@@ -1,6 +1,6 @@
 "use client";
 
-// تب تقویم — معادل وب «میزکار/تقویم» و «مدیران کل» اپ موبایل
+// تب تقویم — معادل وب «کارساز/تقویم» و «مدیران کل» اپ موبایل
 //
 // • نمای روز و هفته (روز/هفته) هم‌راستا با اپ
 // • فیلتر تفکیک‌شدهٔ هر مدیرکل (معادل صفحهٔ مدیران کل)
@@ -28,7 +28,7 @@ import {
 } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import { toPerson, type ServerUser } from "@/lib/endpoints";
-import { MEETING_TYPE_LABEL, type Meeting, type Mission, type Person } from "@/lib/types";
+import { meetingBadgeLabel, type Meeting, type Mission, type Person } from "@/lib/types";
 import { TYPE_STYLE } from "@/lib/constants";
 import {
   addDaysKey,
@@ -336,8 +336,8 @@ export function CalendarTab() {
                             <span className="min-w-0 flex-1 truncate text-[14.5px] font-bold text-ctext">
                               {m.title}
                             </span>
-                            <span className={"shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold text-white " + st.bg}>
-                              {st.short}
+                            <span title={meetingBadgeLabel(m.type)} className={"inline-block max-w-[150px] truncate shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold text-white " + st.bg}>
+                              {meetingBadgeLabel(m.type)}
                             </span>
                           </button>
                         );
@@ -403,7 +403,7 @@ export function CalendarTab() {
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] font-semibold text-cmuted">
                           <span className="flex items-center gap-1">
                             <CalendarRange size={11} />
-                            {MEETING_TYPE_LABEL[m.type]}
+                            {meetingBadgeLabel(m.type)}
                           </span>
                           {m.location && (
                             <span className="flex items-center gap-1">

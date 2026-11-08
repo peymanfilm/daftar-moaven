@@ -1,13 +1,25 @@
 "use client";
 
-// تب مدیریت جلسات — فهرست، جست‌وجو با بازه‌های سریع، فیلتر وضعیت و مالک تقویم،
-// جزئیات جلسه، ثبت/ویرایش جلسه، لغو و احیا.
+// تب مدیریت رویدادها — فهرست گروه‌بندی‌شده بر اساس روز، جست‌وجو با بازه‌های سریع،
+// فیلتر پیشرفته (تاریخ/نوع/دامنه/وضعیت)، ویرایش سریع هر ردیف، لغو و احیا.
 //
-// حذف فیزیکی وجود ندارد؛ لغو = `status=cancelled` و احیا = `/restore`
-// تا تاریخچهٔ جلسات سازمانی حفظ شود.
+// • ستون «مالک تقویم» طبق دستورالعمل حذف شد (هویت رویداد = بچ «نوع — دامنه»)
+// • حذف فیزیکی وجود ندارد؛ لغو = `status=cancelled` و احیا = `/restore`
+//   تا تاریخچهٔ جلسات سازمانی حفظ شود.
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, CalendarX, RotateCcw, CalendarDays, Ban, Plus, Eye } from "lucide-react";
+import {
+  Search,
+  CalendarX,
+  RotateCcw,
+  CalendarDays,
+  Ban,
+  Plus,
+  Eye,
+  Pencil,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   cancelMeeting,
@@ -19,12 +31,21 @@ import {
   type AdminLocation,
 } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
-import { MEETING_TYPE_LABEL, type Meeting, type Mission } from "@/lib/types";
+import { meetingBadgeLabel, type Meeting, type MeetingScope, type Mission } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
 import { TYPE_STYLE } from "@/lib/constants";
 import { norm } from "@/lib/persian";
-import { addDaysKey, dateToKey, fmtJDate, jalaliDow, keyToDate, parseJKey } from "@/lib/jalali";
+import {
+  addDaysKey,
+  dateToKey,
+  fmtJDateLong,
+  jalaliDow,
+  keyToDate,
+  parseJKey,
+} from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
+import { JalaliDatePicker } from "@/components/app/Pickers";
+import { CATEGORIES, categoryOf, type TopCategory } from "@/components/app/create-meeting/config";
 import {
   AdminButton,
   AdminCard,
@@ -39,6 +60,7 @@ import {
   TableWrap,
   Td,
   Th,
+  inputClass,
 } from "../ui";
 import { MeetingFormDialog } from "../meetings/MeetingFormDialog";
 import { MeetingDetailDialog } from "../meetings/MeetingDetailDialog";
@@ -59,8 +81,15 @@ export function MeetingsTab() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
-  const [owner, setOwner] = useState("");
   const [scope, setScope] = useState<Scope>("future");
+  // فیلتر پیشرفته — تاریخ، نوع (دسته) و دامنه؛ ستون «مالک تقویم» حذف شده است
+  const [advOpen, setAdvOpen] = useState(false);
+  const [advType, setAdvType] = useState<"" | TopCategory>("");
+  const [advDomain, setAdvDomain] = useState<"" | MeetingScope>("");
+  const [advFrom, setAdvFrom] = useState("");
+  const [advTo, setAdvTo] = useState("");
+  const [pickFrom, setPickFrom] = useState(false);
+  const [pickTo, setPickTo] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<Meeting | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Meeting | null>(null);
@@ -97,7 +126,7 @@ export function MeetingsTab() {
 
   useEffect(() => {
     setPage(1);
-  }, [query, status, owner, scope]);
+  }, [query, status, scope, advType, advDomain, advFrom, advTo]);
 
   const nameById = useMemo(() => {
     const map: Record<string, string> = {};
@@ -106,6 +135,9 @@ export function MeetingsTab() {
   }, [users]);
 
   const todayKey = dateToKey(new Date());
+
+  const advActiveCount =
+    (advType ? 1 : 0) + (advDomain ? 1 : 0) + (advFrom ? 1 : 0) + (advTo ? 1 : 0);
 
   const filtered = useMemo(() => {
     const nq = norm(query);
@@ -125,19 +157,25 @@ export function MeetingsTab() {
       const cancelled = m.status === "cancelled";
       if (status === "scheduled" && cancelled) return false;
       if (status === "cancelled" && !cancelled) return false;
-      if (owner && !m.owners.includes(owner)) return false;
 
       if (scope === "future" && m.dateKey < todayKey) return false;
       if (scope === "past" && m.dateKey >= todayKey) return false;
       if (rangeFrom && rangeTo && (m.dateKey < rangeFrom || m.dateKey > rangeTo)) return false;
       if (monthPrefix && !m.dateKey.startsWith(monthPrefix)) return false;
 
+      // فیلتر پیشرفته: نوع (دسته)، دامنه و بازهٔ تاریخ
+      if (advType && categoryOf(m.type) !== advType) return false;
+      if (advDomain === "internal" && m.type.startsWith("external")) return false;
+      if (advDomain === "external" && !m.type.startsWith("external")) return false;
+      if (advFrom && m.dateKey < advFrom) return false;
+      if (advTo && m.dateKey > advTo) return false;
+
       if (!nq) return true;
       const hay = norm(
         [
           m.title,
           m.location,
-          MEETING_TYPE_LABEL[m.type],
+          meetingBadgeLabel(m.type),
           ...m.participants.map((p) => nameById[p.personId] ?? ""),
         ].join(" · "),
       );
@@ -148,12 +186,41 @@ export function MeetingsTab() {
     return rows.sort((a, b) =>
       a.dateKey === b.dateKey ? a.start - b.start : a.dateKey < b.dateKey ? -1 : 1,
     );
-  }, [meetings, query, status, owner, scope, todayKey, nameById]);
+  }, [
+    meetings,
+    query,
+    status,
+    scope,
+    todayKey,
+    nameById,
+    advType,
+    advDomain,
+    advFrom,
+    advTo,
+  ]);
 
   const paginated = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;
     return filtered.slice(start, start + PAGE_SIZE);
   }, [filtered, page]);
+
+  /** گروه‌بندی روزانهٔ ردیف‌های صفحهٔ جاری — چون فهرست صعودی است، گروه‌ها پشت‌سرهم می‌آیند */
+  const pageGroups = useMemo(() => {
+    const out: { key: string; items: Meeting[] }[] = [];
+    for (const m of paginated) {
+      const g = out[out.length - 1];
+      if (g && g.key === m.dateKey) g.items.push(m);
+      else out.push({ key: m.dateKey, items: [m] });
+    }
+    return out;
+  }, [paginated]);
+
+  const clearAdvanced = () => {
+    setAdvType("");
+    setAdvDomain("");
+    setAdvFrom("");
+    setAdvTo("");
+  };
 
   const restore = async (m: Meeting) => {
     try {
@@ -205,19 +272,73 @@ export function MeetingsTab() {
               <option value="scheduled">فعال</option>
               <option value="cancelled">لغوشده</option>
             </AdminSelect>
-            <AdminSelect
-              value={owner}
-              onChange={(e) => setOwner(e.target.value)}
-              className="max-w-[190px]"
+            <button
+              type="button"
+              onClick={() => setAdvOpen((v) => !v)}
+              aria-expanded={advOpen}
+              className={
+                "flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-[14px] font-bold transition-colors " +
+                (advOpen || advActiveCount > 0
+                  ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
+                  : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40 hover:text-ctext")
+              }
             >
-              <option value="">همهٔ مالکان تقویم</option>
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </AdminSelect>
+              <SlidersHorizontal size={15} aria-hidden />
+              فیلتر پیشرفته
+              {advActiveCount > 0 && (
+                <span className="num flex h-5 min-w-5 items-center justify-center rounded-full bg-cprimary px-1.5 text-[11px] font-black text-white">
+                  {toFa(advActiveCount)}
+                </span>
+              )}
+            </button>
           </div>
+
+          {/* فیلتر پیشرفته: تاریخ، نوع، دامنه — وب: فیلتربار افقی؛ موبایل: کشویی (DashboardScreen) */}
+          {advOpen && (
+            <div className="rounded-xl border border-cborder bg-ccard2/60 p-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Field label="از تاریخ">
+                  <button type="button" className={inputClass} onClick={() => setPickFrom(true)}>
+                    <span className="num">{advFrom ? fmtJDateLong(advFrom) : "—"}</span>
+                  </button>
+                </Field>
+                <Field label="تا تاریخ">
+                  <button type="button" className={inputClass} onClick={() => setPickTo(true)}>
+                    <span className="num">{advTo ? fmtJDateLong(advTo) : "—"}</span>
+                  </button>
+                </Field>
+                <Field label="نوع رویداد">
+                  <AdminSelect value={advType} onChange={(e) => setAdvType(e.target.value as "" | TopCategory)}>
+                    <option value="">همهٔ انواع</option>
+                    {CATEGORIES.map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </AdminSelect>
+                </Field>
+                <Field label="دامنه رویداد">
+                  <AdminSelect
+                    value={advDomain}
+                    onChange={(e) => setAdvDomain(e.target.value as "" | MeetingScope)}
+                  >
+                    <option value="">همهٔ دامنه‌ها</option>
+                    <option value="internal">درون‌سازمانی</option>
+                    <option value="external">برون‌سازمانی</option>
+                  </AdminSelect>
+                </Field>
+              </div>
+              {advActiveCount > 0 && (
+                <div className="mt-3 flex justify-end">
+                  <AdminButton onClick={clearAdvanced}>
+                    <X size={13} />
+                    پاک‌کردن فیلترها
+                  </AdminButton>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="no-scrollbar flex gap-2 overflow-x-auto">
             {SCOPES.map((s) => {
               const sel = scope === s.key;
@@ -249,64 +370,81 @@ export function MeetingsTab() {
                 <tr>
                   <Th>عنوان</Th>
                   <Th>نوع</Th>
-                  <Th>تاریخ</Th>
                   <Th>ساعت</Th>
                   <Th>مکان</Th>
                   <Th>حاضران</Th>
-                  <Th>مالک تقویم</Th>
                   <Th>وضعیت</Th>
                   <Th className="text-left">عملیات</Th>
                 </tr>
               </thead>
               <tbody>
-                {paginated.map((m) => {
-                  const cancelled = m.status === "cancelled";
-                  const style = TYPE_STYLE[m.type];
-                  return (
-                    <tr key={m.id} className={cancelled ? "opacity-60" : ""}>
-                      <Td className="font-bold">{m.title}</Td>
-                      <Td>
+                {pageGroups.flatMap((g) => [
+                  <tr key={`day-${g.key}`} className="bg-ccard2/70">
+                    <Td colSpan={7} className="!py-2">
+                      <div className="flex items-center gap-2">
+                        <CalendarDays size={14} className="shrink-0 text-cprimary" aria-hidden />
                         <span
-                          className="inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-bold text-white"
-                          style={{ background: style.bg }}
+                          className={
+                            "text-[13.5px] font-extrabold " + (g.key === todayKey ? "text-cprimary" : "text-ctext")
+                          }
                         >
-                          {MEETING_TYPE_LABEL[m.type]}
+                          {fmtJDateLong(g.key)}
                         </span>
-                      </Td>
-                      <Td className="num text-csoft">{fmtJDate(m.dateKey)}</Td>
-                      <Td className="num text-csoft">
-                        {fmtTime(m.start)} - {fmtTime(m.end)}
-                      </Td>
-                      <Td className="text-csoft">{m.location}</Td>
-                      <Td className="num text-csoft">{toFa(m.participants.length)} نفر</Td>
-                      <Td className="text-csoft">
-                        {m.owners.map((id) => nameById[id] ?? id).join("، ") || "—"}
-                      </Td>
-                      <Td>
-                        {cancelled ? <Badge tone="danger">لغوشده</Badge> : <Badge tone="success">فعال</Badge>}
-                      </Td>
-                      <Td className="text-left">
-                        <div className="flex justify-end gap-1.5">
-                          <AdminButton onClick={() => setDetail(m)}>
-                            <Eye size={13} />
-                            جزئیات
-                          </AdminButton>
-                          {cancelled ? (
-                            <AdminButton onClick={() => void restore(m)}>
-                              <RotateCcw size={13} />
-                              احیا
+                        {g.key === todayKey && <Badge tone="primary">امروز</Badge>}
+                        <span className="num text-[12px] font-bold text-cmuted">
+                          {toFa(g.items.length)} رویداد
+                        </span>
+                      </div>
+                    </Td>
+                  </tr>,
+                  ...g.items.map((m) => {
+                    const cancelled = m.status === "cancelled";
+                    const style = TYPE_STYLE[m.type];
+                    return (
+                      <tr key={m.id} className={cancelled ? "opacity-60" : ""}>
+                        <Td className="font-bold">{m.title}</Td>
+                        <Td>
+                          <span
+                            className={"inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-bold text-white " + style.bg}
+                          >
+                            {meetingBadgeLabel(m.type)}
+                          </span>
+                        </Td>
+                        <Td className="num text-csoft">
+                          {fmtTime(m.start)} - {fmtTime(m.end)}
+                        </Td>
+                        <Td className="text-csoft">{m.location}</Td>
+                        <Td className="num text-csoft">{toFa(m.participants.length)} نفر</Td>
+                        <Td>
+                          {cancelled ? <Badge tone="danger">لغوشده</Badge> : <Badge tone="success">فعال</Badge>}
+                        </Td>
+                        <Td className="text-left">
+                          <div className="flex justify-end gap-1.5">
+                            <AdminButton onClick={() => setEditTarget(m)} title="ویرایش سریع رویداد">
+                              <Pencil size={13} />
+                              ویرایش
                             </AdminButton>
-                          ) : (
-                            <AdminButton tone="danger" onClick={() => setCancelTarget(m)}>
-                              <Ban size={13} />
-                              لغو
+                            <AdminButton onClick={() => setDetail(m)} title="مشاهدهٔ جزئیات">
+                              <Eye size={13} />
+                              جزئیات
                             </AdminButton>
-                          )}
-                        </div>
-                      </Td>
-                    </tr>
-                  );
-                })}
+                            {cancelled ? (
+                              <AdminButton onClick={() => void restore(m)}>
+                                <RotateCcw size={13} />
+                                احیا
+                              </AdminButton>
+                            ) : (
+                              <AdminButton tone="danger" onClick={() => setCancelTarget(m)}>
+                                <Ban size={13} />
+                                لغو
+                              </AdminButton>
+                            )}
+                          </div>
+                        </Td>
+                      </tr>
+                    );
+                  }),
+                ])}
               </tbody>
             </TableWrap>
             <AdminPagination page={page} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />
@@ -348,6 +486,9 @@ export function MeetingsTab() {
           }}
         />
       )}
+
+      <JalaliDatePicker open={pickFrom} onClose={() => setPickFrom(false)} value={advFrom || todayKey} onChange={setAdvFrom} />
+      <JalaliDatePicker open={pickTo} onClose={() => setPickTo(false)} value={advTo || todayKey} onChange={setAdvTo} />
 
       {cancelTarget && (
         <CancelDialog

@@ -54,6 +54,7 @@ export function AdminButton({
   busy,
   type = "button",
   className = "",
+  ...rest
 }: {
   children: React.ReactNode;
   onClick?: () => void;
@@ -62,7 +63,7 @@ export function AdminButton({
   busy?: boolean;
   type?: "button" | "submit";
   className?: string;
-}) {
+} & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "disabled" | "type" | "className" | "children">) {
   const tones: Record<ButtonTone, string> = {
     primary: "bg-cprimary text-white hover:opacity-90",
     ghost: "border border-cborder bg-ccard2 text-csoft hover:border-cprimary/50 hover:text-cprimary",
@@ -74,6 +75,7 @@ export function AdminButton({
       onClick={onClick}
       disabled={disabled || busy}
       className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[14px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${tones[tone]} ${className}`}
+      {...rest}
     >
       {busy && <Loader2 size={14} className="animate-spin" />}
       {children}
@@ -232,9 +234,13 @@ export function Th({ children, className = "" }: { children: React.ReactNode; cl
   );
 }
 
-export function Td({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+export function Td({
+  children,
+  className = "",
+  ...rest
+}: { children: React.ReactNode; className?: string } & React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <td className={`border-b border-cborder/60 px-3 py-2.5 text-[14px] font-semibold align-middle ${className}`}>
+    <td className={`border-b border-cborder/60 px-3 py-2.5 text-[14px] font-semibold align-middle ${className}`} {...rest}>
       {children}
     </td>
   );
