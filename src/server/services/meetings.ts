@@ -23,6 +23,25 @@ import { keyToDateUTC, todayKey } from "../date";
 import type { CreateMeetingInput } from "../validators";
 import { resolveLocationId } from "./locations";
 
+/**
+ * محدودیت دعوت برای غیر-دفتری‌ها: مدیرکل فقط برای خودش رویداد ثبت می‌کند، پس
+ * نمی‌تواند معاون یا مدیرکل دیگری را به‌عنوان شرکت‌کننده/مخاطب اجباری بیاورد
+ * (دعوت مدیران کار دفتر است). دعوت سایر کاربران (مسئول دفتر/کارشناس) بلامانع است.
+ */
+async function assertInviteTargetsAllowed(userIds: string[], actorId: string): Promise<void> {
+  const ids = Array.from(new Set(userIds.filter((uid) => uid && uid !== actorId)));
+  if (!ids.length) return;
+  const users = await prisma.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, userRole: true },
+  });
+  if (users.some((u) => u.userRole === "boss" || u.userRole === "director")) {
+    throw ApiError.forbidden(
+      "دعوت معاون یا مدیرکل دیگر به رویداد فقط توسط معاون یا مسئول دفتر مجاز است",
+    );
+  }
+}
+
 /** روابطی که همیشه همراه رویداد برگردانده می‌شوند */
 export const meetingInclude = {
   owners: true,
@@ -84,8 +103,17 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
     if (others.length) {
       throw ApiError.forbidden("ثبت رویداد برای دیگران فقط توسط معاون یا مسئول دفتر مجاز است");
     }
+    // دعوت مدیران دیگر و جعلِ پاسخ شرکت‌کنندگان برای غیر-دفتری‌ها ممنوع است:
+    // پاسخ هر عضو باید خودش از مسیر «پاسخ به دعوت» ثبت کند، نه ثبت‌کننده.
+    await assertInviteTargetsAllowed(
+      [...participants.map((p) => p.userId), ...required],
+      actor.id,
+    );
   }
   const owners = canManage(actor.userRole) && input.owners.length ? input.owners : [actor.id];
+  const safeParticipants = canManage(actor.userRole)
+    ? participants
+    : participants.map((p) => (p.userId === actor.id ? p : { ...p, status: "pending" as const }));
   // پیوند خودکار به فهرست مرجع مکان‌ها در صورت تطابق نام
   const locationId = await resolveLocationId(rest.location);
 
@@ -99,7 +127,7 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
       createdById: actor.id,
       owners: { create: owners.map((userId) => ({ userId })) },
       participants: {
-        create: participants.map((p) => ({
+        create: safeParticipants.map((p) => ({
           userId: p.userId,
           status: p.status,
           ...(p.status === "pending" ? {} : { respondedAt: new Date() }),
@@ -139,6 +167,25 @@ export async function updateMeeting(
       throw ApiError.forbidden("تغییر گردانندهٔ رویداد فقط توسط معاون یا مسئول دفتر مجاز است");
     }
   }
+  // همان محدودیت دعوت و جعل پاسخِ ایجاد، در ویرایش هم اعمال می‌شود (بستن مسیر دورزدن)
+  let safeParticipants = participants;
+  let safeRequired = required;
+  if (actor && !canManage(actor.userRole)) {
+    if (participants || required) {
+      await assertInviteTargetsAllowed(
+        [
+          ...(participants?.map((p) => p.userId) ?? []),
+          ...(required ?? []),
+        ],
+        actor.id,
+      );
+    }
+    if (participants) {
+      safeParticipants = participants.map((p) =>
+        p.userId === actor.id ? p : { ...p, status: "pending" as const },
+      );
+    }
+  }
   // اگر نام مکان تغییر کرد، پیوند مرجع هم بازمحاسبه می‌شود
   const locationId = rest.location !== undefined ? await resolveLocationId(rest.location) : undefined;
 
@@ -150,11 +197,11 @@ export async function updateMeeting(
       ...(date ? { date: keyToDateUTC(date) } : {}),
       ...(missionId !== undefined ? { missionId: missionId ?? null } : {}),
       ...(owners ? { owners: { deleteMany: {}, create: owners.map((userId) => ({ userId })) } } : {}),
-      ...(participants
+      ...(safeParticipants
         ? {
             participants: {
               deleteMany: {},
-              create: participants.map((p) => ({
+              create: safeParticipants.map((p) => ({
                 userId: p.userId,
                 status: p.status,
                 ...(p.status === "pending" ? {} : { respondedAt: new Date() }),
@@ -162,7 +209,7 @@ export async function updateMeeting(
             },
           }
         : {}),
-      ...(required ? { required: { deleteMany: {}, create: required.map((userId: string) => ({ userId: userId })) } } : {}),
+      ...(safeRequired ? { required: { deleteMany: {}, create: safeRequired.map((userId: string) => ({ userId: userId })) } } : {}),
       ...(recurrence !== undefined
         ? recurrence
           ? {

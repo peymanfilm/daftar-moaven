@@ -149,3 +149,17 @@ export async function assertAssignmentVisible(id: string, user: Viewer): Promise
   });
   if (!count) throw ApiError.forbidden("این تکلیف به شما مربوط نیست");
 }
+
+/**
+ * ماسک پاسخ مجری اصلی برای غیر-دفتری‌هایی که خودِ مجری نیستند (رونوشت/مخاطب ابلاغیه):
+ * اشتراک در تکلیف یا جلسه، مجوز مشاهدهٔ پاسخ دیگران نیست. پاسخ مستقل به‌ازای هر
+ * مدیرکل در مدل فعلی وجود ندارد (محدودیت ساختاری ثبت شده) — حداقلِ کاری که باید
+ * انجام شود این است که مقدار پاسخِ مجری اصلی به دیگران نمایش داده نشود.
+ */
+export function maskResponseForViewer<T extends { progress: number; lastAction: string; mainDgId: string }>(
+  dto: T,
+  viewer?: Viewer | null,
+): T {
+  if (!viewer || isOffice(viewer.userRole) || dto.mainDgId === viewer.id) return dto;
+  return { ...dto, progress: 0, lastAction: "" };
+}

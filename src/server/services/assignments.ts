@@ -155,11 +155,13 @@ type VerbalInfoInput = NonNullable<CreateAssignmentInput["verbal"]>;
 type CircularInfoInput = NonNullable<CreateAssignmentInput["circular"]>;
 type CircularRecipientInput = CircularInfoInput["recipients"][number];
 
-/** دادهٔ ایجاد/به‌روزرسانی VerbalDoc از بارfare اختصاصی کلاینت */
+/** دادهٔ ایجاد/به‌روزرسانی VerbalDoc از بارfare اختصاصی کلاینت.
+ *  ثبت‌کننده همیشه کاربر واردشدهٔ سمت سرور است — مقدار کلاینت قابل اعتماد نیست. */
 function verbalDocData(
   v: VerbalInfoInput | null | undefined,
   context: string | null | undefined,
   orderMin: number | null | undefined,
+  actorId: string,
 ) {
   return {
     context: context ?? null,
@@ -170,7 +172,7 @@ function verbalDocData(
           ...(v.issuerPersonId ? { issuerPersonId: v.issuerPersonId } : {}),
           receiverLabel: v.receiverLabel,
           ...(v.receiverPersonId ? { receiverPersonId: v.receiverPersonId } : {}),
-          ...(v.registrantPersonId ? { registrantPersonId: v.registrantPersonId } : {}),
+          registrantPersonId: actorId,
           issueDate: keyToDateUTC(v.issueDateKey),
           ...(v.executionResult ? { executionResult: v.executionResult } : {}),
           ...(v.completionDateKey ? { completionDate: keyToDateUTC(v.completionDateKey) } : {}),
@@ -282,7 +284,7 @@ export async function createAssignment(input: CreateAssignmentInput, actorId: st
       ...(rest.docType === "note"
         ? { noteDoc: { create: corrDocData(corr, docContext) } }
         : rest.docType === "verbal"
-          ? { verbalDoc: { create: verbalDocData(verbal, docContext, orderMin ?? null) } }
+          ? { verbalDoc: { create: verbalDocData(verbal, docContext, orderMin ?? null, actorId) } }
           : rest.docType === "council"
             ? { councilDoc: { create: councilDocData(council, docContext) } }
             : rest.docType === "memo"
@@ -310,6 +312,7 @@ export async function createAssignment(input: CreateAssignmentInput, actorId: st
 export async function updateAssignment(
   id: string,
   patch: Partial<CreateAssignmentInput>,
+  actorId?: string,
 ) {
   const a = await getAssignment(id);
   const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, circular, verbal, corr, council, ...rest } = patch;
@@ -373,11 +376,12 @@ export async function updateAssignment(
           }
         : {}),
       // اطلاعات اختصاصی دستور شفاهی — در صورت ارسال بارfare جدید
+      // ثبت‌کننده همیشه کاربر واردشدهٔ سرور است؛ بدون نشست، مقدار قبلی حفظ می‌شود
       ...(verbal
         ? {
             verbalDoc: a.verbalDoc
-              ? { update: verbalDocData(verbal, docContext, orderMin ?? null) }
-              : { create: verbalDocData(verbal, docContext, orderMin ?? null) },
+              ? { update: verbalDocData(verbal, docContext, orderMin ?? null, actorId ?? a.verbalDoc.registrantPersonId ?? "") }
+              : { create: verbalDocData(verbal, docContext, orderMin ?? null, actorId ?? "") },
           }
         : {}),
       ...(docChanged && relKey === "noteDoc"
@@ -705,6 +709,13 @@ export async function setAssignmentMission(
   });
 }
 
+/** حذف تکلیف — فقط دبیرخانه (معاون/مسئول دفتر). حذف سخت با cascade وابستگی‌ها؛
+ *  سازوکار حذف نرم/بازیابی در مرحلهٔ مستقل بررسی می‌شود. */
+export async function deleteAssignment(id: string): Promise<void> {
+  await getAssignment(id);
+  await prisma.assignment.delete({ where: { id } });
+}
+
 /** تاریخ یک ستون @db.Date را به dateKey شمسی تبدیل می‌کند (کمکی داخلی) */
 function dateKeyOf(date: Date): string {
   return dateUTCToKey(date) as string;
@@ -732,26 +743,18 @@ export async function ackCircular(
   if (recipient && !recipient.isInternal) {
     throw ApiError.conflict("مخاطب خارجی است و رؤیت او در سامانه قابل ثبت نیست");
   }
-  const knownUser = await prisma.user.findUnique({
-    where: { id: input.personId },
-    select: { id: true },
-  });
-  if (!knownUser) {
-    throw ApiError.badRequest("این شناسه کاربر سامانه نیست");
+  // ثبت رؤیت رکورد مخاطب تازه نمی‌سازد: اگر شخص در فهرست مخاطبان همان ابلاغیه
+  // نباشد، از مسیر ack نمی‌توان برایش عضویت/رؤیت جعل کرد (مسیر مستقیم بسته است).
+  if (!recipient) {
+    throw ApiError.forbidden("این شخص در فهرست مخاطبان این ابلاغیه نیست");
   }
 
   const acknowledgedAt = input.ackStatus === "not_acknowledged" ? null : new Date();
 
-  await prisma.memoRecipient.upsert({
+  // مخاطب همین حالا وجود دارد (بالای همین تابع بررسی شد) — فقط به‌روزرسانی می‌شود
+  await prisma.memoRecipient.update({
     where: { memoId_personId: { memoId: a.memoDoc.id, personId: input.personId } },
-    create: {
-      memoId: a.memoDoc.id,
-      personId: input.personId,
-      ackStatus: input.ackStatus,
-      acknowledgedAt,
-      ackNote: input.note ?? null,
-    },
-    update: {
+    data: {
       ackStatus: input.ackStatus,
       acknowledgedAt,
       ackNote: input.note ?? null,
