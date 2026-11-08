@@ -1,8 +1,10 @@
 "use client";
 
 // دیالوگ ثبت/ویرایش جلسه — هم‌راستا با «فرم ثبت رویداد» اپ موبایل:
-// نوع و دامنهٔ جلسه، فیلدهای تدریس، شرکت‌کنندگان، تکرار، پیوند ماموریت و
-// یادداشت محرمانه. مالک تقویم و حضور اجباری خودکار تعیین می‌شوند.
+// نوع و دامنهٔ جلسه، فیلدهای تدریس، شرکت‌کنندگان با «انتخاب همه»، چیپ‌های مدت
+// (۱۵ دقیقه/۳۰ دقیقه/۱ ساعت/۲ ساعت — پایان آنی و خودکار)، کمبوباکس تک مکان،
+// تاریخ رسمی فارسی، تکرار، پیوند ماموریت و یادداشت محرمانه.
+// مالک تقویم و حضور اجباری خودکار تعیین می‌شوند.
 
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
@@ -22,22 +24,24 @@ import { toast } from "sonner";
 import { createMeeting, updateMeeting, type AdminLocation } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import {
-  MEETING_TYPE_LABEL,
+  meetingBadgeLabel,
   type Meeting,
   type MeetingScope,
   type MeetingType,
   type Mission,
 } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
-import { J_WEEKDAYS, dateToKey, fmtJDate, jalaliDow, keyToDate } from "@/lib/jalali";
+import { J_WEEKDAYS, dateToKey, fmtJDate, fmtJDateLong, jalaliDow, keyToDate } from "@/lib/jalali";
 import { clockToMin, fmtTime, minToClock, toFa } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/app/Pickers";
 import {
   CATEGORIES,
+  DURATIONS,
   JALASEH_SUBTYPES,
   SUBTYPE_SHORT,
   TYPE_FOR,
   categoryOf,
+  durationChipLabel,
   type TopCategory,
 } from "@/components/app/create-meeting/config";
 import {
@@ -260,7 +264,7 @@ export function MeetingFormDialog({
             </h3>
           </div>
           <span className="hidden shrink-0 rounded-full border border-cborder bg-ccard px-2.5 py-1 text-[11px] font-bold text-csoft sm:inline-flex">
-            {MEETING_TYPE_LABEL[type]}
+            {meetingBadgeLabel(type)}
           </span>
         </div>
 
@@ -364,19 +368,47 @@ export function MeetingFormDialog({
             <AdminInput value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="تاریخ">
               <button type="button" className={inputClass} onClick={() => setPickDate(true)}>
-                <span className="num">{fmtJDate(date)}</span>
+                <span className="num">{fmtJDateLong(date)}</span>
               </button>
             </Field>
-            <Field label="شروع">
+            <Field label="ساعت شروع">
               <TimeField value={start} onChange={setStart} ariaLabel="ساعت شروع" />
             </Field>
-            <Field label="پایان">
-              <TimeField value={end} onChange={setEnd} ariaLabel="ساعت پایان" />
-            </Field>
           </div>
+
+          {/* مدت رویداد — چیپ‌های انتخاب سریع؛ زمان پایان آنی و خودکار محاسبه می‌شود.
+              فیلد درج دستی ساعت پایان طبق دستورالعمل حذف شده است. */}
+          <Field label="مدت رویداد">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+              {DURATIONS.map((d) => {
+                const selected = clockToMin(end) - clockToMin(start) === d;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setEnd(minToClock(Math.min(24 * 60, clockToMin(start) + d)))}
+                    aria-pressed={selected}
+                    className={
+                      "shrink-0 rounded-full border px-3.5 py-1.5 text-[13.5px] font-bold transition-colors " +
+                      (selected
+                        ? "border-cprimary bg-cprimary text-white"
+                        : "border-cborder bg-ccard text-csoft hover:border-cprimary/40 hover:text-ctext")
+                    }
+                  >
+                    {durationChipLabel(d)}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-cmuted">
+              <CalendarClock size={12} aria-hidden />
+              پایان محاسبه‌شده:
+              <span className="num font-extrabold text-ctext">{fmtTime(clockToMin(end))}</span>
+            </p>
+          </Field>
 
           {conflicts.length > 0 && (
             <div className="rounded-xl border border-cwarn/40 bg-cwarn/10 px-3 py-3">
@@ -406,22 +438,30 @@ export function MeetingFormDialog({
             </div>
           )}
 
-          <Field label="مکان">
-            <div className="flex gap-2">
-              <AdminSelect
-                value={locations.some((l) => l.name === location) ? location : ""}
-                onChange={(e) => setLocation(e.target.value)}
-                className="max-w-[240px]"
-              >
-                <option value="">— انتخاب از مکان‌ها —</option>
-                {locations.map((l) => (
-                  <option key={l.id} value={l.name}>
-                    {l.name}
-                  </option>
-                ))}
-              </AdminSelect>
-              <AdminInput value={location} onChange={(e) => setLocation(e.target.value)} placeholder="یا مکان دلخواه..." />
-            </div>
+          <Field label="مکان رویداد">
+            <AdminSelect
+              value={locations.some((l) => l.name === location) || !location ? location : "__custom__"}
+              onChange={(e) => {
+                if (e.target.value !== "__custom__") setLocation(e.target.value);
+              }}
+              aria-label="کمبوباکس انتخاب مکان"
+            >
+              {!location && <option value="">— انتخاب مکان —</option>}
+              {locations.map((l) => (
+                <option key={l.id} value={l.name}>
+                  {l.name}
+                </option>
+              ))}
+              {/* مکان فعلی رویدادهای قدیمی که در فهرست مکان‌ها نیست — فقط نمایش، بدون فیلد متنی موازی */}
+              {!locations.some((l) => l.name === location) && location && (
+                <option value="__custom__">{location} (مکان فعلی — در فهرست مکان‌ها نیست)</option>
+              )}
+            </AdminSelect>
+            {!locations.some((l) => l.name === location) && location && (
+              <p className="mt-1 text-[11.5px] text-cmuted">
+                مکان فعلی «{location}» در فهرست مکان‌ها نیست؛ برای نگه‌داشتن آن، آن را از تب «مکان‌ها» اضافه کنید.
+              </p>
+            )}
           </Field>
         </FormSection>
 
@@ -460,6 +500,31 @@ export function MeetingFormDialog({
               : "همهٔ انتخاب‌شده‌ها حضورشان اجباری است"
           }
         >
+          {/* انتخاب همه / لغو انتخاب همه — با یک کلیک */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="num text-[12.5px] font-bold text-cmuted">
+              {toFa(participants.length)} از {toFa(activeUsers.length)} نفر
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const allOn = activeUsers.length > 0 && participants.length === activeUsers.length;
+                setParticipants(allOn ? [] : activeUsers.map((u) => u.id));
+              }}
+              aria-pressed={activeUsers.length > 0 && participants.length === activeUsers.length}
+              className={
+                "flex min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-bold transition-colors " +
+                (activeUsers.length > 0 && participants.length === activeUsers.length
+                  ? "border-cprimary bg-cprimary text-white"
+                  : "border-cborder bg-ccard text-csoft hover:border-cprimary/50 hover:text-cprimary")
+              }
+            >
+              <Check size={13} aria-hidden />
+              {activeUsers.length > 0 && participants.length === activeUsers.length
+                ? "لغو انتخاب همه"
+                : "انتخاب همه"}
+            </button>
+          </div>
           <div className="flex flex-wrap gap-2">
             {activeUsers.map((u) => {
               const on = participants.includes(u.id);

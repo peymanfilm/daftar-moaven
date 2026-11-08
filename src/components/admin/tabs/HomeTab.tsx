@@ -1,6 +1,6 @@
 "use client";
 
-// صفحهٔ اصلی پنل — میزکار عملیات
+// صفحهٔ اصلی پنل — کارساز عملیات
 //
 // چیدمان الهام‌گرفته از بنتوی Zento: کارت مرکزی برجسته برای مدیران کل،
 // ریل‌های آمار و میان‌بر در دو طرف، گوشه‌های نرم و بدون سایه/گرادیان.
@@ -121,7 +121,7 @@ export function HomeTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => void }
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11.5px] font-bold tracking-wide text-cmuted">میزکار دفتر معاونت</p>
+          <p className="text-[11.5px] font-bold tracking-wide text-cmuted">کارساز — دفتر معاونت</p>
           <h1 className="mt-0.5 text-[24px] font-black leading-tight text-ctext">امروز در یک نگاه</h1>
           <p className="num mt-1 text-[12.5px] text-cmuted">{fmtJFull(todayKey)}</p>
         </div>
