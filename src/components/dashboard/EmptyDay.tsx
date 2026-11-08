@@ -1,6 +1,9 @@
 "use client";
 
-// حالت خالی میزکار — روز خالی یا فیلتر بی‌نتیجه
+// حالت خالی کارساز — Material Design 3 Empty State
+//  ۱) گوشه‌های گرد 28px
+//  ۲) Surface Container با Surface Tint
+//  ۳) M3 Filled Button با accent color (نارنجی - CTA)
 
 import { CalendarX2, Plus } from "lucide-react";
 
@@ -14,22 +17,29 @@ export function EmptyDay({
   onCreate: () => void;
 }) {
   return (
-    <div className="bg-ccard border border-cborder mt-4 flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-cprimary-soft text-cprimary">
-        <CalendarX2 size={26} />
-      </span>
-      <div className="mt-1 text-[14px] font-extrabold">{filteredOut ? "با این فیلتر جلسه‌ای نیست" : "این روز خالی است"}</div>
-      <p className="max-w-[260px] text-[11px] leading-5 text-cmuted">
+    <div className="mt-5 flex flex-col items-center justify-center gap-3 rounded-3xl border border-cborder bg-ccard px-6 py-10 text-center">
+      {/* آیکون در دایره — M3 Icon Container */}
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-cprimary-soft">
+        <CalendarX2 size={28} className="text-cprimary" />
+      </div>
+
+      {/* متن — M3 Typography */}
+      <div className="mt-1 text-[17px] font-semibold text-ctext">
+        {filteredOut ? "با این فیلتر رویداد‌ای نیست" : "این روز خالی است"}
+      </div>
+      <p className="max-w-[280px] text-[14px] leading-relaxed text-cmuted">
         {filteredOut
-          ? "برای این روز جلسه ثبت شده است، اما با فیلتر فعلی چیزی نمایش داده نمی‌شود. فیلتر را تغییر دهید."
-          : `هنوز جلسه‌ای برای ${dateLabel} ثبت نشده است. می‌توانید همین حالا برنامه این روز را تنظیم کنید.`}
+          ? "برای این روز رویداد ثبت شده است، اما با فیلتر فعلی چیزی نمایش داده نمی‌شود."
+          : `هنوز رویداد‌ای برای ${dateLabel} ثبت نشده است. می‌توانید همین حالا برنامه این روز را تنظیم کنید.`}
       </p>
+
+      {/* دکمه — M3 Filled Button */}
       <button
         onClick={onCreate}
-        className="mt-2 flex items-center gap-1.5 rounded-xl bg-cprimary px-4 py-2.5 text-[12px] font-extrabold text-white transition-transform active:scale-95"
+        className="mt-2 flex items-center gap-2 rounded-2xl bg-cprimary px-6 py-3.5 text-[15px] font-semibold text-white transition-all duration-200 active:scale-95 cursor-pointer min-h-[48px]"
       >
-        <Plus size={15} strokeWidth={2.6} />
-        ثبت جلسه جدید
+        <Plus size={18} strokeWidth={2.5} />
+        ثبت رویداد جدید
       </button>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-// فیلتر تقویم — چیپ‌های متنی ساده، قابل کشیدن با دست (میزکار)
+// فیلتر تقویم — چیپ‌های متنی ساده، قابل کشیدن با دست (کارساز)
 
 import { ScrollRow } from "./ScrollRow";
 
@@ -8,7 +8,7 @@ export type Filter = "boss" | "me";
 
 // فیلترها بدون آیکون — خلوت‌تر و خواناتر
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "boss", label: "جلسات رئیس" },
+  { key: "boss", label: "رویدادها رئیس" },
   { key: "me", label: "تقویم من" },
 ];
 
@@ -22,7 +22,7 @@ export function FilterBar({ value, onChange }: { value: Filter; onChange: (f: Fi
             key={f.key}
             onClick={() => onChange(f.key)}
             className={
-              "shrink-0 rounded-full border px-3.5 py-1.5 text-[12px] font-bold transition-all active:scale-95 " +
+              "shrink-0 rounded-full border px-3.5 py-1.5 text-[14px] font-bold transition-all active:scale-95 " +
               (sel ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
             }
           >

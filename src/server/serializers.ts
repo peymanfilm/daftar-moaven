@@ -5,7 +5,6 @@ import type {
   Assignment,
   AssignmentCc,
   AssignmentEvent,
-  ChecklistItem,
   ExtRequest,
   NoteDoc,
   VerbalDoc,
@@ -22,6 +21,7 @@ import type {
   AppSetting,
   User,
   Location,
+  MemoRecipient,
 } from "@prisma/client";
 import { dateUTCToKey } from "./date";
 import { Prisma } from "@prisma/client";
@@ -40,6 +40,7 @@ export interface UserShape {
   photo: string | null;
   outOfOffice: boolean;
   isActive: boolean;
+  deletedAt?: Date | null;
 }
 
 export function serializeUser(u: UserShape) {
@@ -54,6 +55,7 @@ export function serializeUser(u: UserShape) {
     photo: u.photo,
     outOfOffice: u.outOfOffice,
     isActive: u.isActive,
+    deleted: Boolean(u.deletedAt),
   };
 }
 
@@ -70,7 +72,7 @@ export function serializePublicUser(u: UserShape) {
   };
 }
 
-// ---------------- جلسه ----------------
+// ---------------- رویداد ----------------
 
 // ---------------- مکان ----------------
 
@@ -89,16 +91,15 @@ export function serializeLocation(l: Location) {
 type MeetingWithRelations = Meeting & {
   owners: MeetingOwner[];
   participants: Participant[];
-  checklist: ChecklistItem[];
   required: RequiredParticipant[];
   recurrence: Recurrence | null;
 };
 
-/** نقش‌هایی که یادداشت محرمانهٔ جلسه را می‌بینند (رئیس و مسئول دفتر) */
+/** نقش‌هایی که یادداشت محرمانهٔ رویداد را می‌بینند (رئیس و مسئول دفتر) */
 const MEETING_NOTE_ROLES: readonly string[] = ["boss", "secretary"];
 
 /**
- * جلسه را برای قرارداد API می‌سازد.
+ * رویداد را برای قرارداد API می‌سازد.
  * `note` یادداشت «محرمانهٔ مسئول دفتر» است و تنها برای رئیس/مسئول دفتر
  * برگردانده می‌شود؛ برای سایر نقش‌ها رشتهٔ خالی می‌شود (وگرنه رازداری نقض می‌شد).
  */
@@ -113,11 +114,10 @@ export function serializeMeeting(m: MeetingWithRelations, viewer?: { userRole: s
     type: m.type,
     location: m.location,
     locationId: m.locationId,
-    bufferBefore: m.bufferBefore,
-    bufferAfter: m.bufferAfter,
     note: canSeeNote ? m.note : "",
     status: m.status,
     cancelReason: m.cancelReason,
+    createdById: m.createdById ?? null,
     missionId: m.missionId,
     term: m.term,
     courseName: m.courseName,
@@ -125,10 +125,6 @@ export function serializeMeeting(m: MeetingWithRelations, viewer?: { userRole: s
     sessionNumber: m.sessionNumber,
     owners: m.owners.map((o) => o.userId),
     participants: m.participants.map((p) => ({ personId: p.userId, status: p.status })),
-    checklist: m.checklist
-      .slice()
-      .sort((a, b) => a.sort - b.sort)
-      .map((c) => ({ id: c.id, text: c.text, done: c.isDone })),
     requiredParticipants: m.required.map((r) => r.userId),
     recurring: m.recurrence
       ? {
@@ -181,7 +177,8 @@ type AssignmentWithRelations = Assignment & {
   noteDoc: NoteDoc | null;
   verbalDoc: VerbalDoc | null;
   councilDoc: CouncilDoc | null;
-  memoDoc: MemoDoc | null;
+  memoDoc: MemoDoc & { recipients: MemoRecipient[] } | null;
+  createdBy?: { id: string; name: string; roleTitle: string } | null;
 };
 
 export function serializeAssignment(a: AssignmentWithRelations) {
@@ -203,6 +200,10 @@ export function serializeAssignment(a: AssignmentWithRelations) {
     missionId: a.missionId,
     createdAt: a.createdAt.getTime(),
     updatedAt: a.updatedAt.getTime(),
+    /* ثبت‌کننده و زمان ثبت — برای داده‌های قدیمی خالی است (بدون حدس) */
+    createdById: a.createdById ?? null,
+    createdByName: a.createdBy?.name ?? null,
+    createdByRole: a.createdBy?.roleTitle ?? null,
     extRequest: a.extRequest
       ? {
           newDateKey: dateUTCToKey(a.extRequest.newDate),
@@ -226,6 +227,82 @@ export function serializeAssignment(a: AssignmentWithRelations) {
       a.memoDoc?.context ??
       undefined,
     orderMin: a.verbalDoc?.orderMin ?? undefined,
+    /* اطلاعات اختصاصی مصوبه — منبع واحد برای پنجرهٔ «مصوبات»
+       ردیف‌های قدیمی که هیچ دادهٔ مصوبه ندارند عمداً council نمی‌گیرند. */
+    council:
+      a.councilDoc && (a.councilDoc.text || a.councilDoc.authority || a.councilDoc.adoptedDate)
+        ? {
+            text: a.councilDoc.text ?? "",
+            adoptedDateKey: a.councilDoc.adoptedDate
+              ? (dateUTCToKey(a.councilDoc.adoptedDate) ?? dateUTCToKey(a.regDate)!)
+              : dateUTCToKey(a.regDate)!,
+            authority: a.councilDoc.authority ?? "—",
+            ...(a.councilDoc.meetingId ? { meetingId: a.councilDoc.meetingId } : {}),
+            steps: Array.isArray(a.councilDoc.steps)
+              ? (a.councilDoc.steps as unknown as { id: string; title: string; done: boolean }[])
+              : [],
+            ...(a.councilDoc.obstacles ? { obstacles: a.councilDoc.obstacles } : {}),
+            ...(a.councilDoc.finalResult ? { finalResult: a.councilDoc.finalResult } : {}),
+          }
+        : undefined,    /* اطلاعات اختصاصی مکاتبه — منبع واحد برای پنجرهٔ «مکاتبات»
+       ردیف‌های قدیمی که نوع مکاتبه ندارند عمداً corr نمی‌گیرند تا حدس نزنیم. */
+    corr:
+      a.noteDoc && a.noteDoc.corrKind
+        ? {
+            sender: a.noteDoc.sender ?? "",
+            receiver: a.noteDoc.receiver ?? "",
+            corrKind: a.noteDoc.corrKind,
+            needsReply: a.noteDoc.needsReply,
+            ...(a.noteDoc.replyNote ? { replyNote: a.noteDoc.replyNote } : {}),
+            ...(a.noteDoc.replyDate
+              ? { replyDateKey: dateUTCToKey(a.noteDoc.replyDate) ?? undefined }
+              : {}),
+          }
+        : undefined,    /* اطلاعات اختصاصی ابلاغیه — منبع واحد برای پنجرهٔ «ابلاغیه‌ها» */
+    circular: a.memoDoc
+      ? {
+          description: a.memoDoc.description ?? a.memoDoc.context ?? "",
+          publishDateKey: a.memoDoc.publishDate
+            ? dateUTCToKey(a.memoDoc.publishDate)!
+            : dateUTCToKey(a.regDate),
+          source: a.memoDoc.source ?? "—",
+          needsAction: a.memoDoc.needsAction,
+          ...(a.memoDoc.result ? { result: a.memoDoc.result } : {}),
+          ...(a.memoDoc.completionDate
+            ? { completionDateKey: dateUTCToKey(a.memoDoc.completionDate) ?? undefined }
+            : {}),
+          recipients: a.memoDoc.recipients.map((r) => ({
+            personId: r.personId,
+            ...(r.name ? { name: r.name } : {}),
+            ...(r.role ? { role: r.role } : {}),
+            ackStatus: r.ackStatus as "not_acknowledged" | "acknowledged" | "declined",
+            actionStatus: r.actionStatus as "pending" | "done",
+            isInternal: r.isInternal,
+            ...(r.actedAt ? { actedAt: r.actedAt.getTime() } : {}),
+            ...(r.actionNote ? { actionNote: r.actionNote } : {}),
+            ...(r.acknowledgedAt ? { acknowledgedAt: r.acknowledgedAt.getTime() } : {}),
+            ...(r.ackNote ? { ackNote: r.ackNote } : {}),
+          })),
+        }
+      : undefined,
+    /* اطلاعات اختصاصی دستور شفاهی — منبع واحد برای پنجرهٔ «دستورات شفاهی» */
+    verbal: a.verbalDoc
+      ? {
+          issuerLabel: a.verbalDoc.issuerLabel ?? "—",
+          ...(a.verbalDoc.issuerPersonId ? { issuerPersonId: a.verbalDoc.issuerPersonId } : {}),
+          receiverLabel: a.verbalDoc.receiverLabel ?? "—",
+          ...(a.verbalDoc.receiverPersonId ? { receiverPersonId: a.verbalDoc.receiverPersonId } : {}),
+          ...(a.verbalDoc.registrantPersonId ? { registrantPersonId: a.verbalDoc.registrantPersonId } : {}),
+          issueDateKey:
+            (a.verbalDoc.issueDate ? dateUTCToKey(a.verbalDoc.issueDate) : undefined) ??
+            dateUTCToKey(a.regDate),
+          issueTime: a.verbalDoc.orderMin ?? 0,
+          ...(a.verbalDoc.executionResult ? { executionResult: a.verbalDoc.executionResult } : {}),
+          ...(a.verbalDoc.completionDate
+            ? { completionDateKey: dateUTCToKey(a.verbalDoc.completionDate) ?? undefined }
+            : {}),
+        }
+      : undefined,
   };
 }
 
@@ -278,5 +355,86 @@ export function serializeSettings(s: AppSetting) {
     reminderLead: s.reminderLead,
     morningDigest: s.morningDigest,
     digestMin: s.digestMin,
+  };
+}
+
+// استاندارد کردن کاربر از رکورد Prisma به UserShape
+export function toUserShape(u: {
+  id: string;
+  name: string | null;
+  roleTitle: string | null;
+  userRole: any;
+  username: string | null;
+  phone: string | null;
+  color: string;
+  photo: string | null;
+  outOfOffice: boolean | null;
+  isActive: boolean | null;
+  deletedAt?: Date | string | null;
+}): UserShape {
+  return {
+    id: u.id,
+    name: u.name ?? "",
+    roleTitle: u.roleTitle ?? "",
+    userRole: (u.userRole ?? "secretary") as UserShape["userRole"],
+    username: u.username ?? "",
+    phone: u.phone ?? "",
+    color: u.color,
+    photo: u.photo,
+    outOfOffice: u.outOfOffice ?? false,
+    isActive: u.isActive ?? true,
+    deletedAt: (u.deletedAt as Date | null | undefined) ?? null,
+  };
+}
+
+// ---------------- پیوست/مستند و پیگیری ----------------
+
+type ActorInfo = { id: string; name: string; roleTitle: string } | null;
+
+type AttachmentRow = {
+  id: string;
+  assignmentId: string;
+  kind: "link" | "reference";
+  title: string;
+  url: string | null;
+  refNo: string | null;
+  note: string | null;
+  createdAt: Date;
+  createdBy?: ActorInfo;
+};
+
+export function serializeAttachment(a: AttachmentRow) {
+  return {
+    id: a.id,
+    kind: a.kind,
+    title: a.title,
+    url: a.url ?? null,
+    refNo: a.refNo ?? null,
+    note: a.note ?? null,
+    createdAt: a.createdAt.getTime(),
+    createdByName: a.createdBy?.name ?? null,
+    createdByRole: a.createdBy?.roleTitle ?? null,
+  };
+}
+
+type FollowUpRow = {
+  id: string;
+  assignmentId: string;
+  note: string;
+  progress: number | null;
+  dueDate: Date | null;
+  createdAt: Date;
+  createdBy?: ActorInfo;
+};
+
+export function serializeFollowUp(f: FollowUpRow) {
+  return {
+    id: f.id,
+    note: f.note,
+    progress: f.progress ?? null,
+    dueDateKey: f.dueDate ? dateUTCToKey(f.dueDate) : null,
+    createdAt: f.createdAt.getTime(),
+    createdByName: f.createdBy?.name ?? null,
+    createdByRole: f.createdBy?.roleTitle ?? null,
   };
 }

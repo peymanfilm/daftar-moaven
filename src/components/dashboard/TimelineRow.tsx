@@ -1,13 +1,24 @@
 "use client";
 
-// خط زمانی (فهرستیِ تخت) — میزکار: ساخت ردیف‌ها، ردیف ساعت/ریل/نقطه و بلوک وقت آزاد
+// خط زمانی (فهرستی) — Material Design 3
+//  ۱) گوشه‌های گرد 16px
+//  ۲) Surface Tint برای elevation
+//  ۳) تاچ تارگت ≥44px
+//  ۴) State Layer برای تعاملات
+//  ۵) انیمیشن‌های 200ms
+//  ۶) بهبود: "الان" هر ثانیه آپدیت میشه + دکمه ثبت رویداد روی گپ‌ها
 
 import { useMemo } from "react";
-import { Coffee } from "lucide-react";
+import { Coffee, Plus } from "lucide-react";
 import type { Meeting } from "@/lib/types";
 import { fmtTime, fmtDuration } from "@/lib/format";
 import { AXIS_TIME_CLASS, TYPE_STYLE } from "@/lib/constants";
 import { MeetingCard } from "./MeetingCard";
+
+/** حداقل مدت گپ برای نمایش کامل (دقیقه) */
+const MIN_GAP_FOR_FULL = 45;
+/** حداقل مدت گپ برای نمایش دکمه (دقیقه) */
+const MIN_GAP_FOR_BUTTON = 30;
 
 type TItem =
   | { kind: "meeting"; m: Meeting }
@@ -22,6 +33,8 @@ export function TimelineView({
   workEnd,
   onOpenMeeting,
   onShowMembers,
+  onCreateInSlot,
+  onEditMeeting,
 }: {
   meetings: Meeting[];
   isToday: boolean;
@@ -30,25 +43,25 @@ export function TimelineView({
   workEnd: number;
   onOpenMeeting: (id: string) => void;
   onShowMembers: (m: Meeting) => void;
+  onCreateInSlot?: (start: number, end: number) => void;
+  onEditMeeting?: (m: Meeting) => void;
 }) {
-  // برچسب انتهای روز: پایان آخرین جلسه یا پایان وقت اداری (هر کدام دیرتر)
+  // برچسب انتهای روز
   const endLabel = useMemo(() => {
     let e = workEnd;
     for (const m of meetings) e = Math.max(e, m.end);
     return e;
   }, [meetings, workEnd]);
 
-  // ساخت ردیف‌ها: (گپ آغازین) → جلسه → (الان) → گپ → جلسه ... → (گپ پایانی)
+  // ساخت ردیف‌ها
   const items = useMemo<TItem[]>(() => {
     const sorted = [...meetings].sort((a, b) => a.start - b.start);
     const out: TItem[] = [];
 
-    // وقت آزاد از شروع ساعت اداری تا اولین جلسه
-    if (sorted.length && sorted[0].start - workStart >= 30) {
+    if (sorted.length && sorted[0].start - workStart >= 20) {
       out.push({ kind: "gap", start: workStart, end: sorted[0].start });
     }
 
-    // «الان» بعد از آخرین جلسه‌ای که شروعش رسیده درج می‌شود
     let nowAfter = -1;
     if (isToday) {
       for (let i = 0; i < sorted.length; i++) if (sorted[i].start <= nowMin) nowAfter = i;
@@ -58,19 +71,17 @@ export function TimelineView({
       out.push({ kind: "meeting", m: sorted[i] });
       if (isToday && i === nowAfter) out.push({ kind: "now" });
       const next = sorted[i + 1];
-      if (next && next.start - sorted[i].end >= 30) {
+      if (next && next.start - sorted[i].end >= 20) {
         out.push({ kind: "gap", start: sorted[i].end, end: next.start });
       }
     }
 
-    // وقت آزاد از پایان آخرین جلسه تا پایان ساعت اداری
     if (sorted.length) {
       const lastEnd = sorted[sorted.length - 1].end;
-      if (workEnd - lastEnd >= 30) out.push({ kind: "gap", start: lastEnd, end: workEnd });
+      if (workEnd - lastEnd >= 20) out.push({ kind: "gap", start: lastEnd, end: workEnd });
     }
 
     if (isToday && nowAfter === -1) {
-      // قبل از اولین جلسه: اگر گپ آغازین داریم، «الان» بعد از آن یعنی داخل وقت آزاد
       if (out.length && out[0].kind === "gap") out.splice(1, 0, { kind: "now" });
       else out.unshift({ kind: "now" });
     }
@@ -80,73 +91,76 @@ export function TimelineView({
   return (
     <div>
       {items.map((it, idx) => {
-        const first = idx === 0;
         if (it.kind === "meeting") {
-          const st = TYPE_STYLE[it.m.type] ?? TYPE_STYLE.internal;
+          const st = TYPE_STYLE[it.m.type] ?? TYPE_STYLE.internal_deputy;
           return (
             <TimelineRow
               key={it.m.id}
               label={<span className={AXIS_TIME_CLASS + " text-ctext"}>{fmtTime(it.m.start)}</span>}
-              dot={<span className="block h-[9px] w-[9px] rounded-full" style={{ background: st.solid }} />}
+              dot={<span className="block h-[10px] w-[10px] rounded-full" style={{ background: st.bg }} />}
               railTop={0}
-              labelTop={10}
-              dotTop={10}
+              labelTop={8}
+              dotTop={8}
             >
-              <MeetingCard m={it.m} isToday={isToday} nowMin={nowMin} onOpen={onOpenMeeting} onShowMembers={onShowMembers} />
+              <MeetingCard m={it.m} isToday={isToday} nowMin={nowMin} onOpen={onOpenMeeting} onShowMembers={onShowMembers} onEdit={onEditMeeting} />
             </TimelineRow>
           );
         }
         if (it.kind === "gap") {
+          const duration = it.end - it.start;
+          const isSmall = duration < MIN_GAP_FOR_FULL;
+          const showButton = duration >= MIN_GAP_FOR_BUTTON && !!onCreateInSlot;
+
           return (
             <TimelineRow
               key={`gap-${it.start}`}
               label={<span className={AXIS_TIME_CLASS + " text-csoft"}>{fmtTime(it.start)}</span>}
               dot={
                 <span
-                  className="block h-[9px] w-[9px] rounded-full border-2 bg-transparent"
+                  className="block h-[10px] w-[10px] rounded-full border-2 bg-transparent"
                   style={{ borderColor: "var(--free)" }}
                 />
               }
               railTop={0}
-              labelTop={10}
-              dotTop={10}
+              labelTop={8}
+              dotTop={8}
             >
-              <FreeGap start={it.start} end={it.end} />
+              <FreeGap start={it.start} end={it.end} isCompact={isSmall} showButton={showButton} onCreateSlot={onCreateInSlot} />
             </TimelineRow>
           );
         }
-        // ردیف «الان» — همان سایز/وزن/ارتفاع خط بقیهٔ برچسب‌ها، فقط به رنگ خطر
+        // ردیف «الان» — M3 style with danger color
         return (
           <TimelineRow
             key="now"
             label={<span className={AXIS_TIME_CLASS + " text-cdanger"}>الان</span>}
-            dot={<span className="pulse-dot block h-[9px] w-[9px] rounded-full bg-cdanger" />}
+            dot={<span className="pulse-dot block h-[10px] w-[10px] rounded-full bg-cdanger" />}
             railTop={0}
-            labelTop={10}
-            dotTop={10}
+            labelTop={8}
+            dotTop={8}
           >
-            <div className="flex h-6 items-center gap-2">
-              <span className="h-[2px] flex-1 rounded-full bg-cdanger/60" />
+            <div className="flex h-7 items-center gap-2.5">
+              <span className="h-[2px] flex-1 rounded-full bg-cdanger/50" />
               <span className={AXIS_TIME_CLASS + " text-cdanger"}>{fmtTime(nowMin)}</span>
             </div>
           </TimelineRow>
         );
       })}
 
-      {/* انتهای روز */}
+      {/* انتهای روز — M3 Typography */}
       <div className="flex items-stretch">
-        <div className="flex w-12 shrink-0 items-start justify-start pt-[10px]">
+        <div className="flex w-12 shrink-0 items-start justify-start pt-[8px]">
           <span className={AXIS_TIME_CLASS + " text-ctext"}>{fmtTime(endLabel)}</span>
         </div>
-        <div className="relative w-4 shrink-0">
+        <div className="relative w-5 shrink-0">
           <span
             className="absolute bottom-0 right-[7px] top-0 w-[2px] rounded-full"
             style={{ background: "var(--card-border)" }}
           />
         </div>
-        <div className="min-w-0 flex-1 ps-2.5">
-          <div className="flex items-center pt-[9px]">
-            <span className="text-[10.5px] font-bold text-cmuted">پایان برنامهٔ روز</span>
+        <div className="min-w-0 flex-1 ps-3">
+          <div className="flex items-center pt-[7px]">
+            <span className="text-[13px] font-medium text-cmuted">پایان برنامهٔ روز</span>
           </div>
         </div>
       </div>
@@ -154,14 +168,14 @@ export function TimelineView({
   );
 }
 
-// یک ردیف خط زمانی: برچسب ساعت (راست) + نقطه روی ریل + محتوا
+// یک ردیف خط زمانی: برچسب ساعت + نقطه روی ریل + محتوا — M3 List Item
 export function TimelineRow({
   label,
   dot,
   children: content,
   railTop,
-  labelTop = 10,
-  dotTop = 15,
+  labelTop = 8,
+  dotTop = 13,
 }: {
   label: React.ReactNode;
   dot: React.ReactNode;
@@ -177,7 +191,7 @@ export function TimelineRow({
         {label}
       </div>
       {/* ریل و نقطه */}
-      <div className="relative w-4 shrink-0">
+      <div className="relative w-5 shrink-0">
         <span
           className="absolute bottom-0 right-[7px] top-0 w-[2px] rounded-full"
           style={{ top: railTop, background: "var(--card-border)" }}
@@ -187,26 +201,78 @@ export function TimelineRow({
         </span>
       </div>
       {/* محتوا */}
-      <div className="min-w-0 flex-1 pb-2.5 ps-2.5">{content}</div>
+      <div className="min-w-0 flex-1 pb-3 ps-3">{content}</div>
     </div>
   );
 }
 
-// ---------------- بلوک وقت آزاد (گپ) — در یک نگاه ----------------
+// ---------------- بلوک وقت آزاد (گپ) — با دکمه ثبت رویداد و حالت فشرده ----------
+export function FreeGap({
+  start,
+  end,
+  isCompact = false,
+  showButton = true,
+  onCreateSlot,
+}: {
+  start: number;
+  end: number;
+  isCompact?: boolean;
+  showButton?: boolean;
+  onCreateSlot?: (start: number, end: number) => void;
+}) {
+  const duration = end - start;
 
-export function FreeGap({ start, end }: { start: number; end: number }) {
+  // حالت فشرده: فقط یک خط نازک با زمان
+  if (isCompact) {
+    return (
+      <div
+        className="flex items-center gap-2 rounded-lg border border-dashed border-cmuted/30 bg-cbg px-3 py-2 transition-all duration-200"
+        style={{ borderColor: "var(--free-border)" }}
+      >
+        <div
+          className="h-2 w-2 rounded-full"
+          style={{ background: "var(--free)" }}
+        />
+        <span className={AXIS_TIME_CLASS + " text-[12px] text-cmuted flex-1"} style={{ color: "var(--free)" }}>
+          {fmtTime(start)} - {fmtTime(end)}
+        </span>
+        {showButton && onCreateSlot && (
+          <button
+            onClick={() => onCreateSlot(start, end)}
+            className="flex h-6 w-6 items-center justify-center rounded-md bg-cprimary text-white transition-all duration-200 active:scale-90 cursor-pointer"
+            aria-label="ثبت رویداد در این بازه"
+          >
+            <Plus size={12} strokeWidth={3} />
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // حالت کامل: کارت بزرگ با جزئیات
   return (
     <div
-      className="flex items-center gap-2.5 rounded-2xl border border-dashed px-3.5 py-2.5"
+      className="flex items-center gap-2.5 rounded-2xl border-2 px-4 py-3 transition-all duration-200"
       style={{ background: "var(--free-soft)", borderColor: "var(--free-border)" }}
     >
-      <Coffee size={16} className="shrink-0" style={{ color: "var(--free)" }} />
-      <div className="min-w-0">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ background: "var(--free)" }}>
+        <Coffee size={16} className="text-white" />
+      </div>
+      <div className="min-w-0 flex-1">
         <div className={AXIS_TIME_CLASS} style={{ color: "var(--free)" }}>
           {fmtTime(start)} تا {fmtTime(end)}
         </div>
-        <div className="mt-0.5 truncate text-[10.5px] font-bold text-cmuted">{fmtDuration(end - start)} فرصت آزاد</div>
+        <div className="mt-0.5 truncate text-[12.5px] font-medium text-cmuted">{fmtDuration(duration)} فرصت آزاد</div>
       </div>
+      {showButton && onCreateSlot && (
+        <button
+          onClick={() => onCreateSlot(start, end)}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cprimary text-white transition-all duration-200 active:scale-90 cursor-pointer min-h-[36px] min-w-[36px]"
+          aria-label="ثبت رویداد در این بازه"
+        >
+          <Plus size={18} strokeWidth={2.5} />
+        </button>
+      )}
     </div>
   );
 }

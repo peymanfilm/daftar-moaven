@@ -85,7 +85,7 @@ export function SettingsTab() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <AdminCard>
         <CardHeader title="روزهای کاری" subtitle="روزهایی که دفتر فعال است و هشدارها ارسال می‌شود" />
         <div className="flex flex-wrap gap-2 px-4 py-4">
@@ -97,7 +97,7 @@ export function SettingsTab() {
                 onClick={() => toggleDay(day)}
                 aria-pressed={active}
                 className={
-                  "rounded-xl border px-3.5 py-2 text-[12px] font-bold transition-colors " +
+                  "rounded-xl border px-3.5 py-2 text-[14px] font-bold transition-colors " +
                   (active
                     ? "border-cprimary bg-cprimary-soft text-cprimary"
                     : "border-cborder bg-ccard2 text-cmuted hover:text-csoft")
@@ -109,12 +109,12 @@ export function SettingsTab() {
           })}
         </div>
         <div className="flex flex-wrap gap-2 border-t border-cborder px-4 py-3">
-          <span className="text-[11px] font-bold text-cmuted">پیش‌تنظیم:</span>
+          <span className="text-[13px] font-bold text-cmuted">پیش‌تنظیم:</span>
           {PRESETS.map((p) => (
             <button
               key={p.label}
               onClick={() => patch({ workDays: p.days })}
-              className="rounded-lg border border-cborder bg-ccard2 px-2.5 py-1 text-[11px] font-bold text-csoft transition-colors hover:text-cprimary"
+              className="rounded-lg border border-cborder bg-ccard2 px-2.5 py-1 text-[13px] font-bold text-csoft transition-colors hover:text-cprimary"
             >
               {p.label}
             </button>
@@ -144,7 +144,7 @@ export function SettingsTab() {
           <ToggleRow
             icon={<Bell size={17} />}
             title="هشدار صوتی یادآوری"
-            hint="پخش صدای هشدار پیش از شروع جلسات"
+            hint="پخش صدای هشدار پیش از شروع رویدادها"
             checked={settings.specialAlert}
             onChange={(v) => patch({ specialAlert: v })}
           />
@@ -161,8 +161,8 @@ export function SettingsTab() {
                 {settings.theme === "dark" ? <Moon size={17} /> : <Sun size={17} />}
               </span>
               <div>
-                <p className="text-[12.5px] font-bold">تم پیش‌فرض سامانه</p>
-                <p className="text-[10.5px] text-cmuted">تم تیره یا روشن برای کاربران</p>
+                <p className="text-[14.5px] font-bold">تم پیش‌فرض سامانه</p>
+                <p className="text-[12.5px] text-cmuted">تم تیره یا روشن برای کاربران</p>
               </div>
             </div>
             <div className="flex gap-1.5">
@@ -171,7 +171,7 @@ export function SettingsTab() {
                   key={t}
                   onClick={() => patch({ theme: t })}
                   className={
-                    "rounded-lg border px-3 py-1.5 text-[11px] font-bold transition-colors " +
+                    "rounded-lg border px-3 py-1.5 text-[13px] font-bold transition-colors " +
                     (settings.theme === t
                       ? "border-cprimary bg-cprimary-soft text-cprimary"
                       : "border-cborder bg-ccard2 text-cmuted")
@@ -199,7 +199,7 @@ export function SettingsTab() {
         {settings.sysReminders && (
           <div className="space-y-4 border-t border-cborder px-4 py-4">
             <div>
-              <p className="mb-2 text-[11px] font-bold text-csoft">فاصلهٔ یادآوری قبل از جلسه</p>
+              <p className="mb-2 text-[13px] font-bold text-csoft">فاصلهٔ یادآوری قبل از رویداد</p>
               <div className="grid grid-cols-4 gap-2">
                 {[5, 10, 15, 30].map((mm) => (
                   <button
@@ -207,14 +207,14 @@ export function SettingsTab() {
                     type="button"
                     onClick={() => patch({ reminderLead: mm })}
                     className={
-                      "num flex items-center justify-center rounded-xl border py-2 text-[12px] font-extrabold transition-colors " +
+                      "num flex items-center justify-center rounded-xl border py-2 text-[14px] font-extrabold transition-colors " +
                       (settings.reminderLead === mm
                         ? "border-cprimary bg-cprimary-soft text-cprimary"
                         : "border-cborder bg-ccard2 text-cmuted hover:text-csoft")
                     }
                   >
                     {toFa(mm)}
-                    <span className="mr-1 text-[9px] font-bold">دقیقه</span>
+                    <span className="mr-1 text-[11px] font-bold">دقیقه</span>
                   </button>
                 ))}
               </div>
@@ -226,9 +226,9 @@ export function SettingsTab() {
                   <Sunrise size={17} />
                 </span>
                 <div>
-                  <p className="text-[12.5px] font-bold">خلاصهٔ برنامه صبح</p>
-                  <p className="num text-[10.5px] text-cmuted">
-                    هر روز ساعت {fmtTime(settings.digestMin)} — تعداد جلسات و تکالیف موعددار
+                  <p className="text-[14.5px] font-bold">خلاصهٔ برنامه صبح</p>
+                  <p className="num text-[12.5px] text-cmuted">
+                    هر روز ساعت {fmtTime(settings.digestMin)} — تعداد رویدادها و تکالیف موعددار
                   </p>
                 </div>
               </div>
@@ -250,7 +250,7 @@ export function SettingsTab() {
       </AdminCard>
 
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-cborder bg-ccard px-4 py-3">
-        <p className="text-[11.5px] text-cmuted">
+        <p className="text-[13.5px] text-cmuted">
           {dirty ? "تغییرات ذخیره‌نشده دارید" : "همهٔ تغییرات ذخیره شده است"}
         </p>
         <AdminButton tone="primary" busy={busy} disabled={!dirty} onClick={() => void save()}>
@@ -274,7 +274,7 @@ function TimeField({
   const clock = `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-bold text-csoft">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-bold text-csoft">{label}</span>
       <div className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
         <Clock size={15} className="shrink-0 text-cmuted" />
         <input
@@ -285,9 +285,9 @@ function TimeField({
             const [h, m] = e.target.value.split(":").map(Number);
             onChange(h * 60 + (m || 0));
           }}
-          className="num w-full bg-transparent text-left text-[13px] font-semibold outline-none"
+          className="num w-full bg-transparent text-left text-[15px] font-semibold outline-none"
         />
-        <span className="num shrink-0 text-[11px] text-cmuted">{fmtTime(value)}</span>
+        <span className="num shrink-0 text-[13px] text-cmuted">{fmtTime(value)}</span>
       </div>
     </label>
   );
@@ -313,8 +313,8 @@ function ToggleRow({
           {icon}
         </span>
         <div>
-          <p className="text-[12.5px] font-bold">{title}</p>
-          <p className="text-[10.5px] text-cmuted">{hint}</p>
+          <p className="text-[14.5px] font-bold">{title}</p>
+          <p className="text-[12.5px] text-cmuted">{hint}</p>
         </div>
       </div>
       <Switch checked={checked} onChange={onChange} />

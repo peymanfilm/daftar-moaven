@@ -3,9 +3,9 @@ import "./globals.css";
 import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
-  title: "کارساز",
+  title: "کارساز | معاونت اجرایی",
   description:
-    "سامانه مدیریت جلسات و تقویم هوشمند معاونت — برنامه‌ریزی هوشمند، بهره‌وری بیشتر",
+    "سامانه مدیریت رویدادها و تقویم هوشمند معاونت — برنامه‌ریزی هوشمند، بهره‌وری بیشتر",
   manifest: "/manifest.webmanifest",
   applicationName: "کارساز",
   appleWebApp: {

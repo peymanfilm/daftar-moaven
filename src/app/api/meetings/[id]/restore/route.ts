@@ -1,8 +1,9 @@
-// POST /api/meetings/:id/restore — احیای جلسهٔ لغوشده
+// POST /api/meetings/:id/restore — احیای رویدادٔ لغوشده
 
 import { handler, ok } from "@/server/http";
 import { getMeeting, restoreMeeting } from "@/server/services/meetings";
 import { requireUser } from "@/server/auth";
+import { assertMeetingAccess } from "@/server/scope";
 import { serializeMeeting } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -13,6 +14,9 @@ type Params = { params: Promise<{ id: string }> };
 export const POST = handler(async (_req: Request, { params }: Params) => {
   const user = await requireUser();
   const { id } = await params;
+  // احیا همان مجوز مدیریت را دارد: فقط سازندهٔ رویداد یا دفتر — مانند ویرایش/لغو
+  const meeting = await getMeeting(id);
+  assertMeetingAccess(meeting, user, "manage");
   await restoreMeeting(id);
   return ok({ meeting: serializeMeeting(await getMeeting(id), user) });
 });

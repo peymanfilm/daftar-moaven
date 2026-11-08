@@ -1,10 +1,21 @@
 // ابزارهای قالب‌بندی فارسی: اعداد، زمان، مدت
 
-import { toJalali } from "./jalali";
+import { keyToDate, toJalali } from "./jalali";
 import { toFaDigits, toEnDigits } from "./digits";
 
 export const toFa = toFaDigits;
 export { toEnDigits };
+
+/**
+ * تعداد روزهای ماموریت — روز شروع و روز پایان هر دو حساب می‌شوند
+ * (ماموریت یک‌روزه = ۱ روز). در خروجی داده‌ها و گزارش‌ها شفاف نمایش داده می‌شود.
+ */
+export function missionDayCount(startDateKey: string, endDateKey: string): number {
+  if (!startDateKey || !endDateKey) return 0;
+  const a = keyToDate(startDateKey).getTime();
+  const b = keyToDate(endDateKey).getTime();
+  return Math.max(1, Math.round((b - a) / 86400000) + 1);
+}
 
 /** دقیقه از نیمه‌شب -> ۱۰:۳۰ */
 export function fmtTime(min: number): string {
@@ -22,8 +33,12 @@ export function minToClock(min: number): string {
 }
 
 export function clockToMin(clock: string): number {
-  const [h, m] = clock.split(":").map((x) => parseInt(x, 10));
-  return h * 60 + (m || 0);
+  // ارقام فارسی/عربی و فاصله‌های احتمالی هم پذیرفته می‌شوند (ورودی‌های غیرلاتین قدیمی)
+  const [hs, ms] = toEnDigits(clock).trim().split(":");
+  const h = parseInt(hs, 10);
+  if (!Number.isFinite(h)) return NaN;
+  const m = parseInt(ms ?? "0", 10);
+  return h * 60 + (Number.isFinite(m) ? m : 0);
 }
 
 /** مدت: ۹۰ دقیقه -> «۱ ساعت و ۳۰ دقیقه» */

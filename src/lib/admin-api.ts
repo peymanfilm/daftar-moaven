@@ -6,7 +6,13 @@
 // کوکی نشست و قالب خطا یکسان بماند.
 
 import { apiDelete, apiGet, apiPatch, apiPost } from "./api";
-import type { ServerRole, ServerUser } from "./endpoints";
+import type { AssignmentListFilter, ServerRole, ServerUser } from "./endpoints";
+import type {
+  CreateMeetingInput,
+  CreateAssignmentInput,
+  UpdateMeetingInput,
+  UpdateAssignmentInput,
+} from "../server/validators";
 import type { Meeting, Mission, Assignment } from "./types";
 
 // ---------------- مکان‌ها ----------------
@@ -21,12 +27,12 @@ export interface AdminLocation {
   isActive: boolean;
   sort: number;
   createdAt: number;
-  /** شمار جلسات پیوندخورده — فقط برای نقش‌های مدیریتی */
+  /** شمار رویدادها پیوندخورده — فقط برای نقش‌های مدیریتی */
   meetingCount?: number;
 }
 
 export const LOCATION_KIND_LABEL: Record<LocationKind, string> = {
-  room: "اتاق جلسه",
+  room: "اتاق رویداد",
   hall: "سالن",
   external: "بیرون سازمان",
   online: "برگزاری برخط",
@@ -68,9 +74,18 @@ export async function deactivateLocation(id: string): Promise<AdminLocation> {
 
 // ---------------- کاربران ----------------
 
-export async function fetchAllUsers(): Promise<ServerUser[]> {
+export async function deleteUser(id: string): Promise<{ mode: "deleted" | "archived"; references: number }> {
+  return apiDelete<{ mode: "deleted" | "archived"; references: number }>(`/api/users/${id}`);
+}
+
+export async function restoreUser(id: string): Promise<ServerUser> {
+  const data = await apiPost<{ user: ServerUser }>(`/api/users/${id}/restore`);
+  return data.user;
+}
+
+export async function fetchAllUsers(includeDeleted = false): Promise<ServerUser[]> {
   const data = await apiGet<{ users: ServerUser[] }>("/api/users", {
-    query: { includeInactive: "true" },
+    query: { includeInactive: "true", ...(includeDeleted ? { includeDeleted: "true" } : {}) },
   });
   return data.users;
 }
@@ -98,12 +113,7 @@ export async function updateUser(id: string, patch: Partial<UserInput>): Promise
   return data.user;
 }
 
-export async function deactivateUser(id: string): Promise<ServerUser> {
-  const data = await apiDelete<{ user: ServerUser }>(`/api/users/${id}`);
-  return data.user;
-}
-
-// ---------------- جلسات ----------------
+// ---------------- رویدادها ----------------
 
 export async function fetchAllMeetings(): Promise<Meeting[]> {
   const data = await apiGet<{ meetings: Meeting[] }>("/api/meetings", {
@@ -119,29 +129,29 @@ export async function cancelMeeting(id: string, reason?: string): Promise<Meetin
   return data.meeting;
 }
 
-export async function createMeeting(input: Record<string, unknown>): Promise<Meeting> {
+export async function createMeeting(input: CreateMeetingInput): Promise<Meeting> {
   const data = await apiPost<{ meeting: Meeting }>("/api/meetings", input);
   return data.meeting;
 }
 
-export async function updateMeeting(id: string, patch: Record<string, unknown>): Promise<Meeting> {
+export async function updateMeeting(id: string, patch: UpdateMeetingInput): Promise<Meeting> {
   const data = await apiPatch<{ meeting: Meeting }>(`/api/meetings/${id}`, patch);
   return data.meeting;
 }
 
-// ---------------- تکالیف ----------------
+// ---------------- بازگردانی رویداد ----------------
 export async function restoreMeeting(id: string): Promise<Meeting> {
   const data = await apiPost<{ meeting: Meeting }>(`/api/meetings/${id}/restore`);
   return data.meeting;
 }
 
 // ---------------- تکالیف ----------------
-export async function createAssignment(input: Record<string, unknown>): Promise<Assignment> {
+export async function createAssignment(input: CreateAssignmentInput): Promise<Assignment> {
   const data = await apiPost<{ assignment: Assignment }>("/api/assignments", input);
   return data.assignment;
 }
 
-export async function updateAssignment(id: string, patch: Record<string, unknown>): Promise<Assignment> {
+export async function updateAssignment(id: string, patch: UpdateAssignmentInput): Promise<Assignment> {
   const data = await apiPatch<{ assignment: Assignment }>(`/api/assignments/${id}`, patch);
   return data.assignment;
 }
@@ -195,10 +205,22 @@ export async function sendAssignmentReminder(id: string): Promise<Assignment> {
   return data.assignment;
 }
 
-export async function fetchAllAssignments(): Promise<Assignment[]> {
-  const data = await apiGet<{ assignments: Assignment[] }>("/api/assignments", {
-    query: { includeArchived: "true" },
-  });
+/** حذف قطعی تکلیف — حق دفتر (رئیس/مسئول دفتر)؛ سرور اعمال می‌کند و قابل بازگشت نیست */
+export async function deleteAssignment(id: string): Promise<void> {
+  await apiDelete<{ deleted: boolean }>(`/api/assignments/${id}`);
+}
+
+export async function fetchAllAssignments(
+  filter?: Omit<AssignmentListFilter, "includeArchived">,
+): Promise<Assignment[]> {
+  const query: Record<string, string> = { includeArchived: "true" };
+  if (filter) {
+    for (const [k, v] of Object.entries(filter)) {
+      if (v === undefined || v === null || v === "") continue;
+      query[k] = typeof v === "boolean" ? (v ? "true" : "false") : String(v);
+    }
+  }
+  const data = await apiGet<{ assignments: Assignment[] }>("/api/assignments", { query });
   return data.assignments;
 }
 

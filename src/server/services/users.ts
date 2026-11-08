@@ -18,6 +18,7 @@ const userSelect = {
   photo: true,
   outOfOffice: true,
   isActive: true,
+  deletedAt: true,
   createdAt: true,
 } satisfies Prisma.UserSelect;
 
@@ -26,11 +27,13 @@ export type SafeUser = Prisma.UserGetPayload<{ select: typeof userSelect }>;
 /** فهرست کاربران — پیش‌فرض فقط فعال‌ها */
 export async function listUsers(filter: {
   includeInactive?: boolean;
+  includeDeleted?: boolean;
   userRole?: UserRole;
 } = {}): Promise<SafeUser[]> {
   return prisma.user.findMany({
     where: {
-      ...(filter.includeInactive ? {} : { isActive: true }),
+      ...(filter.includeDeleted ? {} : { deletedAt: null }),
+      ...(filter.includeInactive || filter.includeDeleted ? {} : { isActive: true }),
       ...(filter.userRole ? { userRole: filter.userRole } : {}),
     },
     select: userSelect,
@@ -80,8 +83,16 @@ export async function updateUser(
   id: string,
   patch: Partial<CreateUserInput> & { isActive?: boolean },
 ): Promise<SafeUser> {
-  await getUser(id);
+  const current = await getUser(id);
   const { password, phone, username, ...rest } = patch;
+
+  // غیرفعال‌سازی تنها «رئیس» فعال سامانه مجاز نیست (هم‌تراز با حذف)
+  if (patch.isActive === false && current.userRole === "boss") {
+    const otherBosses = await prisma.user.count({
+      where: { userRole: "boss", isActive: true, deletedAt: null, id: { not: id } },
+    });
+    if (otherBosses === 0) throw ApiError.conflict("تنها «رئیس» فعال سامانه قابل غیرفعال‌سازی نیست");
+  }
 
   if (phone) {
     const clash = await prisma.user.findUnique({ where: { phone } });
@@ -109,12 +120,66 @@ export async function updateUser(
   });
 }
 
-/** غیرفعال‌سازی (حذف نرم) — تاریخچهٔ جلسات و تکالیف حفظ می‌شود */
-export async function deactivateUser(id: string): Promise<SafeUser> {
+/** شمارش ارجاع‌های سازمانی کاربر — مبنای تصمیم حذف کامل یا نرم */
+async function countReferences(id: string): Promise<number> {
+  const [main, cc, owners, participants, required, events, notifs, reads, attachments, followUps, created] =
+    await Promise.all([
+      prisma.assignment.count({ where: { mainDgId: id } }),
+      prisma.assignmentCc.count({ where: { userId: id } }),
+      prisma.meetingOwner.count({ where: { userId: id } }),
+      prisma.participant.count({ where: { userId: id } }),
+      prisma.requiredParticipant.count({ where: { userId: id } }),
+      prisma.assignmentEvent.count({ where: { actorId: id } }),
+      prisma.notif.count({ where: { authorId: id } }),
+      prisma.notifRead.count({ where: { userId: id } }),
+      prisma.assignmentAttachment.count({ where: { createdById: id } }),
+      prisma.assignmentFollowUp.count({ where: { createdById: id } }),
+      prisma.assignment.count({ where: { createdById: id } }),
+    ]);
+  return main + cc + owners + participants + required + events + notifs + reads + attachments + followUps + created;
+}
+
+/**
+ * حذف کاربر:
+ *   • اگر هیچ سابقهٔ سازمانی نداشته باشد → حذف کامل (پاک‌سازی داده)
+ *   • اگر سابقه داشته باشد → حذف نرم (بایگانی) تا تاریخچهٔ رویدادها/تکالیف نشکند
+ */
+export async function deleteUser(
+  id: string,
+  actorId: string,
+): Promise<{ mode: "deleted" | "archived"; references: number }> {
+  const user = await getUser(id);
+  if (id === actorId) throw ApiError.badRequest("حذف حساب کاربری خودتان مجاز نیست");
+
+  if (user.userRole === "boss") {
+    const otherBosses = await prisma.user.count({
+      where: { userRole: "boss", isActive: true, deletedAt: null, id: { not: id } },
+    });
+    if (otherBosses === 0) throw ApiError.conflict("تنها «رئیس» فعال سامانه قابل حذف نیست");
+  }
+
+  const references = await countReferences(id);
+  if (references === 0) {
+    await revokeUserSessions(id);
+    await prisma.user.delete({ where: { id } });
+    return { mode: "deleted", references: 0 };
+  }
+
+  await prisma.user.update({
+    where: { id },
+    data: { deletedAt: new Date(), isActive: false, outOfOffice: false },
+    select: { id: true },
+  });
+  await revokeUserSessions(id);
+  return { mode: "archived", references };
+}
+
+/** بازیابی کاربر بایگانی‌شده */
+export async function restoreUser(id: string): Promise<SafeUser> {
   await getUser(id);
   return prisma.user.update({
     where: { id },
-    data: { isActive: false, outOfOffice: false },
+    data: { deletedAt: null, isActive: true },
     select: userSelect,
   });
 }

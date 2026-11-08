@@ -8,7 +8,7 @@ export interface ConflictInfo {
   meeting: Meeting;
 }
 
-/** آیا شخص در این جلسه دخیل است (عضو یا مالک تقویم)؟ */
+/** آیا شخص در این رویداد دخیل است (عضو یا مالک تقویم)؟ */
 function involvesPerson(m: Meeting, personId: string): boolean {
   if (m.participants.some((p) => p.personId === personId)) return true;
   const owners = m.owners as string[];
@@ -17,9 +17,9 @@ function involvesPerson(m: Meeting, personId: string): boolean {
   );
 }
 
-/** بازهٔ اشغال‌شدهٔ جلسه با احتساب بافر (دقیقه از نیمه‌شب) */
+/** بازهٔ اشغال‌شدهٔ رویداد با احتساب بافر (دقیقه از نیمه‌شب) */
 function busyRange(m: Meeting, before = 0, after = 0): { s: number; e: number } {
-  return { s: m.start - m.bufferBefore - before, e: m.end + m.bufferAfter + after };
+  return { s: m.start - (m.bufferBefore ?? 0) - before, e: m.end + (m.bufferAfter ?? 0) + after };
 }
 
 /** آیا دو بازه هم‌پوشانی دارند؟ */
@@ -27,7 +27,7 @@ function overlaps(a: { s: number; e: number }, b: { s: number; e: number }): boo
   return a.s < b.e && b.s < a.e;
 }
 
-/** جلسات همپوشان یک شخص در تاریخ مشخص (با احتساب بافر) */
+/** رویدادها همپوشان یک شخص در تاریخ مشخص */
 export function conflictsFor(
   meetings: Meeting[],
   personId: string,

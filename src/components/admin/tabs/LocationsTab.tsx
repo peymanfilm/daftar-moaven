@@ -1,8 +1,8 @@
 "use client";
 
-// تب مدیریت مکان‌ها و اتاق‌های جلسه — فهرست مرجع نرمال‌شده
+// تب مدیریت مکان‌ها و اتاق‌های رویداد — فهرست مرجع نرمال‌شده
 //
-// این جدول جایگزین متن آزادِ نام مکان در جلسات است؛ جلسات پیوندخورده
+// این جدول جایگزین متن آزادِ نام مکان در رویدادها است؛ رویدادها پیوندخورده
 // «عکس لحظه‌ای» نام را نگه می‌دارند تا سابقهٔ تاریخی دست‌نخورده بماند.
 
 import { useEffect, useMemo, useState } from "react";
@@ -93,10 +93,10 @@ export function LocationsTab() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <AdminCard>
         <CardHeader
-          title="مکان‌ها و اتاق‌های جلسه"
+          title="مکان‌ها و اتاق‌های رویداد"
           subtitle={`${toFa(rows.length)} مکان — ${toFa(rows.filter((l) => l.isActive).length)} فعال`}
           action={
             <AdminButton tone="primary" onClick={() => setCreating(true)}>
@@ -113,7 +113,7 @@ export function LocationsTab() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="جست‌وجوی نام مکان..."
-              className="w-full bg-transparent text-[12px] font-semibold outline-none placeholder:text-cmuted/70"
+              className="w-full bg-transparent text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
             />
           </div>
         </div>
@@ -130,7 +130,7 @@ export function LocationsTab() {
                 <Th>نام مکان</Th>
                 <Th>نوع</Th>
                 <Th>ظرفیت</Th>
-                <Th>جلسات پیوندخورده</Th>
+                <Th>رویدادها پیوندخورده</Th>
                 <Th>وضعیت</Th>
                 <Th className="text-left">عملیات</Th>
               </tr>
@@ -229,14 +229,14 @@ function LocationFormDialog({
       open
       onClose={onClose}
       title={isEdit ? "ویرایش مکان" : "افزودن مکان جدید"}
-      subtitle={isEdit ? location?.name : "مکان‌ها در فرم ثبت جلسه پیشنهاد داده می‌شوند"}
+      subtitle={isEdit ? location?.name : "مکان‌ها در فرم ثبت رویداد پیشنهاد داده می‌شوند"}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="نام مکان" className="sm:col-span-2">
           <AdminInput
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="مثال: اتاق جلسات اختصاصی معاونت"
+            placeholder="مثال: اتاق رویدادها اختصاصی معاونت"
           />
         </Field>
         <Field label="نوع مکان">

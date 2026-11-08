@@ -1,8 +1,9 @@
 // منطق دامنهٔ تکالیف — چرخهٔ کامل اقدام، جدا از لایهٔ HTTP
 
-import type { AssignmentStatus, Prisma } from "@prisma/client";
+import type { AssignmentStatus, DocType, Importance, Prisma, MemoAckStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "../http";
+import { assignmentVisibility, EXTENSION_DECIDER_ROLE, type Viewer } from "../scope";
 import { dateUTCToKey, keyToDateUTC, todayKey } from "../date";
 import { diffDaysKeys } from "@/lib/jalali";
 import type { CreateAssignmentInput } from "../validators";
@@ -16,7 +17,8 @@ export const assignmentInclude = {
   noteDoc: true,
   verbalDoc: true,
   councilDoc: true,
-  memoDoc: true,
+  memoDoc: { include: { recipients: true } },
+  createdBy: { select: { id: true, name: true, roleTitle: true } },
 } satisfies Prisma.AssignmentInclude;
 
 /** روابط + تاریخچهٔ رویدادها (فقط برای صفحهٔ جزئیات) */
@@ -24,7 +26,7 @@ export const assignmentDetailInclude = {
   ...assignmentInclude,
   events: {
     orderBy: { at: "desc" },
-    include: { actor: { select: { id: true, name: true, roleTitle: true } } },
+    include: { actor: { select: { id: true, name: true, roleTitle: true, userRole: true } } },
   },
 } satisfies Prisma.AssignmentInclude;
 
@@ -42,15 +44,14 @@ function isDecisionMaker(user: AuthUser): boolean {
 }
 
 /**
- * مجری (مدیرکل پاسخگو) یا رونوشت‌ها اجازهٔ ثبت پیشرفت/اعلام پایان دارند؛
- * تصمیم‌های دبیرخانه (تمدید، اختتام، خاتمه، بازگشایی، تذکر) برای رئیس/دفتر است.
+ * پاسخ (پیشرفت/اعلام پایان) فقط برای مجری اصلی یا دفتر است.
+ * رونوشت‌ها فقط مشاهده می‌کنند؛ در تکلیف مشترک، فیلد پاسخ مشترک است و
+ * اجازهٔ نوشتن برای رونوشت باعث بازنویسی پاسخ مدیرکل دیگر می‌شد.
  */
 function assertCanAct(a: AssignmentWithRelations, user: AuthUser): void {
   if (isDecisionMaker(user)) return;
-  const isMain = a.mainDgId === user.id;
-  const isCc = a.cc.some((c) => c.userId === user.id);
-  if (!isMain && !isCc) {
-    throw ApiError.forbidden("شما مجری یا رونوشت این تکلیف نیستید");
+  if (a.mainDgId !== user.id) {
+    throw ApiError.forbidden("فقط مجری اصلی این تکلیف می‌تواند پاسخ ثبت کند");
   }
 }
 
@@ -63,22 +64,74 @@ function assertDecisionMaker(user: AuthUser): void {
 type AssignmentWithRelations = Prisma.AssignmentGetPayload<{ include: typeof assignmentInclude }>;
 
 /** لیست تکالیف با فیلترهای اختیاری */
-export async function listAssignments(filter: {
+export async function listAssignments(
+  filter: {
   status?: AssignmentStatus;
   mainDgId?: string;
   missionId?: string;
   includeArchived?: boolean;
-}) {
-  return prisma.assignment.findMany({
-    where: {
-      ...(filter.status ? { status: filter.status } : {}),
-      ...(filter.mainDgId ? { mainDgId: filter.mainDgId } : {}),
-      ...(filter.missionId ? { missionId: filter.missionId } : {}),
-      ...(filter.includeArchived === false ? { NOT: { status: "archived" } } : {}),
-    },
-    include: assignmentInclude,
-    orderBy: [{ status: "asc" }, { deadlineDate: "asc" }],
-  });
+  docType?: DocType;
+  importance?: Importance;
+  q?: string;
+  fromKey?: string;
+  toKey?: string;
+  unit?: string;
+  overdue?: boolean;
+  dueSoon?: boolean;
+  sort?: "deadline" | "created" | "priority";
+  },
+  viewer?: Viewer,
+) {
+  const where: Prisma.AssignmentWhereInput = {
+    ...(viewer ? assignmentVisibility(viewer) : {}),
+    ...(filter.status ? { status: filter.status } : {}),
+    ...(filter.mainDgId ? { mainDgId: filter.mainDgId } : {}),
+    ...(filter.missionId ? { missionId: filter.missionId } : {}),
+    ...(filter.docType ? { docType: filter.docType } : {}),
+    ...(filter.importance ? { importance: filter.importance } : {}),
+    ...(filter.includeArchived === false ? { NOT: { status: "archived" } } : {}),
+    // واحد سازمانی = عنوان سازمانی مسئول اصلی (مدل واحد جدا در پروژه وجود ندارد)
+    ...(filter.unit ? { mainDg: { roleTitle: filter.unit } } : {}),
+    ...((filter.fromKey || filter.toKey) && {
+      deadlineDate: {
+        ...(filter.fromKey ? { gte: keyToDateUTC(filter.fromKey) } : {}),
+        ...(filter.toKey ? { lte: keyToDateUTC(filter.toKey) } : {}),
+      },
+    }),
+    ...(filter.q
+      ? {
+          OR: [
+            { title: { contains: filter.q, mode: "insensitive" } },
+            { letterNo: { contains: filter.q, mode: "insensitive" } },
+            { expectedAction: { contains: filter.q, mode: "insensitive" } },
+            { lastAction: { contains: filter.q, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+
+  const orderBy: Prisma.AssignmentOrderByWithRelationInput[] =
+    filter.sort === "created"
+      ? [{ createdAt: "desc" }]
+      : filter.sort === "priority"
+        ? [{ importance: "desc" }, { deadlineDate: "asc" }, { deadlineMin: "asc" }]
+        : [{ status: "asc" }, { deadlineDate: "asc" }, { deadlineMin: "asc" }];
+
+  const rows = await prisma.assignment.findMany({ where, include: assignmentInclude, orderBy });
+
+  // «دارای تأخیر» و «نزدیک موعد» از موعد و وضعیت محاسبه می‌شوند — نه با ورود دستی
+  if (filter.overdue || filter.dueSoon) {
+    const now = Date.now();
+    return rows.filter((a) => {
+      if (a.status === "archived") return false;
+      const dueAt = a.deadlineDate.getTime() + a.deadlineMin * 60_000;
+      if (filter.overdue && dueAt >= now) return false;
+      if (filter.dueSoon && (dueAt < now || dueAt > now + 48 * 60 * 60_000)) return false;
+      return true;
+    });
+  }
+
+  return rows;
 }
 
 export async function getAssignment(id: string) {
@@ -94,9 +147,130 @@ export async function getAssignmentDetail(id: string): Promise<AssignmentDetail>
   return a;
 }
 
+// ---------------- ساخت/به‌روزرسانی اسناد اختصاصی (ابلاغیه / دستور شفاهی) ----------------
+
+type CorrInfoInput = NonNullable<CreateAssignmentInput["corr"]>;
+type CouncilInfoInput = NonNullable<CreateAssignmentInput["council"]>;
+type VerbalInfoInput = NonNullable<CreateAssignmentInput["verbal"]>;
+type CircularInfoInput = NonNullable<CreateAssignmentInput["circular"]>;
+type CircularRecipientInput = CircularInfoInput["recipients"][number];
+
+/** دادهٔ ایجاد/به‌روزرسانی VerbalDoc از بارfare اختصاصی کلاینت.
+ *  ثبت‌کننده همیشه کاربر واردشدهٔ سمت سرور است — مقدار کلاینت قابل اعتماد نیست. */
+function verbalDocData(
+  v: VerbalInfoInput | null | undefined,
+  context: string | null | undefined,
+  orderMin: number | null | undefined,
+  actorId: string,
+) {
+  return {
+    context: context ?? null,
+    orderMin: v?.issueTime ?? orderMin ?? null,
+    ...(v
+      ? {
+          issuerLabel: v.issuerLabel,
+          ...(v.issuerPersonId ? { issuerPersonId: v.issuerPersonId } : {}),
+          receiverLabel: v.receiverLabel,
+          ...(v.receiverPersonId ? { receiverPersonId: v.receiverPersonId } : {}),
+          registrantPersonId: actorId,
+          issueDate: keyToDateUTC(v.issueDateKey),
+          ...(v.executionResult ? { executionResult: v.executionResult } : {}),
+          ...(v.completionDateKey ? { completionDate: keyToDateUTC(v.completionDateKey) } : {}),
+        }
+      : {}),
+  };
+}
+
+/** رکوردهای مخاطبان ابلاغیه — با فیلتر شناسه‌های تکراری.
+ *  `isInternal` از دیتابیس تشخیص داده می‌شود: فقط مخاطبی که هویت او در سامانه
+ *  معلوم است می‌تواند رؤیت/اقدام ثبت کند؛ مخاطب خارجی همیشه false می‌ماند. */
+async function resolveRecipientsCreate(recs: CircularRecipientInput[]) {
+  const unique = new Map<string, CircularRecipientInput>();
+  for (const r of recs) if (!unique.has(r.personId)) unique.set(r.personId, r);
+  const ids = [...unique.keys()];
+  const known = ids.length
+    ? new Set(
+        (await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true } })).map(
+          (u) => u.id,
+        ),
+      )
+    : new Set<string>();
+  return [...unique.values()].map((r) => ({
+    personId: r.personId,
+    name: r.name ?? null,
+    role: r.role ?? null,
+    ackStatus: r.ackStatus,
+    acknowledgedAt: r.ackStatus === "not_acknowledged" ? null : new Date(),
+    isInternal: known.has(r.personId),
+  }));
+}
+
+/** دادهٔ ایجاد MemoDoc از بار اختصاصی کلاینت */
+function memoDocData(
+  c: CircularInfoInput | null | undefined,
+  context: string | null | undefined,
+  recipients?: Awaited<ReturnType<typeof resolveRecipientsCreate>>,
+) {
+  return {
+    context: context ?? null,
+    ...(c
+      ? {
+          description: c.description,
+          source: c.source,
+          publishDate: keyToDateUTC(c.publishDateKey),
+          needsAction: c.needsAction,
+          ...(c.result ? { result: c.result } : {}),
+          ...(c.completionDateKey ? { completionDate: keyToDateUTC(c.completionDateKey) } : {}),
+          recipients: { create: recipients ?? [] },
+        }
+      : {}),
+  };
+}
+
+/** پیشرفت محاسبه‌شده از نسبت مراحل انجام‌شده — null یعنی مرحله‌ای تعریف نشده */
+function councilProgress(c?: CouncilInfoInput | null): number | null {
+  const steps = c?.steps ?? [];
+  if (steps.length === 0) return null;
+  return Math.round((steps.filter((s) => s.done).length / steps.length) * 100);
+}
+
+/** دادهٔ ایجاد/به‌روزرسانی CouncilDoc از بار اختصاصی مصوبه */
+function councilDocData(c?: CouncilInfoInput | null, context?: string | null) {
+  return {
+    context: context ?? null,
+    ...(c
+      ? {
+          text: c.text || null,
+          authority: c.authority || null,
+          adoptedDate: c.adoptedDateKey ? keyToDateUTC(c.adoptedDateKey) : null,
+          meetingId: c.meetingId ?? null,
+          steps: (c.steps ?? []) as unknown as Prisma.InputJsonValue,
+          obstacles: c.obstacles ?? null,
+          finalResult: c.finalResult ?? null,
+        }
+      : {}),
+  };
+}
+/** دادهٔ ایجاد/به‌روزرسانی NoteDoc از بار اختصاصی مکاتبه */
+function corrDocData(c?: CorrInfoInput | null, context?: string | null) {
+  return {
+    context: context ?? null,
+    ...(c
+      ? {
+          sender: c.sender || null,
+          receiver: c.receiver || null,
+          corrKind: c.corrKind,
+          needsReply: c.needsReply,
+          replyDate: c.replyDateKey ? keyToDateUTC(c.replyDateKey) : null,
+          replyNote: c.replyNote ? c.replyNote : null,
+        }
+      : {}),
+  };
+}
 /** ثبت تکلیف جدید + رویداد «created» */
 export async function createAssignment(input: CreateAssignmentInput, actorId: string) {
-  const { cc, followUpDate, missionId, orderMin, docContext, followUpLabel, mainDgId, ...rest } = input;
+  const { cc, followUpDate, missionId, orderMin, docContext, followUpLabel, mainDgId, circular, verbal, corr, council, ...rest } = input;
+  const memoRecipients = circular ? await resolveRecipientsCreate(circular.recipients) : undefined;
 
   return prisma.assignment.create({
     data: {
@@ -108,17 +282,19 @@ export async function createAssignment(input: CreateAssignmentInput, actorId: st
       ...(missionId ? { mission: { connect: { id: missionId } } } : {}),
       followUpLabel: followUpLabel ?? null,
       ...(rest.docType === "note"
-        ? { noteDoc: { create: { context: docContext ?? null } } }
+        ? { noteDoc: { create: corrDocData(corr, docContext) } }
         : rest.docType === "verbal"
-          ? { verbalDoc: { create: { context: docContext ?? null, orderMin: orderMin ?? null } } }
+          ? { verbalDoc: { create: verbalDocData(verbal, docContext, orderMin ?? null, actorId) } }
           : rest.docType === "council"
-            ? { councilDoc: { create: { context: docContext ?? null } } }
+            ? { councilDoc: { create: councilDocData(council, docContext) } }
             : rest.docType === "memo"
-              ? { memoDoc: { create: { context: docContext ?? null } } }
+              ? { memoDoc: { create: memoDocData(circular, docContext, memoRecipients) } }
               : {}),
-      progress: 0,
+      // اگر مصوبه مرحله دارد، پیشرفت از نسبت مراحل انجام‌شده شروع می‌شود
+      progress: councilProgress(council) ?? 0,
       lastAction: "ثبت و ابلاغ دستور به کارتابل مدیرکل",
       status: "active",
+      createdBy: { connect: { id: actorId } },
       cc: { create: cc.map((userId) => ({ userId })) },
       events: {
         create: {
@@ -136,27 +312,22 @@ export async function createAssignment(input: CreateAssignmentInput, actorId: st
 export async function updateAssignment(
   id: string,
   patch: Partial<CreateAssignmentInput>,
+  actorId?: string,
 ) {
   const a = await getAssignment(id);
-  const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, ...rest } = patch;
+  const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, circular, verbal, corr, council, ...rest } = patch;
+  const memoRecipientsUpdate = circular ? await resolveRecipientsCreate(circular.recipients) : null;
 
-  const relKey = a.noteDoc
-    ? "noteDoc"
-    : a.verbalDoc
-      ? "verbalDoc"
-      : a.councilDoc
-        ? "councilDoc"
-        : a.memoDoc
-          ? "memoDoc"
-          : patch.docType === "note"
-            ? "noteDoc"
-            : patch.docType === "verbal"
-              ? "verbalDoc"
-              : patch.docType === "council"
-                ? "councilDoc"
-                : patch.docType === "memo"
-                  ? "memoDoc"
-                  : undefined;
+  // Find which document field is relevant (existing doc on assignment takes priority)
+  const docFieldFromAssignment =
+    a.noteDoc ? "noteDoc" :
+    a.verbalDoc ? "verbalDoc" :
+    a.councilDoc ? "councilDoc" :
+    a.memoDoc ? "memoDoc" :
+    null;
+
+  // Fall back to patch.docType if no existing doc field
+  const relKey = docFieldFromAssignment ?? (patch.docType ? `${patch.docType}Doc` : undefined);
 
   const docChanged = docContext !== undefined || orderMin !== undefined;
 
@@ -174,9 +345,48 @@ export async function updateAssignment(
         ? { mission: missionId ? { connect: { id: missionId } } : { disconnect: true } }
         : {}),
       ...(cc ? { cc: { deleteMany: {}, create: cc.map((userId) => ({ userId })) } } : {}),
+      // اطلاعات اختصاصی مصوبه — با ارسال بار جدید سند و پیشرفت هر دو هم‌گام می‌شوند
+      ...(council
+        ? {
+            councilDoc: a.councilDoc
+              ? { update: councilDocData(council, a.councilDoc.context ?? docContext) }
+              : { create: councilDocData(council, docContext) },
+            ...(councilProgress(council) !== null ? { progress: councilProgress(council)! } : {}),
+          }
+        : {}),
+      // اطلاعات اختصاصی مکاتبه — در صورت ارسال بار جدید، سند همان‌جا به‌روز می‌شود
+      ...(corr
+        ? {
+            noteDoc: a.noteDoc
+              ? { update: corrDocData(corr, a.noteDoc.context ?? docContext) }
+              : { create: corrDocData(corr, docContext) },
+          }
+        : {}),
+      // اطلاعات اختصاصی ابلاغیه — در صورت ارسال بارfare جدید، سند را همان‌جا به‌روز می‌کنیم
+      ...(circular
+        ? {
+            memoDoc: a.memoDoc
+              ? {
+                  update: {
+                    ...memoDocData(circular, a.memoDoc.context ?? docContext),
+                    recipients: { deleteMany: {}, create: memoRecipientsUpdate ?? [] },
+                  },
+                }
+              : { create: memoDocData(circular, docContext, memoRecipientsUpdate ?? []) },
+          }
+        : {}),
+      // اطلاعات اختصاصی دستور شفاهی — در صورت ارسال بارfare جدید
+      // ثبت‌کننده همیشه کاربر واردشدهٔ سرور است؛ بدون نشست، مقدار قبلی حفظ می‌شود
+      ...(verbal
+        ? {
+            verbalDoc: a.verbalDoc
+              ? { update: verbalDocData(verbal, docContext, orderMin ?? null, actorId ?? a.verbalDoc.registrantPersonId ?? "") }
+              : { create: verbalDocData(verbal, docContext, orderMin ?? null, actorId ?? "") },
+          }
+        : {}),
       ...(docChanged && relKey === "noteDoc"
         ? { noteDoc: { update: { context: docContext !== undefined ? docContext : a.noteDoc!.context } } }
-        : docChanged && relKey === "verbalDoc"
+        : docChanged && relKey === "verbalDoc" && !verbal
           ? {
               verbalDoc: {
                 update: {
@@ -187,7 +397,7 @@ export async function updateAssignment(
             }
           : docChanged && relKey === "councilDoc"
             ? { councilDoc: { update: { context: docContext !== undefined ? docContext : a.councilDoc!.context } } }
-            : docChanged && relKey === "memoDoc"
+            : docChanged && relKey === "memoDoc" && !circular
               ? { memoDoc: { update: { context: docContext !== undefined ? docContext : a.memoDoc!.context } } }
               : {}),
     },
@@ -235,7 +445,10 @@ export async function requestExtension(
   user: AuthUser,
 ) {
   const current = await getAssignment(id);
-  assertCanAct(current, user);
+  // درخواست تمدید فقط برای تکلیفی که به خودِ درخواست‌دهنده اختصاص یافته است
+  if (!isDecisionMaker(user) && current.mainDgId !== user.id) {
+    throw ApiError.forbidden("درخواست تمدید فقط برای تکلیف اختصاص‌یافته به خودتان مجاز است");
+  }
   if (current.status === "archived") {
     throw ApiError.conflict("تکلیف بایگانی‌شده قابل تمدید نیست");
   }
@@ -273,7 +486,10 @@ export async function requestExtension(
 /** تصمیم دفتر دربارهٔ تمدید — تایید مهلت جدید را اعمال می‌کند، رد مهلت قبلی را نگه می‌دارد */
 export async function resolveExtension(id: string, approve: boolean, user: AuthUser) {
   const current = await getAssignment(id);
-  assertDecisionMaker(user);
+  // تنها تصمیم‌گیرندهٔ تمدید معاون است؛ مسئول دفتر حق تأیید/رد ندارد
+  if (user.userRole !== EXTENSION_DECIDER_ROLE) {
+    throw ApiError.forbidden("تصمیم دربارهٔ تمدید فقط برای معاون مجاز است");
+  }
   if (!current.extRequest) throw ApiError.badRequest("درخواست تمدیدی وجود ندارد");
 
   const req = current.extRequest;
@@ -493,7 +709,227 @@ export async function setAssignmentMission(
   });
 }
 
+/** حذف تکلیف — فقط دبیرخانه (معاون/مسئول دفتر). حذف سخت با cascade وابستگی‌ها؛
+ *  سازوکار حذف نرم/بازیابی در مرحلهٔ مستقل بررسی می‌شود. */
+export async function deleteAssignment(id: string): Promise<void> {
+  await getAssignment(id);
+  await prisma.assignment.delete({ where: { id } });
+}
+
 /** تاریخ یک ستون @db.Date را به dateKey شمسی تبدیل می‌کند (کمکی داخلی) */
 function dateKeyOf(date: Date): string {
   return dateUTCToKey(date) as string;
+}
+
+// ---------------- رؤیت ابلاغیه ----------------
+
+/** ثبت رؤیت/رد یک مخاطب ابلاغیه — خودِ مخاطب یا دبیرخانه */
+export async function ackCircular(
+  id: string,
+  input: { personId: string; ackStatus: MemoAckStatus; note?: string | null },
+  user: AuthUser,
+) {
+  const a = await getAssignment(id);
+  if (a.docType !== "memo" || !a.memoDoc) {
+    throw ApiError.conflict("این تکلیف ابلاغیه نیست و وضعیت رؤیت ندارد");
+  }
+  const isSelf = input.personId === user.id;
+  if (!isSelf && !isDecisionMaker(user)) {
+    throw ApiError.forbidden("فقط خودِ مخاطب یا دبیرخانه می‌تواند رؤیت ثبت کند");
+  }
+  // قاعده: رؤیت فقط برای مخاطبی ثبت می‌شود که هویت او در سامانه معلوم است.
+  // مخاطب خارجی/ناشناس هرگز رؤیت ساختگی نمی‌گیرد.
+  const recipient = a.memoDoc.recipients.find((r) => r.personId === input.personId);
+  if (recipient && !recipient.isInternal) {
+    throw ApiError.conflict("مخاطب خارجی است و رؤیت او در سامانه قابل ثبت نیست");
+  }
+  // ثبت رؤیت رکورد مخاطب تازه نمی‌سازد: اگر شخص در فهرست مخاطبان همان ابلاغیه
+  // نباشد، از مسیر ack نمی‌توان برایش عضویت/رؤیت جعل کرد (مسیر مستقیم بسته است).
+  if (!recipient) {
+    throw ApiError.forbidden("این شخص در فهرست مخاطبان این ابلاغیه نیست");
+  }
+
+  const acknowledgedAt = input.ackStatus === "not_acknowledged" ? null : new Date();
+
+  // مخاطب همین حالا وجود دارد (بالای همین تابع بررسی شد) — فقط به‌روزرسانی می‌شود
+  await prisma.memoRecipient.update({
+    where: { memoId_personId: { memoId: a.memoDoc.id, personId: input.personId } },
+    data: {
+      ackStatus: input.ackStatus,
+      acknowledgedAt,
+      ackNote: input.note ?? null,
+    },
+  });
+
+  return prisma.assignment.findUnique({ where: { id }, include: assignmentInclude });
+}
+
+// ---------------- پیوست/مستندات و پیگیری‌ها ----------------
+// کنترل دسترسی این بخش در همین لایه اعمال می‌شود (نه فقط در رابط کاربری):
+//   • مشاهده: فقط ذی‌نفعان تکلیف (رئیس/مسئول دفتر + مجری اصلی + رونوشت‌ها)
+//   • افزودن/حذف: فقط دبیرخانه (رئیس/مسئول دفتر) و مجری اصلی
+
+/** ذی‌نفع تکلیف — مبنای دسترسی به مستندات و پیگیری‌ها */
+export function isStakeholder(a: AssignmentWithRelations, user: AuthUser): boolean {
+  return isDecisionMaker(user) || a.mainDgId === user.id || a.cc.some((c) => c.userId === user.id);
+}
+
+function assertStakeholder(a: AssignmentWithRelations, user: AuthUser): void {
+  if (!isStakeholder(a, user)) {
+    throw ApiError.forbidden("این بخش فقط برای ذی‌نفعان تکلیف در دسترس است");
+  }
+}
+
+function assertCanEditDocs(a: AssignmentWithRelations, user: AuthUser): void {
+  if (isDecisionMaker(user) || a.mainDgId === user.id) return;
+  throw ApiError.forbidden("افزودن یا حذف مستند فقط برای دبیرخانه و مجری اصلی مجاز است");
+}
+
+/** انتخاب فیلدهای سازندهٔ پیوست/پیگیری (بدون دادهٔ حساس) */
+const actorSelect = { select: { id: true, name: true, roleTitle: true } } as const;
+
+export async function listAttachments(assignmentId: string, user: AuthUser) {
+  const a = await getAssignment(assignmentId);
+  assertStakeholder(a, user);
+  return prisma.assignmentAttachment.findMany({
+    where: { assignmentId },
+    include: { createdBy: actorSelect },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function createAttachment(
+  assignmentId: string,
+  input: { kind: "link" | "reference"; title: string; url?: string | null; refNo?: string | null; note?: string | null },
+  user: AuthUser,
+) {
+  const a = await getAssignment(assignmentId);
+  assertCanEditDocs(a, user);
+  return prisma.assignmentAttachment.create({
+    data: {
+      assignmentId,
+      kind: input.kind,
+      title: input.title,
+      url: input.url ?? null,
+      refNo: input.refNo ?? null,
+      note: input.note ?? null,
+      createdById: user.id,
+    },
+    include: { createdBy: actorSelect },
+  });
+}
+
+export async function deleteAttachment(assignmentId: string, attachmentId: string, user: AuthUser) {
+  const a = await getAssignment(assignmentId);
+  assertCanEditDocs(a, user);
+  const att = await prisma.assignmentAttachment.findUnique({ where: { id: attachmentId } });
+  if (!att || att.assignmentId !== assignmentId) throw ApiError.notFound("مستند یافت نشد");
+  await prisma.assignmentAttachment.delete({ where: { id: attachmentId } });
+  return { deleted: true as const };
+}
+
+export async function listFollowUps(assignmentId: string, user: AuthUser) {
+  const a = await getAssignment(assignmentId);
+  assertStakeholder(a, user);
+  return prisma.assignmentFollowUp.findMany({
+    where: { assignmentId },
+    include: { createdBy: actorSelect },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/**
+ * ثبت پیگیری: یک یادداشت تاریخ‌دار روی تکلیف + به‌روزرسانی «آخرین اقدام».
+ * اگر درصد پیشرفت هم داده شود، همان چرخهٔ موجود به‌روزرسانی می‌شود (۱۰۰٪ → انتظار اختتام).
+ * موعد پیگیری بعدی اختیاری است و روی followUpDate تکلیف می‌نشیند.
+ */
+export async function addFollowUp(
+  assignmentId: string,
+  input: { note: string; progress?: number | null; dueDateKey?: string | null },
+  user: AuthUser,
+) {
+  const current = await getAssignment(assignmentId);
+  assertCanAct(current, user);
+  if (current.status === "archived") {
+    throw ApiError.conflict("تکلیف بایگانی‌شده قابل پیگیری نیست");
+  }
+
+  const nextStatus: AssignmentStatus =
+    input.progress != null && input.progress >= 100 ? "awaiting_closure" : current.status;
+
+  return prisma.$transaction(async (tx) => {
+    const created = await tx.assignmentFollowUp.create({
+      data: {
+        assignmentId,
+        note: input.note,
+        progress: input.progress ?? null,
+        dueDate: input.dueDateKey ? keyToDateUTC(input.dueDateKey) : null,
+        createdById: user.id,
+      },
+      include: { createdBy: actorSelect },
+    });
+
+    await tx.assignment.update({
+      where: { id: assignmentId },
+      data: {
+        lastAction: input.note,
+        ...(input.progress != null ? { progress: input.progress } : {}),
+        ...(input.dueDateKey ? { followUpDate: keyToDateUTC(input.dueDateKey) } : {}),
+        status: nextStatus,
+        ...(input.progress != null
+          ? {
+              events: {
+                create: {
+                  action: "progress",
+                  detail: `پیگیری با پیشرفت ${input.progress}٪ — ${input.note}`,
+                  actorId: user.id,
+                },
+              },
+            }
+          : {}),
+      },
+    });
+
+    return created;
+  });
+}
+
+// ---------------- اقدام مخاطب (مستقل از رؤیت) ----------------
+
+/**
+ * ثبت وضعیت اقدام یک مخاطب ابلاغیه — جدا از «رؤیت».
+ * فقط خودِ مخاطب داخلی یا دبیرخانه؛ مخاطب خارجی اقدام ثبت نمی‌کند.
+ */
+export async function setRecipientAction(
+  id: string,
+  input: { personId: string; actionStatus: "pending" | "done"; note?: string | null },
+  user: AuthUser,
+) {
+  const a = await getAssignment(id);
+  if (a.docType !== "memo" || !a.memoDoc) {
+    throw ApiError.conflict("این تکلیف ابلاغیه نیست و وضعیت اقدام ندارد");
+  }
+  const isSelf = input.personId === user.id;
+  if (!isSelf && !isDecisionMaker(user)) {
+    throw ApiError.forbidden("فقط خودِ مخاطب یا دبیرخانه می‌تواند اقدام ثبت کند");
+  }
+
+  const recipient = await prisma.memoRecipient.findUnique({
+    where: { memoId_personId: { memoId: a.memoDoc.id, personId: input.personId } },
+  });
+  if (!recipient) throw ApiError.notFound("این شخص مخاطب ابلاغیه نیست");
+  if (!recipient.isInternal) {
+    throw ApiError.conflict("مخاطب خارجی است و اقدام او در سامانه قابل ثبت نیست");
+  }
+
+  await prisma.memoRecipient.update({
+    where: { id: recipient.id },
+    data: {
+      actionStatus: input.actionStatus,
+      actedAt: input.actionStatus === "done" ? new Date() : null,
+      actionNote: input.note ?? null,
+    },
+  });
+
+  return prisma.assignment.findUnique({ where: { id }, include: assignmentInclude });
 }

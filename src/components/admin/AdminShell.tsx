@@ -8,11 +8,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  House,
   LayoutDashboard,
   Users,
   CalendarDays,
+  CalendarRange,
   ClipboardList,
+  ListChecks,
   Plane,
+  Bell,
   MapPin,
   Settings2,
   BarChart3,
@@ -26,35 +30,66 @@ import {
 import { toast } from "sonner";
 import { fetchMe, logoutSession, type ServerUser } from "@/lib/endpoints";
 import { AdminLogin } from "./AdminLogin";
+import { HomeTab } from "./tabs/HomeTab";
 import { DashboardTab } from "./tabs/DashboardTab";
 import { UsersTab } from "./tabs/UsersTab";
 import { MeetingsTab } from "./tabs/MeetingsTab";
+import { CalendarTab } from "./tabs/CalendarTab";
 import { AssignmentsTab } from "./tabs/AssignmentsTab";
+import { FollowUpsTab } from "./tabs/FollowUpsTab";
 import { MissionsTab } from "./tabs/MissionsTab";
+import { NotificationsTab } from "./tabs/NotificationsTab";
 import { LocationsTab } from "./tabs/LocationsTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 import { ReportsTab } from "./tabs/ReportsTab";
 
 export type AdminTabKey =
+  | "home"
   | "dashboard"
   | "users"
   | "meetings"
+  | "calendar"
   | "assignments"
+  | "followups"
   | "missions"
+  | "notifications"
   | "locations"
   | "settings"
   | "reports";
 
-const NAV: { key: AdminTabKey; label: string; icon: React.ElementType }[] = [
-  { key: "dashboard", label: "داشبورد", icon: LayoutDashboard },
-  { key: "users", label: "کاربران", icon: Users },
-  { key: "meetings", label: "جلسات", icon: CalendarDays },
-  { key: "assignments", label: "تکالیف و مصوبات", icon: ClipboardList },
-  { key: "missions", label: "ماموریت‌ها", icon: Plane },
-  { key: "locations", label: "مکان‌ها و اتاق‌ها", icon: MapPin },
-  { key: "reports", label: "گزارش‌ها", icon: BarChart3 },
-  { key: "settings", label: "تنظیمات دفتر", icon: Settings2 },
+type NavItem = { key: AdminTabKey; label: string; icon: React.ElementType };
+type NavGroup = { title: string; items: NavItem[] };
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    title: "عملیات",
+    items: [
+      { key: "home", label: "صفحه اصلی", icon: House },
+      { key: "dashboard", label: "داشبورد", icon: LayoutDashboard },
+      { key: "meetings", label: "رویدادها", icon: CalendarDays },
+      { key: "calendar", label: "تقویم", icon: CalendarRange },
+      { key: "assignments", label: "تکالیف", icon: ClipboardList },
+      { key: "followups", label: "پیگیری‌ها", icon: ListChecks },
+      { key: "missions", label: "ماموریت‌ها", icon: Plane },
+    ],
+  },
+  {
+    title: "سازمان",
+    items: [
+      { key: "users", label: "کاربران", icon: Users },
+      { key: "locations", label: "مکان‌ها و اتاق‌ها", icon: MapPin },
+    ],
+  },
+  {
+    title: "سامانه",
+    items: [
+      { key: "notifications", label: "اعلان‌ها", icon: Bell },
+      { key: "settings", label: "تنظیمات دفتر", icon: Settings2 },
+    ],
+  },
 ];
+
+const NAV: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
 export const ROLE_LABEL: Record<string, string> = {
   boss: "رئیس",
@@ -66,7 +101,7 @@ export const ROLE_LABEL: Record<string, string> = {
 export function AdminShell() {
   const [me, setMe] = useState<ServerUser | null>(null);
   const [checking, setChecking] = useState(true);
-  const [tab, setTab] = useState<AdminTabKey>("dashboard");
+  const [tab, setTab] = useState<AdminTabKey>("home");
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
 
@@ -113,7 +148,7 @@ export function AdminShell() {
       <div className="flex min-h-dvh items-center justify-center bg-cbg-deep" dir="rtl">
         <div className="flex flex-col items-center gap-3 text-cmuted">
           <RefreshCw size={26} className="animate-spin" />
-          <p className="text-[12px] font-bold">در حال بررسی دسترسی...</p>
+          <p className="text-[14px] font-bold">در حال بررسی دسترسی...</p>
         </div>
       </div>
     );
@@ -139,7 +174,7 @@ export function AdminShell() {
           <div className="absolute inset-0 bg-black/60" onClick={() => setNavOpen(false)} />
           <aside className="absolute right-0 top-0 flex h-full w-64 flex-col border-l border-cborder bg-ccard">
             <div className="flex items-center justify-between border-b border-cborder px-4 py-3">
-              <span className="text-[13px] font-extrabold">پنل مدیریت</span>
+              <span className="text-[15px] font-extrabold">پنل مدیریت</span>
               <button
                 onClick={() => setNavOpen(false)}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-cborder bg-ccard2 text-cmuted"
@@ -185,16 +220,24 @@ function TabBody({
   onNavigate: (t: AdminTabKey) => void;
 }) {
   switch (tab) {
+    case "home":
+      return <HomeTab onNavigate={onNavigate} />;
     case "dashboard":
-      return <DashboardTab me={me} onNavigate={onNavigate} />;
+      return <DashboardTab onNavigate={onNavigate} />;
     case "users":
       return <UsersTab me={me} />;
     case "meetings":
       return <MeetingsTab />;
+    case "calendar":
+      return <CalendarTab />;
     case "assignments":
-      return <AssignmentsTab />;
+      return <AssignmentsTab me={me} />;
+    case "followups":
+      return <FollowUpsTab />;
     case "missions":
       return <MissionsTab />;
+    case "notifications":
+      return <NotificationsTab />;
     case "locations":
       return <LocationsTab />;
     case "reports":
@@ -227,11 +270,11 @@ function AdminTopBar({
           <Menu size={17} />
         </button>
         <div>
-          <h1 className="text-[15px] font-extrabold">{title}</h1>
-          <p className="text-[10.5px] text-cmuted">سامانهٔ مدیریت زمان مدیران — دفتر معاونت</p>
+          <h1 className="text-[17px] font-extrabold">{title}</h1>
+          <p className="text-[12.5px] text-cmuted">سامانهٔ کارساز — دفتر معاونت</p>
         </div>
       </div>
-      <span className="hidden items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[11px] font-bold text-csoft sm:inline-flex">
+      <span className="hidden items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[13px] font-bold text-csoft sm:inline-flex">
         {me.name} · {ROLE_LABEL[me.userRole]}
       </span>
     </header>
@@ -257,8 +300,8 @@ function BrandBlock() {
         </svg>
       </span>
       <div className="min-w-0">
-        <p className="truncate text-[13px] font-extrabold">پنل مدیریت</p>
-        <p className="truncate text-[10px] text-cmuted">دفتر معاونت اجرایی</p>
+        <p className="truncate text-[15px] font-extrabold">پنل مدیریت</p>
+        <p className="line-clamp-2 text-[12px] leading-[1.35] text-cmuted">دفتر معاونت اجرایی</p>
       </div>
     </div>
   );
@@ -272,24 +315,32 @@ function NavList({
   onSelect: (t: AdminTabKey) => void;
 }) {
   return (
-    <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="ناوبری پنل">
-      {NAV.map((item) => {
-        const Icon = item.icon;
-        const active = tab === item.key;
-        return (
-          <button
-            key={item.key}
-            onClick={() => onSelect(item.key)}
-            aria-current={active ? "page" : undefined}
-            className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[12.5px] font-bold transition-colors ${
-              active ? "bg-cprimary-soft text-cprimary" : "text-csoft hover:bg-ccard2 hover:text-ctext"
-            }`}
-          >
-            <Icon size={17} strokeWidth={active ? 2.2 : 1.8} />
-            {item.label}
-          </button>
-        );
-      })}
+    <nav className="slim-scroll min-h-0 flex-1 overflow-y-auto px-3 py-3" aria-label="ناوبری پنل">
+      {NAV_GROUPS.map((group) => (
+        <div key={group.title} className="mb-3 last:mb-0">
+          <p className="mb-1 px-2 text-[11.5px] font-bold tracking-wide text-cmuted">{group.title}</p>
+          <div className="space-y-0.5">
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  onClick={() => onSelect(item.key)}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-bold transition-colors ${
+                    active ? "bg-cprimary-soft text-cprimary" : "text-csoft hover:bg-ccard2 hover:text-ctext"
+                  }`}
+                >
+                  {active && <span className="absolute inset-y-1 right-0 w-[2px] rounded-full bg-cprimary" aria-hidden />}
+                  <Icon size={16} strokeWidth={active ? 2.2 : 1.8} aria-hidden />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </nav>
   );
 }
@@ -306,24 +357,24 @@ function UserFooter({
   onLogout: () => void;
 }) {
   return (
-    <div className="space-y-2 border-t border-cborder p-3">
+    <div className="shrink-0 space-y-2 border-t border-cborder p-3">
       <div className="rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
-        <p className="truncate text-[12px] font-extrabold">{me.name}</p>
-        <p className="truncate text-[10px] text-cmuted">
+        <p className="truncate text-[14px] font-extrabold">{me.name}</p>
+        <p className="truncate text-[12px] text-cmuted">
           {me.roleTitle} · {ROLE_LABEL[me.userRole]}
         </p>
       </div>
       <div className="flex gap-2">
         <button
           onClick={onToggleTheme}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[11.5px] font-bold text-csoft transition-colors hover:text-cprimary"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[13.5px] font-bold text-csoft transition-colors hover:text-cprimary"
         >
           {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
           {theme === "dark" ? "روشن" : "تیره"}
         </button>
         <button
           onClick={onLogout}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2 text-[11.5px] font-bold text-cdanger transition-colors hover:bg-cdanger/15"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2 text-[13.5px] font-bold text-cdanger transition-colors hover:bg-cdanger/15"
         >
           <LogOut size={15} />
           خروج

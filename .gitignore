@@ -93,3 +93,50 @@ show_lines*.py
 *.apk
 /scripts/tmp-cfg/
 
+# ===== deployment hygiene (هرگز نباید در مخزن بمانند) =====
+# دیتابیس توسعهٔ SQLite (داده و اسرار محلی) — در پروداکشن با migrate ساخته می‌شود
+/prisma/dev.db
+/prisma/dev.db-journal
+# فایل کوکی نشست (curl) و آثار اجرای سرور/دیباگ
+cookies.txt
+mpsc_out.txt
+dev.err
+run*.dev.err
+run*.dev.out
+dev-run.out
+dev-run.err
+prod-run.out
+prod-run.err
+# اسکریپت‌ها و دارایی‌های موقت ریشه
+fix.bat
+fix8_pickers.js
+icon.png
+splash.png
+
+# استثنا: تصاویر اسپلش اندروید باید در مخزن بمانند، چون styles.xml به
+# @drawable/splash ارجاع می‌دهد و نبودشان بیلد APK را می‌شکند.
+!android/app/src/main/res/drawable/splash.png
+!android/app/src/main/res/drawable-night/splash.png
+!android/app/src/main/res/drawable-port-*/splash.png
+!android/app/src/main/res/drawable-land-*/splash.png
+
+# ===== deploy hygiene — این‌ها هرگز نباید در بستهٔ استقرار بروند =====
+# پوشه‌های ابزارهای محلی (کپی کامل پروژه و تنظیمات ادیتور)
+/.kilo/
+/.mimocode/
+/.vscode/
+# ابزارهای اندروید که در سرور وب لازم نیستند
+/android/app/build/
+# کلید امضای اندروید و رمز آن (هرگز نباید روی سرور برود)
+*.jks
+keystore.properties
+# اسکریپت‌های موقت ریشه
+/tmp_*.mjs
+
+# ===== deploy archives (never commit — local build outputs) =====
+deploy.tar.gz
+deploy.zip
+
+
+# پوشهٔ موقت بازگردانی وابستگی‌ها
+node_modules_*/

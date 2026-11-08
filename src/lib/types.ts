@@ -1,6 +1,21 @@
-// مدل داده‌های سامانه مدیریت زمان مدیران
+// مدل داده‌های سامانه کارساز
 
-export type MeetingType = "urgent" | "internal" | "guest" | "prayer" | "teaching" | "council" | "headship";
+export type MeetingScope = "internal" | "external";
+
+export type MeetingType =
+  // داخل سازمانی
+  | "internal_teaching"      // تدریس (درون سازمانی)
+  | "internal_training"      // بازدید (درون سازمانی) — کلید قدیمی به‌دلایل سازگاری داده
+  | "internal_deputy"        // جلسه درون معاونتی
+  | "internal_external_deputy" // جلسه برون معاونتی (درون سازمان)
+  | "internal_applicant"     // ملاقات / ارباب رجوع (درون سازمانی)
+  | "internal_presidency"    // رویدادها با ریاست
+  // برون سازمانی
+  | "external_teaching"      // تدریس (برون سازمانی)
+  | "external_training"      // بازدید (برون سازمانی) — کلید قدیمی به‌دلایل سازگاری داده
+  | "external_applicant"     // ملاقات / ارباب رجوع (برون سازمانی)
+  | "external_meeting";      // جلسه برون‌سازمانی — بدون برچسب تحمیلی ارباب رجوع
+
 export type CalendarOwner = string;
 export type ParticipantStatus = "accepted" | "pending" | "declined";
 
@@ -14,14 +29,10 @@ export interface Person {
   outOfOffice?: boolean;
 }
 
-export interface ChecklistItem {
-  id: string;
-  text: string;
-  done: boolean;
-}
-
 export interface Meeting {
   id: string;
+  /** سازندهٔ رویداد — مبنای مجوز ویرایش/حذف برای مدیرکل */
+  createdById?: string | null;
   title: string;
   dateKey: string; // 1404-07-23
   start: number; // دقیقه از نیمه‌شب
@@ -32,7 +43,7 @@ export interface Meeting {
   term?: string; // ترم تدریسی (مثلاً «۱۴۰۴-۲») — فقط برای نوع تدریس
   courseName?: string; // نام درس — فقط برای نوع تدریس
   className?: string; // کلاس/رشته (مثلاً «دهم ریاضی») — فقط برای نوع تدریس
-  sessionNumber?: number; // شماره جلسه در ترم — فقط برای نوع تدریس
+  sessionNumber?: number; // شماره رویداد در ترم — فقط برای نوع تدریس
   recurring?: { // تنظیمات تکرار شونده — برای شورا، هیئت، تدریس roles
     pattern: "weekly" | "monthly";
     daysOfWeek?: number[]; // 0=شنبه ... 6=جمعه (برای weekly)
@@ -41,15 +52,14 @@ export interface Meeting {
     occurrences?: number; // تعداد دفعات
   };
   requiredParticipants?: string[]; // حضور اجباری (مثلاً معاونین)
+  bufferBefore?: number; // بافر پیش از رویداد (دقیقه) — فقط کلاینت
+  bufferAfter?: number; // بافر پس از رویداد (دقیقه) — فقط کلاینت
   location: string;
-  bufferBefore: number;
-  bufferAfter: number;
   participants: { personId: string; status: ParticipantStatus }[];
-  checklist: ChecklistItem[];
   note: string; // یادداشت محرمانه
-  /** وضعیت جلسه در سرور — `cancelled` یعنی لغو نرم (حذف فیزیکی وجود ندارد) */
+  /** وضعیت رویداد در سرور — `cancelled` یعنی لغو نرم (حذف فیزیکی وجود ندارد) */
   status?: "scheduled" | "cancelled";
-  /** دلیل لغو — فقط برای جلسات لغوشده */
+  /** دلیل لغو — فقط برای رویدادها لغوشده */
   cancelReason?: string | null;
   createdAt: number;
 }
@@ -73,14 +83,14 @@ export interface Settings {
   theme: "dark" | "light";
   autoSync: boolean;
   sysReminders: boolean; // یادآور اعلان سیستمی اندروید — حتی وقتی اپ بسته است
-  reminderLead: number; // چند دقیقه قبل از جلسه اعلان بیاید (۵/۱۰/۱۵/۳۰)
+  reminderLead: number; // چند دقیقه قبل از رویداد اعلان بیاید (۵/۱۰/۱۵/۳۰)
   morningDigest: boolean; // خلاصه برنامه امروز، صبح هر روز کاری
   digestMin: number; // ساعت ارسال خلاصه صبح (دقیقه از نیمه‌شب)
 }
 
 // ---------------- ماموریت‌ها (سفرهای استانی و خارج از شهر) ----------------
 
-/** ماموریت: بازه زمانی سفر؛ جلسات و تکالیف می‌توانند به آن پیوند بخورند */
+/** ماموریت: بازه زمانی سفر؛ رویدادها و تکالیف می‌توانند به آن پیوند بخورند */
 export interface Mission {
   id: string;
   title: string; // مثال: «سفر استانی اردبیل»
@@ -90,13 +100,13 @@ export interface Mission {
   note: string;
   closed: boolean; // پایان‌یافته توسط کاربر
   createdAt: number;
-  stops?: TripStop[]; // برنامه ساعتی سفر (حالت سفر) — حتی جلسه در قطار/خودرو
+  stops?: TripStop[]; // برنامه ساعتی سفر (حالت سفر) — حتی رویداد در قطار/خودرو
   companions?: string[]; // همسفران (personId از PEOPLE)
   contactFrom?: number; // پنجره دسترس‌پذیری: از ساعت (دقیقه)
   contactTo?: number; // پنجره دسترس‌پذیری: تا ساعت (دقیقه)
 }
 
-/** نوع آیتم‌های برنامه ساعتی سفر — جلسه در مسیر (ماشین/قطار) هم نوع اول‌شه */
+/** نوع آیتم‌های برنامه ساعتی سفر — رویداد در مسیر (ماشین/قطار) هم نوع اول‌شه */
 export type TripStopKind =
   | "flight"
   | "train"
@@ -113,7 +123,7 @@ export interface TripStop {
   location?: string;
   dateKey: string; // کدام روز سفر
   startMin: number; // دقیقه از نیمه‌شب
-  endMin?: number; // اختیاری — برای جلسه/بازدید طولانی
+  endMin?: number; // اختیاری — برای رویداد/بازدید طولانی
   note?: string;
 }
 
@@ -121,7 +131,7 @@ export const TRIP_STOP_LABEL: Record<TripStopKind, string> = {
   flight: "پرواز",
   train: "قطار",
   car: "خودرو",
-  meeting: "جلسه در مسیر",
+  meeting: "رویداد در مسیر",
   visit: "بازدید و مراسم",
   rest: "استراحت",
   checkin: "اسکان",
@@ -149,6 +159,77 @@ export interface ExtRequest {
   requestedAt: number; // epoch ms
 }
 
+
+export interface AssignmentEvent {
+  id: string;
+  at: number; // epoch ms
+  text: string; // شرح اقدام/تغییر مهم (بدون محتوای حساس)
+  kind?: "progress" | "ext" | "closure" | "defect" | "reminder" | "other";
+}
+
+// ---------------- مکاتبات (مرحله ۵) ----------------
+
+/** نوع مکاتبه: وارده / صادره / داخلی */
+export type CorrKind = "incoming" | "outgoing" | "internal";
+
+/** اطلاعات اختصاصی مکاتبه روی تکلیف docType=«note» — اختیاری تا دادهٔ قدیمی بدون حدس حفظ شود */
+export interface CorrInfo {
+  sender: string; // فرستنده نامه
+  receiver: string; // گیرنده نامه
+  corrKind: CorrKind; // نوع مکاتبه
+  needsReply: boolean; // آیا نیازمند پاسخ است؟ (بدون نیاز به پاسخ، هرگز تاخیردار محسوب نمی‌شود)
+  replyNote?: string; // شرح پاسخ
+  replyDateKey?: string; // تاریخ پاسخ (شمسی، قالب استاندارد پروژه)
+}
+
+/** وضعیت محاسبه‌شدهٔ پاسخ‌گویی — از خود داده (نه ورود دستی) */
+export type CorrReplyState = "none" | "awaiting" | "answered" | "late";
+
+export const CORR_KIND_LABEL: Record<CorrKind, string> = {
+  incoming: "وارده",
+  outgoing: "صادره",
+  internal: "داخلی",
+};
+
+export const CORR_REPLY_LABEL: Record<CorrReplyState, string> = {
+  none: "بدون نیاز به پاسخ",
+  awaiting: "در انتظار پاسخ",
+  answered: "پاسخ‌داده‌شده",
+  late: "تأخیر در پاسخ",
+};
+
+// ---------------- مصوبات (مرحله ۶) ----------------
+
+/** یک مرحله از اجرای مصوبه — پیشرفت کل از نسبت مراحل انجام‌شده محاسبه می‌شود */
+export interface CouncilStep {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+/** اطلاعات اختصاصی مصوبه روی تکلیف docType=«council» — اختیاری تا دادهٔ قدیمی بدون حدس حفظ شود.
+ * پیشرفت تکلیف (progress) همچنان منبع واحد نمایش است؛ اگر مراحل تعریف شده باشد، از نسبت مراحل محاسبه می‌شود تا درصد متناقض در صفحات ظاهر نشود. */
+export interface CouncilInfo {
+  text: string; // متن مصوبه
+  adoptedDateKey: string; // تاریخ تصویب (شمسی، قالب استاندارد پروژه)
+  authority: string; // مرجع تصویب (مثال: شورای فناوری)
+  meetingId?: string; // ارتباط اختیاری با رویداد — ثبت مصوبه بدون رویداد هم ممکن است
+  steps?: CouncilStep[]; // مراحل اجرا
+  obstacles?: string; // موانع اجرا و توضیحات پیگیری
+  finalResult?: string; // نتیجه نهایی — تاریخ تکمیل از closedDateKey چرخهٔ عمومی پوشش داده می‌شود
+}
+
+/** پیوست/مستند مرجعِ تکلیف — کنترل دسترسی: فقط ذینفعان تکلیف (مسئول دفتر + مجری اصلی + رونوشت) */
+export interface AssignmentAttachment {
+  id: string;
+  title: string; // عنوان مدرک
+  kind: "link" | "reference"; // لینک یا ارجا به سند (شماره/مبنا)
+  url?: string; // آدرس برای kind="link"
+  refNo?: string; // شماره/مبنای سند برای kind="reference"
+  note?: string;
+  createdAt: number;
+}
+
 export interface Assignment {
   id: string;
   docType: DocType;
@@ -165,24 +246,38 @@ export interface Assignment {
   lastAction: string;
   status: AssignmentStatus;
   missionId?: string; // اگر جزو برنامه یک ماموریت است
+  history?: AssignmentEvent[]; // تاریخچهٔ اقدامات و تغییرات مهم — دادهٔ قدیمی اختیاری: فقط از ثبت بعدی پر می‌شود
+  attachments?: AssignmentAttachment[]; // مستندات ارجاعی/لینکی — بدون آپلود فایل تا زیرساخت سرور فراهم شود
+  corr?: CorrInfo; // اطلاعات اختصاصی مکاتبه (فقط docType=note) — اختیاری برای سازگاری دادهٔ قدیمی
+  council?: CouncilInfo; // اطلاعات اختصاصی مصوبه (فقط docType=council) — اختیاری برای سازگاری دادهٔ قدیمی
+  circular?: CircularInfo; // اطلاعات اختصاصی ابلاغیه (فقط docType=memo)
+  verbal?: VerbalInfo; // اطلاعات اختصاصی دستور شفاهی (فقط docType=verbal)
   createdAt: number;
   updatedAt: number;
   extRequest?: ExtRequest;
   extRejectedReason?: string;
   defectNote?: string; // نقص ذکرشده هنگام رد اختتام
   remindersSent: number;
+  /** ثبت‌کننده و زمان ثبت — برای داده‌های قدیمی خالی است */
+  createdById?: string | null;
+  createdByName?: string | null;
+  createdByRole?: string | null;
   closedDateKey?: string;
   finalApprover?: "deputy" | "office";
   delayDays?: number; // منفی=تعجیل، مثبت=تاخیر
   followUpDateKey?: string; // تاریخ معین برای پیگیری / پاسخ مورد انتظار
   followUpLabel?: string; // لیبل پیگیری (مثلاً «پاسخ تا ۱۴۰۴-۰۵-۲۰»)
-  docContext?: string; // زمینهٔ اختصاصی نوع سند (فرستنده نامه / محل دستور / عنوان جلسه / صادرکننده ابلاغیه)
+  docContext?: string; // زمینهٔ اختصاصی نوع سند (فرستنده نامه / محل دستور / عنوان رویداد / صادرکننده ابلاغیه)
   orderMin?: number; // ساعت دستور شفاهی — فقط برای «دستور شفاهی»
 }
 
 /** ورودی فرم «ثبت و ارجاع دستور جدید» — بقیهٔ فیلدها در addAssignment ساخته می‌شود */
 export interface NewAssignmentInput {
   docType: DocType;
+  corr?: CorrInfo; // فقط برای مکاتبات (docType=note)
+  council?: CouncilInfo; // فقط برای مصوبات (docType=council)
+  circular?: CircularInfo; // فقط برای ابلاغیه‌ها (docType=memo)
+  verbal?: VerbalInfo; // فقط برای دستورات شفاهی (docType=verbal)
   letterNo: string;
   regDateKey: string;
   title: string;
@@ -195,7 +290,7 @@ export interface NewAssignmentInput {
   missionId?: string;
   followUpDateKey?: string; // تاریخ معین برای پیگیری / پاسخ مورد انتظار
   followUpLabel?: string; // لیبل پیگیری (مثلاً «پاسخ تا ۱۴۰۴-۰۵-۲۰»)
-  docContext?: string; // زمینهٔ اختصاصی نوع سند (فرستنده نامه / محل دستور / عنوان جلسه / صادرکننده ابلاغیه)
+  docContext?: string; // زمینهٔ اختصاصی نوع سند (فرستنده نامه / محل دستور / عنوان رویداد / صادرکننده ابلاغیه)
   orderMin?: number; // ساعت دستور شفاهی — فقط برای «دستور شفاهی»
 }
 
@@ -220,18 +315,119 @@ export const ASSIGNMENT_STATUS_LABEL: Record<AssignmentStatus, string> = {
 };
 
 export const LOCATIONS = [
-  "اتاق جلسات اختصاصی معاونت",
+  "اتاق رویدادها اختصاصی معاونت",
   "دفتر مدیرکل",
   "سالن کنفرانس",
   "برگزاری آنلاین",
 ];
 
 export const MEETING_TYPE_LABEL: Record<MeetingType, string> = {
-  urgent: "فوری",
-  internal: "جلسه داخلی",
-  guest: "ملاقات ارباب‌رجوع",
-  prayer: "نماز و استراحت",
-  teaching: "تدریس",
-  council: "شورای المصطفی",
-  headship: "هیئت ریاسه",
+  // داخل سازمانی
+  internal_teaching: "تدریس",
+  internal_training: "بازدید",
+  internal_deputy: "جلسه",
+  internal_external_deputy: "جلسه",
+  internal_applicant: "ملاقات",
+  internal_presidency: "ریاست",
+  // برون سازمانی
+  external_teaching: "تدریس",
+  external_training: "بازدید",
+  external_applicant: "ملاقات",
+  external_meeting: "جلسه",
 };
+
+/** دامنهٔ رویداد — محور دوم هویت رویداد در بچ «نوع — دامنه» */
+export const MEETING_DOMAIN_LABEL: Record<MeetingType, string> = {
+  internal_teaching: "درون‌سازمانی",
+  internal_training: "درون‌سازمانی",
+  internal_deputy: "درون معاونتی",
+  internal_external_deputy: "برون معاونت",
+  internal_applicant: "درون‌سازمانی",
+  internal_presidency: "درون‌سازمانی",
+  external_teaching: "برون‌سازمانی",
+  external_training: "برون‌سازمانی",
+  external_applicant: "برون‌سازمانی",
+  external_meeting: "برون‌سازمانی",
+};
+
+/** بچ یکپارچهٔ هویت رویداد: «نوع — دامنه» (مثال: جلسه — برون‌سازمانی)
+ *  هیچ برچسب تحمیلی خودکاری تولید نمی‌شود؛ ترکیب مستقیم و داینامیک است. */
+export function meetingBadgeLabel(type: MeetingType): string {
+  return `${MEETING_TYPE_LABEL[type]} — ${MEETING_DOMAIN_LABEL[type]}`;
+}
+
+/** گروه‌بندی نوع رویداد برای انتخاب دو‌مرحله‌ای در فرم ثبت رویداد */
+export const MEETING_GROUPS: Record<MeetingScope, MeetingType[]> = {
+  internal: [
+    "internal_teaching",
+    "internal_training",
+    "internal_deputy",
+    "internal_external_deputy",
+    "internal_applicant",
+    "internal_presidency",
+  ],
+  external: ["external_meeting", "external_teaching", "external_training", "external_applicant"],
+};
+
+// ==================== ابلاغیه (با مخاطب‌ها و وضعیت رؤیت) ====================
+
+/** وضعیت یک مخاطب ابلاغیه — از ابتدای ثبت تا رؤیت/رد */
+export type CircularAckStatus = "not_acknowledged" | "acknowledged" | "declined";
+
+/** وضعیت کلی ابلاغیه — از نسبت رؤیت‌ها و تغییرات تکلیف محاسبه می‌شود */
+export type CircularStatus = "pending" | "in_progress" | "completed";
+
+/** یک مخاطب ابلاغیه — برای مخاطب خارجی، personId خالی و نام مستقل می‌آید */
+export interface CircularRecipient {
+  personId: string;
+  name?: string; // فقط برای مخاطب خارجی که در سامانه نیست
+  role?: string;
+  ackStatus: CircularAckStatus;
+  acknowledgedAt?: number; // لحظهٔ رؤیت (ms)
+  ackNote?: string;
+  /** «رؤیت» با «اقدام» جداست — هر مخاطب وضعیت اقدام مستقل دارد */
+  actionStatus?: "pending" | "done";
+  actedAt?: number;
+  actionNote?: string;
+  /** آیا هویت مخاطب در سامانه معلوم است؟ برای مخاطب خارجی false */
+  isInternal?: boolean;
+}
+
+/** اطلاعات اختصاصی ابلاغیه (فقط docType=memo) */
+export interface CircularInfo {
+  description: string;
+  publishDateKey: string;
+  source: string;
+  recipients: CircularRecipient[];
+  result?: string; // نتیجه و مستندات اجرا
+  completionDateKey?: string;
+  /** ابلاغیهٔ اقدام‌دار؛ ابلاغیهٔ اطلاع‌رسانی هرگز تأخیردار نیست */
+  needsAction?: boolean;
+}
+
+export const CIRCULAR_STATUS_LABEL: Record<CircularStatus, string> = {
+  pending: "در انتظار رؤیت",
+  in_progress: "در حال بررسی",
+  completed: "تکمیل‌شده",
+};
+
+export const CIRCULAR_ACK_LABEL: Record<CircularAckStatus, string> = {
+  not_acknowledged: "در انتظار رؤیت",
+  acknowledged: "رؤیت‌شده",
+  declined: "رد‌شده",
+};
+
+// ==================== دستور شفاهی ====================
+
+/** اطلاعات اختصاصی دستور شفاهی (فقط docType=verbal) */
+export interface VerbalInfo {
+  issuerLabel: string; // صادرکننده (برچسب ناظمی سلسله‌مراتب)
+  issuerPersonId?: string;
+  receiverLabel: string; // دریافت‌کننده (برچسب)
+  receiverPersonId?: string;
+  registrantPersonId?: string; // ثبت‌کننده
+  issueDateKey: string;
+  issueTime: number; // دقیقه از نیمه‌شب
+  executionResult?: string;
+  completionDateKey?: string;
+}

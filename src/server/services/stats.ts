@@ -4,6 +4,7 @@
 // مرجع «تأخیر» = تکلیف فعال با مهلت گذشته (بر پایهٔ dateKey امروز).
 
 import { prisma } from "@/lib/db";
+import { assignmentVisibility, meetingVisibility, type Viewer } from "../scope";
 import { todayKey } from "../date";
 import { keyToDateUTC } from "../date";
 
@@ -49,7 +50,7 @@ export interface AdminStats {
 /** بازهٔ «نزدیک به مهلت» — ۳ روز آینده */
 const DUE_SOON_DAYS = 3;
 
-export async function getAdminStats(): Promise<AdminStats> {
+export async function getAdminStats(viewer?: Viewer): Promise<AdminStats> {
   const today = todayKey();
   const todayDate = keyToDateUTC(today);
   const dueSoonDate = new Date(todayDate);
@@ -57,6 +58,7 @@ export async function getAdminStats(): Promise<AdminStats> {
 
   const [assignments, meetings, users] = await Promise.all([
     prisma.assignment.findMany({
+      where: viewer ? assignmentVisibility(viewer) : {},
       select: {
         status: true,
         importance: true,
@@ -66,6 +68,7 @@ export async function getAdminStats(): Promise<AdminStats> {
       },
     }),
     prisma.meeting.findMany({
+      where: viewer ? meetingVisibility(viewer) : {},
       select: { status: true, type: true, date: true },
     }),
     prisma.user.findMany({

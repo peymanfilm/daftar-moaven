@@ -1,7 +1,7 @@
 {
-  "name": "مدیریت زمان مدیران — معاونت اجرایی",
-  "short_name": "زمان مدیران",
-  "description": "سامانه مدیریت جلسات و تقویم هوشمند معاونت اجرایی",
+  "name": "Karsaz",
+  "short_name": "Karsaz",
+  "description": "سامانه یکپارچه جلسات، تکالیف و پیگیری‌های دفتر معاونت",
   "dir": "rtl",
   "lang": "fa",
   "display": "standalone",
@@ -11,6 +11,24 @@
   "background_color": "#040d1d",
   "theme_color": "#040d1d",
   "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "/icon.svg",
       "sizes": "any",

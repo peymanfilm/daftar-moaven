@@ -1,0 +1,66 @@
+# Environment files (set via service environment variables)
+.env
+.env.local
+.env.production
+.env.*.local
+
+# Root dependency cache and git metadata (server installs from package-lock.json)
+# نکته: با / ابتدای الگو فقط پوشهٔ ریشه حذف می‌شود؛ node_modules داخلی
+# .next/standalone باید ارسال شود چون سرور prebuilt به آن وابسته است.
+/node_modules/
+/.git/
+
+# Logs and temporary files
+*.log
+logs/
+svc_logs*
+tsc*.log
+dev.log
+dev.err
+*.tsbuildinfo
+
+# Backup files
+*.sql
+!prisma/migrations/**/*.sql
+backup*
+*.bak
+
+# Agent and cache folders
+.claude/
+.kilo/
+.mimocode/
+.freebuff/
+.vscode/
+skills/
+worktrees/
+.opencode/
+
+# Documentation (not needed on server)
+/docs/
+*.md
+!AGENTS.md
+!README.md
+
+# Build artifacts — بیلد وب به‌صورت prebuilt.tar.gz (فایل واحد) ارسال
+# می‌شود؛ چون CLI چابکان خودش .next و node_modules را در هر عمقی هارد-ایگنور
+# می‌کند، خروجی standalone را نمی‌شود مستقیم فرستاد. tarball در سمت سرور
+# توسط scripts/prebuilt-or-build.mjs از حالت فشرده خارج می‌شود.
+.next/
+/out/
+/android/
+/.gradle/
+/build/
+/dist/
+
+# Database local files
+.pgdata/
+*.db
+dev.db
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+.tmp*
+*.tmp

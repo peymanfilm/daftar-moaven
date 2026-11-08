@@ -63,7 +63,7 @@ export function ArchivePane() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-cmuted"
+          className="min-w-0 flex-1 bg-transparent text-[14.5px] outline-none placeholder:text-cmuted"
           placeholder="جستجو بر اساس شماره نامه، موضوع یا مدیرکل..."
           aria-label="جستجو در آرشیو تکالیف"
         />
@@ -74,7 +74,7 @@ export function ArchivePane() {
         <button
           onClick={() => setPickFrom(true)}
           className={
-            "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-[11px] font-bold transition-colors " +
+            "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-[13px] font-bold transition-colors " +
             (fromKey ? "border-cprimary/60 bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-cmuted")
           }
         >
@@ -87,7 +87,7 @@ export function ArchivePane() {
         <button
           onClick={() => setPickTo(true)}
           className={
-            "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-[11px] font-bold transition-colors " +
+            "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-[13px] font-bold transition-colors " +
             (toKey ? "border-cprimary/60 bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-cmuted")
           }
         >
@@ -99,7 +99,7 @@ export function ArchivePane() {
         {anyFilter && (
           <button
             onClick={clearAll}
-            className="shrink-0 rounded-full border border-cdanger/40 bg-cdanger/10 px-3 py-2 text-[10.5px] font-bold text-cdanger transition-transform active:scale-95"
+            className="shrink-0 rounded-full border border-cdanger/40 bg-cdanger/10 px-3 py-2 text-[12.5px] font-bold text-cdanger transition-transform active:scale-95"
           >
             پاک‌سازی
           </button>
@@ -114,22 +114,22 @@ export function ArchivePane() {
           return (
             <div key={a.id} className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
               {/* نشان خاتمه */}
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/10 px-2 py-0.5 text-[9.5px] font-bold text-emerald-500">
+              <span className="inline-flex items-center gap-1 rounded-full bg-csuccess/10 px-2 py-0.5 text-[11.5px] font-bold text-csuccess">
                 <CheckCircle2 size={12} aria-hidden />
                 خاتمه‌یافته و بایگانی‌شده
               </span>
 
-              <h3 className="mt-2 text-[15px] font-bold leading-6">{a.title}</h3>
-              <div className="num mt-1 text-[11px] text-cmuted">
+              <h3 className="mt-2 text-[17px] font-bold leading-6">{a.title}</h3>
+              <div className="num mt-1 text-[13px] text-cmuted">
                 شماره: {a.letterNo} | مجری: {main.name}
               </div>
 
               {/* باکس تاریخ صدور و اختتام */}
               <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-cborder bg-ccard2/50 px-3 py-2">
-                <span className="text-[10.5px] text-cmuted">
+                <span className="text-[12.5px] text-cmuted">
                   تاریخ صدور: <span className="num font-bold text-csoft">{fmtJDate(a.regDateKey)}</span>
                 </span>
-                <span className="text-[10.5px] text-cmuted">
+                <span className="text-[12.5px] text-cmuted">
                   تاریخ اختتام:{" "}
                   <span className="num font-bold text-csoft">{a.closedDateKey ? fmtJDate(a.closedDateKey) : "—"}</span>
                 </span>
@@ -139,8 +139,8 @@ export function ArchivePane() {
               <div className="mt-2 flex items-center justify-between gap-2">
                 <span
                   className={
-                    "num rounded-full px-2 py-0.5 text-[9.5px] font-bold " +
-                    (delay > 0 ? "bg-red-600/10 text-red-500" : "bg-emerald-600/10 text-emerald-500")
+                    "num rounded-full px-2 py-0.5 text-[11.5px] font-bold " +
+                    (delay > 0 ? "bg-cdanger/10 text-cdanger" : "bg-csuccess/10 text-csuccess")
                   }
                 >
                   {delay > 0
@@ -149,7 +149,7 @@ export function ArchivePane() {
                       ? `خاتمه با ${toFa(-delay)} روز تعجیل`
                       : "خاتمه به‌موقع"}
                 </span>
-                <span className="text-[10px] text-cmuted">
+                <span className="text-[12px] text-cmuted">
                   تاییدکننده نهایی: {a.finalApprover === "office" ? "مسئول دفتر معاونت" : "معاون"}
                 </span>
               </div>
@@ -171,7 +171,7 @@ export function ArchivePane() {
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ccard2 text-cmuted">
               <Archive size={26} />
             </span>
-            <p className="text-[12px] text-cmuted">سابقه مختومه‌ای یافت نشد</p>
+            <p className="text-[14px] text-cmuted">سابقه مختومه‌ای یافت نشد</p>
           </div>
         )}
       </div>

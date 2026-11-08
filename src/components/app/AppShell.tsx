@@ -3,13 +3,16 @@
 // پوسته اصلی اپلیکیشن: مدیریت ناوبری، صفحات، موتور یادآوری و تم
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useApp, newId, POLL_MS } from "@/lib/store";
 import { useMeetingReminders } from "@/hooks/use-meeting-reminders";
+import { useApp, newId } from "@/lib/store";
 import type { Tab } from "./BottomNav";
+import type { DocType } from "@/lib/types";
 import { BottomNav } from "./BottomNav";
 import { PhoneFrame } from "./PhoneFrame";
 import { LoginScreen } from "./LoginScreen";
+import { shouldEnterAdminPanel } from "@/lib/web-entry";
 import { HomeScreen } from "./HomeScreen";
+import { OverviewScreen } from "./OverviewScreen";
 import { DashboardScreen } from "./DashboardScreen";
 import { CreateMeetingScreen } from "./CreateMeetingScreen";
 import { MissionsScreen } from "./MissionsScreen";
@@ -19,32 +22,79 @@ import { NewAssignmentOverlay } from "@/components/assignments/NewAssignmentOver
 import { AssignmentDetailOverlay } from "@/components/assignments/AssignmentDetailOverlay";
 import { FollowUpsScreen } from "./FollowUpsScreen";
 import { NotificationsScreen } from "./NotificationsScreen";
-import { StatusScreen } from "./StatusScreen";
 import { SettingsScreen, playChime } from "./SettingsScreen";
-import { TripModeScreen } from "./TripModeScreen";
+import { dateToKey } from "@/lib/jalali";
+import { usePersonLookup } from "@/hooks/use-people";
 import { initAndroidBack, initKeyboardFix, syncStatusBar, isNative, type ThemeName } from "@/lib/native";
-import { scheduleNativeReminders, watchResumeResync } from "@/lib/native-reminders";
+import {
+  initNativeNotifications,
+  scheduleNativeReminders,
+  type NotificationExtra,
+} from "@/lib/native-reminders";
+import {
+  buildUrl,
+  onRouteChange,
+  pushUrl,
+  readPage,
+  type PageKey,
+} from "@/lib/url-route";
 
 type Overlay =
   | null
   | { kind: "create"; editId?: string; missionId?: string }
   | { kind: "detail"; meetingId: string }
-  | { kind: "assignment-new" }
+  | { kind: "assignment-new"; editId?: string }
   | { kind: "assignment-detail"; assignmentId: string }
   | { kind: "trip"; missionId?: string };
+
+/** نگاشت تب‌های پوسته به کلید مسیر در URL — خانه آدرس تخت `/` دارد */
+const TAB_TO_PAGE: Record<Tab, PageKey | null> = {
+  home: null,
+  overview: "overview",
+  dashboard: "meetings",
+  assignments: "assignments",
+  followups: "followups",
+  missions: "missions",
+  notifications: "notifications",
+  settings: "settings",
+};
+
+const PAGE_TO_TAB: Record<PageKey, Tab> = {
+  overview: "overview",
+  meetings: "dashboard",
+  assignments: "assignments",
+  followups: "followups",
+  missions: "missions",
+  notifications: "notifications",
+  directors: "home",
+  settings: "settings",
+};
 
 export function AppShell() {
   const hydrated = useApp((s) => s.hydrated);
   const loggedIn = useApp((s) => s.loggedIn);
+  const me = useApp((s) => s.me);
   const seed = useApp((s) => s.seed);
-  const [tab, setTab] = useState<Tab>("home");
+  const [tab, setTab] = useState<Tab>(() => {
+    // لینک مستقیم: /?page=assignments — روی سرور صفحهٔ خانه است و کلاینت از آدرس می‌خواند
+    const page = readPage();
+    return page ? PAGE_TO_TAB[page] : "home";
+  });
   const [overlay, setOverlay] = useState<Overlay>(null);
 
   useEffect(() => {
-    // هیدریشن دستی سازگار با SSR، سپس بازیابی نشست و بارگذاری داده از سرور
+    // هیدریشن دستی سازگار با SSR + تولید داده‌های امروز
     useApp.persist.rehydrate();
-    void seed();
+    seed();
   }, [seed]);
+
+  // مدیر (رئیس/مسئول دفتر) در مرورگر دسکتاپ → پنل مدیریت.
+  // در اپ اندروید و عرض‌های موبایل، همان پوستهٔ موبایل میزبان می‌ماند.
+  useEffect(() => {
+    if (loggedIn && shouldEnterAdminPanel(me?.userRole)) {
+      window.location.replace("/admin");
+    }
+  }, [loggedIn, me?.userRole]);
 
   if (!hydrated) {
     return (
@@ -58,7 +108,7 @@ export function AppShell() {
               <path d="M60 62 L76 80 L100 50" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
-          <p className="text-[12px] font-bold text-cmuted">در حال بارگذاری میزکار...</p>
+          <p className="text-[14px] font-bold text-cmuted">در حال بارگذاری کارساز...</p>
         </div>
       </PhoneFrame>
     );
@@ -82,42 +132,59 @@ function MainApp({
   overlay: Overlay;
   setOverlay: (o: Overlay) => void;
 }) {
-  // ---- موتور یادآوری جلسات (۱۵ دقیقه قبل + شروع جلسه) — منطق در هوک مشترک ----
+  const personById = usePersonLookup();
+
+  /** ناوبری با ثبت آدرس — دکمهٔ بازگشت مرورگر/اندروید واقعاً کار می‌کند */
+  const go = useCallback(
+    (t: Tab) => {
+      setTab(t);
+      pushUrl(buildUrl(TAB_TO_PAGE[t]));
+    },
+    [setTab],
+  );
+  const goRef = useRef(go);
+  useEffect(() => {
+    goRef.current = go;
+  }, [go]);
+
+  // بازگشت/جلوی مرورگر → هم‌گام‌سازی تب با آدرس
+  useEffect(
+    () =>
+      onRouteChange(() => {
+        const page = readPage();
+        setTab(page ? PAGE_TO_TAB[page] : "home");
+      }),
+    [setTab],
+  );
+  // ---- موتور یادآوری رویدادها (۱۵ دقیقه قبل + شروع رویداد) ----
   const settings = useApp((s) => s.settings);
-  const autoSync = useApp((s) => s.settings.autoSync);
-  const refresh = useApp((s) => s.refresh);
-  const meetings = useApp((s) => s.meetings);
-  const loggedInLocal = useApp((s) => s.loggedIn);
   useMeetingReminders(playChime);
 
-  // ---- به‌روزرسانی زندهٔ داده‌ها بین کاربران (polling) ----
-  useEffect(() => {
-    if (!autoSync) return;
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void refresh({ silent: true });
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    const t = setInterval(() => {
-      if (document.visibilityState === "visible") void refresh({ silent: true });
-    }, POLL_MS);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      clearInterval(t);
-    };
-  }, [autoSync, refresh]);
-
-  // ---- یادآور سیستمی اندروید ----
-  useEffect(() => {
-    if (!loggedInLocal) return;
-    const t = setTimeout(() => {
-      scheduleNativeReminders().catch(() => {});
-    }, 900);
-    return () => clearTimeout(t);
-  }, [loggedInLocal, meetings, settings]);
+  // ---- یادآور درون‌سامانه‌ای موعد تکالیف ----
+  // یادآوری رویدادها به‌طور کامل در هوک useMeetingReminders مدیریت می‌شود؛
+  // اینجا فقط تکالیف مختومه‌نشده که موعدشان امروز است، یک بار در روز با کلید یکتا اعلان می‌شوند.
+  const check = () => {
+    const { assignments: asgs, firedReminders, pushNotif: push, markReminderFired: mark } = useApp.getState();
+    const now = new Date();
+    const todayKey = dateToKey(now);
+    for (const a of asgs) {
+      if (a.status === "archived" || a.deadlineDateKey !== todayKey) continue;
+      const key = `asdue-${a.id}-${todayKey}`;
+      if (firedReminders.includes(key)) continue;
+      const remainMin = a.deadlineMin - (now.getHours() * 60 + now.getMinutes());
+      mark(key);
+      push({
+        kind: "reminder",
+        title: remainMin >= 0 ? "تکلیف امروز به موعد می‌رسد" : "تکلیف دارای تاخیر",
+        body: `«${a.title}» — ${personById(a.mainDgId).name}`,
+      });
+    }
+  };
 
   useEffect(() => {
-    const off = watchResumeResync();
-    return () => off();
+    check();
+    const t = setInterval(check, 20000);
+    return () => clearInterval(t);
   }, []);
 
   // ---- اعمال تم ----
@@ -148,14 +215,47 @@ function MainApp({
         return true;
       }
       if (tabRef.current !== "home") {
-        setTab("home");
+        goRef.current("home");
         return true;
       }
       return false;
     });
+
+    // ---- اعلان‌های سیستم: دکمه‌ها + ضربه روی اعلان → همان رویداد ----
+    const openFromNotification = (extra?: NotificationExtra) => {
+      goRef.current("dashboard");
+      if (extra?.kind === "meeting") {
+        const exists = useApp.getState().meetings.some((m) => m.id === extra.meetingId);
+        if (exists) setOverlay({ kind: "detail", meetingId: extra.meetingId });
+      }
+    };
+    const cleanupNotifs = initNativeNotifications(openFromNotification);
+
+    // ---- زمان‌بندی یادآورها: هنگام شروع و پس از هر تغییر داده/تنظیمات ----
+    let resyncTimer: ReturnType<typeof setTimeout> | undefined;
+    const resync = () => {
+      if (resyncTimer) clearTimeout(resyncTimer);
+      resyncTimer = setTimeout(() => {
+        scheduleNativeReminders().catch(() => {});
+      }, 1200);
+    };
+    resync();
+    const unsubscribe = useApp.subscribe((s, prev) => {
+      if (
+        s.meetings !== prev.meetings ||
+        s.assignments !== prev.assignments ||
+        s.settings !== prev.settings
+      ) {
+        resync();
+      }
+    });
+
     return () => {
       cleanupKb();
       cleanupBack();
+      cleanupNotifs();
+      unsubscribe();
+      if (resyncTimer) clearTimeout(resyncTimer);
     };
   }, []);
 
@@ -166,22 +266,33 @@ function MainApp({
     [setOverlay],
   );
   const openNewAssignment = useCallback(() => setOverlay({ kind: "assignment-new" }), [setOverlay]);
-  const openSettings = useCallback(() => setTab("settings"), [setTab]);
+
+  /** ورود مستقیم به یک دستهٔ تکالیف از داشبورد */
+  const openCat = useCallback(
+    (cat: DocType) => {
+      pushUrl(buildUrl("assignments", cat));
+      setTab("assignments");
+    },
+    [setTab],
+  );
 
   return (
     <PhoneFrame>
       <div key={tab} className="screen-in min-h-0 flex-1 overflow-hidden">
         {tab === "home" && (
           <HomeScreen
-            onOpen={setTab}
+            onOpen={go}
             onOpenTrip={() => setOverlay({ kind: "trip" })}
           />
+        )}
+        {tab === "overview" && (
+          <OverviewScreen onOpen={go} onOpenCat={openCat} />
         )}
         {tab === "dashboard" && (
           <DashboardScreen
             onOpenMeeting={openMeeting}
             onCreate={openCreate}
-            onSettings={openSettings}
+            onEditMeeting={(id) => setOverlay({ kind: "create", editId: id })}
           />
         )}
         {tab === "assignments" && (
@@ -197,11 +308,10 @@ function MainApp({
         )}
         {tab === "followups" && <FollowUpsScreen onOpenDetail={openAssignment} />}
         {tab === "notifications" && <NotificationsScreen />}
-        {tab === "status" && <StatusScreen onSettings={openSettings} />}
         {tab === "settings" && <SettingsScreen />}
       </div>
 
-      <BottomNav active={tab} onChange={setTab} />
+      <BottomNav active={tab} onChange={go} />
 
       {/* صفحات تمام‌صفحه روی پوسته */}
       {overlay?.kind === "create" && (
@@ -224,7 +334,7 @@ function MainApp({
       )}
       {overlay?.kind === "assignment-new" && (
         <div className="absolute inset-0 z-40 bg-cbg">
-          <NewAssignmentOverlay onDone={() => setOverlay(null)} />
+          <NewAssignmentOverlay editId={overlay.editId} onDone={() => setOverlay(null)} />
         </div>
       )}
       {overlay?.kind === "assignment-detail" && (
@@ -235,12 +345,7 @@ function MainApp({
           />
         </div>
       )}
-      {overlay?.kind === "trip" && (
-        <div className="absolute inset-0 z-40 bg-cbg">
-          <TripModeScreen missionId={overlay.missionId} onDone={() => setOverlay(null)} />
-        </div>
-      )}
-    </PhoneFrame>
+      </PhoneFrame>
   );
 }
 

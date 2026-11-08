@@ -190,3 +190,10 @@ export function fmtJFull(key: string): string {
   const d = parseJKey(key);
   return `${J_WEEKDAYS[jalaliDow(keyToDate(key))]} ${faDigits(d.jd)} ${J_MONTHS[d.jm - 1]} ${faDigits(d.jy)}`;
 }
+
+/** قالب رسمی و خوانای فارسی با ویرگول — مثال: «یکشنبه، ۲۵ مرداد ۱۴۰۲»
+ *  مطابق دستورالعمل، فرم‌های ثبت/ویرایش رویداد از این قالب استفاده می‌کنند. */
+export function fmtJDateLong(key: string): string {
+  const d = parseJKey(key);
+  return `${J_WEEKDAYS[jalaliDow(keyToDate(key))]}، ${faDigits(d.jd)} ${J_MONTHS[d.jm - 1]} ${faDigits(d.jy)}`;
+}

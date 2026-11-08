@@ -1,56 +1,194 @@
-name: ساخت APK اندروید
+name: Build Android APK
 
-# با هر پوش به main و همچنین اجرای دستی، خروجی APK ساخته می‌شود
+# ساخت APK سالم و امضاشده از همین مخزن.
+#
+# نکته‌های مهم:
+#   • پوشهٔ android/ در مخزن نگه داشته نمی‌شود؛ اگر نبود، خودِ ورک‌فلو با
+#     `npx cap add android` آن را می‌سازد.
+#   • قالب Capacitor هیچ signingConfig ندارد؛ بدون آن `assembleRelease`
+#     یک APK امضانشده می‌سازد که روی گوشی نصب نمی‌شود. اسکریپت
+#     scripts/android-signing.mjs این تنظیم را تزریق می‌کند.
+#   • برای امضای پایدار (به‌روزرسانی بدون حذف برنامه) این دو Secret را بسازید:
+#       ANDROID_KEYSTORE_BASE64  ← base64 فایل .jks
+#       KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+#     اگر نباشند، یک کلید موقت CI ساخته می‌شود تا بیلد سالم بماند.
+
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.github/**'
+      - 'chabok.json'
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: دریافت کد از مخزن
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: نصب Node.js 20
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
-      - name: نصب JDK 21
+      - name: Setup JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: '21'
 
-      - name: نصب وابستگی‌ها
+      # توجه: اکشن android-actions/setup-android@v3 بستهٔ قدیمی «tools» را نصب
+      # می‌کند که گوگل از مخزن SDK حذف کرده است و با خطای
+      # «Failed to find package 'tools'» شکست می‌خورد. رانرهای گیت‌هاب خودشان
+      # Android SDK دارند؛ فقط بسته‌های لازم را (در صورت نبود) نصب می‌کنیم.
+      - name: Ensure Android SDK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "ANDROID_SDK_ROOT=$SDK"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -n 1 || true)"
+          if [ -n "$SDKMANAGER" ]; then
+            "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" >/dev/null 2>&1 \
+              || echo "::warning::نصب بسته‌های SDK کامل نشد؛ Gradle خودش تلاش می‌کند."
+          else
+            echo "::warning::sdkmanager پیدا نشد؛ به SDK نصب‌شدهٔ رانر تکیه می‌کنیم."
+          fi
+          ls "$SDK/platforms" || true
+          ls "$SDK/build-tools" || true
+
+      - name: Install dependencies
         run: npm ci
 
-      - name: ساخت نسخه استاتیک وب
+      - name: Build static web export
+        env:
+          NEXT_PUBLIC_API_BASE: ${{ secrets.NEXT_PUBLIC_API_BASE || 'https://ghestet.ir' }}
         run: npm run build:static
 
-      - name: همگام‌سازی Capacitor با اندروید
-        run: npx cap sync android
-
-      - name: ساخت APK (اشکال‌زدایی)
+      - name: Ensure Android platform exists
         run: |
-          cd android
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+
+      - name: Sync Capacitor (web assets, plugins, notification icons)
+        run: npm run cap:sync
+
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          STORE_PASS="${KEYSTORE_PASSWORD:-karsaz-ci-store}"
+          KEY_PASS="${KEY_PASSWORD:-$STORE_PASS}"
+          ALIAS="${KEY_ALIAS:-karsaz}"
+
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            if [ -z "${KEYSTORE_PASSWORD:-}" ] || [ -z "${KEY_ALIAS:-}" ]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 تنظیم شده اما KEYSTORE_PASSWORD یا KEY_ALIAS خالی است."
+              exit 1
+            fi
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.jks
+            echo "استفاده از کلید امضای رسمی پروژه."
+          else
+            keytool -genkeypair -v \
+              -keystore android/app/release.jks \
+              -storepass "$STORE_PASS" \
+              -alias "$ALIAS" \
+              -keypass "$KEY_PASS" \
+              -dname "CN=Karsaz, OU=Mobile, O=Karsaz, L=Tehran, C=IR" \
+              -keyalg RSA -keysize 2048 -validity 10000
+            echo "::warning::کلید رسمی تنظیم نشده؛ کلید موقت CI ساخته شد (برای انتشار پایدار Secret اضافه کنید)."
+          fi
+
+          {
+            echo "storeFile=release.jks"
+            echo "storePassword=$STORE_PASS"
+            echo "keyAlias=$ALIAS"
+            echo "keyPassword=$KEY_PASS"
+          } > android/keystore.properties
+
+      - name: Inject signing config into build.gradle
+        run: node scripts/android-signing.mjs
+
+      # تست صحت کلید پیش از بیلد: اگر رمز یا فایل Secret اشتباه باشد،
+      # بیلد فوراً با پیام روشن متوقف می‌شود (به‌جای شکست در پایان packageRelease).
+      - name: Verify keystore matches provided passwords
+        run: |
+          set -euo pipefail
+          STORE_PASS="$(grep '^storePassword=' android/keystore.properties | cut -d= -f2-)"
+          ALIAS="$(grep '^keyAlias=' android/keystore.properties | cut -d= -f2-)"
+          if [ ! -s android/app/release.jks ]; then
+            echo "::error::فایل release.jks خالی است — مقدار ANDROID_KEYSTORE_BASE64 را بازبینی کنید."
+            exit 1
+          fi
+          if keytool -list -keystore android/app/release.jks -storepass "$STORE_PASS" >/dev/null 2>&1; then
+            echo "✓ رمز ذخیره‌گاه با فایل کلید می‌خواند."
+          else
+            echo "::error::رمز KEYSTORE_PASSWORD با فایل ANDROID_KEYSTORE_BASE64 نمی‌خواند. هر دو Secret را با هم و از یک منبع تنظیم کنید."
+            exit 1
+          fi
+          if keytool -list -keystore android/app/release.jks -storepass "$STORE_PASS" -alias "$ALIAS" >/dev/null 2>&1; then
+            echo "✓ Alias «$ALIAS» در کلید پیدا شد."
+          else
+            echo "::error::Alias «$ALIAS» در keystore نیست. مقدار KEY_ALIAS را بازبینی کنید."
+            keytool -list -keystore android/app/release.jks -storepass "$STORE_PASS" || true
+            exit 1
+          fi
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: تأیید امضای ثابت APK
-        run: |
-          BT="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
-          BT="${BT%/}"
-          echo "build-tools: $BT"
-          "$BT/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | head -4
+      - name: Build signed release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: آپلود خروجی APK
+      - name: Verify release APK signature
+        run: |
+          set -euo pipefail
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          if [ ! -f "$APK" ]; then
+            echo "::error::APK نسخهٔ انتشار ساخته نشد."
+            find android/app/build/outputs -name "*.apk" || true
+            exit 1
+          fi
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          BUILD_TOOLS="$(ls -d "$SDK"/build-tools/*/ | sort -V | tail -n 1)"
+          "${BUILD_TOOLS}apksigner" verify --print-certs "$APK"
+          ls -lh "$APK"
+
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: DaftarMoaven-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 90
+          name: karsaz-apk
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ vars.APK_VERSION_TAG || '1.4.2' }}
+          name: Karsaz ${{ vars.APK_VERSION_TAG || '1.4.2' }}
+          body: |
+            ساخته‌شدهٔ خودکار توسط GitHub Actions — APK امضاشده و نصب‌پذیر.
+          files: |
+            android/app/build/outputs/apk/release/app-release.apk
+          fail_on_unmatched_files: true

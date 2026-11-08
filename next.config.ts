@@ -1,23 +1,6 @@
 import type { NextConfig } from "next";
 
 /**
- * مبدأ CORS — تنها یک مبدأ مجاز است (استاندارد CORS مقدار چندگانه را
- * نمی‌پذیرد). نسخهٔ وب same-origin است و به CORS نیازی ندارد؛ این تنظیم
- * فقط برای WebView اندروید است.
- *
- * منطق این تابع باید با `corsAllowOrigin()` در `src/server/cors.ts` یکسان
- * بماند (هر دو یک متغیر محیطی را می‌خوانند). فایل کانفیگ Next.js نمی‌تواند
- * ماژول TypeScript سرور را import کند، پس تکرار شده است.
- */
-function corsAllowOrigin(): string {
-  const configured = (process.env.CORS_ALLOWED_ORIGINS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return configured[0] ?? "https://localhost";
-}
-
-/**
  * حالت پیش‌فرض: standalone (اجرای سرور Node)
  * حالت STATIC_EXPORT=1: خروجی استاتیک برای WebView اندروید (Capacitor)
  *
@@ -65,34 +48,41 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // ---------------------------------------------------------------------------
+  // بهینه‌سازی مصرف منابع در پروداکشن
+  // ---------------------------------------------------------------------------
+
+  // غیرفعال کردن Turbopack و استفاده از webpack برای کاهش مصرف RAM
+  // Turbopack سریع‌تره ولی حافظه بیشتری مصرف می‌کنه
+  // بهینه‌سازی import پکیج‌های بزرگ (lucide, radix-ui, etc.)
+  experimental: {
+    optimizePackageImports: ['lucide-react', '@radix-ui/react-dialog', '@radix-ui/react-dropdown-menu', '@radix-ui/react-select', '@radix-ui/react-tabs', '@dnd-kit/core', '@dnd-kit/sortable', 'sonner', 'date-fns'],
+  },
+
+  // ---------------------------------------------------------------------------
+  // تنظیمات اصلی output
+  // ---------------------------------------------------------------------------
   ...(isStaticExport
     ? { output: "export" as const, trailingSlash: true, images: { unoptimized: true } }
     : { output: "standalone" as const }),
   // در بیلد استاتیک فقط .tsx/.jsx به‌عنوان route شناسایی می‌شوند (بدون route.ts)
+  // خروجی استاتیک نمی‌تواند Route Handler داشته باشد، پس پسوند ts از pageExtensions حذف می‌شود
+  // تا پوشهٔ src/app/api/**\/route.ts هرگز به‌عنوان route شناسایی نشود.
   ...(isStaticExport ? { pageExtensions: ["tsx", "jsx"] } : {}),
   typescript: {
-    ignoreBuildErrors: true,
+    // در پروداکشن خطاهای تایپ باید بیلد را متوقف کنند (هیچ خطای تایپی پنهان نمی‌ماند)
+    ignoreBuildErrors: false,
   },
   reactStrictMode: false,
   // هدرهای امنیتی روی همهٔ مسیرهای وب (در حالت استاتیک اعمال نمی‌شود)
+  // نکته: هدرهای CORS مسیرهای /api اینجا نیست — مالکشان src/proxy.ts است
+  // (پاسخ پویا به مبدأ مجاز؛ پاسخ استاتیکِ تک‌مقداری برای WebView اپ کافی نبود).
   ...(isStaticExport
     ? {}
     : {
         async headers() {
           return [
             { source: "/:path*", headers: securityHeaders },
-            // CORS برای مسیرهای API — مبدأهای مجاز صریح (بدون *)
-            {
-              source: "/api/:path*",
-              headers: [
-                { key: "Access-Control-Allow-Origin", value: corsAllowOrigin() },
-                { key: "Access-Control-Allow-Credentials", value: "true" },
-                { key: "Access-Control-Allow-Methods", value: "GET, POST, PATCH, DELETE, OPTIONS" },
-                { key: "Access-Control-Allow-Headers", value: "content-type, accept" },
-                { key: "Access-Control-Max-Age", value: "86400" },
-                { key: "Vary", value: "Origin" },
-              ],
-            },
             // مسیرهای API نباید کش شوند (پاسخ‌ها per-user و حساس‌اند)
             {
               source: "/api/:path*",

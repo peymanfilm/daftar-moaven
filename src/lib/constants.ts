@@ -1,6 +1,7 @@
-// ثابت‌های مشترک بین صفحات — رنگ/برچسب نوع جلسه و کلاس یکدست ساعت‌های محور
+// ثابت‌های مشترک بین صفحات — رنگ/برچسب نوع رویداد و کلاس یکدست ساعت‌های progenitor
 
 import type { DocType, Importance, MeetingType, ParticipantStatus } from "@/lib/types";
+import type * as React from "react";
 
 export const PARTICIPANT_STATUS_META: Record<ParticipantStatus, { label: string; colorVar: string }> = {
   accepted: { label: "حاضر", colorVar: "var(--success)" },
@@ -14,19 +15,53 @@ export const CARD_PARTICIPANT_STATUS: Record<ParticipantStatus, { label: string;
   declined: { label: "اعلام عدم حضور", color: "var(--danger)" },
 };
 
-// رنگ تختِ سازمانی هر نوع جلسه — بدون گرادیان (روی هر دو تم با متن سفید کنتراست ≥ 4.5)
-export const TYPE_STYLE: Record<MeetingType, { solid: string; short: string }> = {
-  urgent: { solid: "#dc2626", short: "فوری" },
-  internal: { solid: "#2563eb", short: "داخلی" },
-  guest: { solid: "#0f766e", short: "میهمان" },
-  prayer: { solid: "#15803d", short: "نماز" },
-  teaching: { solid: "#7c3aed", short: "تدریس" },
-  council: { solid: "#4f46e5", short: "شورا" },
-  headship: { solid: "#be185d", short: "ریاسته" },
+import { BookOpen, GraduationCap, Building2, Send as SendIcon, User, Users, Crown } from "lucide-react";
+
+// رنگ تختِ سازمانی هر نوع رویداد — بدون گرادیان، فقط از توکن‌های Tailwind/ globals.css
+// short = برچسب «نوع» (بدون دامنه) — برای بچ کامل از meetingBadgeLabel() استفاده شود
+export const TYPE_STYLE: Record<MeetingType, { bg: string; text: string; short: string }> = {
+  // داخل سازمانی
+  internal_teaching: { bg: "bg-cprimary", text: "text-cprimary", short: "تدریس" },
+  internal_training: { bg: "bg-cprimary-soft", text: "text-cprimary", short: "بازدید" },
+  internal_deputy: { bg: "bg-cprimary", text: "text-cprimary", short: "جلسه" },
+  internal_external_deputy: { bg: "bg-ccard2", text: "text-csoft", short: "جلسه" },
+  internal_applicant: { bg: "bg-ccard2", text: "text-ctext", short: "ملاقات" },
+  internal_presidency: { bg: "bg-cdanger/15", text: "text-cdanger", short: "ریاست" },
+  // برون سازمانی
+  external_teaching: { bg: "bg-cprimary", text: "text-cprimary", short: "تدریس" },
+  external_training: { bg: "bg-cprimary-soft", text: "text-cprimary", short: "بازدید" },
+  external_applicant: { bg: "bg-ccard2", text: "text-ctext", short: "ملاقات" },
+  external_meeting: { bg: "bg-csuccess/15", text: "text-csuccess", short: "جلسه" },
 };
 
+// آیکون هر نوع رویداد (فقط lucide-react — مطابق قواعد طراحی)
+export const MEETING_TYPE_ICONS: Record<MeetingType, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
+  // داخل سازمانی
+  internal_teaching: BookOpen,
+  internal_training: GraduationCap,
+  internal_deputy: Building2,
+  internal_external_deputy: SendIcon,
+  internal_applicant: User,
+  internal_presidency: Crown,
+  // برون سازمانی
+  external_teaching: BookOpen,
+  external_training: GraduationCap,
+  external_applicant: User,
+  external_meeting: Users,
+};
+
+// نام کلاس‌ها/رشته‌ها برای نوع رویداد تدریس
+export const CLASS_NAMES = [
+  "دهم ریاضی",
+  "دهم تجربی",
+  "یازدهم ریاضی",
+  "یازدهم تجربی",
+  "دوازدهم ریاضی",
+  "دوازدهم تجربی",
+] as const;
+
 // کلاس یکدست «همهٔ» ساعت‌های خط زمانی: یک سایز، یک وزن، یک ارتفاع خط، ارقام هم‌عرض
-export const AXIS_TIME_CLASS = "num whitespace-nowrap text-[13px] font-extrabold leading-[19px] ltr";
+export const AXIS_TIME_CLASS = "num whitespace-nowrap text-[15px] font-extrabold leading-[19px] ltr";
 
 // آیتم‌های اختصاصی هر نوع سند در فرم «ثبت و ارجاع دستور» — شماره/تاریخ/زمینه بسته به نوع سند فرق می‌کند
 export const DOC_FIELD: Record<
@@ -37,7 +72,7 @@ export const DOC_FIELD: Record<
     numPlaceholder: string;
     dateLabel: string; // برچسب تاریخ در شیت خلاصه و شناسنامه
     hint: string; // راهنمای زیر فیلد تاریخ
-    ctxLabel?: string; // برچسب فیلد زمینه (فرستنده/محل/عنوان جلسه) — برای ابلاغیه وجود ندارد
+    ctxLabel?: string; // برچسب فیلد زمینه (فرستنده/محل/عنوان رویداد) — برای ابلاغیه وجود ندارد
     ctxPlaceholder?: string;
     ctxOptions?: string[]; // اگر داشته باشد، به‌جای متن آزاد گزینه‌چینی نمایش داده می‌شود
   }
@@ -58,16 +93,16 @@ export const DOC_FIELD: Record<
     dateLabel: "تاریخ دستور",
     hint: "تاریخ و ساعت، لحظهٔ اعلام شفاهی دستور توسط رئیس است",
     ctxLabel: "محل و بستر دستور",
-    ctxPlaceholder: "مثال: حاشیه جلسه صبحگاهی دفتر معاونت",
+    ctxPlaceholder: "مثال: حاشیه رویداد صبحگاهی دفتر معاونت",
   },
   council: {
     hasNum: true,
     numLabel: "شماره مصوبه",
     numPlaceholder: "شماره مصوبه (مثال: ۱۲/شورا)",
-    dateLabel: "تاریخ جلسه شورا",
-    hint: "تاریخ، روز برگزاری جلسهٔ شوراست",
-    ctxLabel: "عنوان جلسه",
-    ctxPlaceholder: "مثال: جلسه عادی شورای پژوهش",
+    dateLabel: "تاریخ رویداد شورا",
+    hint: "تاریخ، روز برگزاری رویدادٔ شوراست",
+    ctxLabel: "عنوان رویداد",
+    ctxPlaceholder: "مثال: رویداد عادی شورای پژوهش",
   },
   memo: {
     hasNum: true,
@@ -86,3 +121,47 @@ export const IMPORTANCE_STYLE: Record<Importance, { label: string; color: string
   urgent: { label: "فوری", color: "#d97706", soft: "color-mix(in srgb, #d97706 14%, transparent)" },
   critical: { label: "آنی و حائز اهمیت", color: "#dc2626", soft: "color-mix(in srgb, #dc2626 14%, transparent)" },
 };
+
+// ---------------- فواصل زمانی (میلی‌ثانیه) ----------------
+
+/** ۱۵ ثانیه — HomeScreen */
+export const REFRESH_INTERVAL_FAST = 15_000;
+/** ۳۰ ثانیه — اکثر صفحات (Dashboard, Status, Directors, FollowUps, ActivePane) */
+export const REFRESH_INTERVAL_NORMAL = 30_000;
+/** ۸۰۰ میلی‌ثانیه — timeout برای sync در SettingsScreen */
+export const SYNC_TIMEOUT = 800;
+/** ۱۵۰۰ میلی‌ثانیه — timeout بستن context audio در SettingsScreen */
+export const AUDIO_CLOSE_TIMEOUT = 1500;
+/** ۴ ثانیه — delay ریست در ReopenButton */
+export const REOPEN_RESET_DELAY = 4_000;
+
+// ---------------- محاسبات زمانی ----------------
+
+/** تعداد دقایق در یک روز */
+export const MINUTES_PER_DAY = 1440;
+/** میلی‌ثانیه در یک دقیقه */
+export const MS_PER_MINUTE = 60_000;
+
+// ---------------- پیشرفت تکلیف ----------------
+
+/** حداکثر درصد پیشرفت */
+export const PROGRESS_MAX = 100;
+/** گام افزایش/کاهش پیشرفت */
+export const PROGRESS_STEP = 10;
+
+// ---------------- صوت (هرتز) ----------------
+
+/** نت A5 — ۸۸۰ هرتز */
+export const NOTE_A5 = 880;
+/** نت D6 — ۱۱۷۴.۶۶ هرتز */
+export const NOTE_D6 = 1174.66;
+/** نت G6 — ۱۵۶۷.۹۸ هرتز */
+export const NOTE_G6 = 1567.98;
+/** فاصله زمانی بین نت‌ها (ثانیه) */
+export const AUDIO_NOTE_INTERVAL = 0.16;
+/** مدت هر نت (ثانیه) */
+export const AUDIO_NOTE_DURATION = 0.3;
+/** زمان attack برای envelope صوتی (ثانیه) */
+export const AUDIO_NOTE_ATTACK = 0.03;
+/** مدت کل هر نوت شامل fade (ثانیه) */
+export const AUDIO_NOTE_TOTAL = 0.32;

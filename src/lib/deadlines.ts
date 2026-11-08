@@ -2,6 +2,7 @@
 import type { Assignment } from "./types";
 import { dateToKey, diffDaysKeys } from "./jalali";
 import { toFaDigits } from "./digits";
+import { MINUTES_PER_DAY } from "./constants";
 
 export type DeadlineTone = "ok" | "soon" | "late";
 
@@ -10,7 +11,7 @@ type DeadlineInput = Pick<Assignment, "deadlineDateKey" | "deadlineMin">;
 /** دقیقهٔ باقی‌مانده تا مهلت (منفی = تاخیر) */
 export function minutesToDeadline(a: DeadlineInput, now: Date): number {
   const days = diffDaysKeys(a.deadlineDateKey, dateToKey(now)); // مثبت = مهلت در آینده
-  return days * 1440 + (a.deadlineMin - (now.getHours() * 60 + now.getMinutes()));
+  return days * MINUTES_PER_DAY + (a.deadlineMin - (now.getHours() * 60 + now.getMinutes()));
 }
 
 /** برچسب فارسی مهلت: «۳ روز و ۴ ساعت مانده» / «۱۴ ساعت مانده» / «۲ روز تاخیر» */
@@ -19,11 +20,11 @@ export function deadlineInfo(a: DeadlineInput, now: Date): { text: string; tone:
   if (diffMin < 0) {
     const over = -diffMin;
     // تاخیر: روزِ جاریِ تاخیر شمرده می‌شود (سقف) — مثال: «۲ روز تاخیر»
-    if (over >= 1440) return { text: `${toFaDigits(Math.ceil(over / 1440))} روز تاخیر`, tone: "late" };
+    if (over >= MINUTES_PER_DAY) return { text: `${toFaDigits(Math.ceil(over / MINUTES_PER_DAY))} روز تاخیر`, tone: "late" };
     return { text: `${toFaDigits(Math.max(1, Math.ceil(over / 60)))} ساعت تاخیر`, tone: "late" };
   }
-  const days = Math.floor(diffMin / 1440);
-  const hours = Math.floor((diffMin % 1440) / 60);
+  const days = Math.floor(diffMin / MINUTES_PER_DAY);
+  const hours = Math.floor((diffMin % MINUTES_PER_DAY) / 60);
   if (days >= 1) {
     return {
       text:

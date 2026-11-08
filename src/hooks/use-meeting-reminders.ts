@@ -1,4 +1,4 @@
-// موتور یادآوری جلسات (۱۵ دقیقه قبل + لحظه شروع) — استخراج از AppShell، بدون تغییر رفتار
+// موتور یادآوری رویدادها (۱۵ دقیقه قبل + لحظه شروع) — استخراج از AppShell، بدون تغییر رفتار
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
@@ -21,7 +21,7 @@ function fmtClock(startMin: number): string {
   return `${toFaDigits(h)}:${toFaDigits(m)}`;
 }
 
-/** هر ۲۰ ثانیه جلسات امروز را بررسی و یادآوری/صدا را شلیک می‌کند */
+/** هر ۲۰ ثانیه رویدادها امروز را بررسی و یادآوری/صدا را شلیک می‌کند */
 export function useMeetingReminders(playChime: () => void): void {
   useEffect(() => {
     const check = () => {
@@ -36,7 +36,7 @@ export function useMeetingReminders(playChime: () => void): void {
       const todayKey = dateToKey(now);
       const nowMs = now.getTime();
       for (const m of meetings) {
-        if (m.dateKey !== todayKey || m.type === "prayer") continue;
+        if (m.dateKey !== todayKey || m.type === "internal_training") continue;
         const startMs = startOfMeetingMs(now, m.start);
         const preKey = `pre15-${m.id}-${m.dateKey}`;
         const startKey = `start-${m.id}-${m.dateKey}`;
@@ -48,11 +48,11 @@ export function useMeetingReminders(playChime: () => void): void {
           mark(preKey);
           push({
             kind: "reminder",
-            title: "یادآوری ۱۵ دقیقه تا شروع جلسه",
+            title: "یادآوری ۱۵ دقیقه تا شروع رویداد",
             body: `${m.title} ساعت ${fmtClock(m.start)} آغاز می‌شود.`,
           });
-          if (m.type === "urgent" && st.specialAlert) playChime();
-          toast.warning("۱۵ دقیقه تا شروع جلسه", { description: m.title });
+          if (m.type === "internal_external_deputy" && st.specialAlert) playChime();
+          toast.warning("۱۵ دقیقه تا شروع رویداد", { description: m.title });
         }
         if (
           nowMs >= startMs &&
@@ -60,8 +60,8 @@ export function useMeetingReminders(playChime: () => void): void {
           !firedReminders.includes(startKey)
         ) {
           mark(startKey);
-          push({ kind: "reminder", title: "شروع جلسه", body: `${m.title} — ${m.location}` });
-          if (m.type === "urgent" && st.specialAlert) playChime();
+          push({ kind: "reminder", title: "شروع رویداد", body: `${m.title} — ${m.location}` });
+          if (m.type === "internal_external_deputy" && st.specialAlert) playChime();
         }
       }
     };

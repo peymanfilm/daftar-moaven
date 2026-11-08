@@ -1,0 +1,386 @@
+"use client";
+
+import { useCallback, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { useApp, newId, isAdminRole } from "@/lib/store";
+import { conflictsFor } from "@/lib/scheduling";
+import { useMe, usePeople, usePersonLookup } from "@/hooks/use-people";
+import { useMeetingConflicts } from "@/hooks/use-meeting-conflicts";
+import {
+  MEETING_TYPE_LABEL,
+  type Meeting,
+  type MeetingScope,
+  type MeetingType,
+} from "@/lib/types";
+import { MEETING_TYPE_ICONS } from "@/lib/constants";
+import {
+  CATEGORIES,
+  DURATIONS,
+  JALASEH_SUBTYPES,
+  LEGACY_TYPE_MAP,
+  SUBTYPE_SHORT,
+  TYPE_FOR,
+  TopCategory,
+  categoryOf,
+  durationChipLabel,
+} from "./config";
+import { addDaysKey, dateToKey, jalaliDow, keyToDate, fmtJDate, fmtJFull } from "@/lib/jalali";
+import { fmtTime, fmtDuration, toFa } from "@/lib/format";
+
+export interface UseCreateMeetingProps {
+  onDone: () => void;
+  editId?: string;
+  initialMissionId?: string;
+  initialStart?: number; // دقیقه از نیمه‌شب برای پیش‌پر کردن
+  initialEnd?: number;
+}
+
+export interface UseCreateMeetingReturn {
+  title: string;
+  setTitle: (v: string) => void;
+  dateKey: string;
+  setDateKey: (v: string) => void;
+  start: number;
+  setStart: (v: number) => void;
+  end: number;
+  setEnd: (v: number) => void;
+  participants: string[];
+  setParticipants: React.Dispatch<React.SetStateAction<string[]>>;
+  location: string;
+  setLocation: (v: string) => void;
+  missionId: string;
+  setMissionId: (v: string) => void;
+  topCategory: TopCategory;
+  setTopCategory: (v: TopCategory) => void;
+  scope: MeetingScope;
+  setScope: (v: MeetingScope) => void;
+  meetingType: MeetingType;
+  setMeetingType: (v: MeetingType) => void;
+  term: string;
+  setTerm: (v: string) => void;
+  courseName: string;
+  setCourseName: (v: string) => void;
+  requiredParticipants: string[];
+  setRequiredParticipants: React.Dispatch<React.SetStateAction<string[]>>;
+  isRecurring: boolean;
+  setIsRecurring: (v: boolean) => void;
+  recurPattern: "weekly" | "monthly";
+  setRecurPattern: (v: "weekly" | "monthly") => void;
+  recurDays: number[];
+  setRecurDays: React.Dispatch<React.SetStateAction<number[]>>;
+  recurDayOfMonth: number | undefined;
+  setRecurDayOfMonth: (v: number | undefined) => void;
+  recurEndDateKey: string;
+  setRecurEndDateKey: (v: string) => void;
+  pickDate: boolean;
+  setPickDate: (v: boolean) => void;
+  pickStart: boolean;
+  setPickStart: (v: boolean) => void;
+  pickEnd: boolean;
+  setPickEnd: (v: boolean) => void;
+  pickLoc: boolean;
+  setPickLoc: (v: boolean) => void;
+  pickPeople: boolean;
+  setPickPeople: (v: boolean) => void;
+  pickMission: boolean;
+  setPickMission: (v: boolean) => void;
+  pickRecurEnd: boolean;
+  setPickRecurEnd: (v: boolean) => void;
+  editing: Meeting | undefined;
+  selectedMission: any;
+  conflicts: any[];
+  suggested: any;
+  selectable: any[];
+  isTeaching: boolean;
+  TimeIcon: React.ElementType;
+  timeError: string | null;
+  dateShortcuts: { key: string; label: string }[];
+  recurringConfig: Meeting["recurring"] | undefined;
+  recurSummary: string;
+  titleError: string | null;
+  setTitleError: (v: string | null) => void;
+  titleRef: React.RefObject<HTMLInputElement | null>;
+  canSubmit: boolean;
+  blockReason: string | null;
+  applyCategory: (cat: TopCategory) => void;
+  applyScope: (s: MeetingScope) => void;
+  toggleRecurring: (v: boolean) => void;
+  applySuggested: () => void;
+  handleSubmit: () => void;
+}
+
+
+export function useCreateMeeting({
+  onDone,
+  editId,
+  initialMissionId,
+}: UseCreateMeetingProps): UseCreateMeetingReturn {
+  const meetings = useApp((s) => s.meetings);
+  const missions = useApp((s) => s.missions);
+  const settings = useApp((s) => s.settings);
+  const locations = useApp((s) => s.locations);
+  const addMeeting = useApp((s) => s.addMeeting);
+  const updateMeeting = useApp((s) => s.updateMeeting);
+  const people = usePeople();
+  const personById = usePersonLookup();
+  // نقش کاربر جاری — مبنای فهرست قابل انتخاب حاضرین
+  const me = useMe();
+  const isOffice = isAdminRole(me);
+
+  const editing = editId ? meetings.find((m) => m.id === editId) : undefined;
+
+  const initialType: MeetingType = editing?.type
+    ? (LEGACY_TYPE_MAP[editing.type] ?? (editing.type as MeetingType))
+    : "internal_deputy";
+
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [dateKey, setDateKey] = useState(editing?.dateKey ?? dateToKey(new Date()));
+  const [start, setStart] = useState(editing?.start ?? 10 * 60);
+  const [end, setEnd] = useState(editing?.end ?? 11 * 60 + 30);
+  const [participants, setParticipants] = useState<string[]>(editing?.participants.map((p) => p.personId) ?? []);
+  const [location, setLocation] = useState(editing?.location ?? locations[0]?.name ?? "");
+  const [missionId, setMissionId] = useState(editing?.missionId ?? initialMissionId ?? "");
+
+  const [topCategory, setTopCategory] = useState<TopCategory>(categoryOf(initialType));
+  const [scope, setScope] = useState<MeetingScope>(initialType.startsWith("external") ? "external" : "internal");
+  const [meetingType, setMeetingType] = useState<MeetingType>(initialType);
+
+  const [term, setTerm] = useState(editing?.term ?? "");
+  const [courseName, setCourseName] = useState(editing?.courseName ?? "");
+  const [requiredParticipants, setRequiredParticipants] = useState<string[]>(editing?.requiredParticipants ?? []);
+
+  const [isRecurring, setIsRecurring] = useState(!!editing?.recurring);
+  const [recurPattern, setRecurPattern] = useState<"weekly" | "monthly">(editing?.recurring?.pattern ?? "weekly");
+  const [recurDays, setRecurDays] = useState<number[]>(editing?.recurring?.daysOfWeek ?? []);
+  const [recurDayOfMonth, setRecurDayOfMonth] = useState<number | undefined>(editing?.recurring?.dayOfMonth);
+  const [recurEndDateKey, setRecurEndDateKey] = useState(editing?.recurring?.endDateKey ?? "");
+
+  const [pickDate, setPickDate] = useState(false);
+  const [pickStart, setPickStart] = useState(false);
+  const [pickEnd, setPickEnd] = useState(false);
+  const [pickLoc, setPickLoc] = useState(false);
+  const [pickPeople, setPickPeople] = useState(false);
+  const [pickMission, setPickMission] = useState(false);
+  const [pickRecurEnd, setPickRecurEnd] = useState(false);
+
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const titleRef = useRef<HTMLInputElement | null>(null);
+
+  const selectedMission = missions.find((m) => m.id === missionId);
+  const { conflicts, suggested } = useMeetingConflicts({
+    meetings,
+    participants,
+    dateKey,
+    start,
+    end,
+    bufferMin: 0,
+    editingId: editing?.id,
+    workStart: settings.workStart,
+    workEnd: settings.workEnd,
+  });
+
+  // فهرست قابل انتخاب حاضرین:
+  //   دفتر (معاون/مسئول دفتر) همه را می‌بیند؛
+  //   مدیرکل رئیس و سایر مدیران را نمی‌تواند دعوت کند (خودش مجاز است)؛
+  //   افراد انتخاب‌شده در حالت ویرایش همیشه نمایان می‌مانند.
+  const selectable = people.filter(
+    (p) =>
+      (isOffice || p.kind !== "boss" || participants.includes(p.id)) &&
+      (isOffice || p.kind !== "director" || p.id === me?.id || participants.includes(p.id)),
+  );
+  const isTeaching = meetingType.endsWith("_teaching");
+  const TimeIcon = MEETING_TYPE_ICONS[meetingType];
+  const timeError = end <= start ? "زمان پایان باید بعد از زمان شروع باشد" : null;
+
+  const dateShortcuts = useMemo(() => {
+    const today = dateToKey(new Date());
+    return [
+      { key: today, label: "امروز" },
+      { key: addDaysKey(today, 1), label: "فردا" },
+      { key: addDaysKey(today, 2), label: "پس‌فردا" },
+    ];
+  }, []);
+
+  const recurringConfig: Meeting["recurring"] | undefined = isRecurring
+    ? recurPattern === "weekly"
+      ? { pattern: "weekly", daysOfWeek: recurDays, endDateKey: recurEndDateKey || undefined }
+      : { pattern: "monthly", dayOfMonth: recurDayOfMonth, endDateKey: recurEndDateKey || undefined }
+    : undefined;
+
+  const recurSummary = !isRecurring
+    ? ""
+    : recurPattern === "weekly"
+      ? "هفتگی • " + (recurDays.length
+          ? recurDays.map((d) => ["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنج‌شنبه","جمعه"][d]).join("، ")
+          : "بدون روز انتخاب‌شده")
+      : "ماهانه • روز " + (recurDayOfMonth ? toFa(recurDayOfMonth) : "—");
+
+  const applyCategory = (cat: TopCategory) => {
+    setTopCategory(cat);
+    if (cat === "jalaseh" && scope === "internal") {
+      if (!JALASEH_SUBTYPES.includes(meetingType)) setMeetingType("internal_deputy");
+    } else {
+      setMeetingType(TYPE_FOR[cat][scope]);
+    }
+  };
+
+  const applyScope = (s: MeetingScope) => {
+    setScope(s);
+    if (topCategory === "jalaseh" && s === "internal") {
+      if (!JALASEH_SUBTYPES.includes(meetingType)) setMeetingType("internal_deputy");
+    } else {
+      setMeetingType(TYPE_FOR[topCategory][s]);
+    }
+  };
+
+  const toggleRecurring = (v: boolean) => {
+    setIsRecurring(v);
+    if (!v) return;
+    if (recurDays.length === 0) setRecurDays([jalaliDow(keyToDate(dateKey))]);
+    if (!recurEndDateKey) setRecurEndDateKey(addDaysKey(dateKey, 30));
+  };
+
+  const applySuggested = () => {
+    if (!suggested) return;
+    setStart(suggested.start);
+    setEnd(suggested.end);
+  };
+
+  const handleSubmit = useCallback(() => {
+    if (!title.trim()) {
+      setTitleError("عنوان رویداد را وارد کنید");
+      titleRef.current?.focus();
+      return;
+    }
+    if (end <= start) {
+      toast.error("زمان پایان باید بعد از زمان شروع باشد");
+      return;
+    }
+    if (conflicts.length > 0) {
+      toast.error("تداخل با رویدادها قبلی در این ساعت وجود دارد");
+      return;
+    }
+
+    // وضعیت قبلی شرکت‌کنندگان در حالت ویرایش — مبنای حفظ وضعیت هر عضو
+    const prevStatus = new Map(
+      (editing?.participants ?? []).map((p) => [p.personId, p.status] as const),
+    );
+
+    const payload: Meeting = {
+      id: editing?.id ?? newId("mtg"),
+      title: title.trim(),
+      dateKey,
+      start,
+      end,
+      type: meetingType,
+      // مالک تقویم توسط سرور برابر با سازندهٔ رویداد تعیین می‌شود
+      owners: [],
+      missionId: missionId || undefined,
+      term: isTeaching ? term : undefined,
+      courseName: isTeaching ? courseName : undefined,
+      location,
+      // ثبت جدید = «در انتظار پاسخ» (عضو باید حضور را تایید کند)؛
+      // ویرایش = حفظ وضعیت قبلی هر شرکت‌کننده
+      participants: participants.map((pid) => ({
+        personId: pid,
+        status: prevStatus.get(pid) ?? "pending",
+      })),
+      note: "",
+      createdAt: editing?.createdAt ?? Date.now(),
+      ...(isRecurring ? { recurring: recurringConfig } : {}),
+      ...(requiredParticipants.length > 0 ? { requiredParticipants } : {}),
+    };
+
+    if (editing) {
+      updateMeeting(editing.id, payload);
+      toast.success("رویداد به‌روزرسانی شد");
+    } else {
+      addMeeting(payload);
+      toast.success("رویداد ثبت شد");
+    }
+    onDone();
+  }, [
+    title, dateKey, start, end, participants, location, missionId, meetingType, term,
+    courseName, isTeaching, conflicts, editing, addMeeting, updateMeeting, onDone,
+    isRecurring, recurringConfig, requiredParticipants, setTitleError,
+  ]);
+
+  const canSubmit = Boolean(title.trim()) && !timeError && conflicts.length === 0;
+  const blockReason = !title.trim()
+    ? "برای ثبت، عنوان رویداد را وارد کنید"
+    : (timeError ?? (conflicts.length ? "این بازه با رویدادها موجود تداخل دارد" : null));
+
+  return {
+    title,
+    setTitle,
+    dateKey,
+    setDateKey,
+    start,
+    setStart,
+    end,
+    setEnd,
+    participants,
+    setParticipants,
+    location,
+    setLocation,
+    missionId,
+    setMissionId,
+    topCategory,
+    setTopCategory,
+    scope,
+    setScope,
+    meetingType,
+    setMeetingType,
+    term,
+    setTerm,
+    courseName,
+    setCourseName,
+    requiredParticipants,
+    setRequiredParticipants,
+    isRecurring,
+    setIsRecurring,
+    recurPattern,
+    setRecurPattern,
+    recurDays,
+    setRecurDays,
+    recurDayOfMonth,
+    setRecurDayOfMonth,
+    recurEndDateKey,
+    setRecurEndDateKey,
+    pickDate,
+    setPickDate,
+    pickStart,
+    setPickStart,
+    pickEnd,
+    setPickEnd,
+    pickLoc,
+    setPickLoc,
+    pickPeople,
+    setPickPeople,
+    pickMission,
+    setPickMission,
+    pickRecurEnd,
+    setPickRecurEnd,
+    editing,
+    selectedMission,
+    conflicts,
+    suggested,
+    selectable,
+    isTeaching,
+    TimeIcon,
+    timeError,
+    dateShortcuts,
+    recurringConfig,
+    recurSummary,
+    titleError,
+    setTitleError,
+    titleRef,
+    canSubmit,
+    blockReason,
+    applyCategory,
+    applyScope,
+    toggleRecurring,
+    applySuggested,
+    handleSubmit,
+  };
+}

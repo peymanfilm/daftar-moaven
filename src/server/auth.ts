@@ -37,11 +37,18 @@ export async function createSession(userId: string, req?: Request): Promise<stri
     },
   });
 
+  // در پروداکشن کوکی باید SameSite=None باشد: اپ اندروید (Capacitor) صفحه را از
+  // `https://localhost` سرو می‌کند و API روی دامنهٔ اصلی است، پس درخواست‌ها
+  // cross-site‌اند و با SameSite=Lax کوکی نه فرستاده می‌شود و نه ذخیره.
+  // محافظت CSRF از راه allowlist سخت‌گیرانهٔ CORS حفظ می‌شود (هیچ `*`ی وجود ندارد)
+  // و همهٔ APIهای تغییردهنده JSON هستند، پس preflight درخواست غریبه را بلاک می‌کند.
+  // در توسعه (http) مقدار lax می‌ماند، چون SameSite=None بدون Secure بی‌اعتبار است.
+  const isProd = process.env.NODE_ENV === "production";
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    sameSite: isProd ? "none" : "lax",
+    secure: isProd,
     path: "/",
     maxAge: TTL,
   });
@@ -61,7 +68,7 @@ export async function currentUser(): Promise<AuthUser | null> {
   });
 
   if (!session || session.revokedAt || session.expiresAt < new Date()) return null;
-  if (!session.user.isActive) return null;
+  if (!session.user.isActive || session.user.deletedAt) return null;
 
   const { id, name, roleTitle, userRole, username, phone, color, photo } = session.user;
   return { id, name, roleTitle, userRole, username, phone, color, photo };

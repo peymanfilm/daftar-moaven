@@ -1,32 +1,17 @@
 apply plugin: 'com.android.application'
 
-// امضای ثابت دفتر معاونت — کلید در android/app/daftar-release.jks کنار ریپو (ریپوی خصوصی)
-// با این تنظیم، بیلد لوکال و CI هر دو با یک امضا ساخته می‌شوند و آپدیت روی نسخه نصب‌شده کار می‌کند
-def keystoreProperties = new Properties()
-def keystorePropertiesFile = rootProject.file("keystore.properties")
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-}
-
 android {
-    signingConfigs {
-        daftar {
-            if (keystorePropertiesFile.exists()) {
-                storeFile file(keystoreProperties.storeFile)
-                storePassword keystoreProperties.storePassword
-                keyAlias keystoreProperties.keyAlias
-                keyPassword keystoreProperties.keyPassword
-            }
-        }
-    }
-    namespace "ir.deputyship.executivetime"
+    // بستهٔ اپ — باید با appId در capacitor.config.ts و پکیج MainActivity.java یکی باشد.
+    // نامقد‌نهداشتن این هم‌خوانی باعث می‌شود اپ نصب شود اما با ضربه روی آیکون، بی‌صدا ببندد
+    // (ClassNotFoundException برای .MainActivity در زمان اجرا).
+    namespace "ir.karsaz.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "ir.deputyship.executivetime"
+        applicationId "ir.karsaz.app"
+        versionCode 9
+        versionName "1.5.0"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 6
-        versionName "1.4.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -35,11 +20,7 @@ android {
         }
     }
     buildTypes {
-        debug {
-            signingConfig signingConfigs.daftar
-        }
         release {
-            signingConfig signingConfigs.daftar
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

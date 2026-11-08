@@ -1,4 +1,4 @@
-// هوک بررسی تداخل فرم جلسه — استخراج از CreateMeetingScreen (بدون تغییر رفتار)
+// هوک بررسی تداخل فرم رویداد — استخراج از CreateMeetingScreen (بدون تغییر رفتار)
 import { useMemo } from "react";
 import type { Meeting } from "@/lib/types";
 import { conflictsFor, findCommonFreeSlot } from "@/lib/scheduling";
@@ -43,7 +43,7 @@ export function useMeetingConflicts({
         out.push({ personId: pid, meeting: m });
       }
     }
-    // حذف تکراری‌ها (یک جلسه که همزمان با چند نفر تداخل دارد)
+    // حذف تکراری‌ها (یک رویداد که همزمان با چند نفر تداخل دارد)
     const seen = new Set<string>();
     return out.filter((c) => {
       if (seen.has(c.meeting.id)) return false;

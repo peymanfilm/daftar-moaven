@@ -8,77 +8,68 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Archive,
-  BellRing,
-  CalendarClock,
   ClipboardList,
-  Flag,
-  Hourglass,
+  Eye,
   Info,
   MoreHorizontal,
   Pencil,
   Plus,
-  RotateCcw,
   Search,
-  TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  createAssignment,
-  fetchAllAssignments,
-  fetchAllMissions,
-  fetchAllUsers,
-  recordAssignmentProgress,
-  reopenAssignment,
-  requestAssignmentExtension,
-  resolveAssignmentClosure,
-  resolveAssignmentExtension,
-  sendAssignmentReminder,
-  submitAssignmentClosure,
-  terminateAssignment,
-  updateAssignment,
-} from "@/lib/admin-api";
+import { fetchAllAssignments, fetchAllMissions, fetchAllUsers } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
-import { ASSIGNMENT_STATUS_LABEL, DOC_TYPE_LABEL, IMPORTANCE_LABEL, type Assignment, type AssignmentStatus, type Importance, type DocType } from "@/lib/types";
-import { DOC_FIELD } from "@/lib/constants";
-import type { ServerUser } from "@/lib/endpoints";
-import type { Mission } from "@/lib/types";
-import { fmtTime, minToClock, toFa } from "@/lib/format";
-import { JalaliDatePicker } from "@/components/app/Pickers";
+import {
+  ASSIGNMENT_STATUS_LABEL,
+  DOC_TYPE_LABEL,
+  IMPORTANCE_LABEL,
+  type Assignment,
+  type AssignmentStatus,
+  type DocType,
+  type Importance,
+} from "@/lib/types";
 import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
 import { deadlineInfo, minutesToDeadline } from "@/lib/deadlines";
 import { useNow } from "@/hooks/use-now";
+import type { AssignmentListFilter, ServerUser } from "@/lib/endpoints";
+import type { Mission } from "@/lib/types";
+import { toFa } from "@/lib/format";
 
 import {
   AdminButton,
   AdminCard,
-  AdminDialog,
   AdminInput,
+  AdminPagination,
   AdminSelect,
-  AdminTextarea,
   Badge,
   CardHeader,
   EmptyState,
-  Field,
-  inputClass,
-  AdminPagination,
   TableWrap,
   Td,
   Th,
 } from "../ui";
 
+import {
+  AssignmentDetailDialog,
+  CreateAssignmentDialog,
+  EditAssignmentDialog,
+  AssignmentActionDialog,
+  ActionsMenuDialog,
+  type ActionKind,
+} from "../assignments";
+
 type StatusFilter = "" | AssignmentStatus;
 type ImportanceFilter = "" | Importance;
 
-type ActionKind =
-  | "progress"
-  | "ext"
-  | "ext-decide"
-  | "closure-submit"
-  | "closure-decide"
-  | "reminder"
-  | "terminate"
-  | "reopen";
+/** دسته‌های تکالیف — برچسب جمع، هم‌راستا با صفحهٔ تکالیف در اپ موبایل */
+const CAT_LABEL: Record<DocType, string> = {
+  note: "مکاتبات",
+  council: "مصوبات",
+  memo: "ابلاغیه‌ها",
+  verbal: "دستورات شفاهی",
+};
+
+const CAT_ORDER: DocType[] = ["note", "council", "memo", "verbal"];
 
 const STATUS_TONE: Record<AssignmentStatus, "primary" | "warn" | "success" | "neutral"> = {
   active: "primary",
@@ -87,14 +78,20 @@ const STATUS_TONE: Record<AssignmentStatus, "primary" | "warn" | "success" | "ne
   archived: "neutral",
 };
 
-export function AssignmentsTab() {
+export function AssignmentsTab({ me }: { me: ServerUser }) {
   const [rows, setRows] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
   const [importance, setImportance] = useState<ImportanceFilter>("");
+  const [docType, setDocType] = useState<DocType | "">("");
+  // فیلترهای سمت سرور (مسئول / بازهٔ مهلت / مرتب‌سازی)
+  const [assignee, setAssignee] = useState("");
+  const [range, setRange] = useState<"" | "week" | "month" | "overdue" | "dueSoon">("");
+  const [sort, setSort] = useState<"deadline" | "created" | "priority">("deadline");
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Assignment | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [menuTarget, setMenuTarget] = useState<Assignment | null>(null);
   const [action, setAction] = useState<{ a: Assignment; kind: ActionKind } | null>(null);
   const [users, setUsers] = useState<ServerUser[]>([]);
@@ -111,24 +108,57 @@ export function AssignmentsTab() {
     }
   };
 
+  // کاربران و ماموریت‌ها فقط یک‌بار بارگذاری می‌شوند
   useEffect(() => {
     void (async () => {
       try {
-        const [rs, us, ms] = await Promise.all([fetchAllAssignments(), fetchAllUsers(), fetchAllMissions()]);
-        setRows(rs);
+        const [us, ms] = await Promise.all([fetchAllUsers(), fetchAllMissions()]);
         setUsers(us);
         setMissions(ms);
       } catch (error) {
         toast.error(errorMessage(error));
-      } finally {
-        setLoading(false);
       }
     })();
   }, []);
 
+  // فهرست تکالیف با فیلترهای سمت سرور (مسئول / بازهٔ مهلت / مرتب‌سازی)
+  useEffect(() => {
+    let alive = true;
+    const todayKey = dateToKey(new Date());
+    const rangeFilter: Partial<AssignmentListFilter> =
+      range === "week"
+        ? { from: todayKey, to: addDaysKey(todayKey, 7) }
+        : range === "month"
+          ? { from: todayKey, to: addDaysKey(todayKey, 30) }
+          : range === "overdue"
+            ? { overdue: true }
+            : range === "dueSoon"
+              ? { dueSoon: true }
+              : {};
+    void (async () => {
+      try {
+        const rs = await fetchAllAssignments({
+          ...(assignee ? { mainDgId: assignee } : {}),
+          sort,
+          ...rangeFilter,
+        });
+        if (!alive) return;
+        setRows(rs);
+      } catch (error) {
+        toast.error(errorMessage(error));
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [assignee, sort, range]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((a) => {
+      if (docType && a.docType !== docType) return false;
       if (status && a.status !== status) return false;
       if (importance && a.importance !== importance) return false;
       if (!q) return true;
@@ -138,23 +168,62 @@ export function AssignmentsTab() {
         (a.docContext ?? "").toLowerCase().includes(q)
       );
     });
-  }, [rows, query, status, importance]);
+  }, [rows, query, status, importance, docType]);
 
   useEffect(() => {
     setPage(1);
-  }, [query, status, importance]);
+  }, [query, status, importance, docType, assignee, range, sort]);
 
   const paginated = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;
     return filtered.slice(start, start + PAGE_SIZE);
   }, [filtered, page]);
 
+  const detail = detailId ? rows.find((a) => a.id === detailId) ?? null : null;
+
   const overdueCount = rows.filter(
     (a) => a.status !== "archived" && minutesToDeadline(a, new Date(now)) < 0,
   ).length;
 
+  const analytics = useMemo(() => {
+    const byStatus: Record<AssignmentStatus, number> = {
+      active: 0,
+      awaiting_ext: 0,
+      awaiting_closure: 0,
+      archived: 0,
+    };
+    const byImportance: Record<Importance, number> = { normal: 0, urgent: 0, critical: 0 };
+    let dueSoon = 0;
+    const ref = new Date(now);
+    for (const a of rows) {
+      byStatus[a.status] += 1;
+      byImportance[a.importance] += 1;
+      if (a.status !== "archived") {
+        const mins = minutesToDeadline(a, ref);
+        if (mins >= 0 && mins <= 48 * 60) dueSoon += 1;
+      }
+    }
+    return { byStatus, byImportance, dueSoon };
+  }, [rows, now]);
+
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <AnalyticsTile label="در حال اقدام" value={analytics.byStatus.active} tone="text-cprimary" />
+        <AnalyticsTile label="در انتظار تمدید" value={analytics.byStatus.awaiting_ext} tone="text-cwarn" />
+        <AnalyticsTile label="در انتظار اختتام" value={analytics.byStatus.awaiting_closure} tone="text-cwarn" />
+        <AnalyticsTile label="بایگانی‌شده" value={analytics.byStatus.archived} tone="text-csuccess" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <AnalyticsTile label="تأخیردار" value={overdueCount} tone="text-cdanger" />
+        <AnalyticsTile label="نزدیک مهلت (۴۸ ساعت)" value={analytics.dueSoon} tone="text-cwarn" />
+        <AnalyticsTile label="عادی" value={analytics.byImportance.normal} tone="text-cprimary" />
+        <AnalyticsTile
+          label="فوری / آنی و حائز اهمیت"
+          value={analytics.byImportance.urgent + analytics.byImportance.critical}
+          tone="text-cdanger"
+        />
+      </div>
       <AdminCard>
         <CardHeader
           title="تکالیف و مصوبات"
@@ -174,7 +243,7 @@ export function AssignmentsTab() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="جست‌وجوی موضوع، شماره یا زمینه..."
-              className="w-full bg-transparent text-[12px] font-semibold outline-none placeholder:text-cmuted/70"
+              className="w-full bg-transparent text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
             />
           </div>
           <AdminSelect
@@ -201,6 +270,81 @@ export function AssignmentsTab() {
               </option>
             ))}
           </AdminSelect>
+
+          <AdminSelect
+            value={assignee}
+            onChange={(e) => setAssignee(e.target.value)}
+            className="max-w-[200px]"
+            aria-label="فیلتر مسئول اصلی"
+          >
+            <option value="">همهٔ مسئولان</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </AdminSelect>
+
+          <AdminSelect
+            value={range}
+            onChange={(e) => setRange(e.target.value as typeof range)}
+            className="max-w-[170px]"
+            aria-label="بازهٔ مهلت"
+          >
+            <option value="">همهٔ بازه‌ها</option>
+            <option value="week">مهلت ۷ روز آینده</option>
+            <option value="month">مهلت ۳۰ روز آینده</option>
+            <option value="overdue">دارای تأخیر</option>
+            <option value="dueSoon">نزدیک موعد</option>
+          </AdminSelect>
+
+          <AdminSelect
+            value={sort}
+            onChange={(e) => setSort(e.target.value as typeof sort)}
+            className="max-w-[160px]"
+            aria-label="مرتب‌سازی"
+          >
+            <option value="deadline">مرتب‌سازی: مهلت</option>
+            <option value="created">مرتب‌سازی: جدیدترین</option>
+            <option value="priority">مرتب‌سازی: اولویت</option>
+          </AdminSelect>
+        </div>
+
+        {/* دسته‌های تکالیف — چهار docType واقعی مدل داده */}
+        <div
+          className="flex flex-wrap gap-2 border-b border-cborder px-4 py-2.5"
+          role="tablist"
+          aria-label="دسته‌های تکالیف"
+        >
+          <button
+            role="tab"
+            aria-selected={docType === ""}
+            onClick={() => setDocType("")}
+            className={
+              "rounded-full border px-3 py-1.5 text-[13.5px] font-bold transition-colors " +
+              (docType === ""
+                ? "border-cprimary bg-cprimary text-white"
+                : "border-cborder bg-ccard2 text-csoft hover:text-cprimary")
+            }
+          >
+            همه
+          </button>
+          {CAT_ORDER.map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={docType === t}
+              onClick={() => setDocType(t)}
+              className={
+                "rounded-full border px-3 py-1.5 text-[13.5px] font-bold transition-colors " +
+                (docType === t
+                  ? "border-cprimary bg-cprimary text-white"
+                  : "border-cborder bg-ccard2 text-csoft hover:text-cprimary")
+              }
+            >
+              {CAT_LABEL[t]}
+            </button>
+          ))}
         </div>
 
         {loading ? (
@@ -232,7 +376,7 @@ export function AssignmentsTab() {
                     </Td>
                     <Td className="text-csoft">{DOC_TYPE_LABEL[a.docType]}</Td>
                     <Td>
-                      <span dir="ltr" className="num block text-left text-[11.5px] text-csoft">
+                      <span dir="ltr" className="num block text-left text-[13.5px] text-csoft">
                         {a.letterNo}
                       </span>
                     </Td>
@@ -244,11 +388,11 @@ export function AssignmentsTab() {
                       </Badge>
                     </Td>
                     <Td>
-                      <span className="num block text-[11.5px] text-csoft">{fmtJDate(a.deadlineDateKey)}</span>
+                      <span className="num block text-[13.5px] text-csoft">{fmtJDate(a.deadlineDateKey)}</span>
                       {a.status !== "archived" && (
                         <span
                           className={
-                            "num text-[10px] font-bold " +
+                            "num text-[12px] font-bold " +
                             (dl.tone === "late"
                               ? "text-cdanger"
                               : dl.tone === "soon"
@@ -268,7 +412,7 @@ export function AssignmentsTab() {
                             style={{ width: `${a.progress}%` }}
                           />
                         </div>
-                        <span className="num text-[11px] text-csoft">{toFa(a.progress)}٪</span>
+                        <span className="num text-[13px] text-csoft">{toFa(a.progress)}٪</span>
                       </div>
                     </Td>
                     <Td>
@@ -278,7 +422,15 @@ export function AssignmentsTab() {
                       <div className="flex items-center justify-end gap-1.5">
                         <AdminButton
                           tone="ghost"
-                          className="px-2 py-1 text-[11px]"
+                          className="px-2 py-1 text-[13px]"
+                          onClick={() => setDetailId(a.id)}
+                        >
+                          <Eye size={13} />
+                          جزئیات
+                        </AdminButton>
+                        <AdminButton
+                          tone="ghost"
+                          className="px-2 py-1 text-[13px]"
                           onClick={() => setEditTarget(a)}
                         >
                           <Pencil size={13} />
@@ -325,6 +477,7 @@ export function AssignmentsTab() {
       {menuTarget && (
         <ActionsMenuDialog
           a={menuTarget}
+          isBoss={me.userRole === "boss"}
           onClose={() => setMenuTarget(null)}
           onPick={(kind) => {
             setMenuTarget(null);
@@ -357,733 +510,35 @@ export function AssignmentsTab() {
         />
       )}
 
-      <p className="flex items-center gap-1.5 px-1 text-[11px] text-cmuted">
+      {detail && (
+        <AssignmentDetailDialog
+          a={detail}
+          users={users}
+          onClose={() => setDetailId(null)}
+          onEdit={(a) => {
+            setDetailId(null);
+            setEditTarget(a);
+          }}
+          onOpenActions={(a) => {
+            setDetailId(null);
+            setMenuTarget(a);
+          }}
+        />
+      )}
+
+      <p className="flex items-center gap-1.5 px-1 text-[13px] text-cmuted">
         <Info size={13} />
-        ویرایش و اقدام‌های چرخهٔ کارتابل (پیشرفت، تمدید، اختتام، تذکر، خاتمه) از همین صفحه قابل انجام است؛ نمای تفصیلی کاربران در اپلیکیشن موبایل است.
+        ویرایش و اقدام‌های چرخهٔ کارتابل (پیشرفت، تمدید، اختتام، تذکر، خاتمه، بازگشایی و حذف) از همین صفحه قابل انجام است.
       </p>
     </div>
   );
 }
 
-function toMinutes(t: string): number {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-}
-
-function CreateAssignmentDialog({
-  users,
-  missions,
-  onClose,
-  onDone,
-}: {
-  users: ServerUser[];
-  missions: Mission[];
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const todayKey = dateToKey(new Date());
-  const [docType, setDocType] = useState<DocType>("note");
-  const [letterNo, setLetterNo] = useState("—");
-  const [docContext, setDocContext] = useState("");
-  const [orderTime, setOrderTime] = useState("10:00");
-  const [regDate, setRegDate] = useState(todayKey);
-  const [title, setTitle] = useState("");
-  const [mainDgId, setMainDgId] = useState(users[0]?.id ?? "");
-  const [importance, setImportance] = useState<Importance>("normal");
-  const [deadlineDate, setDeadlineDate] = useState(todayKey);
-  const [deadlineTime, setDeadlineTime] = useState("12:00");
-  const [expectedAction, setExpectedAction] = useState("");
-  const [missionId, setMissionId] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [pickRegDate, setPickRegDate] = useState(false);
-  const [pickDeadlineDate, setPickDeadlineDate] = useState(false);
-
-  const field = DOC_FIELD[docType];
-
-  const submit = async () => {
-    if (!title.trim()) {
-      toast.error("موضوع تکلیف را وارد کنید");
-      return;
-    }
-    if (!mainDgId) {
-      toast.error("مجری را انتخاب کنید");
-      return;
-    }
-    if (!expectedAction.trim()) {
-      toast.error("شرح اقدام مورد انتظار را وارد کنید");
-      return;
-    }
-    setBusy(true);
-    try {
-      await createAssignment({
-        docType,
-        letterNo: (field.hasNum ? letterNo.trim() : "") || "—",
-        regDate,
-        title: title.trim(),
-        mainDgId,
-        cc: [],
-        importance,
-        deadlineDate,
-        deadlineMin: toMinutes(deadlineTime),
-        expectedAction: expectedAction.trim(),
-        missionId: missionId || null,
-        ...(docContext.trim() ? { docContext: docContext.trim() } : {}),
-        ...(docType === "verbal" ? { orderMin: toMinutes(orderTime) } : {}),
-      });
-      toast.success("تکلیف ثبت شد");
-      onDone();
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
+function AnalyticsTile({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
-    <AdminDialog open onClose={onClose} title="تکلیف جدید">
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="نوع سند">
-            <AdminSelect
-              value={docType}
-              onChange={(e) => {
-                setDocType(e.target.value as DocType);
-                setLetterNo("—");
-                setDocContext("");
-              }}
-            >
-              {Object.entries(DOC_TYPE_LABEL).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </AdminSelect>
-          </Field>
-          <Field label="اهمیت">
-            <AdminSelect value={importance} onChange={(e) => setImportance(e.target.value as Importance)}>
-              {Object.entries(IMPORTANCE_LABEL).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </AdminSelect>
-          </Field>
-        </div>
-        {field.hasNum && (
-          <Field label={field.numLabel}>
-            <AdminInput
-              value={letterNo}
-              onChange={(e) => setLetterNo(e.target.value)}
-              placeholder={field.numPlaceholder}
-              dir="ltr"
-            />
-          </Field>
-        )}
-        {field.ctxLabel && (
-          <Field label={field.ctxLabel}>
-            <AdminInput
-              value={docContext}
-              onChange={(e) => setDocContext(e.target.value)}
-              placeholder={field.ctxPlaceholder}
-            />
-          </Field>
-        )}
-        <Field label="موضوع">
-          <AdminInput value={title} onChange={(e) => setTitle(e.target.value)} />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={field.dateLabel} hint={field.hint}>
-            <button type="button" className={inputClass} onClick={() => setPickRegDate(true)}>
-              <span className="num">{fmtJDate(regDate)}</span>
-            </button>
-          </Field>
-          <Field label="مجری">
-            <AdminSelect value={mainDgId} onChange={(e) => setMainDgId(e.target.value)}>
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </AdminSelect>
-          </Field>
-        </div>
-        {docType === "verbal" && (
-          <Field label="ساعت دستور" hint="لحظهٔ اعلام شفاهی دستور توسط رئیس">
-            <AdminInput type="time" value={orderTime} onChange={(e) => setOrderTime(e.target.value)} />
-          </Field>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="مهلت (تاریخ)">
-            <button type="button" className={inputClass} onClick={() => setPickDeadlineDate(true)}>
-              <span className="num">{fmtJDate(deadlineDate)}</span>
-            </button>
-          </Field>
-          <Field label="مهلت (ساعت)">
-            <AdminInput type="time" value={deadlineTime} onChange={(e) => setDeadlineTime(e.target.value)} />
-          </Field>
-        </div>
-        <Field label="ماموریت مرتبط (اختیاری)">
-          <AdminSelect value={missionId} onChange={(e) => setMissionId(e.target.value)}>
-            <option value="">—</option>
-            {missions.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.title}
-              </option>
-            ))}
-          </AdminSelect>
-        </Field>
-        <Field label="شرح اقدام مورد انتظار">
-          <AdminInput value={expectedAction} onChange={(e) => setExpectedAction(e.target.value)} />
-        </Field>
-      </div>
-      <JalaliDatePicker open={pickRegDate} onClose={() => setPickRegDate(false)} value={regDate} onChange={setRegDate} />
-      <JalaliDatePicker open={pickDeadlineDate} onClose={() => setPickDeadlineDate(false)} value={deadlineDate} onChange={setDeadlineDate} />
-      <div className="mt-5 flex justify-end gap-2">
-        <AdminButton onClick={onClose}>انصراف</AdminButton>
-        <AdminButton tone="primary" busy={busy} onClick={() => void submit()}>
-          ثبت تکلیف
-        </AdminButton>
-      </div>
-    </AdminDialog>
+    <div className="rounded-2xl border border-cborder bg-ccard px-4 py-3">
+      <p className={`num text-[23px] font-extrabold leading-7 ${tone}`}>{toFa(value)}</p>
+      <p className="mt-0.5 text-[12.5px] text-cmuted">{label}</p>
+    </div>
   );
 }
-
-type RowActionItem = {
-  kind: ActionKind;
-  label: string;
-  hint?: string;
-  danger?: boolean;
-  icon: React.ReactNode;
-};
-
-const ACTION_ICONS: Record<ActionKind, React.ReactNode> = {
-  progress: <TrendingUp size={15} />,
-  ext: <CalendarClock size={15} />,
-  "ext-decide": <Hourglass size={15} />,
-  "closure-submit": <Flag size={15} />,
-  "closure-decide": <Flag size={15} />,
-  reminder: <BellRing size={15} />,
-  terminate: <Archive size={15} />,
-  reopen: <RotateCcw size={15} />,
-};
-
-/** اقدام‌های قابل انجام برای هر وضعیت — هم‌خوان با قواعد نقش در سرور */
-function actionsFor(a: Assignment): RowActionItem[] {
-  const items: RowActionItem[] = [];
-  if (a.status !== "archived") {
-    items.push({
-      kind: "progress",
-      label: "ثبت پیشرفت",
-      hint: "درصد پیشرفت و خلاصهٔ آخرین اقدام",
-      icon: ACTION_ICONS.progress,
-    });
-  }
-  if (a.status === "active") {
-    items.push({
-      kind: "ext",
-      label: "درخواست تمدید مهلت",
-      hint: "مهلت جدید و دلیل",
-      icon: ACTION_ICONS.ext,
-    });
-  }
-  if (a.status === "awaiting_ext" && a.extRequest) {
-    items.push({
-      kind: "ext-decide",
-      label: "تصمیم دربارهٔ تمدید",
-      hint: "بررسی درخواست مدیرکل",
-      icon: ACTION_ICONS["ext-decide"],
-    });
-  }
-  if (a.status === "active" && a.progress >= 100) {
-    items.push({
-      kind: "closure-submit",
-      label: "اعلام پایان اقدام",
-      hint: "ارسال به مسئول دفتر برای تایید اختتام",
-      icon: ACTION_ICONS["closure-submit"],
-    });
-  }
-  if (a.status === "awaiting_closure") {
-    items.push({
-      kind: "closure-decide",
-      label: "تصمیم دربارهٔ اختتام",
-      hint: "تایید و بایگانی یا رد با ثبت نقص",
-      icon: ACTION_ICONS["closure-decide"],
-    });
-  }
-  if (a.status !== "archived") {
-    items.push({
-      kind: "reminder",
-      label: "ارسال تذکر پیگیری",
-      hint: "یادآوری به مدیرکل مجری",
-      icon: ACTION_ICONS.reminder,
-    });
-  }
-  if (a.status === "archived") {
-    items.push({
-      kind: "reopen",
-      label: "بازگشایی تکلیف",
-      hint: "بازگشت به چرخهٔ اقدام",
-      icon: ACTION_ICONS.reopen,
-    });
-  }
-  if (a.status !== "archived") {
-    items.push({
-      kind: "terminate",
-      label: "تایید نهایی و خاتمهٔ مستقیم",
-      hint: "خروج از گردش بدون چرخه",
-      danger: true,
-      icon: ACTION_ICONS.terminate,
-    });
-  }
-  return items;
-}
-
-function ActionsMenuDialog({
-  a,
-  onClose,
-  onPick,
-}: {
-  a: Assignment;
-  onClose: () => void;
-  onPick: (kind: ActionKind) => void;
-}) {
-  const items = actionsFor(a);
-  return (
-    <AdminDialog open onClose={onClose} title="اقدام‌های تکلیف" subtitle={a.title}>
-      <div className="space-y-2">
-        {items.length === 0 ? (
-          <EmptyState icon={<Info size={20} />} title="اقدامی برای این وضعیت وجود ندارد" />
-        ) : (
-          items.map((it) => (
-            <button
-              key={it.kind}
-              type="button"
-              onClick={() => onPick(it.kind)}
-              className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-right transition-colors ${
-                it.danger
-                  ? "border-cdanger/40 bg-cdanger/10 text-cdanger hover:bg-cdanger/15"
-                  : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/50"
-              }`}
-            >
-              <span className="shrink-0">{it.icon}</span>
-              <span className="min-w-0">
-                <span className="block text-[12px] font-bold">{it.label}</span>
-                {it.hint && <span className="mt-0.5 block text-[10.5px] text-cmuted">{it.hint}</span>}
-              </span>
-            </button>
-          ))
-        )}
-      </div>
-    </AdminDialog>
-  );
-}
-
-function EditAssignmentDialog({
-  a,
-  users,
-  missions,
-  onClose,
-  onDone,
-}: {
-  a: Assignment;
-  users: ServerUser[];
-  missions: Mission[];
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const [docType, setDocType] = useState<DocType>(a.docType);
-  const [letterNo, setLetterNo] = useState(a.letterNo);
-  const [docContext, setDocContext] = useState(a.docContext ?? "");
-  const [orderTime, setOrderTime] = useState(minToClock(a.orderMin ?? 10 * 60));
-  const [regDate, setRegDate] = useState(a.regDateKey);
-  const [title, setTitle] = useState(a.title);
-  const [mainDgId, setMainDgId] = useState(a.mainDgId);
-  const [importance, setImportance] = useState<Importance>(a.importance);
-  const [deadlineDate, setDeadlineDate] = useState(a.deadlineDateKey);
-  const [deadlineTime, setDeadlineTime] = useState(minToClock(a.deadlineMin));
-  const [expectedAction, setExpectedAction] = useState(a.expectedAction);
-  const [missionId, setMissionId] = useState(a.missionId ?? "");
-  const [busy, setBusy] = useState(false);
-  const [pickRegDate, setPickRegDate] = useState(false);
-  const [pickDeadlineDate, setPickDeadlineDate] = useState(false);
-
-  const field = DOC_FIELD[docType];
-
-  const submit = async () => {
-    if (!title.trim()) {
-      toast.error("موضوع تکلیف را وارد کنید");
-      return;
-    }
-    if (!mainDgId) {
-      toast.error("مجری را انتخاب کنید");
-      return;
-    }
-    if (!expectedAction.trim()) {
-      toast.error("شرح اقدام مورد انتظار را وارد کنید");
-      return;
-    }
-    setBusy(true);
-    try {
-      await updateAssignment(a.id, {
-        docType,
-        letterNo: (field.hasNum ? letterNo.trim() : "") || "—",
-        regDate,
-        title: title.trim(),
-        mainDgId,
-        cc: a.ccDgIds,
-        importance,
-        deadlineDate,
-        deadlineMin: toMinutes(deadlineTime),
-        expectedAction: expectedAction.trim(),
-        missionId: missionId || null,
-        ...(docContext.trim() ? { docContext: docContext.trim() } : {}),
-        ...(docType === "verbal" ? { orderMin: toMinutes(orderTime) } : {}),
-      });
-      toast.success("تکلیف ویرایش شد");
-      onDone();
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-
-  return (
-    <AdminDialog open onClose={onClose} wide title="ویرایش تکلیف" subtitle={`${DOC_TYPE_LABEL[a.docType]} — ${a.letterNo}`}>
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="نوع سند">
-            <AdminSelect
-              value={docType}
-              onChange={(e) => {
-                setDocType(e.target.value as DocType);
-                setLetterNo("—");
-                setDocContext("");
-              }}
-            >
-              {Object.entries(DOC_TYPE_LABEL).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </AdminSelect>
-          </Field>
-          <Field label="اهمیت">
-            <AdminSelect value={importance} onChange={(e) => setImportance(e.target.value as Importance)}>
-              {Object.entries(IMPORTANCE_LABEL).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </AdminSelect>
-          </Field>
-        </div>
-        {field.hasNum && (
-          <Field label={field.numLabel}>
-            <AdminInput
-              value={letterNo}
-              onChange={(e) => setLetterNo(e.target.value)}
-              placeholder={field.numPlaceholder}
-              dir="ltr"
-            />
-          </Field>
-        )}
-        {field.ctxLabel && (
-          <Field label={field.ctxLabel}>
-            <AdminInput
-              value={docContext}
-              onChange={(e) => setDocContext(e.target.value)}
-              placeholder={field.ctxPlaceholder}
-            />
-          </Field>
-        )}
-        <Field label="موضوع">
-          <AdminInput value={title} onChange={(e) => setTitle(e.target.value)} />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={field.dateLabel} hint={field.hint}>
-            <button type="button" className={inputClass} onClick={() => setPickRegDate(true)}>
-              <span className="num">{fmtJDate(regDate)}</span>
-            </button>
-          </Field>
-          <Field label="مجری">
-            <AdminSelect value={mainDgId} onChange={(e) => setMainDgId(e.target.value)}>
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </AdminSelect>
-          </Field>
-        </div>
-        {docType === "verbal" && (
-          <Field label="ساعت دستور" hint="لحظهٔ اعلام شفاهی دستور توسط رئیس">
-            <AdminInput type="time" value={orderTime} onChange={(e) => setOrderTime(e.target.value)} />
-          </Field>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="مهلت (تاریخ)">
-            <button type="button" className={inputClass} onClick={() => setPickDeadlineDate(true)}>
-              <span className="num">{fmtJDate(deadlineDate)}</span>
-            </button>
-          </Field>
-          <Field label="مهلت (ساعت)">
-            <AdminInput type="time" value={deadlineTime} onChange={(e) => setDeadlineTime(e.target.value)} />
-          </Field>
-        </div>
-        <Field label="ماموریت مرتبط (اختیاری)">
-          <AdminSelect value={missionId} onChange={(e) => setMissionId(e.target.value)}>
-            <option value="">—</option>
-            {missions.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.title}
-              </option>
-            ))}
-          </AdminSelect>
-        </Field>
-        <Field label="شرح اقدام مورد انتظار">
-          <AdminInput value={expectedAction} onChange={(e) => setExpectedAction(e.target.value)} />
-        </Field>
-      </div>
-      <JalaliDatePicker open={pickRegDate} onClose={() => setPickRegDate(false)} value={regDate} onChange={setRegDate} />
-      <JalaliDatePicker open={pickDeadlineDate} onClose={() => setPickDeadlineDate(false)} value={deadlineDate} onChange={setDeadlineDate} />
-      <div className="mt-5 flex justify-end gap-2">
-        <AdminButton onClick={onClose}>انصراف</AdminButton>
-        <AdminButton tone="primary" busy={busy} onClick={() => void submit()}>
-          ذخیره تغییرات
-        </AdminButton>
-      </div>
-    </AdminDialog>
-  );
-}
-
-function AssignmentActionDialog({
-  action,
-  onClose,
-  onDone,
-}: {
-  action: { a: Assignment; kind: ActionKind };
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const { a, kind } = action;
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(a.progress);
-  const [lastAction, setLastAction] = useState(a.lastAction);
-  const [newDate, setNewDate] = useState(addDaysKey(a.deadlineDateKey, 3));
-  const [newTime, setNewTime] = useState(minToClock(a.deadlineMin));
-  const [reason, setReason] = useState("");
-  const [defectNote, setDefectNote] = useState("");
-  const [pickExtDate, setPickExtDate] = useState(false);
-
-  const run = async (fn: () => Promise<unknown>, okMsg: string) => {
-    setBusy(true);
-    try {
-      await fn();
-      toast.success(okMsg);
-      onDone();
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const submitProgress = () =>
-    run(
-      () => recordAssignmentProgress(a.id, progress, lastAction.trim() || a.lastAction),
-      "پیشرفت ثبت شد",
-    );
-
-  const submitExt = () => {
-    if (reason.trim().length < 3) {
-      toast.error("دلیل تمدید را وارد کنید");
-      return;
-    }
-    return run(
-      () => requestAssignmentExtension(a.id, { newDate, newMin: toMinutes(newTime), reason: reason.trim() }),
-      "درخواست تمدید ثبت شد",
-    );
-  };
-
-  if (kind === "progress") {
-    return (
-      <AdminDialog open onClose={onClose} title="ثبت پیشرفت" subtitle={a.title}>
-        <Field label="درصد پیشرفت" hint="رسیدن به ۱۰۰٪، تکلیف را به «در انتظار اختتام» می‌برد">
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={10}
-            value={progress}
-            onChange={(e) => setProgress(Number(e.target.value))}
-            className="w-full"
-            style={{ accentColor: "var(--cprimary)" }}
-          />
-          <div className="mt-1 text-left">
-            <span className="num font-extrabold text-cprimary">{toFa(progress)}٪</span>
-          </div>
-        </Field>
-        <Field label="خلاصهٔ آخرین اقدام">
-          <AdminTextarea value={lastAction} onChange={(e) => setLastAction(e.target.value)} />
-        </Field>
-        <div className="mt-5 flex justify-end gap-2">
-          <AdminButton onClick={onClose}>انصراف</AdminButton>
-          <AdminButton tone="primary" busy={busy} onClick={() => void submitProgress()}>
-            ثبت پیشرفت
-          </AdminButton>
-        </div>
-      </AdminDialog>
-    );
-  }
-
-  if (kind === "ext") {
-    return (
-      <AdminDialog open onClose={onClose} title="درخواست تمدید مهلت" subtitle={a.title}>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="مهلت جدید">
-            <button type="button" className={inputClass} onClick={() => setPickExtDate(true)}>
-              <span className="num">{fmtJDate(newDate)}</span>
-            </button>
-          </Field>
-          <Field label="ساعت">
-            <AdminInput type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} />
-          </Field>
-        </div>
-        <Field label="دلیل تمدید">
-          <AdminTextarea
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="دلیل درخواست تمدید مهلت..."
-          />
-        </Field>
-        <JalaliDatePicker open={pickExtDate} onClose={() => setPickExtDate(false)} value={newDate} onChange={setNewDate} />
-        <div className="mt-5 flex justify-end gap-2">
-          <AdminButton onClick={onClose}>انصراف</AdminButton>
-          <AdminButton tone="primary" busy={busy} onClick={() => void submitExt()}>
-            ارسال درخواست
-          </AdminButton>
-        </div>
-      </AdminDialog>
-    );
-  }
-
-
-  if (kind === "ext-decide") {
-    return (
-      <AdminDialog open onClose={onClose} title="تصمیم دربارهٔ تمدید" subtitle={a.title}>
-        <div className="rounded-xl border border-cborder bg-ccard2 p-4">
-          <div className="flex items-center justify-between gap-3 border-b border-cborder/60 pb-2 text-[12px]">
-            <span className="text-cmuted">مهلت درخواستی</span>
-            <span className="num font-bold text-csoft">
-              {fmtJDate(a.extRequest!.newDateKey)} — {fmtTime(a.extRequest!.newMin)}
-            </span>
-          </div>
-          <p className="mt-2 text-[12.5px] leading-6 text-csoft">{a.extRequest!.reason}</p>
-        </div>
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <AdminButton tone="danger" busy={busy} onClick={() => run(() => resolveAssignmentExtension(a.id, false), "درخواست تمدید رد شد")}>
-            رد درخواست
-          </AdminButton>
-          <AdminButton tone="primary" busy={busy} onClick={() => run(() => resolveAssignmentExtension(a.id, true), "تمدید تایید شد")}>
-            تایید تمدید
-          </AdminButton>
-        </div>
-      </AdminDialog>
-    );
-  }
-
-  if (kind === "closure-decide") {
-    return (
-      <AdminDialog open onClose={onClose} title="تصمیم دربارهٔ اختتام" subtitle={a.title}>
-        <p className="text-[12.5px] leading-6 text-csoft">
-          مجری پایان اقدام را اعلام کرده است. در صورت تایید، تکلیف بایگانی می‌شود؛ در صورت نقص، آن را شرح دهید تا به چرخهٔ اقدام بازگردد.
-        </p>
-        <div className="mt-4 space-y-3">
-          <Field label="نقص (در صورت رد)">
-            <AdminTextarea
-              value={defectNote}
-              onChange={(e) => setDefectNote(e.target.value)}
-              placeholder="نقص یا کمبود گزارش..."
-            />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <AdminButton
-              tone="danger"
-              busy={busy}
-              onClick={() => run(() => resolveAssignmentClosure(a.id, false, defectNote.trim() || undefined), "اختتام رد شد و نقص ثبت گردید")}
-            >
-              رد و بازگشت به چرخه
-            </AdminButton>
-            <AdminButton tone="primary" busy={busy} onClick={() => run(() => resolveAssignmentClosure(a.id, true), "تکلیف بایگانی شد")}>
-              تایید و بایگانی
-            </AdminButton>
-          </div>
-        </div>
-      </AdminDialog>
-    );
-  }
-
-  const confirmMeta =
-    kind === "closure-submit"
-      ? {
-          title: "اعلام پایان اقدام",
-          body: "با تایید، تکلیف به «در انتظار اختتام» منتقل و برای تصمیم مسئول دفتر ارسال می‌شود.",
-          ok: "اعلام پایان اقدام",
-          tone: "primary" as const,
-        }
-      : kind === "reminder"
-        ? {
-            title: "ارسال تذکر پیگیری",
-            body: "تذکر پیگیری به مدیرکل مجری ارسال می‌شود.",
-            ok: "ارسال تذکر",
-            tone: "primary" as const,
-          }
-        : kind === "terminate"
-          ? {
-              title: "تایید نهایی و خاتمهٔ مستقیم",
-              body: "این اقدام بدون چرخهٔ اختتام، تکلیف را خاتمه داده و بایگانی می‌کند.",
-              ok: "خاتمهٔ تکلیف",
-              tone: "danger" as const,
-            }
-          : {
-              title: "بازگشایی تکلیف",
-              body: "تکلیف به چرخهٔ اقدام بازمی‌گردد.",
-              ok: "بازگشایی",
-              tone: "primary" as const,
-            };
-
-  const runConfirm = () => {
-    const fn =
-      kind === "closure-submit"
-        ? () => submitAssignmentClosure(a.id)
-        : kind === "reminder"
-          ? () => sendAssignmentReminder(a.id)
-          : kind === "terminate"
-            ? () => terminateAssignment(a.id)
-            : () => reopenAssignment(a.id);
-    const msg =
-      kind === "closure-submit"
-        ? "پایان اقدام اعلام شد"
-        : kind === "reminder"
-          ? "تذکر پیگیری ارسال شد"
-          : kind === "terminate"
-            ? "تکلیف خاتمه یافت و بایگانی شد"
-            : "تکلیف بازگشایی شد";
-    return run(fn, msg);
-  };
-
-  return (
-    <AdminDialog open onClose={onClose} title={confirmMeta.title} subtitle={a.title}>
-      <p className="text-[12.5px] leading-6 text-csoft">{confirmMeta.body}</p>
-      <div className="mt-5 flex justify-end gap-2">
-        <AdminButton onClick={onClose}>انصراف</AdminButton>
-        <AdminButton tone={confirmMeta.tone} busy={busy} onClick={() => void runConfirm()}>
-          {confirmMeta.ok}
-        </AdminButton>
-      </div>
-    </AdminDialog>
-  );
-}
-
