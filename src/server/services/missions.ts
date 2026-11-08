@@ -1,13 +1,34 @@
 // منطق دامنهٔ ماموریت‌ها — بازهٔ سفر و پیوند رویدادها/تکالیف
+//
+// قاعدهٔ دسترسی: نوشتن (ایجاد/ویرایش/حذف/برنامهٔ سفر) فقط برای دفتر (معاون/مسئول
+// دفتر) یا همسفرانِ همان ماموریت است؛ ایجاد ماموریت توسط غیر-دفتری، همسفران را
+// به خودِ سازنده محدود می‌کند (هر مدیرکل ماموریت خودش را ثبت می‌کند). خواندن
+// برای همه باز است — بنر ماموریت و صفحهٔ مدیران به دید سازمانی وابسته‌اند.
 
 import type { Mission } from "@prisma/client";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "../http";
+import { assignmentVisibility, isOffice, type Viewer } from "../scope";
 import { dateUTCToKey, keyToDateUTC } from "../date";
 import type { CreateMissionInput } from "../validators";
 
 type MissionWithRelations = Prisma.MissionGetPayload<{ include: { companions: true; stops: true } }>;
+
+type MissionActor = { id: string; userRole: string };
+
+/** مجوز مدیریت ماموریت: دفتر یا همسفر همان ماموریت */
+export async function assertMissionManage(missionId: string, actor: MissionActor): Promise<void> {
+  const m = await prisma.mission.findUnique({
+    where: { id: missionId },
+    include: { companions: { select: { userId: true } } },
+  });
+  if (!m) throw ApiError.notFound("ماموریت یافت نشد");
+  if (isOffice(actor.userRole)) return;
+  if (!m.companions.some((c) => c.userId === actor.id)) {
+    throw ApiError.forbidden("مدیریت ماموریت فقط برای دفتر یا همسفران همان ماموریت مجاز است");
+  }
+}
 
 export async function listMissions(filter: { includeClosed?: boolean } = {}): Promise<MissionWithRelations[]> {
   return prisma.mission.findMany({
@@ -23,13 +44,17 @@ export async function getMission(id: string): Promise<MissionWithRelations> {
   return m;
 }
 
-export async function createMission(input: CreateMissionInput, _actorId: string): Promise<MissionWithRelations> {
+export async function createMission(input: CreateMissionInput, actor: MissionActor): Promise<MissionWithRelations> {
   const { startDate, endDate, stops, companions, ...rest } = input;
+  // غیر-دفتری فقط ماموریت خودش را ثبت می‌کند: همسفران به سازنده محدود می‌شود
+  const safeCompanions = isOffice(actor.userRole)
+    ? companions
+    : [actor.id];
   const mission = await prisma.mission.create({
     data: { ...rest, startDate: keyToDateUTC(startDate), endDate: keyToDateUTC(endDate) },
   });
-  if (companions) {
-    await addMissionCompanions(mission.id, companions);
+  if (safeCompanions) {
+    await addMissionCompanions(mission.id, safeCompanions);
   }
   if (stops) {
     await addTripStops(mission.id, stops);
@@ -40,7 +65,9 @@ export async function createMission(input: CreateMissionInput, _actorId: string)
 export async function updateMission(
   id: string,
   patch: Partial<CreateMissionInput> & { isClosed?: boolean },
+  actor?: MissionActor,
 ): Promise<MissionWithRelations> {
+  if (actor) await assertMissionManage(id, actor);
   await getMission(id);
   const {
     startDate,
@@ -51,6 +78,14 @@ export async function updateMission(
     contactTo,
     ...rest
   } = patch;
+
+  // غیر-دفتری نمی‌تواند همسفر دیگری به ماموریت اضافه کند
+  const safeCompanions =
+    companions === undefined
+      ? undefined
+      : actor && !isOffice(actor.userRole)
+        ? [actor.id]
+        : companions;
 
   const data: Record<string, unknown> = { ...rest };
   if (startDate) data["startDate"] = keyToDateUTC(startDate);
@@ -64,10 +99,10 @@ export async function updateMission(
   await prisma.mission.update({ where: { id }, data });
 
   // همسفران: اگر در پچ آمده باشد، کل فهرست جایگزین می‌شود (خالی = پاک شدن)
-  if (companions !== undefined) {
+  if (safeCompanions !== undefined) {
     await prisma.missionCompanion.deleteMany({ where: { missionId: id } });
-    if (companions.length > 0) {
-      await addMissionCompanions(id, companions);
+    if (safeCompanions.length > 0) {
+      await addMissionCompanions(id, safeCompanions);
     }
   }
 
@@ -78,14 +113,17 @@ export async function updateMission(
  * حذف ماموریت — پیوند رویدادها و تکالیف باز می‌شود (SetNull) و خودِ ماموریت
  * حذف می‌گردد. برای حفظ تاریخچه، «بستن» (`isClosed`) گزینهٔ ترجیحی است.
  */
-export async function removeMission(id: string): Promise<void> {
+export async function removeMission(id: string, actor?: MissionActor): Promise<void> {
+  if (actor) await assertMissionManage(id, actor);
   await getMission(id);
   await prisma.mission.delete({ where: { id } });
 }
 
-/** رویدادها و تکالیف پیوندخورده به یک ماموریت */
-export async function getMissionLinks(id: string) {
+/** رویدادها و تکالیف پیوندخورده به یک ماموریت — تکالیف با دامنهٔ دید بیننده */
+export async function getMissionLinks(id: string, viewer?: Viewer) {
   await getMission(id);
+  const scopedAssignments =
+    viewer && !isOffice(viewer.userRole) ? assignmentVisibility(viewer) : {};
   const [meetings, assignments] = await Promise.all([
     prisma.meeting.findMany({
       where: { missionId: id },
@@ -93,8 +131,8 @@ export async function getMissionLinks(id: string) {
       orderBy: [{ date: "asc" }, { start: "asc" }],
     }),
     prisma.assignment.findMany({
-      where: { missionId: id },
-      select: { id: true, title: true, status: true, progress: true },
+      where: { missionId: id, ...scopedAssignments },
+      select: { id: true, title: true, status: true, progress: true, mainDgId: true },
       orderBy: { createdAt: "desc" },
     }),
   ]);
@@ -107,7 +145,13 @@ export async function getMissionLinks(id: string) {
       end: m.end,
       status: m.status,
     })),
-    assignments,
+    // اشتراک در ماموریت، مجوز دیدن پاسخ (پیشرفت) مجری دیگر نیست
+    assignments: assignments.map((a) => ({
+      id: a.id,
+      title: a.title,
+      status: a.status,
+      progress: viewer && !isOffice(viewer.userRole) && a.mainDgId !== viewer.id ? 0 : a.progress,
+    })),
   };
 }
 

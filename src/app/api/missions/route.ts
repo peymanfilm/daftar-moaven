@@ -20,5 +20,6 @@ export const GET = handler(async (req: Request) => {
 export const POST = handler(async (req: Request) => {
   const user = await requireUser();
   const input = await parseBody(req, createMissionSchema);
-  return ok({ mission: serializeMission(await createMission(input, user.id)) }, 201);
+  // غیر-دفتری فقط ماموریت خودش را ثبت می‌کند (همسفران سمت سرویس محدود می‌شود)
+  return ok({ mission: serializeMission(await createMission(input, user)) }, 201);
 });

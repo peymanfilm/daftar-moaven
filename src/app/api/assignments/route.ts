@@ -5,6 +5,7 @@ import { handler, ok, parseBody, parseQuery } from "@/server/http";
 import { assignmentListQuerySchema, createAssignmentSchema } from "@/server/validators";
 import { createAssignment, listAssignments } from "@/server/services/assignments";
 import { requireRole, requireUser } from "@/server/auth";
+import { maskResponseForViewer } from "@/server/scope";
 import { serializeAssignment } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -28,7 +29,8 @@ export const GET = handler(async (req: Request) => {
     dueSoon: q.dueSoon,
     sort: q.sort,
   }, user);
-  return ok({ assignments: assignments.map(serializeAssignment) });
+  // پاسخ مجری اصلی برای غیر-دفتری‌های غیرمجری ماسک می‌شود (پاسخ دیگران محرمانه است)
+  return ok({ assignments: assignments.map((a) => maskResponseForViewer(serializeAssignment(a), user)) });
 });
 
 export const POST = handler(async (req: Request) => {

@@ -1,11 +1,12 @@
 // GET   /api/assignments/:id — جزئیات تکلیف همراه تاریخچهٔ رویدادها
 // PATCH /api/assignments/:id — ویرایش فیلدهای تکلیف
+// DELETE /api/assignments/:id — حذف تکلیف (فقط دبیرخانه)
 
 import { handler, ok, parseBody } from "@/server/http";
-import { getAssignmentDetail, updateAssignment } from "@/server/services/assignments";
+import { deleteAssignment, getAssignmentDetail, updateAssignment } from "@/server/services/assignments";
 import { updateAssignmentSchema } from "@/server/validators";
 import { requireRole, requireUser } from "@/server/auth";
-import { assertAssignmentVisible } from "@/server/scope";
+import { assertAssignmentVisible, maskResponseForViewer } from "@/server/scope";
 import { serializeAssignment, serializeAssignmentEvent } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -30,7 +31,7 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
           (e.actor ? ["boss", "secretary"].includes(e.actor.userRole) : false),
       );
   return ok({
-    assignment: serializeAssignment(rest),
+    assignment: maskResponseForViewer(serializeAssignment(rest), user),
     events: visibleEvents.map(serializeAssignmentEvent),
   });
 });
@@ -38,9 +39,18 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
 export const PATCH = handler(async (req: Request, { params }: Params) => {
   // ویرایش فیلدهای تکلیف (موضوع، مجری، مهلت و …) اقدام دبیرخانه است.
   // پیش‌تر هر کاربر واردشده می‌توانست هر تکلیفی را ویرایش کند (نقص کنترل دسترسی).
-  await requireRole("boss", "secretary");
+  const user = await requireRole("boss", "secretary");
   const { id } = await params;
   const patch = await parseBody(req, updateAssignmentSchema);
   const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, ...rest } = patch;
-  return ok({ assignment: serializeAssignment(await updateAssignment(id, patch)) });
+  // ثبت‌کنندهٔ دستور شفاهی همیشه از نشست سرور گرفته می‌شود
+  return ok({ assignment: serializeAssignment(await updateAssignment(id, patch, user.id)) });
+});
+
+export const DELETE = handler(async (_req: Request, { params }: Params) => {
+  // حذف تکلیف فقط برای معاون و مسئول دفتر؛ مدیرکل حق حذف ندارد
+  await requireRole("boss", "secretary");
+  const { id } = await params;
+  await deleteAssignment(id);
+  return ok({ deleted: true });
 });
