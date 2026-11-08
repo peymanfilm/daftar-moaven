@@ -1,31 +1,22 @@
 name: Deploy to Chabokan
 
-# استقرار خودکار وب‌اپ روی هاست ابری چابکان (hub.chabokan.net) پس از هر push به main.
-#
-# پیش‌نیاز یک‌باره (توسط مالک مخزن در خود گیت‌هاب — نه در چت):
-#   Settings → Secrets and variables → Actions → New repository secret
-#     Name:  CHABOK_TOKEN
-#     Value: توکن API پنل چابکان
-#
-# ساخت اپ روی خود سرویس چابکان انجام می‌شود (npm ci → npm run build → npm start
-# طبق package.json و prepare-standalone)؛ این ورک‌فلو فقط سورس را با CLI رسمی
-# (@chabokan.net/cli) ارسال می‌کند، دامنهٔ عمومی را وصل می‌کند و تا «Ready» شدن
-# سرور لاگ می‌گیرد.
-#
-# توجه: رانرهای گیت‌هاب به دلیل تحریم به IPهای چابکان وصل نمی‌شوند؛ پس پروب HTTP
-# از داخل ورک‌فلو ممکن نیست و راستی‌آزمایی نهایی باید بیرون انجام شود.
+# استقرار سورسی روی سرویس karsaz-app:
+#   ۱) مهر نسخه (build-stamp) در public نوشته می‌شود تا استقرار «قابل راستی‌آزمایی» باشد
+#   ۲) آپلود با CLI چابکان — پیام‌های CLI فقط اطلاع‌رسانی‌اند؛ CLI هم در پذیرش و هم
+#      در رد آپلود رفتار ناپایدار دارد (رفتار ثبت‌شده در ران‌های #19 تا #23)
+#   ۳) تا ۲۵ دقیقه هر ۶۰ ثانیه /build-stamp.json پروب می‌شود؛ تطابق مهر = استقرار موفق
+#   ۴) در پایان لاگ سرویس چاپ می‌شود
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths-ignore:
       - '**.md'
       - '.github/**'
-      - 'android/**'
-  workflow_dispatch:
 
 concurrency:
-  group: chabokan-deploy
+  group: deploy-chabokan-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -41,13 +32,20 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Write build stamp (deploy verification marker)
+        run: |
+          set -euo pipefail
+          STAMP="{\"run\": ${GITHUB_RUN_ID}, \"sha\": \"${GITHUB_SHA:0:8}\", \"at\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
+          echo "$STAMP" > public/build-stamp.json
+          echo "stamp: $STAMP"
+
       - name: Install Chabokan CLI
         run: npm install -g @chabokan.net/cli
 
       - name: Deploy to service (from chabok.json)
         env:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
-          CHABOK_DEBUG: 'true' 
+          CHABOK_DEBUG: true
         run: |
           set -euo pipefail
           if [ -z "$CHABOK_TOKEN" ]; then
@@ -57,40 +55,47 @@ jobs:
           SERVICE="$(node -p "require('./chabok.json').service")"
           echo "سرویس مقصد: $SERVICE"
           chabok login -t "$CHABOK_TOKEN"
-          if ! chabok deploy --path . --service "$SERVICE" 2>&1 | tee /tmp/chabok-deploy.log; then
-            echo "::error::آپلود چابکان با خطا مواجه شد — لاگ بالا را ببینید."
-            exit 1
-          fi
-          # نکته: CLI حتی وقتی سرور آپلود را رد می‌کند (مثلاً دیسک پر) با
-          # خروج ۰ بیرون می‌آید؛ اینجا پیام شکست را صریح بررسی می‌کنیم.
+          # نکته: CLI گاهی حتی وقتی سرور آپلود را رد می‌کند exit 0 می‌دهد و گاهی
+          # برعکس؛ قضاوت نهایی با پروب build-stamp انجام می‌شود، نه با پیام CLI.
+          set +e
+          chabok deploy --path . --service "$SERVICE" 2>&1 | tee /tmp/chabok-deploy.log
+          CLI_EXIT=$?
+          set -e
+          echo "CLI exit code: $CLI_EXIT"
           if grep -q "Deployment failed" /tmp/chabok-deploy.log; then
-            echo "::error::سرور چابکان آپلود را رد کرد (احتمالاً دیسک سرویس پر است) — از پنل چابکان دیسک/فایل‌های اضافی را بررسی کنید."
-            exit 1
+            echo "::warning::CLI اعلام «Deployment failed» کرد — طبق رفتار ثبت‌شده (ران #19) ممکن است بیلد پلتفرم با تأخیر بازهم انجام شود؛ نتیجهٔ نهایی با پروب مهر بررسی می‌شود."
           fi
 
-      # دامنهٔ عمومی اپ — DNS از قبل به IPهای چابکان اشاره می‌کند. اگر دامنه از
-      # قبل متصل باشد API با ۴۰۰ پاسخ می‌دهد که بی‌خطر است و رد می‌شود.
       - name: Connect public domain (ghestet.ir)
         env:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
         run: |
           set -euo pipefail
           SERVICE="$(node -p "require('./chabok.json').service")"
-          chabok service domain add --service "$SERVICE" --domain ghestet.ir \
-            || echo "::notice::دامنه یا از قبل متصل است یا اتصال ناموفق بود — اگر سرویس سالم باشد مهم نیست."
+          chabok service domain add --service "$SERVICE" --domain ghestet.ir || \
+            echo "::notice::دامنه یا از قبل متصل است یا اتصال ناموفق بود — اگر سرویس سالم باشد مهم نیست."
 
-      # بیلد پلتفرم (npm ci → build → prepare-standalone) بعد از آپلود به‌صورت
-      # ناهمگام روی سرویس اجرا می‌شود و ~۱۰ دقیقه طول می‌کشد. این گام تا
-      # «Ready» شدن سرور Next.js صبر می‌کند تا وضعیت پایان کار روشن باشد.
-      # بیلد سمت چابکان (فقط npm ci + کپی‌ها) ~۸-۱۰ دقیقه طول می‌کشد.
-      # لاگ‌های قدیمی هم «Ready in» دارند، پس منتظر ناپدیدشدن لاگ‌های قبلی
-      # نمی‌شویم؛ صبر ثابت + چاپ آخرین لاگ‌ها به‌عنوان شواهد.
-      - name: Wait for platform install, then show logs
+      - name: Verify deployment via build stamp (up to 25 min)
+        env:
+          EXPECTED: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          echo "مهر انتظار: run=$EXPECTED"
+          for i in $(seq 1 25); do
+            sleep 60
+            BODY="$(curl -s -m 20 -H 'Cache-Control: no-cache' "https://ghestet.ir/build-stamp.json?r=${RANDOM}${i}" || true)"
+            echo "[$i/25] پاسخ: ${BODY:0:120}"
+            if echo "$BODY" | grep -q "\"run\": *${EXPECTED}"; then
+              echo "✅ استقرار تأیید شد — مهر نسخهٔ جدید روی سایت زنده دیده شد."
+              exit 0
+            fi
+          done
+          echo "::error::پس از ۲۵ دقیقه مهر نسخهٔ جدید روی سایت دیده نشد — بیلد پلتفرم چابکان انجام نشده یا شکست خورده است."
+          exit 1
+
+      - name: Show service logs
         env:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
         run: |
-          set -euo pipefail
           SERVICE="$(node -p "require('./chabok.json').service")"
-          sleep 480
-          echo "=== لاگ سرویس پس از ۸ دقیقه ==="
-          chabok service logs --service "$SERVICE" | tail -18 || true
+          chabok service logs --service "$SERVICE" | tail -25 || true
