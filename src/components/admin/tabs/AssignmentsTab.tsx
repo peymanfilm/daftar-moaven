@@ -78,7 +78,7 @@ const STATUS_TONE: Record<AssignmentStatus, "primary" | "warn" | "success" | "ne
   archived: "neutral",
 };
 
-export function AssignmentsTab() {
+export function AssignmentsTab({ me }: { me: ServerUser }) {
   const [rows, setRows] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -477,6 +477,7 @@ export function AssignmentsTab() {
       {menuTarget && (
         <ActionsMenuDialog
           a={menuTarget}
+          isBoss={me.userRole === "boss"}
           onClose={() => setMenuTarget(null)}
           onPick={(kind) => {
             setMenuTarget(null);
@@ -527,7 +528,7 @@ export function AssignmentsTab() {
 
       <p className="flex items-center gap-1.5 px-1 text-[13px] text-cmuted">
         <Info size={13} />
-        ویرایش و اقدام‌های چرخهٔ کارتابل (پیشرفت، تمدید، اختتام، تذکر، خاتمه و بازگشایی) از همین صفحه قابل انجام است.
+        ویرایش و اقدام‌های چرخهٔ کارتابل (پیشرفت، تمدید، اختتام، تذکر، خاتمه، بازگشایی و حذف) از همین صفحه قابل انجام است.
       </p>
     </div>
   );

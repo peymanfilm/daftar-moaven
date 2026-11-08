@@ -7,8 +7,8 @@
 import { useState } from "react";
 import { ArrowLeft, CalendarClock, CalendarDays, CheckCircle2, Info, User } from "lucide-react";
 import { toast } from "sonner";
-import { useApp } from "@/lib/store";
-import { usePersonLookup } from "@/hooks/use-people";
+import { useApp, isAdminRole } from "@/lib/store";
+import { useMe, usePersonLookup } from "@/hooks/use-people";
 import { jD } from "@/lib/persian";
 import { toFa } from "@/lib/format";
 import { Sheet } from "@/components/app/Pickers";
@@ -20,6 +20,11 @@ export function ApprovalsPane() {
   const resolveExtension = useApp((s) => s.resolveExtension);
   const resolveClosure = useApp((s) => s.resolveClosure);
   const personById = usePersonLookup();
+
+  // کارتابل تاییدات مخصوص دفتر است؛ تصمیم تمدید فقط با معاون (هم‌خوان با سرور)
+  const me = useMe();
+  const isOffice = isAdminRole(me);
+  const isBoss = me?.userRole === "boss";
 
   const [seg, setSeg] = useState<Seg>("ext");
   const [defectFor, setDefectFor] = useState<string | null>(null);
@@ -51,6 +56,23 @@ export function ApprovalsPane() {
     setDefectFor(null);
     setDefectNote("");
   };
+
+  // برای غیر دفتر — کارت اطلاع‌رسانی تخت به‌جای کل کارتابل
+  if (!isOffice) {
+    return (
+      <div className="flex items-start gap-3 rounded-2xl border border-cborder bg-ccard2 px-4 py-4">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary">
+          <Info size={18} aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-[15px] font-extrabold text-ctext">کارتابل تاییدات</h3>
+          <p className="mt-1 text-[13px] leading-5 text-cmuted">
+            تایید درخواست‌ها فقط برای معاون و مسئول دفتر قابل دسترسی است.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -124,20 +146,27 @@ export function ApprovalsPane() {
                   </div>
                 </div>
 
-                <div className="mt-3 flex items-center gap-2">
-                  <button
-                    onClick={() => approveExt(a.id)}
-                    className="flex-1 rounded-xl bg-csuccess py-2.5 text-[14px] font-extrabold text-white transition-transform active:scale-[0.97]"
-                  >
-                    تایید تمدید مهلت
-                  </button>
-                  <button
-                    onClick={() => rejectExt(a.id)}
-                    className="rounded-xl border border-cdanger px-6 py-2.5 text-[14px] font-extrabold text-cdanger transition-transform active:scale-[0.97]"
-                  >
-                    رد
-                  </button>
-                </div>
+                {/* تصمیم تمدید فقط با معاون — مسئول دفتر فقط می‌بیند */}
+                {isBoss ? (
+                  <div className="mt-3 flex items-center gap-2">
+                    <button
+                      onClick={() => approveExt(a.id)}
+                      className="flex-1 rounded-xl bg-csuccess py-2.5 text-[14px] font-extrabold text-white transition-transform active:scale-[0.97]"
+                    >
+                      تایید تمدید مهلت
+                    </button>
+                    <button
+                      onClick={() => rejectExt(a.id)}
+                      className="rounded-xl border border-cdanger px-6 py-2.5 text-[14px] font-extrabold text-cdanger transition-transform active:scale-[0.97]"
+                    >
+                      رد
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-3 rounded-xl border border-cborder bg-ccard px-3 py-2 text-[12.5px] leading-4.5 text-cmuted">
+                    تصمیم دربارهٔ تمدید فقط با معاون است.
+                  </p>
+                )}
               </div>
             );
           })}

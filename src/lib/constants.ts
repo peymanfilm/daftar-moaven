@@ -22,14 +22,14 @@ import { BookOpen, GraduationCap, Building2, Send as SendIcon, User, Users, Crow
 export const TYPE_STYLE: Record<MeetingType, { bg: string; text: string; short: string }> = {
   // داخل سازمانی
   internal_teaching: { bg: "bg-cprimary", text: "text-cprimary", short: "تدریس" },
-  internal_training: { bg: "bg-cprimary-soft", text: "text-cprimary", short: "تحصیل" },
+  internal_training: { bg: "bg-cprimary-soft", text: "text-cprimary", short: "بازدید" },
   internal_deputy: { bg: "bg-cprimary", text: "text-cprimary", short: "جلسه" },
   internal_external_deputy: { bg: "bg-ccard2", text: "text-csoft", short: "جلسه" },
   internal_applicant: { bg: "bg-ccard2", text: "text-ctext", short: "ملاقات" },
   internal_presidency: { bg: "bg-cdanger/15", text: "text-cdanger", short: "ریاست" },
   // برون سازمانی
   external_teaching: { bg: "bg-cprimary", text: "text-cprimary", short: "تدریس" },
-  external_training: { bg: "bg-cprimary-soft", text: "text-cprimary", short: "تحصیل" },
+  external_training: { bg: "bg-cprimary-soft", text: "text-cprimary", short: "بازدید" },
   external_applicant: { bg: "bg-ccard2", text: "text-ctext", short: "ملاقات" },
   external_meeting: { bg: "bg-csuccess/15", text: "text-csuccess", short: "جلسه" },
 };

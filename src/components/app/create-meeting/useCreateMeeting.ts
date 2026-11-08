@@ -2,9 +2,9 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useApp, newId } from "@/lib/store";
+import { useApp, newId, isAdminRole } from "@/lib/store";
 import { conflictsFor } from "@/lib/scheduling";
-import { usePeople, usePersonLookup } from "@/hooks/use-people";
+import { useMe, usePeople, usePersonLookup } from "@/hooks/use-people";
 import { useMeetingConflicts } from "@/hooks/use-meeting-conflicts";
 import {
   MEETING_TYPE_LABEL,
@@ -123,6 +123,9 @@ export function useCreateMeeting({
   const updateMeeting = useApp((s) => s.updateMeeting);
   const people = usePeople();
   const personById = usePersonLookup();
+  // نقش کاربر جاری — مبنای فهرست قابل انتخاب حاضرین
+  const me = useMe();
+  const isOffice = isAdminRole(me);
 
   const editing = editId ? meetings.find((m) => m.id === editId) : undefined;
 
@@ -176,7 +179,15 @@ export function useCreateMeeting({
     workEnd: settings.workEnd,
   });
 
-  const selectable = people.filter((p) => p.kind !== "boss" || participants.includes(p.id));
+  // فهرست قابل انتخاب حاضرین:
+  //   دفتر (معاون/مسئول دفتر) همه را می‌بیند؛
+  //   مدیرکل رئیس و سایر مدیران را نمی‌تواند دعوت کند (خودش مجاز است)؛
+  //   افراد انتخاب‌شده در حالت ویرایش همیشه نمایان می‌مانند.
+  const selectable = people.filter(
+    (p) =>
+      (isOffice || p.kind !== "boss" || participants.includes(p.id)) &&
+      (isOffice || p.kind !== "director" || p.id === me?.id || participants.includes(p.id)),
+  );
   const isTeaching = meetingType.endsWith("_teaching");
   const TimeIcon = MEETING_TYPE_ICONS[meetingType];
   const timeError = end <= start ? "زمان پایان باید بعد از زمان شروع باشد" : null;
@@ -250,6 +261,11 @@ export function useCreateMeeting({
       return;
     }
 
+    // وضعیت قبلی شرکت‌کنندگان در حالت ویرایش — مبنای حفظ وضعیت هر عضو
+    const prevStatus = new Map(
+      (editing?.participants ?? []).map((p) => [p.personId, p.status] as const),
+    );
+
     const payload: Meeting = {
       id: editing?.id ?? newId("mtg"),
       title: title.trim(),
@@ -257,12 +273,18 @@ export function useCreateMeeting({
       start,
       end,
       type: meetingType,
-      owners: participants.includes("dg") ? ["dg", "me"] : ["me"],
+      // مالک تقویم توسط سرور برابر با سازندهٔ رویداد تعیین می‌شود
+      owners: [],
       missionId: missionId || undefined,
       term: isTeaching ? term : undefined,
       courseName: isTeaching ? courseName : undefined,
       location,
-      participants: participants.map((pid) => ({ personId: pid, status: "accepted" })),
+      // ثبت جدید = «در انتظار پاسخ» (عضو باید حضور را تایید کند)؛
+      // ویرایش = حفظ وضعیت قبلی هر شرکت‌کننده
+      participants: participants.map((pid) => ({
+        personId: pid,
+        status: prevStatus.get(pid) ?? "pending",
+      })),
       note: "",
       createdAt: editing?.createdAt ?? Date.now(),
       ...(isRecurring ? { recurring: recurringConfig } : {}),
@@ -280,7 +302,7 @@ export function useCreateMeeting({
   }, [
     title, dateKey, start, end, participants, location, missionId, meetingType, term,
     courseName, isTeaching, conflicts, editing, addMeeting, updateMeeting, onDone,
-    isRecurring, recurringConfig, requiredParticipants,
+    isRecurring, recurringConfig, requiredParticipants, setTitleError,
   ]);
 
   const canSubmit = Boolean(title.trim()) && !timeError && conflicts.length === 0;

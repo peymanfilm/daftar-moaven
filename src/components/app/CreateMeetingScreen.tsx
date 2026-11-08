@@ -103,6 +103,8 @@ export function CreateMeetingScreen({
     setPickDate,
     pickStart,
     setPickStart,
+    pickEnd,
+    setPickEnd,
     pickLoc,
     setPickLoc,
     pickPeople,
@@ -331,6 +333,18 @@ export function CreateMeetingScreen({
             </span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => setPickEnd(true)}
+            className="mt-2 flex min-h-[48px] w-full items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-right transition-colors hover:border-cprimary/40 focus:outline-none focus:ring-2 focus:ring-cprimary/30"
+          >
+            <Clock size={15} className="text-cprimary" aria-hidden />
+            <span>
+              <span className="block text-[11.5px] text-cmuted">ساعت پایان</span>
+              <span className="num block text-[16px] font-extrabold">{fmtTime(end)}</span>
+            </span>
+          </button>
+
           {timeError && <ErrorLine id="meeting-time-error">{timeError}</ErrorLine>}
 
           <span className="mb-1.5 mt-3 block text-[12px] text-cmuted">مدت رویداد</span>
@@ -463,7 +477,7 @@ export function CreateMeetingScreen({
               <PickerRow
                 icon={CalendarDays}
                 label="تاریخ پایان تکرار"
-                value={recurEndDateKey ? fmtJDate(recurEndDateKey) : undefined}
+                value={recurEndDateKey ? fmtJDateLong(recurEndDateKey) : undefined}
                 placeholder="بدون تاریخ پایان"
                 onClick={() => setPickRecurEnd(true)}
                 muted={!recurEndDateKey}
@@ -619,6 +633,12 @@ export function CreateMeetingScreen({
         onClose={() => setPickStart(false)}
         value={start}
         onChange={setStart}
+      />
+      <TimePickerSheet
+        open={pickEnd}
+        onClose={() => setPickEnd(false)}
+        value={end}
+        onChange={setEnd}
       />
       <JalaliDatePicker
         open={pickRecurEnd}

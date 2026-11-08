@@ -5,14 +5,14 @@ export type MeetingScope = "internal" | "external";
 export type MeetingType =
   // داخل سازمانی
   | "internal_teaching"      // تدریس (درون سازمانی)
-  | "internal_training"      // تحصیل (درون سازمانی)
+  | "internal_training"      // بازدید (درون سازمانی) — کلید قدیمی به‌دلایل سازگاری داده
   | "internal_deputy"        // جلسه درون معاونتی
   | "internal_external_deputy" // جلسه برون معاونتی (درون سازمان)
   | "internal_applicant"     // ملاقات / ارباب رجوع (درون سازمانی)
   | "internal_presidency"    // رویدادها با ریاست
   // برون سازمانی
   | "external_teaching"      // تدریس (برون سازمانی)
-  | "external_training"      // تحصیل (برون سازمانی)
+  | "external_training"      // بازدید (برون سازمانی) — کلید قدیمی به‌دلایل سازگاری داده
   | "external_applicant"     // ملاقات / ارباب رجوع (برون سازمانی)
   | "external_meeting";      // جلسه برون‌سازمانی — بدون برچسب تحمیلی ارباب رجوع
 
@@ -324,14 +324,14 @@ export const LOCATIONS = [
 export const MEETING_TYPE_LABEL: Record<MeetingType, string> = {
   // داخل سازمانی
   internal_teaching: "تدریس",
-  internal_training: "تحصیل",
+  internal_training: "بازدید",
   internal_deputy: "جلسه",
   internal_external_deputy: "جلسه",
   internal_applicant: "ملاقات",
   internal_presidency: "ریاست",
   // برون سازمانی
   external_teaching: "تدریس",
-  external_training: "تحصیل",
+  external_training: "بازدید",
   external_applicant: "ملاقات",
   external_meeting: "جلسه",
 };

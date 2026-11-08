@@ -24,7 +24,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useApp, newId } from "@/lib/store";
+import { useApp, newId, isAdminRole } from "@/lib/store";
 import {
   TRIP_STOP_LABEL,
   type Meeting,
@@ -34,7 +34,7 @@ import {
 } from "@/lib/types";
 import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
-import { usePersonLookup } from "@/hooks/use-people";
+import { useMe, usePersonLookup } from "@/hooks/use-people";
 import { useMissionBanner } from "@/hooks/use-mission-banner";
 import { Avatar } from "./Avatar";
 import { Sheet, TimePickerSheet } from "./Pickers";
@@ -107,6 +107,9 @@ function TripContent({ mission }: { mission: Mission }) {
   const removeTripStop = useApp((s) => s.removeTripStop);
   const addTripStop = useApp((s) => s.addTripStop);
   const personById = usePersonLookup();
+  // مدیریت ماموریت: دفتر یا همسفرِ همان ماموریت — بقیه فقط مشاهده می‌کنند
+  const me = useMe();
+  const canManageMission = isAdminRole(me) || (mission.companions ?? []).includes(me?.id ?? "");
 
   const todayKey = dateToKey(new Date());
   const isOngoing = !mission.closed && mission.startDateKey <= todayKey;
@@ -146,10 +149,12 @@ function TripContent({ mission }: { mission: Mission }) {
       start: stop.startMin,
       end: stop.endMin ?? stop.startMin + 60,
       type: "internal_deputy",
-      owners: ["me"],
+      // مالک تقویم توسط سرور برابر با سازندهٔ رویداد تعیین می‌شود
+      owners: [],
       missionId: mission.id,
       location: stop.location ?? "در مسیر سفر",
-      participants: (mission.companions ?? []).map((pid) => ({ personId: pid, status: "accepted" as const })),
+      // ثبت جدید — عضو باید حضورش را تایید کند (وضعیت اولیه «در انتظار پاسخ»)
+      participants: (mission.companions ?? []).map((pid) => ({ personId: pid, status: "pending" as const })),
       note: stop.note ?? "",
       createdAt: Date.now(),
     };
@@ -216,21 +221,37 @@ function TripContent({ mission }: { mission: Mission }) {
               </p>
             </div>
           </div>
+          {/* پنجره دسترس‌پذیری — ویرایش فقط برای دفتر/همسفر، برای بقیه فقط نمایش */}
           <div className="mt-3 flex gap-2">
-            <button
-              onClick={() => setPickFrom(true)}
-              className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
-            >
-              <span className="text-[13px] text-cmuted">از ساعت</span>
-              <span className="text-[15.5px] font-extrabold">{fmtTime(contactFrom)}</span>
-            </button>
-            <button
-              onClick={() => setPickTo(true)}
-              className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
-            >
-              <span className="text-[13px] text-cmuted">تا ساعت</span>
-              <span className="text-[15.5px] font-extrabold">{fmtTime(contactTo)}</span>
-            </button>
+            {canManageMission ? (
+              <>
+                <button
+                  onClick={() => setPickFrom(true)}
+                  className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
+                >
+                  <span className="text-[13px] text-cmuted">از ساعت</span>
+                  <span className="text-[15.5px] font-extrabold">{fmtTime(contactFrom)}</span>
+                </button>
+                <button
+                  onClick={() => setPickTo(true)}
+                  className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
+                >
+                  <span className="text-[13px] text-cmuted">تا ساعت</span>
+                  <span className="text-[15.5px] font-extrabold">{fmtTime(contactTo)}</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3">
+                  <span className="text-[13px] text-cmuted">از ساعت</span>
+                  <span className="text-[15.5px] font-extrabold">{fmtTime(contactFrom)}</span>
+                </span>
+                <span className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3">
+                  <span className="text-[13px] text-cmuted">تا ساعت</span>
+                  <span className="text-[15.5px] font-extrabold">{fmtTime(contactTo)}</span>
+                </span>
+              </>
+            )}
           </div>
         </section>
 
@@ -337,7 +358,7 @@ function TripContent({ mission }: { mission: Mission }) {
                                     <Check size={11} />
                                     در تقویم رویدادها ثبت شد
                                   </span>
-                                ) : (
+                                ) : canManageMission ? (
                                   <button
                                     onClick={() => registerToCalendar(stop)}
                                     className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-cprimary px-2.5 py-1.5 text-[11.5px] font-extrabold text-white transition-transform active:scale-95"
@@ -345,20 +366,22 @@ function TripContent({ mission }: { mission: Mission }) {
                                     <BellRing size={11} />
                                     ثبت در تقویم رویدادها
                                   </button>
-                                )
+                                ) : null
                               )}
                             </span>
-                            {/* حذف */}
-                            <button
-                              onClick={() => {
-                                removeTripStop(mission.id, stop.id);
-                                toast.info("آیتم از برنامه ماموریت حذف شد");
-                              }}
-                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cborder bg-ccard2 text-cmuted transition-colors hover:text-cdanger"
-                              aria-label={`حذف ${stop.title}`}
-                            >
-                              <Trash2 size={12} />
-                            </button>
+                            {/* حذف — فقط برای دفتر/همسفر */}
+                            {canManageMission && (
+                              <button
+                                onClick={() => {
+                                  removeTripStop(mission.id, stop.id);
+                                  toast.info("آیتم از برنامه ماموریت حذف شد");
+                                }}
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cborder bg-ccard2 text-cmuted transition-colors hover:text-cdanger"
+                                aria-label={`حذف ${stop.title}`}
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -369,14 +392,16 @@ function TripContent({ mission }: { mission: Mission }) {
           </div>
         )}
 
-        {/* افزودن آیتم */}
-        <button
-          onClick={() => setAddOpen(true)}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-cprimary/50 bg-cprimary-soft/40 py-3.5 text-[15px] font-extrabold text-cprimary transition-transform active:scale-[0.98]"
-        >
-          <Plus size={17} />
-          افزودن برنامه مسیر
-        </button>
+        {/* افزودن آیتم — فقط برای دفتر/همسفر */}
+        {canManageMission && (
+          <button
+            onClick={() => setAddOpen(true)}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-cprimary/50 bg-cprimary-soft/40 py-3.5 text-[15px] font-extrabold text-cprimary transition-transform active:scale-[0.98]"
+          >
+            <Plus size={17} />
+            افزودن برنامه مسیر
+          </button>
+        )}
       </div>
 
       {/* برگه ساعت‌ها */}
