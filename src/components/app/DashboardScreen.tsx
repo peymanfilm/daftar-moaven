@@ -40,7 +40,8 @@ export function DashboardScreen({
   const [filterOpen, setFilterOpen] = useState(false);
   const [fType, setFType] = useState<"" | TopCategory>("");
   const [fDomain, setFDomain] = useState<"" | MeetingScope>("");
-  const [fStatus, setFStatus] = useState<"" | "scheduled" | "cancelled">("");
+  // وضعیت: تنظیم‌شده / انجام شد — دادهٔ موبایل شامل لغوشده‌ها نیست (مثل قبل)
+  const [fStatus, setFStatus] = useState<"" | "scheduled" | "done">("");
   const filterCount =
     (fType ? 1 : 0) + (fDomain ? 1 : 0) + (fStatus ? 1 : 0);
 
@@ -85,7 +86,7 @@ export function DashboardScreen({
         fDomain === "internal" ? !m.type.startsWith("external") : fDomain === "external" ? m.type.startsWith("external") : true,
       )
       .filter((m) =>
-        fStatus === "scheduled" ? m.status !== "cancelled" : fStatus === "cancelled" ? m.status === "cancelled" : true,
+        fStatus ? (m.status ?? "scheduled") === fStatus : true,
       )
       .sort((a, b) => a.start - b.start);
     const isThisToday = dateKey === todayKey;
@@ -368,11 +369,11 @@ export function DashboardScreen({
             </div>
           </div>
           <div>
-            <span className="mb-2 block text-[12.5px] font-bold text-cmuted">وضعیت</span>
+            <span className="mb-2 block text-[12.5px] font-bold text-cmuted">وضعیت رویداد</span>
             <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
               <Chip selected={fStatus === ""} onClick={() => setFStatus("")}>همه</Chip>
-              <Chip selected={fStatus === "scheduled"} onClick={() => setFStatus("scheduled")}>فعال</Chip>
-              <Chip selected={fStatus === "cancelled"} onClick={() => setFStatus("cancelled")}>لغوشده</Chip>
+              <Chip selected={fStatus === "scheduled"} onClick={() => setFStatus("scheduled")}>تنظیم‌شده</Chip>
+              <Chip selected={fStatus === "done"} onClick={() => setFStatus("done")}>انجام شد</Chip>
             </div>
           </div>
           {filterCount > 0 && (

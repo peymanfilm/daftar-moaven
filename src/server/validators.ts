@@ -189,7 +189,7 @@ export const meetingListQuerySchema = z.object({
   ownerId: id.optional(),
   missionId: id.optional(),
   type: meetingTypeEnum.optional(),
-  status: z.enum(["scheduled", "cancelled"]).optional(),
+  status: z.enum(["scheduled", "done", "cancelled"]).optional(),
   includeCancelled: z
     .union([z.literal("true"), z.literal("false")])
     .transform((v) => v === "true")

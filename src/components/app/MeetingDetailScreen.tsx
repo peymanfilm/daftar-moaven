@@ -19,12 +19,14 @@ import {
   StickyNote,
   Trash2,
   Pencil,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp, isAdminRole } from "@/lib/store";
 import { useMe } from "@/hooks/use-people";
 import { usePersonLookup } from "@/hooks/use-people";
 import type { ParticipantStatus } from "@/lib/types";
+import { MEETING_STATUS_META } from "@/lib/types";
 import { dateToKey, fmtJFull } from "@/lib/jalali";
 import { fmtTime, fmtDuration, fmtCountdown, toFa } from "@/lib/format";
 import { Avatar } from "./Avatar";
@@ -40,6 +42,8 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
   const meeting = useApp((s) => s.meetings.find((m) => m.id === meetingId));
   const setNote = useApp((s) => s.setNote);
   const cancelMeeting = useApp((s) => s.cancelMeeting);
+  const restoreMeeting = useApp((s) => s.restoreMeeting);
+  const markMeetingDone = useApp((s) => s.markMeetingDone);
   const respondToMeeting = useApp((s) => s.respondToMeeting);
   const settings = useApp((s) => s.settings);
   const personById = usePersonLookup();
@@ -53,6 +57,11 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
   const now = useNow();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
+
+  // وضعیت چرخهٔ عمر رویداد — مبنای بنرها، اکشن‌ها و کارت‌های شرطی
+  const lifeStatus = meeting?.status ?? "scheduled";
+  const isDone = lifeStatus === "done";
+  const isCancelled = lifeStatus === "cancelled";
 
   const groups = useMemo(() => {
     const g: Record<ParticipantStatus, { personId: string; status: ParticipantStatus }[]> = {
@@ -84,12 +93,12 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
       <header className="relative flex items-center justify-between border-b border-cborder px-4 py-3.5">
         <h1 className="text-[17px] font-extrabold">جزئیات رویداد</h1>
         <div className="flex items-center gap-2">
-          {canManage && (
+          {canManage && lifeStatus === "scheduled" && (
             <>
           <button
             onClick={() => setConfirmCancel(true)}
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors hover:border-cdanger/50 hover:text-cdanger"
-            aria-label="لغو رویداد"
+            aria-label="ثبت «انجام نشد»"
           >
             <Trash2 size={16} />
           </button>
@@ -133,6 +142,68 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           </div>
         </section>
 
+        {/* بنر وضعیت چرخهٔ عمر — انجام شد / انجام نشد (هماهنگ با وب) */}
+        {isDone && (
+          <section
+            className="glass-card flex items-center gap-3 border-csuccess/40 px-4 py-3.5"
+            style={{ background: "color-mix(in srgb, var(--success) 10%, var(--card))" }}
+            role="status"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-csuccess/15 text-csuccess">
+              <CheckCircle2 size={20} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-extrabold text-csuccess">این رویداد انجام شده است</p>
+              <p className="mt-0.5 text-[12.5px] font-bold text-cmuted">برگزار و تمام شده — در آمار «انجام شد» شمرده می‌شود</p>
+            </div>
+            {canManage && (
+              <button
+                onClick={() => {
+                  restoreMeeting(meeting.id);
+                  toast.success("به حالت «تنظیم‌شده» بازگشت");
+                }}
+                className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-3 text-[13px] font-extrabold text-csoft transition-colors active:scale-95"
+                aria-label="بازگردانی به تنظیم‌شده"
+              >
+                <RotateCcw size={14} />
+                بازگردانی
+              </button>
+            )}
+          </section>
+        )}
+        {isCancelled && (
+          <section
+            className="glass-card border-cdanger/40 px-4 py-3.5"
+            style={{ background: "color-mix(in srgb, var(--danger) 8%, var(--card))" }}
+            role="status"
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cdanger/15 text-cdanger">
+                <XCircle size={20} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-extrabold text-cdanger">این رویداد انجام نشد</p>
+                <p className="mt-0.5 text-[12.5px] font-bold text-cmuted">
+                  {meeting.cancelReason ? `دلیل: ${meeting.cancelReason}` : MEETING_STATUS_META.cancelled.hint}
+                </p>
+              </div>
+              {canManage && (
+                <button
+                  onClick={() => {
+                    restoreMeeting(meeting.id);
+                    toast.success("رویداد احیا شد");
+                  }}
+                  className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-3 text-[13px] font-extrabold text-csoft transition-colors active:scale-95"
+                  aria-label="احیای رویداد"
+                >
+                  <RotateCcw size={14} />
+                  احیا
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
         {/* شمارشگر معکوس زنده */}
         <section
           className="glass-card relative overflow-hidden px-4 py-4"
@@ -144,23 +215,43 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           <div className="flex items-center justify-between">
             <div>
               <div className="text-[14px] font-bold text-csoft">
-                {isTodayMeeting ? (ended ? "این رویداد برگزار شد" : started ? "رویداد در حال برگزاری است" : "زمان مانده تا شروع رویداد") : "زمان رویداد"}
+                {isDone
+                  ? "نتیجهٔ رویداد"
+                  : isCancelled
+                    ? "نتیجهٔ رویداد"
+                    : isTodayMeeting
+                      ? ended
+                        ? "این رویداد زمانش گذشته است"
+                        : started
+                          ? "رویداد در حال برگزاری است"
+                          : "زمان مانده تا شروع رویداد"
+                      : "زمان رویداد"}
               </div>
               <div
                 dir="auto"
                 className="num mt-1 text-[36px] font-extrabold leading-none tracking-wide"
                 style={{
-                  color: started && !ended ? "var(--success)" : "var(--primary)",
+                  color: isDone
+                    ? "var(--success)"
+                    : isCancelled
+                      ? "var(--danger)"
+                      : started && !ended
+                        ? "var(--success)"
+                        : "var(--primary)",
                 }}
               >
-                {ended ? "۰۰:۰۰:۰۰" : started ? "در جریان" : fmtCountdown(remaining)}
+                {isDone ? "انجام شد" : isCancelled ? "انجام نشد" : ended ? "۰۰:۰۰:۰۰" : started ? "در جریان" : fmtCountdown(remaining)}
               </div>
               <div className="mt-1.5 text-[12px] text-cmuted">
-                {ended
-                  ? "گزارش رویداد آماده تکمیل است."
-                  : started
-                    ? "حضار در محل رویداد در حال جمع شدن هستند."
-                    : "شمارشگر به‌صورت زنده به‌روزرسانی می‌شود."}
+                {isDone
+                  ? "این رویداد برگزار و تمام شده است."
+                  : isCancelled
+                    ? "با وجود تنظیم وقت، این رویداد برگزار نشد."
+                    : ended
+                      ? "برای ثبت نتیجه از دکمهٔ «انجام شد» استفاده کنید."
+                      : started
+                        ? "حضار در محل رویداد در حال جمع شدن هستند."
+                        : "شمارشگر به‌صورت زنده به‌روزرسانی می‌شود."}
               </div>
             </div>
             <span
@@ -173,7 +264,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
         </section>
 
         {/* تایید حضور عضو — هر شرکت‌کننده باید حضورش را اعلام کند (تا پایان رویداد) */}
-        {myParticipation && !ended && meeting.status !== "cancelled" && (
+        {myParticipation && !ended && lifeStatus === "scheduled" && (
           <section
             className="glass-card border-cprimary/40 px-4 py-4"
             style={{ background: "color-mix(in srgb, var(--primary) 8%, var(--card))" }}
@@ -225,6 +316,40 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
                 </span>
               </div>
             )}
+          </section>
+        )}
+
+        {/* نتیجهٔ رویداد — فقط دفتر/سازنده؛ سرور هم همان مجوز manage را کنترل می‌کند */}
+        {canManage && lifeStatus === "scheduled" && (
+          <section className="glass-card px-4 py-4">
+            <h3 className="flex items-center gap-2 text-[15px] font-extrabold">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-csuccess/15 text-csuccess">
+                <CheckCircle2 size={13} />
+              </span>
+              ثبت نتیجهٔ رویداد
+            </h3>
+            <p className="mt-1.5 text-[13px] font-bold leading-5 text-cmuted">
+              آیا این رویداد برگزار شد؟ نتیجه را ثبت کنید تا مشخص شود چه رویدادهایی با وجود تنظیم وقت، انجام نشده‌اند.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button
+                onClick={() => {
+                  markMeetingDone(meeting.id);
+                  toast.success("«انجام شد» ثبت شد", { description: "رویداد برگزار و تمام شده است" });
+                }}
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-csuccess text-[14px] font-extrabold text-white transition-transform active:scale-95"
+              >
+                <CheckCircle2 size={15} />
+                انجام شد
+              </button>
+              <button
+                onClick={() => setConfirmCancel(true)}
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-cdanger text-[14px] font-extrabold text-cdanger transition-transform active:scale-95"
+              >
+                <XCircle size={15} />
+                انجام نشد
+              </button>
+            </div>
           </section>
         )}
 
@@ -326,7 +451,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
         </button>
       </div>
 
-      {/* تایید لغو */}
+      {/* تایید «انجام نشد» */}
       {confirmCancel && (
         <div className="absolute inset-0 z-50 flex items-center justify-center p-6">
           <div className="absolute inset-0 bg-black/65 backdrop-blur-sm" onClick={() => setConfirmCancel(false)} />
@@ -334,9 +459,9 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cdanger/15 text-cdanger">
               <Trash2 size={22} />
             </span>
-            <h3 className="mt-3 text-[16px] font-extrabold">لغو این رویداد؟</h3>
+            <h3 className="mt-3 text-[16px] font-extrabold">ثبت «انجام نشد» این رویداد؟</h3>
             <p className="mt-1.5 text-[13.5px] leading-5 text-cmuted">
-              «{meeting.title}» لغو و اطلاع‌رسانی به همه شرکت‌کنندگان ارسال می‌شود.
+              «{meeting.title}» به‌عنوان رویدادی که با وجود تنظیم وقت، برگزار نشد ثبت می‌شود و به شرکت‌کنندگان اطلاع داده می‌شود.
             </p>
             <div className="mt-4 flex gap-2">
               <button
@@ -348,12 +473,12 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
               <button
                 onClick={() => {
                   cancelMeeting(meeting.id, "به دستور رئیس لغو شد");
-                  toast.success("رویداد لغو و اطلاع‌رسانی شد");
+                  toast.success("«انجام نشد» ثبت شد");
                   onDone();
                 }}
                 className="flex-1 rounded-xl bg-cdanger py-2.5 text-[14.5px] font-bold text-white"
               >
-                لغو رویداد
+                تأیید «انجام نشد»
               </button>
             </div>
           </div>

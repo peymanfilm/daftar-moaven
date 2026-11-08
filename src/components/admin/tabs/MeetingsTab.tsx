@@ -1,11 +1,13 @@
 "use client";
 
 // تب مدیریت رویدادها — فهرست گروه‌بندی‌شده بر اساس روز، جست‌وجو با بازه‌های سریع،
-// فیلتر پیشرفته (تاریخ/نوع/دامنه/وضعیت)، ویرایش سریع هر ردیف، لغو و احیا.
+// فیلتر وضعیت سه‌حالته (تنظیم‌شده / انجام شد / انجام نشد)، فیلتر پیشرفته
+// (تاریخ/نوع/دامنه)، ویرایش سریع هر ردیف، ثبت «انجام شد»، لغو و احیا.
 //
 // • ستون «مالک تقویم» طبق دستورالعمل حذف شد (هویت رویداد = بچ «نوع — دامنه»)
-// • حذف فیزیکی وجود ندارد؛ لغو = `status=cancelled` و احیا = `/restore`
-//   تا تاریخچهٔ جلسات سازمانی حفظ شود.
+// • حذف فیزیکی وجود ندارد؛ چرخهٔ عمر: تنظیم‌شده → انجام شد / انجام نشد
+//   و بازگردانی به تنظیم‌شده — تا تاریخچهٔ «چه جلساتی برگزار شد» حفظ شود.
+// • آمار بالای فهرست تعاملی است: با کلیک، همان وضعیت فیلتر می‌شود.
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -14,11 +16,14 @@ import {
   RotateCcw,
   CalendarDays,
   Ban,
+  CheckCircle2,
+  Clock3,
   Plus,
   Eye,
   Pencil,
   SlidersHorizontal,
   X,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -27,11 +32,19 @@ import {
   fetchAllMissions,
   fetchAllUsers,
   fetchLocations,
+  markMeetingDone,
   restoreMeeting,
   type AdminLocation,
 } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
-import { meetingBadgeLabel, type Meeting, type MeetingScope, type Mission } from "@/lib/types";
+import {
+  meetingBadgeLabel,
+  MEETING_STATUS_META,
+  type Meeting,
+  type MeetingScope,
+  type MeetingStatus,
+  type Mission,
+} from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
 import { TYPE_STYLE } from "@/lib/constants";
 import { norm } from "@/lib/persian";
@@ -65,7 +78,7 @@ import {
 import { MeetingFormDialog } from "../meetings/MeetingFormDialog";
 import { MeetingDetailDialog } from "../meetings/MeetingDetailDialog";
 
-type StatusFilter = "" | "scheduled" | "cancelled";
+type StatusFilter = "" | MeetingStatus;
 type Scope = "future" | "week" | "month" | "past" | "all";
 
 const SCOPES: { key: Scope; label: string }[] = [
@@ -75,6 +88,35 @@ const SCOPES: { key: Scope; label: string }[] = [
   { key: "past", label: "گذشته" },
   { key: "all", label: "همه" },
 ];
+
+/** ظاهر بج وضعیت — هماهنگ با موبایل (MeetingCard / MeetingDetailScreen) */
+const STATUS_BADGE: Record<MeetingStatus, { cls: string; icon: React.ElementType }> = {
+  scheduled: { cls: "border border-cborder bg-ccard2 text-csoft", icon: Clock3 },
+  done: { cls: "border border-csuccess/30 bg-csuccess/10 text-csuccess", icon: CheckCircle2 },
+  cancelled: { cls: "border border-cdanger/30 bg-cdanger/10 text-cdanger", icon: XCircle },
+};
+
+/** بج وضعیت رویداد — سه‌حالته با آیکن؛ دلیل لغو در tooltip */
+export function MeetingStatusBadge({
+  status,
+  reason,
+}: {
+  status: Meeting["status"];
+  reason?: string | null;
+}) {
+  const st: MeetingStatus = status ?? "scheduled";
+  const meta = MEETING_STATUS_META[st];
+  const { icon: Icon, cls } = STATUS_BADGE[st];
+  return (
+    <span
+      title={st === "cancelled" && reason ? `دلیل: ${reason}` : meta.hint}
+      className={"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-bold " + cls}
+    >
+      <Icon size={11.5} aria-hidden />
+      {meta.label}
+    </span>
+  );
+}
 
 export function MeetingsTab() {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -139,6 +181,16 @@ export function MeetingsTab() {
   const advActiveCount =
     (advType ? 1 : 0) + (advDomain ? 1 : 0) + (advFrom ? 1 : 0) + (advTo ? 1 : 0);
 
+  const stats = useMemo(
+    () => ({
+      total: meetings.length,
+      scheduled: meetings.filter((m) => (m.status ?? "scheduled") === "scheduled").length,
+      done: meetings.filter((m) => m.status === "done").length,
+      cancelled: meetings.filter((m) => m.status === "cancelled").length,
+    }),
+    [meetings],
+  );
+
   const filtered = useMemo(() => {
     const nq = norm(query);
     let rangeFrom: string | null = null;
@@ -154,9 +206,8 @@ export function MeetingsTab() {
     }
 
     const rows = meetings.filter((m) => {
-      const cancelled = m.status === "cancelled";
-      if (status === "scheduled" && cancelled) return false;
-      if (status === "cancelled" && !cancelled) return false;
+      const st: MeetingStatus = m.status ?? "scheduled";
+      if (status && st !== status) return false;
 
       if (scope === "future" && m.dateKey < todayKey) return false;
       if (scope === "past" && m.dateKey >= todayKey) return false;
@@ -222,20 +273,24 @@ export function MeetingsTab() {
     setAdvTo("");
   };
 
-  const restore = async (m: Meeting) => {
+  const markDone = async (m: Meeting) => {
     try {
-      await restoreMeeting(m.id);
-      toast.success("جلسه احیا شد");
+      await markMeetingDone(m.id);
+      toast.success("«انجام شد» ثبت شد", { description: `${m.title} — برگزار و تمام شده` });
       await load();
     } catch (error) {
       toast.error(errorMessage(error));
     }
   };
 
-  const stats = {
-    total: meetings.length,
-    scheduled: meetings.filter((m) => m.status !== "cancelled").length,
-    cancelled: meetings.filter((m) => m.status === "cancelled").length,
+  const restore = async (m: Meeting) => {
+    try {
+      await restoreMeeting(m.id);
+      toast.success("به حالت «تنظیم‌شده» بازگشت");
+      await load();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
   return (
@@ -243,7 +298,7 @@ export function MeetingsTab() {
       <AdminCard>
         <CardHeader
           title="رویدادها"
-          subtitle={`${toFa(stats.total)} رویداد — ${toFa(stats.scheduled)} فعال، ${toFa(stats.cancelled)} لغوشده`}
+          subtitle={`${toFa(stats.total)} رویداد — ${toFa(stats.scheduled)} تنظیم‌شده، ${toFa(stats.done)} انجام‌شده، ${toFa(stats.cancelled)} انجام‌نشده`}
           action={
             <AdminButton tone="primary" onClick={() => setFormOpen(true)}>
               <Plus size={13} />
@@ -263,15 +318,6 @@ export function MeetingsTab() {
                 className="w-full bg-transparent text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
               />
             </div>
-            <AdminSelect
-              value={status}
-              onChange={(e) => setStatus(e.target.value as StatusFilter)}
-              className="max-w-[160px]"
-            >
-              <option value="">همهٔ وضعیت‌ها</option>
-              <option value="scheduled">فعال</option>
-              <option value="cancelled">لغوشده</option>
-            </AdminSelect>
             <button
               type="button"
               onClick={() => setAdvOpen((v) => !v)}
@@ -339,6 +385,38 @@ export function MeetingsTab() {
             </div>
           )}
 
+          {/* آمار تعاملی وضعیت — کلیک = فیلتر همان وضعیت (هماهنگ با موبایل: شیت فیلتر) */}
+          <div className="no-scrollbar flex gap-2 overflow-x-auto" role="group" aria-label="فیلتر وضعیت رویدادها">
+            <StatusPill
+              selected={status === ""}
+              count={stats.total}
+              label="همه"
+              dot="bg-cmuted"
+              onClick={() => setStatus("")}
+            />
+            <StatusPill
+              selected={status === "scheduled"}
+              count={stats.scheduled}
+              label={MEETING_STATUS_META.scheduled.label}
+              dot="bg-cwarn"
+              onClick={() => setStatus("scheduled")}
+            />
+            <StatusPill
+              selected={status === "done"}
+              count={stats.done}
+              label={MEETING_STATUS_META.done.label}
+              dot="bg-csuccess"
+              onClick={() => setStatus("done")}
+            />
+            <StatusPill
+              selected={status === "cancelled"}
+              count={stats.cancelled}
+              label={MEETING_STATUS_META.cancelled.label}
+              dot="bg-cdanger"
+              onClick={() => setStatus("cancelled")}
+            />
+          </div>
+
           <div className="no-scrollbar flex gap-2 overflow-x-auto">
             {SCOPES.map((s) => {
               const sel = scope === s.key;
@@ -362,7 +440,11 @@ export function MeetingsTab() {
         {loading ? (
           <EmptyState icon={<CalendarDays size={20} />} title="در حال بارگذاری رویدادها..." />
         ) : filtered.length === 0 ? (
-          <EmptyState icon={<CalendarDays size={20} />} title="رویدادی یافت نشد" hint="فیلترها یا بازهٔ زمانی را تغییر دهید" />
+          <EmptyState
+            icon={<CalendarDays size={20} />}
+            title="رویدادی یافت نشد"
+            hint="فیلترها یا بازهٔ زمانی را تغییر دهید"
+          />
         ) : (
           <>
             <TableWrap>
@@ -398,11 +480,23 @@ export function MeetingsTab() {
                     </Td>
                   </tr>,
                   ...g.items.map((m) => {
-                    const cancelled = m.status === "cancelled";
+                    const st: MeetingStatus = m.status ?? "scheduled";
                     const style = TYPE_STYLE[m.type];
+                    // رویداد تنظیم‌شده‌ای که وقتش گذشته و نتیجه‌اش ثبت نشده —
+                    // همان «جلساتی که علیرغم تنظیم وقت، تکلیفشان روشن نیست»
+                    const outcomePending = st === "scheduled" && m.dateKey < todayKey;
                     return (
-                      <tr key={m.id} className={cancelled ? "opacity-60" : ""}>
-                        <Td className="font-bold">{m.title}</Td>
+                      <tr
+                        key={m.id}
+                        className={
+                          st === "cancelled" ? "opacity-60" : st === "done" ? "opacity-80" : outcomePending ? "bg-cwarn/[0.04]" : ""
+                        }
+                      >
+                        <Td className="font-bold">
+                          <span className={st === "cancelled" ? "line-through decoration-cdanger/50" : ""}>
+                            {m.title}
+                          </span>
+                        </Td>
                         <Td>
                           <span
                             className={"inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-bold text-white " + style.bg}
@@ -416,10 +510,23 @@ export function MeetingsTab() {
                         <Td className="text-csoft">{m.location}</Td>
                         <Td className="num text-csoft">{toFa(m.participants.length)} نفر</Td>
                         <Td>
-                          {cancelled ? <Badge tone="danger">لغوشده</Badge> : <Badge tone="success">فعال</Badge>}
+                          <div className="flex flex-col items-start gap-1">
+                            <MeetingStatusBadge status={st} reason={m.cancelReason} />
+                            {outcomePending && (
+                              <span className="rounded-full border border-cwarn/30 bg-cwarn/10 px-2 py-0.5 text-[11px] font-bold text-cwarn">
+                                نتیجه ثبت نشده
+                              </span>
+                            )}
+                          </div>
                         </Td>
                         <Td className="text-left">
                           <div className="flex justify-end gap-1.5">
+                            {st === "scheduled" && (
+                              <AdminButton tone="success" onClick={() => void markDone(m)} title="این رویداد برگزار و تمام شد">
+                                <CheckCircle2 size={13} />
+                                انجام شد
+                              </AdminButton>
+                            )}
                             <AdminButton onClick={() => setEditTarget(m)} title="ویرایش سریع رویداد">
                               <Pencil size={13} />
                               ویرایش
@@ -428,13 +535,13 @@ export function MeetingsTab() {
                               <Eye size={13} />
                               جزئیات
                             </AdminButton>
-                            {cancelled ? (
-                              <AdminButton onClick={() => void restore(m)}>
+                            {st !== "scheduled" ? (
+                              <AdminButton onClick={() => void restore(m)} title="بازگردانی به حالت تنظیم‌شده">
                                 <RotateCcw size={13} />
-                                احیا
+                                {st === "cancelled" ? "احیا" : "بازگردانی"}
                               </AdminButton>
                             ) : (
-                              <AdminButton tone="danger" onClick={() => setCancelTarget(m)}>
+                              <AdminButton tone="danger" onClick={() => setCancelTarget(m)} title="این رویداد برگزار نشد">
                                 <Ban size={13} />
                                 لغو
                               </AdminButton>
@@ -504,6 +611,41 @@ export function MeetingsTab() {
   );
 }
 
+/** قرص آمار/فیلتر وضعیت — با نقطهٔ رنگی و شمارنده */
+function StatusPill({
+  selected,
+  count,
+  label,
+  dot,
+  onClick,
+}: {
+  selected: boolean;
+  count: number;
+  label: string;
+  dot: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={
+        "flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13.5px] font-bold transition-colors " +
+        (selected
+          ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
+          : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
+      }
+    >
+      <span className={"h-2 w-2 rounded-full " + dot} aria-hidden />
+      {label}
+      <span className="num rounded-full bg-ccard px-1.5 text-[11.5px] font-extrabold text-cmuted">
+        {toFa(count)}
+      </span>
+    </button>
+  );
+}
+
 function CancelDialog({
   meeting,
   onClose,
@@ -520,7 +662,9 @@ function CancelDialog({
     setBusy(true);
     try {
       await cancelMeeting(meeting.id, reason.trim() || undefined);
-      toast.success("جلسه لغو شد", { description: "سابقهٔ جلسه در دیتابیس حفظ می‌شود" });
+      toast.success("رویداد به‌عنوان «انجام نشد» ثبت شد", {
+        description: "سابقهٔ رویداد در دیتابیس حفظ می‌شود",
+      });
       onDone();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -530,14 +674,14 @@ function CancelDialog({
   };
 
   return (
-    <AdminDialog open onClose={onClose} title="لغو جلسه" subtitle={meeting.title}>
+    <AdminDialog open onClose={onClose} title="ثبت «انجام نشد»" subtitle={meeting.title}>
       <div className="mb-3 flex items-start gap-2 rounded-xl border border-cdanger/40 bg-cdanger/10 px-3 py-2.5">
         <CalendarX size={16} className="mt-0.5 shrink-0 text-cdanger" />
         <p className="text-[13.5px] font-semibold leading-5 text-cdanger">
-          جلسه حذف فیزیکی نمی‌شود؛ فقط لغو شده و از تقویم کنار می‌رود. در صورت نیاز می‌توانید آن را احیا کنید.
+          رویداد حذف فیزیکی نمی‌شود؛ به‌عنوان «انجام نشد» ثبت می‌شود تا مشخص باشد با وجود تنظیم وقت، برگزار نشده است.
         </p>
       </div>
-      <Field label="دلیل لغو (اختیاری)">
+      <Field label="دلیل (اختیاری)">
         <AdminInput
           value={reason}
           onChange={(e) => setReason(e.target.value)}
@@ -547,7 +691,7 @@ function CancelDialog({
       <div className="mt-5 flex justify-end gap-2">
         <AdminButton onClick={onClose}>انصراف</AdminButton>
         <AdminButton tone="danger" busy={busy} onClick={() => void submit()}>
-          تأیید لغو جلسه
+          تأیید «انجام نشد»
         </AdminButton>
       </div>
     </AdminDialog>

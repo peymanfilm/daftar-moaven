@@ -44,7 +44,7 @@ export function CardHeader({
   );
 }
 
-type ButtonTone = "primary" | "ghost" | "danger";
+type ButtonTone = "primary" | "ghost" | "danger" | "success";
 
 export function AdminButton({
   children,
@@ -68,6 +68,7 @@ export function AdminButton({
     primary: "bg-cprimary text-white hover:opacity-90",
     ghost: "border border-cborder bg-ccard2 text-csoft hover:border-cprimary/50 hover:text-cprimary",
     danger: "border border-cdanger/40 bg-cdanger/10 text-cdanger hover:bg-cdanger/15",
+    success: "border border-csuccess/40 bg-csuccess/10 text-csuccess hover:bg-csuccess/20",
   };
   return (
     <button

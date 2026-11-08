@@ -26,6 +26,7 @@ import type {
 import { dateToKey } from "./jalali";
 import {
   cancelMeeting as apiCancelMeeting,
+  completeMeeting as apiCompleteMeeting,
   createAssignment as apiCreateAssignment,
   createMeeting as apiCreateMeeting,
   createMission as apiCreateMission,
@@ -118,6 +119,8 @@ export interface AppState {
   updateMeeting: (id: string, patch: Partial<Meeting>) => Promise<void>;
   cancelMeeting: (id: string, reason?: string) => Promise<void>;
   restoreMeeting: (id: string) => Promise<void>;
+  /** ثبت «انجام شد» — جلسه برگزار و تمام شده است */
+  markMeetingDone: (id: string) => Promise<void>;
   /** پاسخ کاربر جاری به دعوت رویداد (حاضر/عذرخواهی) */
   respondToMeeting: (
     meetingId: string,
@@ -333,6 +336,15 @@ export const useApp = create<AppState>()(
         try {
           const restored = await restoreMeeting(id);
           set((s) => ({ meetings: replaceById(s.meetings, restored), lastSyncAt: Date.now() }));
+        } catch (error) {
+          reportError(error, set);
+        }
+      },
+
+      markMeetingDone: async (id) => {
+        try {
+          const updated = await apiCompleteMeeting(id);
+          set((s) => ({ meetings: replaceById(s.meetings, updated), lastSyncAt: Date.now() }));
         } catch (error) {
           reportError(error, set);
         }
