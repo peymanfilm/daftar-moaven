@@ -54,6 +54,9 @@ jobs:
       - name: Build standalone
         run: npm run build
 
+      - name: Pack prebuilt bundle
+        run: tar czf prebuilt.tar.gz .next/standalone .next/static && ls -lh prebuilt.tar.gz
+
       - name: Deploy to service (from chabok.json)
         env:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}

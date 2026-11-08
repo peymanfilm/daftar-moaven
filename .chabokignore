@@ -41,13 +41,11 @@ worktrees/
 !AGENTS.md
 !README.md
 
-# Build artifacts — خروجی بیلد وب به‌صورت prebuilt ارسال می‌شود:
-#   .next/standalone  → سرور آمادهٔ اجرا (بیلد در CI انجام می‌شود)
-#   .next/static      → برای prepare-standalone سمت سرور لازم است
-# بقیهٔ محتویات .next (از جمله cache چندصد مگابایتی) ارسال نمی‌شود.
-.next/*
-!.next/standalone
-!.next/static
+# Build artifacts — بیلد وب به‌صورت prebuilt.tar.gz (فایل واحد) ارسال
+# می‌شود؛ چون CLI چابکان خودش .next و node_modules را در هر عمقی هارد-ایگنور
+# می‌کند، خروجی standalone را نمی‌شود مستقیم فرستاد. tarball در سمت سرور
+# توسط scripts/prebuilt-or-build.mjs از حالت فشرده خارج می‌شود.
+.next/
 /out/
 /android/
 /.gradle/
