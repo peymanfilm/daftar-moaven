@@ -98,7 +98,7 @@ export function LoginScreen() {
         window.location.replace("/admin");
         return;
       }
-      toast.success("ورود با موفقیت انجام شد", { description: "میزکار امروز شما آماده است." });
+      toast.success("ورود با موفقیت انجام شد", { description: "کارساز امروز شما آماده است." });
     } catch (err) {
       setError(errorMessage(err));
     } finally {

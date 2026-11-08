@@ -1,16 +1,17 @@
 "use client";
 
-// کارت رویداد (تخت، کنتراست بالا) + شیت اعضای رویداد — میزکار
+// کارت رویداد (تخت، کنتراست بالا) + شیت اعضای رویداد — کارساز
 //  - tap آرام: باز شدن کارت برای نمایش اطلاعات بیشتر
 //  - tap دوم یا timeout: باز شدن صفحه جزئیات
 
 import { useEffect, useRef, useState } from "react";
-import { Clock, MapPin, X, ChevronDown, ChevronUp, Users } from "lucide-react";
+import { Clock, MapPin, X, ChevronDown, ChevronUp, Users, Pencil } from "lucide-react";
 import type { Meeting } from "@/lib/types";
 import { usePersonLookup } from "@/hooks/use-people";
 import { Avatar } from "@/components/app/Avatar";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
 import { TYPE_STYLE, CARD_PARTICIPANT_STATUS as P_STATUS } from "@/lib/constants";
+import { meetingBadgeLabel } from "@/lib/types";
 import { PrayerMark } from "./PrayerMark";
 import { pushBackHandler } from "@/lib/back-handler";
 import { useMeetingStatus } from "@/hooks/use-meeting-status";
@@ -26,12 +27,14 @@ export function MeetingCard({
   nowMin,
   onOpen,
   onShowMembers,
+  onEdit,
 }: {
   m: Meeting;
   isToday: boolean;
   nowMin: number;
   onOpen: (id: string) => void;
   onShowMembers: (m: Meeting) => void;
+  onEdit?: (m: Meeting) => void;
 }) {
   const personById = usePersonLookup();
   const st = TYPE_STYLE[m.type] ?? TYPE_STYLE.internal_deputy;
@@ -100,7 +103,7 @@ export function MeetingCard({
           <span className={"num whitespace-nowrap text-[14px] font-extrabold leading-[18px] text-ctext"}>
             {fmtTime(m.start)} تا {fmtTime(m.end)}
           </span>
-          <StatusChip ongoing={ongoing} isPrayer={isPrayer} solid={st.bg} short={st.short} />
+          <StatusChip ongoing={ongoing} isPrayer={isPrayer} solid={st.bg} label={meetingBadgeLabel(m.type)} />
         </div>
 
         {/* عنوان */}
@@ -186,6 +189,19 @@ export function MeetingCard({
                 <Users size={12} />
                 {toFa(m.participants.length)} شرکت‌کننده
               </button>
+              {onEdit && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit(m);
+                  }}
+                  className="flex min-h-[36px] items-center gap-1.5 rounded-lg border border-cborder bg-ccard2 px-3 py-1.5 text-[13px] font-semibold text-csoft transition-all duration-200 hover:border-cprimary/50 hover:text-cprimary active:scale-95 cursor-pointer"
+                  aria-label={"ویرایش سریع " + m.title}
+                >
+                  <Pencil size={12} />
+                  ویرایش
+                </button>
+              )}
               {m.location && (
                 <span className="flex items-center gap-1 text-[12.5px] text-cmuted">
                   <MapPin size={11} />
@@ -219,7 +235,7 @@ export function MeetingCard({
 // ---------------- شیت اعضای رویداد (لمس علامت +) ----------------
 
 // چیپ وضعیت کارت: «در جریان» / «نماز» / برچسب نوع رویداد — استخراج‌شده برای خوانایی
-function StatusChip({ ongoing, isPrayer, solid, short }: { ongoing: boolean; isPrayer: boolean; solid: string; short: string }) {
+function StatusChip({ ongoing, isPrayer, solid, label }: { ongoing: boolean; isPrayer: boolean; solid: string; label: string }) {
   const cls = "shrink-0 rounded-md px-1.5 py-[3px] text-[11.5px] font-extrabold leading-none text-white";
   if (ongoing) {
     return (
@@ -234,13 +250,13 @@ function StatusChip({ ongoing, isPrayer, solid, short }: { ongoing: boolean; isP
     return (
       <span className={"flex items-center gap-1 " + cls} style={{ background: solid }}>
         <PrayerMark size={10} color="currentColor" />
-        {short}
+        {label}
       </span>
     );
   }
   return (
     <span className={cls} style={{ background: solid }}>
-      {short}
+      {label}
     </span>
   );
 }

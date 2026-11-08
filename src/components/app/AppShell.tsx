@@ -108,7 +108,7 @@ export function AppShell() {
               <path d="M60 62 L76 80 L100 50" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
-          <p className="text-[14px] font-bold text-cmuted">در حال بارگذاری میزکار...</p>
+          <p className="text-[14px] font-bold text-cmuted">در حال بارگذاری کارساز...</p>
         </div>
       </PhoneFrame>
     );
@@ -292,6 +292,7 @@ function MainApp({
           <DashboardScreen
             onOpenMeeting={openMeeting}
             onCreate={openCreate}
+            onEditMeeting={(id) => setOverlay({ kind: "create", editId: id })}
           />
         )}
         {tab === "assignments" && (

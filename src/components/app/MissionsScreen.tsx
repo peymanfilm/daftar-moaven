@@ -1,8 +1,8 @@
 "use client";
 
-// صفحه ماموریت‌ها — مدیریت سفرهای استانی و خارج از شهر
+// صفحه ماموریت‌ها — مدیریت ماموریت‌های استانی و خارج از شهر
 // هر ماموریت یک بازه زمانی است که رویدادها و تکالیف به آن پیوند می‌خورند
-// تا کل برنامه سفر (رویدادها، کارها و زمان‌ها) از یک نگاه مدیریت شود
+// تا کل برنامه ماموریت (رویدادها، کارها و زمان‌ها) از یک نگاه مدیریت شود
 
 import { useMemo, useState } from "react";
 import {
@@ -31,7 +31,7 @@ import {
   type MissionStatusKey,
 } from "@/lib/types";
 import { dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
-import { fmtTime, toFa } from "@/lib/format";
+import { fmtTime, missionDayCount, toFa } from "@/lib/format";
 import { JalaliDatePicker, Sheet } from "./Pickers";
 import { PrayerMark } from "@/components/dashboard/PrayerMark";
 
@@ -130,7 +130,7 @@ export function MissionsScreen({
       endDateKey: fEnd,
       note: fNote.trim(),
     });
-    toast.success("ماموریت ثبت شد", { description: "حالا رویدادها و تکالیف سفر را به آن پیوند بزنید." });
+    toast.success("ماموریت ثبت شد", { description: "حالا رویدادها و تکالیف ماموریت را به آن پیوند بزنید." });
     setFTitle("");
     setFDest("");
     setFStart(todayKey);
@@ -207,9 +207,12 @@ export function MissionsScreen({
                 {MISSION_STATUS[st]}
               </span>
             </div>
-            <div className="num mt-2.5 flex items-center gap-2 text-[13.5px] font-bold text-csoft">
+            <div className="num mt-2.5 flex flex-wrap items-center gap-2 text-[13.5px] font-bold text-csoft">
               <CalendarDays size={14} className="shrink-0 text-cmuted" />
               {fmtJDate(selected.startDateKey)} تا {fmtJDate(selected.endDateKey)}
+              <span className="rounded-full bg-cprimary-soft px-2 py-0.5 text-[12px] font-extrabold text-cprimary">
+                {toFa(missionDayCount(selected.startDateKey, selected.endDateKey))} روز ماموریت
+              </span>
               {cd && (
                 <span
                   className="mr-auto rounded-full px-2 py-0.5 text-[12px] font-extrabold"
@@ -226,7 +229,7 @@ export function MissionsScreen({
             )}
           </section>
 
-          {/* حالت سفر — برنامه ساعتی سفر */}
+          {/* حالت سفر — برنامه ساعتی ماموریت */}
           {st !== "past" && st !== "closed" && (
             <button
               onClick={() => onOpenTrip(selected.id)}
@@ -234,7 +237,7 @@ export function MissionsScreen({
               style={{ background: "var(--indigo)" }}
             >
               <Navigation size={16} />
-              ورود به حالت سفر (برنامه ساعتی)
+              ورود به حالت ماموریت (برنامه ساعتی)
             </button>
           )}
 
@@ -260,14 +263,14 @@ export function MissionsScreen({
           <h3 className="mb-2 mt-5 flex items-center justify-between px-0.5 text-[15px] font-extrabold text-ctext">
             <span className="flex items-center gap-2">
               <Plane size={15} style={{ color: "var(--indigo)" }} />
-              برنامه رویدادها سفر
+              برنامه رویدادهای ماموریت
             </span>
             <span className="num text-[12.5px] font-bold text-cmuted">{toFa(mMeetings.length)} رویداد</span>
           </h3>
           {mMeetings.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-cborder bg-ccard2/50 px-4 py-5 text-center">
-              <p className="text-[13.5px] font-bold text-cmuted">هنوز رویداد‌ای برای این سفر ثبت نشده است</p>
-              <p className="mt-1 text-[12px] text-cmuted">با «ثبت رویداد در ماموریت» برنامه روزهای سفر را بچینید</p>
+              <p className="text-[13.5px] font-bold text-cmuted">هنوز رویداد‌ای برای این ماموریت ثبت نشده است</p>
+              <p className="mt-1 text-[12px] text-cmuted">با «ثبت رویداد در ماموریت» برنامه روزهای ماموریت را بچینید</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -308,14 +311,14 @@ export function MissionsScreen({
           <h3 className="mb-2 mt-5 flex items-center justify-between px-0.5 text-[15px] font-extrabold text-ctext">
             <span className="flex items-center gap-2">
               <ClipboardList size={15} style={{ color: "var(--indigo)" }} />
-              تکالیف مرتبط با سفر
+              تکالیف مرتبط با ماموریت
             </span>
             <span className="num text-[12.5px] font-bold text-cmuted">{toFa(mAssignments.length)} تکلیف</span>
           </h3>
           {mAssignments.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-cborder bg-ccard2/50 px-4 py-5 text-center">
               <p className="text-[13.5px] font-bold text-cmuted">تکلیفی پیوند نشده است</p>
-              <p className="mt-1 text-[12px] text-cmuted">از «پیوند تکلیف»، کارهای قبل و حین سفر را متصل کنید</p>
+              <p className="mt-1 text-[12px] text-cmuted">از «پیوند تکلیف»، کارهای قبل و حین ماموریت را متصل کنید</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -378,7 +381,7 @@ export function MissionsScreen({
 
       <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-1">
         <p className="mb-3 px-0.5 text-[13px] font-bold leading-5 text-cmuted">
-          سفرهای استانی و خارج از شهر را اینجا ثبت کنید تا رویدادها و کارهای هر سفر، با زمان دقیق‌شان یکجا مدیریت شود.
+          ماموریت‌های استانی و خارج از شهر را اینجا ثبت کنید تا رویدادها و کارهای هر ماموریت، با زمان دقیق‌شان یکجا مدیریت شود.
         </p>
 
         {sorted.length === 0 ? (
@@ -435,7 +438,11 @@ export function MissionsScreen({
                       {MISSION_STATUS[st]}
                     </span>
                   </div>
-                  <div className="mt-2.5 flex items-center gap-2">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <span className="num flex items-center gap-1 rounded-full border border-cborder bg-ccard2 px-2 py-0.5 text-[11.5px] font-bold text-csoft">
+                      <CalendarDays size={10} style={{ color: "var(--indigo)" }} />
+                      {toFa(missionDayCount(m.startDateKey, m.endDateKey))} روز
+                    </span>
                     <span className="num flex items-center gap-1 rounded-full border border-cborder bg-ccard2 px-2 py-0.5 text-[11.5px] font-bold text-csoft">
                       <Plane size={10} style={{ color: "var(--indigo)" }} />
                       {toFa(mc)} رویداد

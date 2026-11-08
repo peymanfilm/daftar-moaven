@@ -34,6 +34,7 @@ export function TimelineView({
   onOpenMeeting,
   onShowMembers,
   onCreateInSlot,
+  onEditMeeting,
 }: {
   meetings: Meeting[];
   isToday: boolean;
@@ -43,6 +44,7 @@ export function TimelineView({
   onOpenMeeting: (id: string) => void;
   onShowMembers: (m: Meeting) => void;
   onCreateInSlot?: (start: number, end: number) => void;
+  onEditMeeting?: (m: Meeting) => void;
 }) {
   // برچسب انتهای روز
   const endLabel = useMemo(() => {
@@ -100,7 +102,7 @@ export function TimelineView({
               labelTop={8}
               dotTop={8}
             >
-              <MeetingCard m={it.m} isToday={isToday} nowMin={nowMin} onOpen={onOpenMeeting} onShowMembers={onShowMembers} />
+              <MeetingCard m={it.m} isToday={isToday} nowMin={nowMin} onOpen={onOpenMeeting} onShowMembers={onShowMembers} onEdit={onEditMeeting} />
             </TimelineRow>
           );
         }

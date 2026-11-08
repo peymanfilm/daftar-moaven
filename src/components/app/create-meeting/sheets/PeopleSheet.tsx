@@ -64,6 +64,33 @@ export function PeopleSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title="انتخاب حاضرین">
+      {/* انتخاب همه / لغو انتخاب همه — با یک کلیک (دستورالعمل فرم رویداد) */}
+      {selectable.length > 0 && (
+        <div className="flex items-center justify-between gap-2 px-1 pb-2">
+          <span className="num text-[12.5px] font-bold text-cmuted">
+            {localParticipants.length} از {selectable.length} نفر
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const allOn = localParticipants.length === selectable.length;
+              setLocalParticipants(allOn ? [] : selectable.map((p) => p.id));
+              if (!allOn) setLocalRequired(selectable.map((p) => p.id));
+              else setLocalRequired([]);
+            }}
+            aria-pressed={localParticipants.length === selectable.length}
+            className={
+              "flex min-h-[40px] items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold transition-colors active:scale-95 cursor-pointer " +
+              (localParticipants.length === selectable.length
+                ? "border-cprimary bg-cprimary text-white"
+                : "border-cborder bg-ccard2 text-csoft")
+            }
+          >
+            <Users size={14} aria-hidden />
+            {localParticipants.length === selectable.length ? "لغو انتخاب همه" : "انتخاب همه"}
+          </button>
+        </div>
+      )}
       <div className="slim-scroll max-h-[52dvh] space-y-2 overflow-y-auto pb-2">
         {selectable.length === 0 ? (
           <p className="rounded-xl border border-dashed border-cborder px-3 py-5 text-center text-[13px] text-cmuted">

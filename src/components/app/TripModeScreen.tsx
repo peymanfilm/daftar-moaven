@@ -77,7 +77,7 @@ export function TripModeScreen({ missionId, onDone }: { missionId?: string; onDo
         >
           <ChevronRight size={18} />
         </button>
-        <h1 className="min-w-0 flex-1 truncate text-[17px] font-extrabold text-ctext">حالت سفر</h1>
+        <h1 className="min-w-0 flex-1 truncate text-[17px] font-extrabold text-ctext">حالت ماموریت</h1>
       </header>
 
       {mission ? (
@@ -92,7 +92,7 @@ export function TripModeScreen({ missionId, onDone }: { missionId?: string; onDo
           </span>
           <p className="text-[15px] font-extrabold text-ctext">ماموریتی فعال یا پیش‌رو وجود ندارد</p>
           <p className="text-[13px] font-bold leading-5 text-cmuted">
-            از تب «ماموریت‌ها» سفر ثبت کنید تا حالت سفر با برنامه ساعتی فعال شود.
+            از تب «ماموریت‌ها» ماموریت ثبت کنید تا حالت سفر با برنامه ساعتی فعال شود.
           </p>
         </div>
       )}
@@ -163,7 +163,7 @@ function TripContent({ mission }: { mission: Mission }) {
   return (
     <>
       <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-3">
-        {/* ---------- شناسنامه سفر ---------- */}
+        {/* ---------- شناسنامه ماموریت ---------- */}
         <section className="glass-card px-4 py-4">
           <div className="flex items-start gap-3">
             <span
@@ -192,7 +192,7 @@ function TripContent({ mission }: { mission: Mission }) {
                 className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-extrabold"
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, transparent)", color: "var(--primary)" }}
               >
-                سفر پیش‌رو
+                ماموریت پیش‌رو
               </span>
             )}
           </div>
@@ -257,7 +257,7 @@ function TripContent({ mission }: { mission: Mission }) {
 
         {/* ---------- تایم‌لاین برنامه ساعتی ---------- */}
         <div className="mb-2 mt-5 flex items-center justify-between px-0.5">
-          <h3 className="text-[15px] font-extrabold text-ctext">برنامه ساعتی سفر</h3>
+          <h3 className="text-[15px] font-extrabold text-ctext">برنامه ساعتی ماموریت</h3>
           <span className="num text-[12.5px] font-bold text-cmuted">{toFa(stops.length)} آیتم</span>
         </div>
 
@@ -268,7 +268,7 @@ function TripContent({ mission }: { mission: Mission }) {
 
         {stops.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-cborder bg-ccard2/50 px-4 py-6 text-center">
-            <p className="text-[14px] font-bold text-cmuted">برنامه ساعتی این سفر خالی است</p>
+            <p className="text-[14px] font-bold text-cmuted">برنامه ساعتی این ماموریت خالی است</p>
             <p className="mt-1 text-[12.5px] text-cmuted">پرواز، اسکان، بازدید و حتی رویداد در قطار را اضافه کنید</p>
           </div>
         ) : (
@@ -352,7 +352,7 @@ function TripContent({ mission }: { mission: Mission }) {
                             <button
                               onClick={() => {
                                 removeTripStop(mission.id, stop.id);
-                                toast.info("آیتم از برنامه سفر حذف شد");
+                                toast.info("آیتم از برنامه ماموریت حذف شد");
                               }}
                               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cborder bg-ccard2 text-cmuted transition-colors hover:text-cdanger"
                               aria-label={`حذف ${stop.title}`}
