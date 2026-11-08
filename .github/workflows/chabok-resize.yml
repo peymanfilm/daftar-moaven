@@ -31,22 +31,29 @@ jobs:
         with:
           node-version: 22
 
-      - name: Resize service via hub API
+      - name: Resize service via hub API (try backup_cycle variants)
         env:
           CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
         run: |
           set -euo pipefail
           RAM="${{ github.event.inputs.ram }}"
           CPU="${{ github.event.inputs.cpu }}"
-          echo "درخواست: RAM=${RAM}GB CPU=${CPU} disk=5GB"
-          HTTP=$(curl -sS -o /tmp/resize_resp.json -w "%{http_code}" -X POST \
-            -H "Authorization: Token $CHABOK_TOKEN" \
-            -H "Content-Type: application/json" \
-            "https://apihub.chabokan.net/fa/api/v1/services/karsaz-app/resize/" \
-            -d "{\"ram\": ${RAM}, \"cpu\": ${CPU}, \"disk\": 5, \"backup_disk\": 0, \"backup_count\": 0, \"email_count\": 0, \"domain_count\": 0, \"checkout_type\": \"monthly\", \"backup_cycle\": \"disable\"}")
-          echo "HTTP $HTTP"
-          head -c 1200 /tmp/resize_resp.json || true
-          echo
-          if [ "$HTTP" != "200" ] && [ "$HTTP" != "201" ]; then
-            echo "::warning::resize با خطا مواجه شد — پیام بالا را ببینید."
-          fi
+          for CYCLE in "disable" "none" "never" "weekly"; do
+            echo "=== تلاش با backup_cycle=$CYCLE ==="
+            HTTP=$(curl -sS -m 30 -o /tmp/resize_resp.json -w "%{http_code}" -X POST \
+              -H "Authorization: Token $CHABOK_TOKEN" \
+              -H "Content-Type: application/json" \
+              "https://apihub.chabokan.net/fa/api/v1/services/karsaz-app/resize/" \
+              -d "{\"ram\": ${RAM}, \"cpu\": ${CPU}, \"disk\": 5, \"backup_disk\": 5, \"backup_count\": 0, \"email_count\": 0, \"domain_count\": 0, \"checkout_type\": \"monthly\", \"backup_cycle\": \"$CYCLE\"}")
+            BODY=$(head -c 500 /tmp/resize_resp.json | tr '\n' ' ')
+            echo "HTTP $HTTP → $BODY"
+            if [ "$HTTP" = "200" ] || [ "$HTTP" = "201" ]; then
+              OKF=$(python3 -c "import json;print(json.load(open('/tmp/resize_resp.json')).get('success'))" 2>/dev/null || echo "?")
+              if [ "$OKF" = "True" ]; then
+                echo "✓ resize موفق با backup_cycle=$CYCLE"
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          echo "::warning::هیچ ترکیبی پذیرفته نشد — پیام‌های بالا را ببینید."
