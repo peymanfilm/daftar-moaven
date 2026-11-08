@@ -6,7 +6,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  */
 const config: CapacitorConfig = {
   appId: "ir.karsaz.app",
-  appName: "کارساز — دفتر معاونت",
+  appName: "Karsaz", // نام نصب روی دستگاه — دقیقاً Karsaz بدون پیشوند/پسوند
   webDir: "out",
   bundledWebRuntime: false,
   android: {
