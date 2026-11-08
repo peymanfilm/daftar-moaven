@@ -2,10 +2,13 @@ name: Deploy to Chabokan
 
 # استقرار سورسی روی سرویس karsaz-app:
 #   ۱) مهر نسخه (build-stamp) در public نوشته می‌شود تا استقرار «قابل راستی‌آزمایی» باشد
-#   ۲) آپلود با CLI چابکان — پیام‌های CLI فقط اطلاع‌رسانی‌اند؛ CLI هم در پذیرش و هم
-#      در رد آپلود رفتار ناپایدار دارد (رفتار ثبت‌شده در ران‌های #19 تا #23)
-#   ۳) تا ۲۵ دقیقه هر ۶۰ ثانیه /build-stamp.json پروب می‌شود؛ تطابق مهر = استقرار موفق
-#   ۴) در پایان لاگ سرویس چاپ می‌شود
+#   ۲) بیلد کامل در CI انجام می‌شود (رم کافی) و خروجی standalone به‌صورت prebuilt.tar.gz
+#      کنار سورس آپلود می‌شود — پلتفرم فقط استخراج می‌کند (node scripts/prebuilt-or-build.mjs).
+#      دلیل: بیلد TS روی سرویس ضعیف چابکان ۲۰–۶۰ دقیقه معلق می‌شد (ران‌های #25 و #27)؛
+#      با prebuilt استقرار به چند دقیقه قطعی تبدیل می‌شود.
+#   ۳) آپلود با CLI چابکان — پیام‌های CLI فقط اطلاع‌رسانی‌اند
+#   ۴) تا ۲۵ دقیقه هر ۶۰ ثانیه /build-stamp.json پروب می‌شود؛ تطابق مهر = استقرار موفق
+#   ۵) در پایان لاگ سرویس چاپ می‌شود
 
 on:
   workflow_dispatch:
@@ -38,6 +41,16 @@ jobs:
           STAMP="{\"run\": ${GITHUB_RUN_ID}, \"sha\": \"${GITHUB_SHA:0:8}\", \"at\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
           echo "$STAMP" > public/build-stamp.json
           echo "stamp: $STAMP"
+
+      - name: Build standalone in CI (prebuilt for weak platform)
+        run: |
+          set -euo pipefail
+          # DATABASE_URL فقط برای مرحلهٔ بیلد لازم است (chabok.json کامیت‌شده است)
+          export DATABASE_URL="$(node -p "require('./chabok.json').env.DATABASE_URL")"
+          npm ci
+          npm run build
+          tar czf prebuilt.tar.gz .next/standalone
+          du -h prebuilt.tar.gz
 
       - name: Install Chabokan CLI
         run: npm install -g @chabokan.net/cli
