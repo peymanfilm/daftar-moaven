@@ -15,21 +15,23 @@ export const CARD_PARTICIPANT_STATUS: Record<ParticipantStatus, { label: string;
   declined: { label: "اعلام عدم حضور", color: "var(--danger)" },
 };
 
-import { BookOpen, GraduationCap, Building2, Send as SendIcon, User, Crown } from "lucide-react";
+import { BookOpen, GraduationCap, Building2, Send as SendIcon, User, Users, Crown } from "lucide-react";
 
 // رنگ تختِ سازمانی هر نوع رویداد — بدون گرادیان، فقط از توکن‌های Tailwind/ globals.css
+// short = برچسب «نوع» (بدون دامنه) — برای بچ کامل از meetingBadgeLabel() استفاده شود
 export const TYPE_STYLE: Record<MeetingType, { bg: string; text: string; short: string }> = {
   // داخل سازمانی
   internal_teaching: { bg: "bg-cprimary", text: "text-cprimary", short: "تدریس" },
   internal_training: { bg: "bg-cprimary-soft", text: "text-cprimary", short: "تحصیل" },
-  internal_deputy: { bg: "bg-cprimary", text: "text-cprimary", short: "درون معاونتی" },
-  internal_external_deputy: { bg: "bg-ccard2", text: "text-csoft", short: "برون معاونتی" },
-  internal_applicant: { bg: "bg-ccard2", text: "text-ctext", short: "ارباب رجوع" },
+  internal_deputy: { bg: "bg-cprimary", text: "text-cprimary", short: "جلسه" },
+  internal_external_deputy: { bg: "bg-ccard2", text: "text-csoft", short: "جلسه" },
+  internal_applicant: { bg: "bg-ccard2", text: "text-ctext", short: "ملاقات" },
   internal_presidency: { bg: "bg-cdanger/15", text: "text-cdanger", short: "ریاست" },
   // برون سازمانی
   external_teaching: { bg: "bg-cprimary", text: "text-cprimary", short: "تدریس" },
   external_training: { bg: "bg-cprimary-soft", text: "text-cprimary", short: "تحصیل" },
-  external_applicant: { bg: "bg-ccard2", text: "text-ctext", short: "ارباب رجوع" },
+  external_applicant: { bg: "bg-ccard2", text: "text-ctext", short: "ملاقات" },
+  external_meeting: { bg: "bg-csuccess/15", text: "text-csuccess", short: "جلسه" },
 };
 
 // آیکون هر نوع رویداد (فقط lucide-react — مطابق قواعد طراحی)
@@ -45,6 +47,7 @@ export const MEETING_TYPE_ICONS: Record<MeetingType, React.ComponentType<{ size?
   external_teaching: BookOpen,
   external_training: GraduationCap,
   external_applicant: User,
+  external_meeting: Users,
 };
 
 // نام کلاس‌ها/رشته‌ها برای نوع رویداد تدریس

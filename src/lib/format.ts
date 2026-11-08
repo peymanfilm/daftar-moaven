@@ -1,10 +1,21 @@
 // ابزارهای قالب‌بندی فارسی: اعداد، زمان، مدت
 
-import { toJalali } from "./jalali";
+import { keyToDate, toJalali } from "./jalali";
 import { toFaDigits, toEnDigits } from "./digits";
 
 export const toFa = toFaDigits;
 export { toEnDigits };
+
+/**
+ * تعداد روزهای ماموریت — روز شروع و روز پایان هر دو حساب می‌شوند
+ * (ماموریت یک‌روزه = ۱ روز). در خروجی داده‌ها و گزارش‌ها شفاف نمایش داده می‌شود.
+ */
+export function missionDayCount(startDateKey: string, endDateKey: string): number {
+  if (!startDateKey || !endDateKey) return 0;
+  const a = keyToDate(startDateKey).getTime();
+  const b = keyToDate(endDateKey).getTime();
+  return Math.max(1, Math.round((b - a) / 86400000) + 1);
+}
 
 /** دقیقه از نیمه‌شب -> ۱۰:۳۰ */
 export function fmtTime(min: number): string {

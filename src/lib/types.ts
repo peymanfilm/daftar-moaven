@@ -6,14 +6,15 @@ export type MeetingType =
   // داخل سازمانی
   | "internal_teaching"      // تدریس (درون سازمانی)
   | "internal_training"      // تحصیل (درون سازمانی)
-  | "internal_deputy"        // درون معاونتی
-  | "internal_external_deputy" // برون معاونتی
-  | "internal_applicant"     // ارباب رجوع (درون سازمانی)
+  | "internal_deputy"        // جلسه درون معاونتی
+  | "internal_external_deputy" // جلسه برون معاونتی (درون سازمان)
+  | "internal_applicant"     // ملاقات / ارباب رجوع (درون سازمانی)
   | "internal_presidency"    // رویدادها با ریاست
   // برون سازمانی
   | "external_teaching"      // تدریس (برون سازمانی)
   | "external_training"      // تحصیل (برون سازمانی)
-  | "external_applicant";    // ارباب رجوع (برون سازمانی)
+  | "external_applicant"     // ملاقات / ارباب رجوع (برون سازمانی)
+  | "external_meeting";      // جلسه برون‌سازمانی — بدون برچسب تحمیلی ارباب رجوع
 
 export type CalendarOwner = string;
 export type ParticipantStatus = "accepted" | "pending" | "declined";
@@ -324,15 +325,36 @@ export const MEETING_TYPE_LABEL: Record<MeetingType, string> = {
   // داخل سازمانی
   internal_teaching: "تدریس",
   internal_training: "تحصیل",
-  internal_deputy: "داخل معاونت",
-  internal_external_deputy: "برون معاونت",
-  internal_applicant: "ارباب رجوع",
+  internal_deputy: "جلسه",
+  internal_external_deputy: "جلسه",
+  internal_applicant: "ملاقات",
   internal_presidency: "ریاست",
   // برون سازمانی
   external_teaching: "تدریس",
   external_training: "تحصیل",
-  external_applicant: "ارباب رجوع",
+  external_applicant: "ملاقات",
+  external_meeting: "جلسه",
 };
+
+/** دامنهٔ رویداد — محور دوم هویت رویداد در بچ «نوع — دامنه» */
+export const MEETING_DOMAIN_LABEL: Record<MeetingType, string> = {
+  internal_teaching: "درون‌سازمانی",
+  internal_training: "درون‌سازمانی",
+  internal_deputy: "درون معاونتی",
+  internal_external_deputy: "برون معاونت",
+  internal_applicant: "درون‌سازمانی",
+  internal_presidency: "درون‌سازمانی",
+  external_teaching: "برون‌سازمانی",
+  external_training: "برون‌سازمانی",
+  external_applicant: "برون‌سازمانی",
+  external_meeting: "برون‌سازمانی",
+};
+
+/** بچ یکپارچهٔ هویت رویداد: «نوع — دامنه» (مثال: جلسه — برون‌سازمانی)
+ *  هیچ برچسب تحمیلی خودکاری تولید نمی‌شود؛ ترکیب مستقیم و داینامیک است. */
+export function meetingBadgeLabel(type: MeetingType): string {
+  return `${MEETING_TYPE_LABEL[type]} — ${MEETING_DOMAIN_LABEL[type]}`;
+}
 
 /** گروه‌بندی نوع رویداد برای انتخاب دو‌مرحله‌ای در فرم ثبت رویداد */
 export const MEETING_GROUPS: Record<MeetingScope, MeetingType[]> = {
@@ -344,7 +366,7 @@ export const MEETING_GROUPS: Record<MeetingScope, MeetingType[]> = {
     "internal_applicant",
     "internal_presidency",
   ],
-  external: ["external_teaching", "external_training", "external_applicant"],
+  external: ["external_meeting", "external_teaching", "external_training", "external_applicant"],
 };
 
 // ==================== ابلاغیه (با مخاطب‌ها و وضعیت رؤیت) ====================
