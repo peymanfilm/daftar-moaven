@@ -23,6 +23,13 @@ const config: CapacitorConfig = {
     cleartext: false,
   },
   plugins: {
+    // HTTP بومی: fetch/XHR از پشتهٔ نیتیو اندروید رد می‌شود و محدودیت CORS
+    // مروگر عملاً حذف می‌شود. سرور فعلی هدر CORS را برای مبدأ WebView
+    // (https://localhost) برنمی‌گرداند؛ با این قابلیت اپ مستقل از هدرهای
+    // سرور کار می‌کند. (کوکی نشست dm_session هم نیتیو مدیریت می‌شود)
+    CapacitorHttp: {
+      enabled: true,
+    },
     // کیبورد: WebView با باز شدن کیبورد کوچک می‌شود تا فیلد فعال و
     // دکمه‌های چسبان پایین فرم‌ها همیشه قابل دسترس بمانند
     Keyboard: {
