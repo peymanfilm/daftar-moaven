@@ -205,6 +205,11 @@ export async function sendAssignmentReminder(id: string): Promise<Assignment> {
   return data.assignment;
 }
 
+/** حذف قطعی تکلیف — حق دفتر (رئیس/مسئول دفتر)؛ سرور اعمال می‌کند و قابل بازگشت نیست */
+export async function deleteAssignment(id: string): Promise<void> {
+  await apiDelete<{ deleted: boolean }>(`/api/assignments/${id}`);
+}
+
 export async function fetchAllAssignments(
   filter?: Omit<AssignmentListFilter, "includeArchived">,
 ): Promise<Assignment[]> {

@@ -13,7 +13,7 @@ import {
   Send,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useApp } from "@/lib/store";
+import { useApp, isAdminRole } from "@/lib/store";
 import type { Assignment } from "@/lib/types";
 import { ASSIGNMENT_STATUS_LABEL } from "@/lib/types";
 import { IMPORTANCE_STYLE, REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
@@ -21,7 +21,7 @@ import { deadlineChipClass, deadlineInfo, minutesToDeadline } from "@/lib/deadli
 import { fmtJDate } from "@/lib/jalali";
 import { fmtStamp, toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
-import { usePersonLookup } from "@/hooks/use-people";
+import { useMe, usePersonLookup } from "@/hooks/use-people";
 import { useNow } from "@/hooks/use-now";
 
 /** بخش‌بندی صفحه پیگیری — تاخیردار / در انتظار تصمیم / موعد مشخص */
@@ -82,6 +82,9 @@ function FollowUpCard({
   onRemind: (a: Assignment) => void;
 }) {
   const personById = usePersonLookup();
+  // تذکر فوری ابزار دفتر است — سایر نقش‌ها فقط تاریخ‌ها را می‌بینند
+  const me = useMe();
+  const isOffice = isAdminRole(me);
   const imp = IMPORTANCE_STYLE[a.importance];
   const dl = deadlineInfo(a, now);
   const main = personById(a.mainDgId);
@@ -141,9 +144,9 @@ function FollowUpCard({
         </p>
       )}
 
-      {/* ردیف اقدام — تذکر فقط برای تاخیردارهای فعال */}
+      {/* ردیف اقدام — تذکر فقط برای تاخیردارهای فعال و فقط برای دفتر */}
       <div className="mt-2.5 flex items-center gap-2">
-        {isOverdue ? (
+        {isOverdue && isOffice ? (
           <button
             onClick={(e) => {
               e.stopPropagation();

@@ -1,6 +1,6 @@
 "use client";
 
-// منوی اقدام‌های قابل انجام روی یک تکلیف
+// منوی اقدام‌های قابل انجام روی یک تکلیف — تصمیم تمدید فقط معاون، حذف قطعی حق دفتر
 
 import {
   Archive,
@@ -10,6 +10,7 @@ import {
   Hourglass,
   Info,
   RotateCcw,
+  Trash2,
   TrendingUp,
 } from "lucide-react";
 import { type Assignment } from "@/lib/types";
@@ -35,10 +36,11 @@ const ACTION_ICONS: Record<ActionKind, React.ReactNode> = {
   reminder: <BellRing size={15} />,
   terminate: <Archive size={15} />,
   reopen: <RotateCcw size={15} />,
+  delete: <Trash2 size={15} />,
 };
 
 /** اقدام‌های قابل انجام برای هر وضعیت — هم‌خوان با قواعد نقش در سرور */
-function actionsFor(a: Assignment): RowActionItem[] {
+function actionsFor(a: Assignment, isBoss: boolean): RowActionItem[] {
   const items: RowActionItem[] = [];
   if (a.status !== "archived") {
     items.push({
@@ -56,7 +58,8 @@ function actionsFor(a: Assignment): RowActionItem[] {
       icon: ACTION_ICONS.ext,
     });
   }
-  if (a.status === "awaiting_ext" && a.extRequest) {
+  // تصمیم تمدید فقط معاون — مسئول دفتر حق تایید/رد ندارد (سرور هم اعمال می‌کند)
+  if (isBoss && a.status === "awaiting_ext" && a.extRequest) {
     items.push({
       kind: "ext-decide",
       label: "تصمیم دربارهٔ تمدید",
@@ -105,19 +108,29 @@ function actionsFor(a: Assignment): RowActionItem[] {
       icon: ACTION_ICONS.terminate,
     });
   }
+  // حذف تکلیف — حق دفتر برای همهٔ وضعیت‌ها؛ دیالوگ تایید محافظت می‌کند
+  items.push({
+    kind: "delete",
+    label: "حذف تکلیف",
+    hint: "حذف قطعی از سامانه — قابل بازگشت نیست",
+    danger: true,
+    icon: ACTION_ICONS.delete,
+  });
   return items;
 }
 
 export function ActionsMenuDialog({
   a,
+  isBoss = false,
   onClose,
   onPick,
 }: {
   a: Assignment;
+  isBoss?: boolean;
   onClose: () => void;
   onPick: (kind: ActionKind) => void;
 }) {
-  const items = actionsFor(a);
+  const items = actionsFor(a, isBoss);
   return (
     <AdminDialog open onClose={onClose} title="اقدام‌های تکلیف" subtitle={a.title}>
       <div className="space-y-2">

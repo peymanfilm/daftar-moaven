@@ -1,8 +1,8 @@
 "use client";
 
 // دیالوگ ثبت/ویرایش جلسه — هم‌راستا با «فرم ثبت رویداد» اپ موبایل:
-// نوع و دامنهٔ جلسه، فیلدهای تدریس، شرکت‌کنندگان با «انتخاب همه»، چیپ‌های مدت
-// (۱۵ دقیقه/۳۰ دقیقه/۱ ساعت/۲ ساعت — پایان آنی و خودکار)، کمبوباکس تک مکان،
+// نوع و دامنهٔ جلسه، فیلدهای تدریس، شرکت‌کنندگان با «انتخاب همه»، فیلد دستی ساعت پایان
+// + چیپ‌های مدت به‌عنوان میان‌بر (۱۵ دقیقه/۳۰ دقیقه/۱ ساعت/۲ ساعت)، کمبوباکس تک مکان،
 // تاریخ رسمی فارسی، تکرار، پیوند ماموریت و یادداشت محرمانه.
 // مالک تقویم و حضور اجباری خودکار تعیین می‌شوند.
 
@@ -126,6 +126,12 @@ export function MeetingFormDialog({
   const [pickRecurEnd, setPickRecurEnd] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // وضعیت پاسخ قبلی شرکت‌کنندگان هنگام ویرایش حفظ می‌شود؛ اعضای تازه pending می‌مانند تا حضورشان را تایید کنند.
+  const priorStatus = useMemo(
+    () => new Map((meeting?.participants ?? []).map((p) => [p.personId, p.status])),
+    [meeting],
+  );
+
   const isTeaching = type.endsWith("_teaching");
   const activeCategory = CATEGORIES.find((c) => c.key === topCategory) ?? CATEGORIES[0];
   const ActiveCategoryIcon = activeCategory.icon;
@@ -199,7 +205,11 @@ export function MeetingFormDialog({
       type,
       location: location.trim(),
       owners: meeting?.owners ?? [],
-      participants: participants.map((id) => ({ userId: id, status: "pending" as const })),
+      participants: participants.map((id) => ({
+        userId: id,
+        // وضعیت پاسخ قبلی حفظ می‌شود؛ اعضای تازه pending می‌مانند
+        status: priorStatus.get(id) ?? ("pending" as const),
+      })),
       required: participants,
       missionId: missionId || null,
       note,
@@ -368,7 +378,7 @@ export function MeetingFormDialog({
             <AdminInput value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field label="تاریخ">
               <button type="button" className={inputClass} onClick={() => setPickDate(true)}>
                 <span className="num">{fmtJDateLong(date)}</span>
@@ -377,10 +387,13 @@ export function MeetingFormDialog({
             <Field label="ساعت شروع">
               <TimeField value={start} onChange={setStart} ariaLabel="ساعت شروع" />
             </Field>
+            <Field label="ساعت پایان">
+              <TimeField value={end} onChange={setEnd} ariaLabel="ساعت پایان" />
+            </Field>
           </div>
 
-          {/* مدت رویداد — چیپ‌های انتخاب سریع؛ زمان پایان آنی و خودکار محاسبه می‌شود.
-              فیلد درج دستی ساعت پایان طبق دستورالعمل حذف شده است. */}
+          {/* مدت رویداد — ساعت پایان در فیلد بالا به‌صورت دستی هم قابل ویرایش است؛
+              چیپ‌های زیر میان‌بر انتخاب سریع مدت‌اند و همان فیلد پایان را به‌روز می‌کنند. */}
           <Field label="مدت رویداد">
             <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
               {DURATIONS.map((d) => {
@@ -405,7 +418,7 @@ export function MeetingFormDialog({
             </div>
             <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-cmuted">
               <CalendarClock size={12} aria-hidden />
-              پایان محاسبه‌شده:
+              زمان پایان:
               <span className="num font-extrabold text-ctext">{fmtTime(clockToMin(end))}</span>
             </p>
           </Field>
@@ -564,7 +577,7 @@ export function MeetingFormDialog({
             <label className="flex items-center justify-between gap-2 text-[13.5px] font-bold">
               <span className="flex items-center gap-2">
                 <Repeat size={15} className="text-cprimary" aria-hidden />
-                تکرار جلسه
+                تکرار رویداد
               </span>
               <input
                 type="checkbox"
@@ -633,7 +646,7 @@ export function MeetingFormDialog({
                 )}
                 <Field label="تاریخ پایان تکرار (اختیاری)">
                   <button type="button" className={inputClass} onClick={() => setPickRecurEnd(true)}>
-                    <span className="num">{recurEnd ? fmtJDate(recurEnd) : "—"}</span>
+                    <span className="num">{recurEnd ? fmtJDateLong(recurEnd) : "—"}</span>
                   </button>
                 </Field>
               </div>

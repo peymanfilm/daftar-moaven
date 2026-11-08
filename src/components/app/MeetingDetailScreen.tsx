@@ -20,11 +20,9 @@ import {
   Trash2,
   Pencil,
 } from "lucide-react";
-import { PrayerMark } from "@/components/dashboard/PrayerMark";
 import { toast } from "sonner";
-import { useApp } from "@/lib/store";
+import { useApp, isAdminRole } from "@/lib/store";
 import { useMe } from "@/hooks/use-people";
-import { isAdminRole } from "@/lib/store";
 import { usePersonLookup } from "@/hooks/use-people";
 import type { ParticipantStatus } from "@/lib/types";
 import { dateToKey, fmtJFull } from "@/lib/jalali";
@@ -42,12 +40,15 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
   const meeting = useApp((s) => s.meetings.find((m) => m.id === meetingId));
   const setNote = useApp((s) => s.setNote);
   const cancelMeeting = useApp((s) => s.cancelMeeting);
+  const respondToMeeting = useApp((s) => s.respondToMeeting);
   const settings = useApp((s) => s.settings);
   const personById = usePersonLookup();
   // مجوز مدیریت رویداد: دفتر (رئیس/مسئول دفتر) یا سازندهٔ همان رویداد.
   // گرداننده/شرکت‌کننده بودن به‌تنهایی مجوز ویرایش یا لغو نیست.
   const me = useMe();
   const canManage = isAdminRole(me) || (!!me && meeting?.createdById === me.id);
+  // یادداشت محرمانه مخصوص دفتر است — سازندهٔ مدیرکل هم به آن دسترسی ندارد
+  const isOffice = isAdminRole(me);
 
   const now = useNow();
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -73,6 +74,9 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
   const remaining = startTs.getTime() - now;
   const started = remaining <= 0;
   const ended = remaining + (meeting.end - meeting.start) * 60000 <= 0;
+
+  // وضعیت شرکت‌کنندگی کاربر جاری — مبنای نوار تایید حضور
+  const myParticipation = meeting.participants.find((p) => p.personId === me?.id);
 
   return (
     <div className="slide-in flex h-full flex-col bg-cbg">
@@ -114,22 +118,8 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
         <section className="glass-card relative overflow-hidden px-4 py-4">
           <div className="pointer-events-none absolute -left-8 -top-8 h-28 w-28 rounded-full bg-cprimary/10 blur-2xl" />
           <div className="flex items-start gap-3.5">
-            <span
-              className={
-                "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl " +
-                (meeting.type === "internal_training" ? "" : "bg-cprimary text-white")
-              }
-              style={
-                meeting.type === "internal_training"
-                  ? // نشانگر خاص نماز: چیپ سبز با آیکن ماه و ستاره به‌جای آبی تقویم
-                    {
-                      background: "color-mix(in srgb, var(--free) 14%, transparent)",
-                      color: "var(--free)",
-                    }
-                  : undefined
-              }
-            >
-              {meeting.type === "internal_training" ? <PrayerMark size={22} /> : <CalendarDays size={22} />}
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white">
+              <CalendarDays size={22} />
             </span>
             <div className="flex-1">
               <h2 className="text-[17px] font-extrabold leading-6">{meeting.title}</h2>
@@ -182,6 +172,62 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           </div>
         </section>
 
+        {/* تایید حضور عضو — هر شرکت‌کننده باید حضورش را اعلام کند (تا پایان رویداد) */}
+        {myParticipation && !ended && meeting.status !== "cancelled" && (
+          <section
+            className="glass-card border-cprimary/40 px-4 py-4"
+            style={{ background: "color-mix(in srgb, var(--primary) 8%, var(--card))" }}
+          >
+            {myParticipation.status === "pending" ? (
+              <>
+                <h3 className="flex items-center gap-2 text-[15px] font-extrabold text-cprimary">
+                  <CheckCircle2 size={17} />
+                  تایید حضور
+                </h3>
+                <p className="mt-1.5 text-[13.5px] font-bold text-csoft">
+                  آیا در این رویداد شرکت می‌کنید؟
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    onClick={() => {
+                      respondToMeeting(meeting.id, "accepted");
+                      toast.success("حضور شما ثبت شد");
+                    }}
+                    className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-csuccess text-[14px] font-extrabold text-white transition-transform active:scale-95"
+                  >
+                    <CheckCircle2 size={15} />
+                    تایید حضور
+                  </button>
+                  <button
+                    onClick={() => {
+                      respondToMeeting(meeting.id, "declined");
+                      toast.info("عدم حضور شما ثبت شد", { description: "به مسئول رویداد اطلاع داده شد." });
+                    }}
+                    className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-cdanger text-[14px] font-extrabold text-cdanger transition-transform active:scale-95"
+                  >
+                    <XCircle size={15} />
+                    اعلام عدم حضور
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span
+                  className={
+                    "flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-extrabold " +
+                    (myParticipation.status === "accepted"
+                      ? "bg-csuccess/10 text-csuccess"
+                      : "bg-cdanger/10 text-cdanger")
+                  }
+                >
+                  {myParticipation.status === "accepted" ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                  {myParticipation.status === "accepted" ? "حضور شما تایید است" : "عدم حضور شما ثبت شده"}
+                </span>
+              </div>
+            )}
+          </section>
+        )}
+
         {/* شرکت‌کنندگان */}
         <section className="glass-card px-4 py-4">
           <h3 className="mb-3 flex items-center gap-2 text-[15px] font-extrabold">
@@ -226,8 +272,8 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           </div>
         </section>
 
-        {/* یادداشت محرمانه — فقط رئیس و مسئول دفتر (سرور هم برای بقیه خالی برمی‌گرداند) */}
-        {canManage && (
+        {/* یادداشت محرمانه — فقط دفتر (معاون/مسئول دفتر)؛ سرور هم برای بقیه خالی برمی‌گرداند */}
+        {isOffice && (
           <section className="glass-card border-cwarn/30 px-4 py-4" style={{ borderColor: "color-mix(in srgb, var(--warn) 35%, transparent)" }}>
             <h3 className="flex items-start gap-2 text-[14.5px] font-extrabold leading-5" style={{ color: "var(--warn)" }}>
               <Lock size={16} className="mt-0.5 shrink-0" />

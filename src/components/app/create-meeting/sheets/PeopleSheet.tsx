@@ -3,8 +3,8 @@
 import { Avatar } from "@/components/app/Avatar";
 import { Check, Plus, Users, X } from "lucide-react";
 import { conflictsFor } from "@/lib/scheduling";
-import { usePeople, usePersonLookup } from "@/hooks/use-people";
-import { useApp } from "@/lib/store";
+import { useMe, usePeople, usePersonLookup } from "@/hooks/use-people";
+import { useApp, isAdminRole } from "@/lib/store";
 import { Sheet } from "../../Pickers";
 import { fmtTime } from "@/lib/format";
 import React, { useCallback, useMemo, useState } from "react";
@@ -37,13 +37,23 @@ export function PeopleSheet({
   const meetings = useApp((s) => s.meetings);
   const people = usePeople();
   const personById = usePersonLookup();
+  // نقش کاربر جاری — مبنای محدودیت دعوت (دفتر همه را دعوت می‌کند)
+  const me = useMe();
+  const isOffice = isAdminRole(me);
 
   const [localParticipants, setLocalParticipants] = useState(participants);
   const [localRequired, setLocalRequired] = useState(requiredParticipants);
 
+  // مدیرکل رئیس و سایر مدیران را نمی‌تواند دعوت کند (خودش مجاز است)؛
+  // افراد انتخاب‌شده در حالت ویرایش همیشه نمایان می‌مانند.
   const selectable = useMemo(
-    () => people.filter((p) => p.kind !== "boss" || localParticipants.includes(p.id)),
-    [people, localParticipants],
+    () =>
+      people.filter(
+        (p) =>
+          (isOffice || p.kind !== "boss" || localParticipants.includes(p.id)) &&
+          (isOffice || p.kind !== "director" || p.id === me?.id || localParticipants.includes(p.id)),
+      ),
+    [people, localParticipants, isOffice, me?.id],
   );
 
   const handleTogglePerson = useCallback(

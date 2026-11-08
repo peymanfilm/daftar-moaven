@@ -31,7 +31,8 @@ import {
   Timer,
   Users,
 } from "lucide-react";
-import { useApp } from "@/lib/store";
+import { useApp, isAdminRole } from "@/lib/store";
+import { useMe } from "@/hooks/use-people";
 import { dateToKey, diffDaysKeys, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { fmtNow, fmtTime, toFa } from "@/lib/format";
 import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
@@ -175,6 +176,9 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
   const missions = useApp((s) => s.missions);
   const theme = useApp((s) => s.settings.theme);
   const updateSettings = useApp((s) => s.updateSettings);
+  // تغییر پوسته از اینجا با PATCH تنظیمات انجام می‌شود — فقط دفتر مجاز است
+  const me = useMe();
+  const isOffice = isAdminRole(me);
 
   const now = useLiveDate(REFRESH_INTERVAL_FAST);
 
@@ -290,13 +294,15 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
                 </span>
               )}
             </button>
-            <button
-              onClick={() => updateSettings({ theme: theme === "dark" ? "light" : "dark" })}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-cborder bg-ccard text-csoft transition-colors hover:border-cprimary/40 hover:text-cprimary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40 active:scale-95"
-              aria-label={theme === "dark" ? "پوستهٔ روشن" : "پوستهٔ تیره"}
-            >
-              {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
-            </button>
+            {isOffice && (
+              <button
+                onClick={() => updateSettings({ theme: theme === "dark" ? "light" : "dark" })}
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-cborder bg-ccard text-csoft transition-colors hover:border-cprimary/40 hover:text-cprimary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40 active:scale-95"
+                aria-label={theme === "dark" ? "پوستهٔ روشن" : "پوستهٔ تیره"}
+              >
+                {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
+              </button>
+            )}
           </div>
         </header>
 

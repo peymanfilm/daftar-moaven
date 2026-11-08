@@ -1,11 +1,12 @@
 "use client";
 
 // دیالوگ اقدام‌های چرخهٔ کارتابل تکلیف:
-// ثبت پیشرفت، درخواست تمدید، تصمیم تمدید، تصمیم اختتام، تذکر، خاتمه، بازگشایی
+// ثبت پیشرفت، درخواست تمدید، تصمیم تمدید، تصمیم اختتام، تذکر، خاتمه، بازگشایی و حذف قطعی
 
 import { useState } from "react";
 import { toast } from "sonner";
 import {
+  deleteAssignment,
   recordAssignmentProgress,
   reopenAssignment,
   requestAssignmentExtension,
@@ -37,7 +38,8 @@ export type ActionKind =
   | "closure-decide"
   | "reminder"
   | "terminate"
-  | "reopen";
+  | "reopen"
+  | "delete";
 
 function toMinutes(t: string): number {
   const [h, m] = t.split(":").map(Number);
@@ -75,6 +77,12 @@ const CONFIRM_META: Record<Exclude<ActionKind, "progress" | "ext" | "ext-decide"
     body: "تکلیف به چرخهٔ اقدام بازمی‌گردد.",
     ok: "بازگشایی",
     tone: "primary",
+  },
+  delete: {
+    title: "حذف تکلیف",
+    body: "با حذف، تکلیف و تمام تاریخچهٔ آن از سامانه حذف می‌شود و قابل بازیابی نیست.",
+    ok: "حذف قطعی",
+    tone: "danger",
   },
 };
 
@@ -254,7 +262,9 @@ export function AssignmentActionDialog({
           ? () => sendAssignmentReminder(a.id)
           : kind === "terminate"
             ? () => terminateAssignment(a.id)
-            : () => reopenAssignment(a.id);
+            : kind === "delete"
+              ? () => deleteAssignment(a.id)
+              : () => reopenAssignment(a.id);
     const msg =
       kind === "closure-submit"
         ? "پایان اقدام اعلام شد"
@@ -262,7 +272,9 @@ export function AssignmentActionDialog({
           ? "تذکر پیگیری ارسال شد"
           : kind === "terminate"
             ? "تکلیف خاتمه یافت و بایگانی شد"
-            : "تکلیف بازگشایی شد";
+            : kind === "delete"
+              ? "تکلیف حذف شد"
+              : "تکلیف بازگشایی شد";
     return run(fn, msg);
   };
 

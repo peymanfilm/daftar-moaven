@@ -19,7 +19,8 @@ import {
   Info,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useApp } from "@/lib/store";
+import { useApp, isAdminRole } from "@/lib/store";
+import { useMe } from "@/hooks/use-people";
 import { J_WEEKDAYS } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { SYNC_TIMEOUT, NOTE_A5, NOTE_D6, NOTE_G6, AUDIO_NOTE_INTERVAL, AUDIO_NOTE_DURATION, AUDIO_NOTE_ATTACK, AUDIO_NOTE_TOTAL, AUDIO_CLOSE_TIMEOUT } from "@/lib/constants";
@@ -34,6 +35,9 @@ export function SettingsScreen() {
   const lastSyncAt = useApp((s) => s.lastSyncAt);
   const syncNow = useApp((s) => s.syncNow);
   const logout = useApp((s) => s.logout);
+  // تنظیمات دفتر فقط برای معاون/مسئول دفتر قابل تغییر است (سرور هم PATCH را ۴۰۳ می‌کند)
+  const me = useMe();
+  const isOffice = isAdminRole(me);
 
   const [hoursOpen, setHoursOpen] = useState(false);
   const [spin, setSpin] = useState(false);
@@ -69,41 +73,57 @@ export function SettingsScreen() {
       </header>
 
       <div className="slim-scroll flex-1 space-y-3 overflow-y-auto px-4 pb-28 pt-3">
-        {/* ساعات کاری */}
-        <button onClick={() => setHoursOpen(true)} className="glass-card flex w-full items-center gap-3.5 px-4 py-4 text-right transition-colors hover:border-cprimary/40">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white">
-            <CalendarDays size={19} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-[15.5px] font-extrabold">ساعات کاری معاونت</h3>
-            <p className="num mt-1 text-[13px] text-cmuted">
-              {daysLabel}، {fmtTime(settings.workStart)} تا {fmtTime(settings.workEnd)}
-            </p>
-          </div>
-          <ChevronLeft size={17} className="shrink-0 text-cmuted" />
-        </button>
+        {/* ساعات کاری — برای دفتر قابل ویرایش، برای بقیه فقط نمایش */}
+        {isOffice ? (
+          <button onClick={() => setHoursOpen(true)} className="glass-card flex w-full items-center gap-3.5 px-4 py-4 text-right transition-colors hover:border-cprimary/40">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white">
+              <CalendarDays size={19} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[15.5px] font-extrabold">ساعات کاری معاونت</h3>
+              <p className="num mt-1 text-[13px] text-cmuted">
+                {daysLabel}، {fmtTime(settings.workStart)} تا {fmtTime(settings.workEnd)}
+              </p>
+            </div>
+            <ChevronLeft size={17} className="shrink-0 text-cmuted" />
+          </button>
+        ) : (
+          <section className="glass-card flex items-center gap-3.5 px-4 py-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white">
+              <CalendarDays size={19} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[15.5px] font-extrabold">ساعات کاری معاونت</h3>
+              <p className="num mt-1 text-[13px] text-cmuted">
+                {daysLabel}، {fmtTime(settings.workStart)} تا {fmtTime(settings.workEnd)}
+              </p>
+            </div>
+          </section>
+        )}
 
-        {/* هشدار صوتی */}
-        <section className="glass-card flex items-center gap-3.5 px-4 py-4">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "var(--indigo)" }}>
-            <Volume2 size={19} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-[15.5px] font-extrabold">هشدار صوتی اختصاصی</h3>
-            <p className="mt-1 text-[13px] text-cmuted">رویدادها فوق‌العاده و محرمانه (زنگ ویژه)</p>
-          </div>
-          <Switch
-            checked={settings.specialAlert}
-            onChange={(v) => {
-              updateSettings({ specialAlert: v });
-              if (v) playChime();
-              toast.success(v ? "هشدار صوتی ویژه فعال شد" : "هشدار صوتی ویژه غیرفعال شد");
-            }}
-          />
-        </section>
+        {/* هشدار صوتی + یادآور سیستمی — فقط برای دفتر (فراخوانی updateSettings) */}
+        {isOffice && (
+          <>
+            <section className="glass-card flex items-center gap-3.5 px-4 py-4">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "var(--indigo)" }}>
+                <Volume2 size={19} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[15.5px] font-extrabold">هشدار صوتی اختصاصی</h3>
+                <p className="mt-1 text-[13px] text-cmuted">رویدادها فوق‌العاده و محرمانه (زنگ ویژه)</p>
+              </div>
+              <Switch
+                checked={settings.specialAlert}
+                onChange={(v) => {
+                  updateSettings({ specialAlert: v });
+                  if (v) playChime();
+                  toast.success(v ? "هشدار صوتی ویژه فعال شد" : "هشدار صوتی ویژه غیرفعال شد");
+                }}
+              />
+            </section>
 
-        {/* یادآور سیستمی — حتی وقتی اپ بسته است */}
-        <section className="glass-card px-4 py-4">
+            {/* یادآور سیستمی — حتی وقتی اپ بسته است */}
+            <section className="glass-card px-4 py-4">
           <div className="flex items-center gap-3.5">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white">
               <BellRing size={19} />
@@ -224,7 +244,51 @@ export function SettingsScreen() {
               )}
             </>
           )}
-        </section>
+            </section>
+          </>
+        )}
+
+        {/* حالت فقط-نمایش برای غیر دفتر — اطلاع‌رسانی + وضعیت یادآورها به شکل چیپ متنی */}
+        {!isOffice && (
+          <>
+            <section className="glass-card flex items-start gap-3 px-4 py-4">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary-soft text-cprimary">
+                <Info size={19} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[15.5px] font-extrabold">تنظیمات دفتر</h3>
+                <p className="mt-1 text-[13px] leading-5 text-cmuted">
+                  تنظیمات دفتر فقط توسط معاون یا مسئول دفتر قابل تغییر است.
+                </p>
+              </div>
+            </section>
+
+            <section className="glass-card px-4 py-4">
+              <div className="flex items-center gap-3.5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white">
+                  <BellRing size={19} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[15.5px] font-extrabold">یادآورها و اعلان‌ها</h3>
+                  <p className="mt-1 text-[13px] leading-5 text-cmuted">وضعیت فعلی — فقط برای نمایش</p>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <span className="rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[12.5px] font-bold text-csoft">
+                  {settings.specialAlert ? "هشدار صوتی ویژه: فعال" : "هشدار صوتی ویژه: غیرفعال"}
+                </span>
+                <span className="num rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[12.5px] font-bold text-csoft">
+                  {settings.sysReminders
+                    ? `یادآور سیستمی: ${toFa(settings.reminderLead)} دقیقه قبل`
+                    : "یادآور سیستمی: غیرفعال"}
+                </span>
+                <span className="num rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[12.5px] font-bold text-csoft">
+                  {settings.morningDigest ? `خلاصه صبح: ${fmtTime(settings.digestMin)}` : "خلاصه صبح: غیرفعال"}
+                </span>
+              </div>
+            </section>
+          </>
+        )}
 
         {/* وضعیت سرور */}
         <section className="glass-card flex items-center gap-3.5 px-4 py-4">
@@ -257,7 +321,7 @@ export function SettingsScreen() {
           </button>
         </section>
 
-        {/* حالت نمایش */}
+        {/* حالت نمایش — تغییر پوسته فقط برای دفتر (PATCH تنظیمات محافظت‌شده است) */}
         <section className="glass-card px-4 py-4">
           <div className="flex items-center gap-3.5">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "var(--indigo)" }}>
@@ -270,34 +334,40 @@ export function SettingsScreen() {
               </p>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              onClick={() => applyTheme("dark")}
-              className={
-                "flex items-center justify-center gap-2 rounded-xl border py-2.5 text-[14px] font-bold transition-all " +
-                (settings.theme === "dark"
-                  ? "border-cprimary bg-cprimary-soft text-cprimary"
-                  : "border-cborder bg-ccard2 text-cmuted")
-              }
-            >
-              <Moon size={14} />
-              پوسته تیره
-              {settings.theme === "dark" && <Check size={13} />}
-            </button>
-            <button
-              onClick={() => applyTheme("light")}
-              className={
-                "flex items-center justify-center gap-2 rounded-xl border py-2.5 text-[14px] font-bold transition-all " +
-                (settings.theme === "light"
-                  ? "border-cprimary bg-cprimary-soft text-cprimary"
-                  : "border-cborder bg-ccard2 text-cmuted")
-              }
-            >
-              <Sun size={14} />
-              پوسته روشن
-              {settings.theme === "light" && <Check size={13} />}
-            </button>
-          </div>
+          {isOffice ? (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                onClick={() => applyTheme("dark")}
+                className={
+                  "flex items-center justify-center gap-2 rounded-xl border py-2.5 text-[14px] font-bold transition-all " +
+                  (settings.theme === "dark"
+                    ? "border-cprimary bg-cprimary-soft text-cprimary"
+                    : "border-cborder bg-ccard2 text-cmuted")
+                }
+              >
+                <Moon size={14} />
+                پوسته تیره
+                {settings.theme === "dark" && <Check size={13} />}
+              </button>
+              <button
+                onClick={() => applyTheme("light")}
+                className={
+                  "flex items-center justify-center gap-2 rounded-xl border py-2.5 text-[14px] font-bold transition-all " +
+                  (settings.theme === "light"
+                    ? "border-cprimary bg-cprimary-soft text-cprimary"
+                    : "border-cborder bg-ccard2 text-cmuted")
+                }
+              >
+                <Sun size={14} />
+                پوسته روشن
+                {settings.theme === "light" && <Check size={13} />}
+              </button>
+            </div>
+          ) : (
+            <p className="mt-3 rounded-xl border border-cborder bg-ccard2/60 px-3 py-2.5 text-[12px] font-bold leading-4.5 text-cmuted">
+              تغییر پوسته توسط معاون یا مسئول دفتر انجام می‌شود.
+            </p>
+          )}
         </section>
 
         {/* خروج */}
@@ -324,24 +394,29 @@ export function SettingsScreen() {
         </p>
       </div>
 
-      {/* برگه ساعات کاری */}
-      <Sheet open={hoursOpen} onClose={() => setHoursOpen(false)} title="ساعات کاری و بازه‌های مجاز وقت‌دهی">
-        <WorkHoursEditor
-          initial={workDays}
-          onClose={() => setHoursOpen(false)}
-        />
-      </Sheet>
+      {/* برگه‌های ویرایش — فقط برای دفتر رندر می‌شوند (فراخوانی updateSettings) */}
+      {isOffice && (
+        <>
+          {/* برگه ساعات کاری */}
+          <Sheet open={hoursOpen} onClose={() => setHoursOpen(false)} title="ساعات کاری و بازه‌های مجاز وقت‌دهی">
+            <WorkHoursEditor
+              initial={workDays}
+              onClose={() => setHoursOpen(false)}
+            />
+          </Sheet>
 
-      {/* برگه ساعت خلاصه صبح */}
-      <TimePickerSheet
-        open={digestPick}
-        onClose={() => setDigestPick(false)}
-        value={settings.digestMin}
-        onChange={(min) => {
-          updateSettings({ digestMin: min });
-          toast.success("ساعت خلاصه صبح به‌روزرسانی شد");
-        }}
-      />
+          {/* برگه ساعت خلاصه صبح */}
+          <TimePickerSheet
+            open={digestPick}
+            onClose={() => setDigestPick(false)}
+            value={settings.digestMin}
+            onChange={(min) => {
+              updateSettings({ digestMin: min });
+              toast.success("ساعت خلاصه صبح به‌روزرسانی شد");
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

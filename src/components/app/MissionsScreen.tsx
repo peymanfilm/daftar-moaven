@@ -22,7 +22,8 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useApp } from "@/lib/store";
+import { useApp, isAdminRole } from "@/lib/store";
+import { useMe } from "@/hooks/use-people";
 import {
   ASSIGNMENT_STATUS_LABEL,
   MISSION_STATUS,
@@ -81,6 +82,9 @@ export function MissionsScreen({
   const addMission = useApp((s) => s.addMission);
   const removeMission = useApp((s) => s.removeMission);
   const setAssignmentMission = useApp((s) => s.setAssignmentMission);
+  // ثبت/حذف ماموریت مخصوص دفتر است — بقیه فقط مشاهده و ورود به جزئیات
+  const me = useMe();
+  const isOffice = isAdminRole(me);
 
   const todayKey = dateToKey(new Date());
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -163,30 +167,32 @@ export function MissionsScreen({
             <ChevronRight size={18} />
           </button>
           <h1 className="min-w-0 flex-1 truncate text-[17px] font-extrabold text-ctext">جزئیات ماموریت</h1>
-          {/* حذف دومرحله‌ای — بدون پنجره سیستمی */}
-          <button
-            onClick={() => {
-              if (!confirmDelete) {
-                setConfirmDelete(true);
-                toast.info("برای حذف ماموریت، دوباره بزنید");
-                return;
+          {/* حذف دومرحله‌ای — بدون پنجره سیستمی؛ فقط دفتر اجازهٔ حذف دارد */}
+          {isOffice && (
+            <button
+              onClick={() => {
+                if (!confirmDelete) {
+                  setConfirmDelete(true);
+                  toast.info("برای حذف ماموریت، دوباره بزنید");
+                  return;
+                }
+                removeMission(selected.id);
+                setSelectedId(null);
+                setConfirmDelete(false);
+                toast.success("ماموریت حذف شد", { description: "پیوند رویدادها و تکالیف آن باز شد." });
+              }}
+              className={
+                "flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[13.5px] font-bold transition-colors " +
+                (confirmDelete
+                  ? "border-cdanger bg-cdanger/10 text-cdanger"
+                  : "border-cborder bg-ccard2 text-cmuted hover:text-cdanger")
               }
-              removeMission(selected.id);
-              setSelectedId(null);
-              setConfirmDelete(false);
-              toast.success("ماموریت حذف شد", { description: "پیوند رویدادها و تکالیف آن باز شد." });
-            }}
-            className={
-              "flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[13.5px] font-bold transition-colors " +
-              (confirmDelete
-                ? "border-cdanger bg-cdanger/10 text-cdanger"
-                : "border-cborder bg-ccard2 text-cmuted hover:text-cdanger")
-            }
-            aria-label="حذف ماموریت"
-          >
-            <Trash2 size={14} />
-            {confirmDelete ? "تایید حذف" : "حذف"}
-          </button>
+              aria-label="حذف ماموریت"
+            >
+              <Trash2 size={14} />
+              {confirmDelete ? "تایید حذف" : "حذف"}
+            </button>
+          )}
         </header>
 
         <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-3">
@@ -369,14 +375,16 @@ export function MissionsScreen({
     <div className="screen-in flex h-full flex-col" dir="rtl">
       <header className="flex items-center gap-2 px-4 pb-2 pt-4">
         <h1 className="flex-1 text-[17px] font-extrabold text-ctext">ماموریت‌ها</h1>
-        <button
-          onClick={() => setCreateOpen(true)}
-          className="flex items-center gap-1.5 rounded-xl bg-cprimary px-3.5 py-2.5 text-[14px] font-extrabold text-white transition-transform active:scale-95"
-          aria-label="ثبت ماموریت جدید"
-        >
-          <Plus size={16} />
-          ماموریت جدید
-        </button>
+        {isOffice && (
+          <button
+            onClick={() => setCreateOpen(true)}
+            className="flex items-center gap-1.5 rounded-xl bg-cprimary px-3.5 py-2.5 text-[14px] font-extrabold text-white transition-transform active:scale-95"
+            aria-label="ثبت ماموریت جدید"
+          >
+            <Plus size={16} />
+            ماموریت جدید
+          </button>
+        )}
       </header>
 
       <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-1">
@@ -399,13 +407,15 @@ export function MissionsScreen({
             <p className="text-[13px] font-bold leading-5 text-cmuted">
               اولین سفر را ثبت کنید؛ بعد رویدادها و تکالیفش را به آن پیوند بزنید تا همه‌چیز یکجا باشد.
             </p>
-            <button
-              onClick={() => setCreateOpen(true)}
-              className="mt-1 flex items-center gap-1.5 rounded-xl bg-cprimary px-4 py-2.5 text-[14px] font-extrabold text-white transition-transform active:scale-95"
-            >
-              <Plus size={15} />
-              ثبت ماموریت
-            </button>
+            {isOffice && (
+              <button
+                onClick={() => setCreateOpen(true)}
+                className="mt-1 flex items-center gap-1.5 rounded-xl bg-cprimary px-4 py-2.5 text-[14px] font-extrabold text-white transition-transform active:scale-95"
+              >
+                <Plus size={15} />
+                ثبت ماموریت
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-2.5">

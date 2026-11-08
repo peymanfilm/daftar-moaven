@@ -231,7 +231,7 @@ function TabBody({
     case "calendar":
       return <CalendarTab />;
     case "assignments":
-      return <AssignmentsTab />;
+      return <AssignmentsTab me={me} />;
     case "followups":
       return <FollowUpsTab />;
     case "missions":

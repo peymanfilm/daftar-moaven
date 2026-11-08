@@ -21,7 +21,8 @@ import {
   ChevronRight,
   Plus,
 } from "lucide-react";
-import { useApp } from "@/lib/store";
+import { useApp, isAdminRole } from "@/lib/store";
+import { useMe } from "@/hooks/use-people";
 import { needsDecision } from "@/lib/deadlines";
 import { toFaDigits } from "@/lib/digits";
 import {
@@ -72,6 +73,12 @@ export function AssignmentsScreen({
   // مقدار اولیه از آدرس خوانده می‌شود تا لینک مستقیم (?cat=...) درست باز شود
   const [cat, setCat] = useState<AssignmentCat | null>(() => readCat());
 
+  // نقش کاربر جاری — تب «تاییدات» و ثبت دستور جدید فقط برای دفتر (معاون/مسئول دفتر)
+  const me = useMe();
+  const isOffice = isAdminRole(me);
+  // اگر از طریق URL به «تاییدات» برسیم ولی دفتر نباشیم، به کارتابل فعال برمی‌گردیم
+  const activePane: Pane = pane === "approvals" && !isOffice ? "active" : pane;
+
   // تکالیف نیازمند تصمیم (تمدید/اختتام) — نشان روی چیپ «تاییدات»
   const approvalsCount = useApp((s) => s.assignments.filter((a) => needsDecision(a.status)).length);
 
@@ -101,12 +108,12 @@ export function AssignmentsScreen({
               onClick={() => setPane("archive")}
               className={
                 "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors " +
-                (pane === "archive"
+                (activePane === "archive"
                   ? "border-cprimary bg-cprimary-soft text-cprimary"
                   : "border-cborder bg-ccard2 text-csoft hover:text-cprimary")
               }
               aria-label="آرشیو تکالیف"
-              aria-pressed={pane === "archive"}
+              aria-pressed={activePane === "archive"}
             >
               <Archive size={19} />
             </button>
@@ -114,12 +121,12 @@ export function AssignmentsScreen({
               onClick={() => setPane("analytics")}
               className={
                 "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors " +
-                (pane === "analytics"
+                (activePane === "analytics"
                   ? "border-cprimary bg-cprimary-soft text-cprimary"
                   : "border-cborder bg-ccard2 text-csoft hover:text-cprimary")
               }
               aria-label="تحلیل تکالیف"
-              aria-pressed={pane === "analytics"}
+              aria-pressed={activePane === "analytics"}
             >
               <BarChart3 size={19} />
             </button>
@@ -176,8 +183,8 @@ export function AssignmentsScreen({
           role="tablist"
           aria-label="زیرنمای کارتابل"
         >
-          {PANES.map((p) => {
-            const sel = pane === p.key;
+          {PANES.filter((p) => isOffice || p.key !== "approvals").map((p) => {
+            const sel = activePane === p.key;
             return (
               <button
                 key={p.key}
@@ -221,24 +228,26 @@ export function AssignmentsScreen({
 
       {/* محتوای نمای فعال */}
       <div className="slim-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-32 pt-1">
-        {cat === null && pane === "active" && <ActivePane onOpenDetail={onOpenDetail} />}
-        {cat === null && pane === "approvals" && <ApprovalsPane />}
-        {cat === null && pane === "analytics" && <AnalyticsPane />}
-        {cat === null && pane === "archive" && <ArchivePane />}
+        {cat === null && activePane === "active" && <ActivePane onOpenDetail={onOpenDetail} />}
+        {cat === null && activePane === "approvals" && isOffice && <ApprovalsPane />}
+        {cat === null && activePane === "analytics" && <AnalyticsPane />}
+        {cat === null && activePane === "archive" && <ArchivePane />}
         {cat === "note" && <CorrespondencePane onOpenDetail={onOpenDetail} />}
         {cat === "council" && <CouncilsPane onOpenDetail={onOpenDetail} />}
         {cat === "memo" && <CircularsPane onOpenDetail={onOpenDetail} />}
         {cat === "verbal" && <VerbalCommandsPane onOpenDetail={onOpenDetail} />}
       </div>
 
-      {/* دکمه ثبت دستور جدید (FAB) */}
-      <button
-        onClick={onNew}
-        className="absolute bottom-20 left-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-cprimary text-white transition-transform active:scale-90"
-        aria-label="ثبت و ارجاع دستور جدید"
-      >
-        <Plus size={26} />
-      </button>
+      {/* دکمه ثبت دستور جدید (FAB) — فقط دفتر اجازهٔ ثبت و ارجاع دارد */}
+      {isOffice && (
+        <button
+          onClick={onNew}
+          className="absolute bottom-20 left-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-cprimary text-white transition-transform active:scale-90"
+          aria-label="ثبت و ارجاع دستور جدید"
+        >
+          <Plus size={26} />
+        </button>
+      )}
     </div>
   );
 }

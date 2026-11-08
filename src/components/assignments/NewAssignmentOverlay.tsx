@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
-import { usePeople } from "@/hooks/use-people";
+import { useMe, usePeople } from "@/hooks/use-people";
 import {
   DOC_TYPE_LABEL,
   IMPORTANCE_LABEL,
@@ -69,7 +69,8 @@ export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; e
   const people = usePeople();
   const directors = people.filter((p) => p.kind === "director");
   const boss = people.find((p) => p.kind === "boss");
-  const me = people.find((p) => p.kind === "secretary");
+  // کاربر جاری واقعی (ثبت‌کنندهٔ دستور) — به‌جای حدس از روی نقش «مسئول دفتر»
+  const me = useMe();
 
   const todayKey = dateToKey(new Date());
   const defaultFollowUp = addDaysKey(todayKey, 3);
