@@ -57,7 +57,16 @@ jobs:
           SERVICE="$(node -p "require('./chabok.json').service")"
           echo "سرویس مقصد: $SERVICE"
           chabok login -t "$CHABOK_TOKEN"
-          chabok deploy --path . --service "$SERVICE"
+          if ! chabok deploy --path . --service "$SERVICE" 2>&1 | tee /tmp/chabok-deploy.log; then
+            echo "::error::آپلود چابکان با خطا مواجه شد — لاگ بالا را ببینید."
+            exit 1
+          fi
+          # نکته: CLI حتی وقتی سرور آپلود را رد می‌کند (مثلاً دیسک پر) با
+          # خروج ۰ بیرون می‌آید؛ اینجا پیام شکست را صریح بررسی می‌کنیم.
+          if grep -q "Deployment failed" /tmp/chabok-deploy.log; then
+            echo "::error::سرور چابکان آپلود را رد کرد (احتمالاً دیسک سرویس پر است) — از پنل چابکان دیسک/فایل‌های اضافی را بررسی کنید."
+            exit 1
+          fi
 
       # دامنهٔ عمومی اپ — DNS از قبل به IPهای چابکان اشاره می‌کند. اگر دامنه از
       # قبل متصل باشد API با ۴۰۰ پاسخ می‌دهد که بی‌خطر است و رد می‌شود.
