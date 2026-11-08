@@ -60,7 +60,7 @@ export function MeetingsTab() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
   const [owner, setOwner] = useState("");
-  const [scope, setScope] = useState<Scope>("all");
+  const [scope, setScope] = useState<Scope>("future");
   const [cancelTarget, setCancelTarget] = useState<Meeting | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Meeting | null>(null);
@@ -143,8 +143,10 @@ export function MeetingsTab() {
       );
       return hay.includes(nq);
     });
+    // مرتب‌سازی رویدادها: نزدیک‌ترین روز و ساعت بالا، بقیه به ترتیب پایین‌تر
+    // (صعودی بر اساس روز، سپس صعودی بر اساس ساعت) — هماهنگ با موبایل (SearchScreen)
     return rows.sort((a, b) =>
-      a.dateKey === b.dateKey ? b.start - a.start : a.dateKey < b.dateKey ? 1 : -1,
+      a.dateKey === b.dateKey ? a.start - b.start : a.dateKey < b.dateKey ? -1 : 1,
     );
   }, [meetings, query, status, owner, scope, todayKey, nameById]);
 
