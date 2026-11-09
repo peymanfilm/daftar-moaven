@@ -189,7 +189,7 @@ export function InviteSmsDialog({
             </p>
           ) : !smsConfigured ? (
             <p className="rounded-xl border border-cwarn/40 bg-cwarn/10 px-3 py-2.5 text-[13px] font-bold text-cwarn">
-              سرویس پیامک در سرور پیکربندی نشده است — از «تنظیمات پیامک» در فهرست رویدادها می‌توانید
+              سرویس پیامک در سرور پیکربندی نشده است — از تب «تنظیمات» پنل مدیریت می‌توانید
               ارسال با گوشی شخصی (بدون پنل) را فعال کنید یا متغیرهای SMS_PROVIDER_URL و SMS_API_KEY را تنظیم کنید.
             </p>
           ) : null}
