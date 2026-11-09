@@ -953,6 +953,12 @@ model AppSetting {
   smsDeviceToken    String?
   /// آخرین ارتباط موفق دستگاه پیامک (heartbeat هنگام برداشتن صف)
   smsDeviceLastSeen DateTime?
+  /// پنل پیامک سازمانی — آدرس REST ارسال؛ از صفحهٔ تنظیمات مقداردهی می‌شود (اگر خالی باشد از متغیر محیطی SMS_PROVIDER_URL استفاده می‌شود)
+  smsPanelUrl       String?
+  /// پنل پیامک — کلید/توکن احراز هویت (هدر Authorization: Bearer)
+  smsPanelApiKey    String?
+  /// پنل پیامک — شمارهٔ خط ارسال (اختیاری)
+  smsPanelSender    String?
   updatedAt     DateTime  @updatedAt
 
   @@map("app_settings")
