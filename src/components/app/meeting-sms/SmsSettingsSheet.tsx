@@ -15,8 +15,12 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Eraser,
+  FlaskConical,
+  KeyRound,
   MessageSquareText,
   RefreshCw,
+  Save,
   Smartphone,
   Square,
   Trash2,
@@ -24,10 +28,14 @@ import {
 import { toast } from "sonner";
 import { Sheet } from "../Pickers";
 import {
-  fetchSmsDeviceStatus,
+  fetchSmsSettings,
+  sendSmsTest,
   setSmsDevice,
   smsDeviceAgentUrl,
+  updateSmsPanel,
   type SmsDeviceStatus,
+  type SmsPanelView,
+  type SmsSettingsStatus,
 } from "@/lib/endpoints";
 import { errorMessage } from "@/lib/api";
 import { toFa } from "@/lib/format";
@@ -60,9 +68,19 @@ export function SmsSettingsSheet({ open, onClose }: { open: boolean; onClose: ()
   const [status, setStatus] = useState<SmsDeviceStatus | null>(null);
   const [runtime, setRuntime] = useState<SmsGatewayRuntime>(EMPTY_RUNTIME);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<"" | "activate" | "stop" | "regenerate" | "disable">("");
+  const [busy, setBusy] = useState<"" | "activate" | "stop" | "regenerate" | "disable" | "savePanel" | "clearPanel" | "test">("");
   const [showToken, setShowToken] = useState(false);
   const mounted = useRef(true);
+
+  // پنل پیامک — فرم مقداردهی اولیه (تنها در بارگذاری اول پر می‌شود تا تایپ کاربر پاک نشود)
+  const [panel, setPanel] = useState<SmsPanelView | null>(null);
+  const [panelUrl, setPanelUrl] = useState("");
+  const [panelKey, setPanelKey] = useState("");
+  const [panelSender, setPanelSender] = useState("");
+  const formTouched = useRef(false);
+
+  // پیامک آزمایشی
+  const [testPhone, setTestPhone] = useState("");
 
   const refreshRuntime = useCallback(async () => {
     if (!native) return;
@@ -76,8 +94,15 @@ export function SmsSettingsSheet({ open, onClose }: { open: boolean; onClose: ()
 
   const load = useCallback(async () => {
     try {
-      const s = await fetchSmsDeviceStatus();
-      if (mounted.current) setStatus(s);
+      const s: SmsSettingsStatus = await fetchSmsSettings();
+      if (!mounted.current) return;
+      setPanel(s.panel);
+      setStatus(s.device);
+      if (!formTouched.current) {
+        setPanelUrl(s.panel.url);
+        setPanelSender(s.panel.sender);
+        setPanelKey("");
+      }
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -96,6 +121,7 @@ export function SmsSettingsSheet({ open, onClose }: { open: boolean; onClose: ()
     if (!open) return;
     setLoading(true);
     setShowToken(false);
+    formTouched.current = false;
     void load();
     // خودترمیم: اگر سرویس درگاه مرده بود، با باز شدن برگه دوباره راه می‌افتد
     if (native) {
@@ -109,6 +135,54 @@ export function SmsSettingsSheet({ open, onClose }: { open: boolean; onClose: ()
     }, 10_000);
     return () => clearInterval(t);
   }, [open, load, refreshRuntime, native]);
+
+  /** ذخیرهٔ پیکربندی پنل پیامک — مقداردهی اولیه از همین برگه */
+  const savePanel = async (clear = false) => {
+    setBusy(clear ? "clearPanel" : "savePanel");
+    try {
+      const patch = clear
+        ? { smsPanelUrl: null, smsPanelApiKey: null, smsPanelSender: null }
+        : {
+            smsPanelUrl: panelUrl.trim(),
+            ...(panelKey.trim() ? { smsPanelApiKey: panelKey.trim() } : {}),
+            smsPanelSender: panelSender.trim(),
+          };
+      const res = await updateSmsPanel(patch);
+      if (!mounted.current) return;
+      setPanel(res.panel);
+      setStatus((s) => (s ? { ...s, mode: res.mode } : s));
+      formTouched.current = false;
+      setPanelKey("");
+      toast.success(clear ? "پیکربندی پنل پاک شد" : res.mode === "panel" ? "پنل پیامک ذخیره شد — حالت ارسال: پنل سازمانی" : "پنل پیامک ذخیره شد");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      if (mounted.current) setBusy("");
+    }
+  };
+
+  const runTest = async () => {
+    if (!testPhone.trim()) {
+      toast.error("شمارهٔ همراه گیرنده را وارد کنید");
+      return;
+    }
+    setBusy("test");
+    try {
+      const r = await sendSmsTest(testPhone.trim());
+      if (r.mode === "device") {
+        toast.success("پیام آزمایشی در صف ثبت شد", { description: r.message });
+        void load();
+      } else if (r.ok) {
+        toast.success("پیامک آزمایشی ارسال شد ✓", { description: `وضعیت: ${r.status}` });
+      } else {
+        toast.error("ارسال آزمایشی ناموفق بود", { description: r.error });
+      }
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      if (mounted.current) setBusy("");
+    }
+  };
 
   /** فعال‌سازی یک‌ضربه‌ای روی همین گوشی — تمام تنظیمات خودکار انجام می‌شود */
   const activateHere = async () => {
@@ -251,10 +325,104 @@ export function SmsSettingsSheet({ open, onClose }: { open: boolean; onClose: ()
             </span>
           </div>
 
+          {/* پنل پیامک سازمانی — مقداردهی اولیه از همین برگه */}
+          <section className="space-y-2.5 rounded-2xl border border-cborder bg-ccard2 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
+                <KeyRound size={15} className="text-cprimary" aria-hidden />
+                پنل پیامک سازمانی
+              </p>
+              {panel?.source === "db" && (
+                <span className="rounded-full bg-cprimary-soft px-2 py-0.5 text-[11px] font-extrabold text-cprimary">
+                  ذخیره‌شده
+                </span>
+              )}
+              {panel?.source === "env" && (
+                <span className="rounded-full bg-ccard px-2 py-0.5 text-[11px] font-extrabold text-cmuted">
+                  متغیر سرور
+                </span>
+              )}
+            </div>
+            <p className="text-[12px] font-semibold leading-5 text-cmuted">
+              اگر پنل پیامکی خریداری کرده‌اید، آدرس سرویس و کلید را همین‌جا ذخیره کنید — دیگر نیازی
+              به تغییر تنظیمات سرور نیست. کلید فعلی{" "}
+              {panel?.apiKeySet ? (
+                <span className="text-csuccess">ذخیره شده ({panel.apiKeyMasked})</span>
+              ) : (
+                <span className="text-cmuted">ذخیره نشده</span>
+              )}
+              .
+            </p>
+            <input
+              dir="ltr"
+              inputMode="url"
+              placeholder="https://api.example.com/sms/send"
+              value={panelUrl}
+              onChange={(e) => {
+                formTouched.current = true;
+                setPanelUrl(e.target.value);
+              }}
+              className="w-full rounded-xl border border-cborder bg-ccard px-3.5 py-3 text-[14px] font-bold outline-none transition-colors placeholder:text-cmuted/60 focus:border-cprimary/60"
+              aria-label="آدرس سرویس ارسال پنل پیامک"
+            />
+            <input
+              dir="ltr"
+              type="password"
+              autoComplete="off"
+              placeholder={panel?.apiKeySet ? panel.apiKeyMasked : "کلید API"}
+              value={panelKey}
+              onChange={(e) => {
+                formTouched.current = true;
+                setPanelKey(e.target.value);
+              }}
+              className="w-full rounded-xl border border-cborder bg-ccard px-3.5 py-3 text-[14px] font-bold outline-none transition-colors placeholder:text-cmuted/60 focus:border-cprimary/60"
+              aria-label="کلید API پنل پیامک"
+            />
+            <input
+              dir="ltr"
+              inputMode="numeric"
+              placeholder="خط ارسال (اختیاری)"
+              value={panelSender}
+              onChange={(e) => {
+                formTouched.current = true;
+                setPanelSender(e.target.value);
+              }}
+              className="w-full rounded-xl border border-cborder bg-ccard px-3.5 py-3 text-[14px] font-bold outline-none transition-colors placeholder:text-cmuted/60 focus:border-cprimary/60"
+              aria-label="خط ارسال پنل پیامک"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              {panel?.source === "db" && (
+                <button
+                  type="button"
+                  disabled={busy === "clearPanel"}
+                  onClick={() => void savePanel(true)}
+                  className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard text-[13px] font-bold text-csoft disabled:opacity-60"
+                >
+                  <Eraser size={14} aria-hidden />
+                  پاک کردن
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={busy === "savePanel" || !panelUrl.trim()}
+                onClick={() => void savePanel(false)}
+                className={
+                  "flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl disabled:opacity-60 " +
+                  (panel?.source === "db"
+                    ? "border border-cborder bg-ccard text-[13px] font-bold text-csoft"
+                    : "bg-cprimary text-[13.5px] font-extrabold text-white")
+                }
+              >
+                <Save size={14} aria-hidden />
+                {busy === "savePanel" ? "در حال ذخیره..." : "ذخیرهٔ پنل"}
+              </button>
+            </div>
+          </section>
+
           {status?.mode === "panel" ? (
             <p className="rounded-xl bg-ccard2 px-3.5 py-3 text-[12.5px] font-semibold leading-5 text-cmuted">
-              ارسال از طریق پنل پیامک سازمانی انجام می‌شود. برای استفاده از سیم‌کارت شخصی، متغیرهای
-              پنل را از سرور حذف کنید و سپس درگاه را فعال کنید.
+              ارسال فعلی از طریق پنل پیامک سازمانی انجام می‌شود. برای استفاده از سیم‌کارت شخصی،
+              پیکربندی پنل را «پاک کنید» و سپس درگاه را فعال کنید.
             </p>
           ) : native ? (
             /* ---------------- APK: درگاه داخلی با یک لمس ---------------- */
@@ -480,6 +648,36 @@ export function SmsSettingsSheet({ open, onClose }: { open: boolean; onClose: ()
                 </ol>
               </div>
             )}
+
+          {/* پیامک آزمایشی — راستی‌آزمایی تنظیمات */}
+          <section className="space-y-2.5 rounded-2xl border border-cborder bg-ccard2 p-4">
+            <p className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
+              <FlaskConical size={15} className="text-cprimary" aria-hidden />
+              پیامک آزمایشی
+            </p>
+            <p className="text-[12px] font-semibold leading-5 text-cmuted">
+              تنظیمات را با یک شمارهٔ واقعی بیازمایید — نتیجهٔ ارسال همان‌جا صادقانه نمایش داده
+              می‌شود (در حالت پل دستگاه، پیام در صف ثبت و با گوشی متصل ارسال می‌شود).
+            </p>
+            <input
+              dir="ltr"
+              inputMode="tel"
+              placeholder="09123456789"
+              value={testPhone}
+              onChange={(e) => setTestPhone(e.target.value)}
+              className="num w-full rounded-xl border border-cborder bg-ccard px-3.5 py-3 text-left text-[14px] font-bold outline-none transition-colors placeholder:text-cmuted/60 focus:border-cprimary/60"
+              aria-label="شمارهٔ همراه گیرندهٔ پیامک آزمایشی"
+            />
+            <button
+              type="button"
+              disabled={busy === "test" || !testPhone.trim()}
+              onClick={() => void runTest()}
+              className="flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[14px] font-extrabold text-white disabled:opacity-60"
+            >
+              <CheckCircle2 size={15} aria-hidden />
+              {busy === "test" ? "در حال ارسال..." : "ارسال آزمایشی"}
+            </button>
+          </section>
         </div>
       )}
     </Sheet>

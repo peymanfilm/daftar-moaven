@@ -265,7 +265,7 @@ export function SettingsScreen() {
               <div className="min-w-0 flex-1">
                 <h3 className="text-[15.5px] font-extrabold">پیامک سازمانی</h3>
                 <p className="mt-1 text-[13px] leading-5 text-cmuted">
-                  روش ارسال دعوت‌نامه و یادآوری — پل دستگاه با سیم‌کارت شخصی، بدون پنل
+                  روش ارسال دعوت‌نامه و یادآوری — پنل سازمانی یا پل دستگاه (سیم‌کارت شخصی)
                 </p>
               </div>
               <ChevronLeft size={18} className="shrink-0 text-cmuted" aria-hidden />

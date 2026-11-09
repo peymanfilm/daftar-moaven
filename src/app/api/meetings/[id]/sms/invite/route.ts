@@ -7,7 +7,7 @@ import { requireUser } from "@/server/auth";
 import { getMeeting } from "@/server/services/meetings";
 import { assertMeetingAccess } from "@/server/scope";
 import { listSmsRecipients, sendMeetingInvites } from "@/server/services/meeting-sms";
-import { getSmsMode, isSmsConfigured } from "@/server/sms";
+import { getSmsMode } from "@/server/sms";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +21,8 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
   assertMeetingAccess(meeting, user, "view");
   return ok({
     ...(await listSmsRecipients(id)),
-    smsConfigured: isSmsConfigured(),
+    // «پیکربندی‌شده» یعنی هر یک از دو راه ارسال (پنل یا پل دستگاه) فعال باشد
+    smsConfigured: (await getSmsMode()) !== "none",
     smsMode: await getSmsMode(),
   });
 });

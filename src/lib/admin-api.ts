@@ -256,6 +256,52 @@ export function smsDeviceAgentUrl(): string {
   return "/api/sms/device/agent";
 }
 
+// ---------------- تنظیمات پیامک (صفحهٔ تنظیمات) ----------------
+
+/** پیکربندی پنل پیامک — کلید API فقط ماسک برمی‌گردد و هرگز کامل نمایش داده نمی‌شود */
+export interface SmsPanelView {
+  url: string;
+  sender: string;
+  apiKeySet: boolean;
+  apiKeyMasked: string;
+  source: "db" | "env" | "none";
+}
+
+/** وضعیت کامل پیامک سامانه — برای صفحهٔ تنظیمات */
+export interface SmsSettingsStatus {
+  mode: SmsMode;
+  smsConfigured: boolean;
+  panel: SmsPanelView;
+  device: SmsDeviceStatus;
+  today: { total: number; sent: number; failed: number };
+}
+
+export async function fetchSmsSettings(): Promise<SmsSettingsStatus> {
+  return apiGet<SmsSettingsStatus>("/api/settings/sms");
+}
+
+/** ذخیرهٔ پیکربندی پنل پیامک — فیلد خالی یعنی پاک شدن؛ apiKey نامشخص یعنی بدون تغییر */
+export async function updateSmsPanel(
+  patch: { smsPanelUrl?: string | null; smsPanelApiKey?: string | null; smsPanelSender?: string | null },
+): Promise<{ mode: SmsMode; panel: SmsPanelView }> {
+  return apiPut<{ mode: SmsMode; panel: SmsPanelView }>("/api/settings/sms", patch);
+}
+
+export interface SmsTestResult {
+  mode: SmsMode;
+  status: string;
+  recordId: string;
+  ok?: boolean;
+  providerMessageId?: string;
+  error?: string;
+  message?: string;
+}
+
+/** پیامک آزمایشی — نتیجهٔ واقعی ارسال (یا ثبت در صف پل دستگاه) */
+export async function sendSmsTest(phone: string, message?: string): Promise<SmsTestResult> {
+  return apiPost<SmsTestResult>("/api/settings/sms/test", { phone, message });
+}
+
 // ---------------- مخاطبین (دفترچهٔ سازمانی) ----------------
 
 export async function fetchContacts(q?: string): Promise<Contact[]> {
