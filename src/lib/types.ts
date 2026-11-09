@@ -19,6 +19,97 @@ export type MeetingType =
 export type CalendarOwner = string;
 export type ParticipantStatus = "accepted" | "pending" | "declined";
 
+/** نقش فرد در جلسه — داخلی و مهمان یکسان */
+export type ParticipantRole = "chair" | "secretary" | "member" | "guest";
+
+/** نوع وعدهٔ غذایی همراه رویداد */
+export type MealType = "breakfast" | "lunch" | "dinner" | "other";
+
+/** مهمان بیرونی جلسه — بدون حساب کاربری */
+export interface MeetingGuest {
+  id: string;
+  name: string;
+  position?: string | null;
+  org?: string | null;
+  mobile?: string | null;
+  role: ParticipantRole;
+  contactId?: string | null;
+}
+
+/** ورودی مهمان در فرم — بدون شناسه تا پس از ذخیره */
+export interface GuestInput {
+  name: string;
+  position?: string | null;
+  org?: string | null;
+  mobile?: string | null;
+  role?: ParticipantRole;
+  contactId?: string | null;
+}
+
+/** مخاطب دفترچهٔ سازمانی — مشترک وب و موبایل */
+export interface Contact {
+  id: string;
+  name: string;
+  mobile?: string | null;
+  position?: string | null;
+  org?: string | null;
+  notes?: string | null;
+  createdAt: number;
+}
+
+/** واحد سازمانی (معاونت/ادارهٔ کل/واحد) */
+export interface OrgUnit {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
+/** وضعیت پیامک — تفکیک ثبت/پذیرش/ارسال/تحویل */
+export type SmsStatus = "queued" | "submitted" | "sent" | "delivered" | "failed" | "cancelled";
+
+export interface SmsMessage {
+  id: string;
+  meetingId?: string | null;
+  meetingTitle: string;
+  phone: string;
+  message: string;
+  kind: "invite" | "reminder" | "cancel" | "custom";
+  status: SmsStatus;
+  error?: string | null;
+  scheduledFor?: number | null;
+  sentAt?: number | null;
+  deliveredAt?: number | null;
+  createdAt: number;
+}
+
+export type SmsReminderKind = "hours_24" | "night_before" | "custom_minutes";
+
+export interface SmsReminder {
+  id: string;
+  meetingId: string;
+  kind: SmsReminderKind;
+  nightHour?: number | null;
+  leadMinutes?: number | null;
+  /** timestamp دقیق ارسال (ms) */
+  sendAt: number;
+  status: "pending" | "sent" | "failed" | "cancelled";
+  error?: string | null;
+}
+
+/** ورودی یادآوری برای تنظیم */
+export type ReminderInput =
+  | { kind: "hours_24" }
+  | { kind: "night_before"; nightHour: number }
+  | { kind: "custom_minutes"; leadMinutes: number };
+
+/** گیرندهٔ پیامک (پیش‌نمایش دعوت) */
+export interface SmsRecipient {
+  key: string;
+  name: string;
+  phone: string | null;
+  valid: boolean;
+}
+
 export interface Person {
   id: string;
   name: string;
@@ -55,7 +146,26 @@ export interface Meeting {
   bufferBefore?: number; // بافر پیش از رویداد (دقیقه) — فقط کلاینت
   bufferAfter?: number; // بافر پس از رویداد (دقیقه) — فقط کلاینت
   location: string;
-  participants: { personId: string; status: ParticipantStatus }[];
+  /** آدرس تفصیلی محل (اختیاری) */
+  locationAddress?: string | null;
+  /** توضیحات مکان (اختیاری) */
+  locationNotes?: string | null;
+  /** شرح جلسه / دستور جلسه — متن عمومی */
+  agenda?: string | null;
+  /** پذیرایی/وعدهٔ غذایی — اختیاری */
+  mealEnabled?: boolean;
+  mealType?: MealType | null;
+  mealNotes?: string | null;
+  /** واحدهای سازمانی */
+  organizerUnitId?: string | null;
+  organizerUnitName?: string | null;
+  hostUnitId?: string | null;
+  hostUnitName?: string | null;
+  relatedUnitIds?: string[];
+  relatedUnitNames?: string[];
+  /** مهمانان بیرونی */
+  guests?: MeetingGuest[];
+  participants: { personId: string; status: ParticipantStatus; role?: ParticipantRole }[];
   note: string; // یادداشت محرمانه
   /** وضعیت رویداد در سرور — `done` یعنی برگزار و تمام شده، `cancelled` یعنی انجام نشد (لغو نرم) */
   status?: "scheduled" | "done" | "cancelled";

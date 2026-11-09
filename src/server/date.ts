@@ -31,6 +31,17 @@ export function dateUTCToKey(date: Date | null | undefined): string | null {
  */
 const TIMEZONE = process.env.APP_TIMEZONE?.trim() || "Asia/Tehran";
 
+/**
+ * آفست منطقهٔ زمانی سامانه بر حسب دقیقه (ایران UTC+03:30 — از ۱۴۰۱ ساعت تابستانی ندارد).
+ * برای محاسبهٔ timestamp واقعی «تاریخ + دقیقه از نیمه‌شب» سمت سرور.
+ */
+const TZ_OFFSET_MIN = 210;
+
+/** timestamp شروع رویداد (UTC) — معادل همان «meetingStartMs» سمت کلاینت در منطقهٔ زمانی سامانه */
+export function meetingStartUTC(dateKey: string, startMin: number): Date {
+  return new Date(keyToDateUTC(dateKey).getTime() + (startMin - TZ_OFFSET_MIN) * 60000);
+}
+
 export function todayKey(now: Date = new Date()): string {
   // اجزای تاریخ را در منطقهٔ زمانی سامانه استخراج می‌کنیم (نه ساعت محلی سرور)
   const parts = new Intl.DateTimeFormat("en-US", {

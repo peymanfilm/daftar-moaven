@@ -1,35 +1,49 @@
 "use client";
 
-// دیالوگ ثبت/ویرایش جلسه — هم‌راستا با «فرم ثبت رویداد» اپ موبایل:
-// نوع و دامنهٔ جلسه، فیلدهای تدریس، شرکت‌کنندگان با «انتخاب همه»، فیلد دستی ساعت پایان
-// + چیپ‌های مدت به‌عنوان میان‌بر (۱۵ دقیقه/۳۰ دقیقه/۱ ساعت/۲ ساعت)، کمبوباکس تک مکان،
-// تاریخ رسمی فارسی، تکرار، پیوند ماموریت و یادداشت محرمانه.
-// مالک تقویم و حضور اجباری خودکار تعیین می‌شوند.
+// دیالوگ ثبت/ویرایش رویداد — هم‌راستا با «فرم ثبت رویداد» اپ موبایل:
+// نوع و دامنه، شرح/دستور جلسه، زمان و مکان تفصیلی (نام آزاد + آدرس + توضیح)،
+// واحدهای سازمانی (برگزارکننده/میزبان/مرتبط + ثبت واحد جدید)، شرکت‌کنندگان
+// داخلی با نقش، مهمانان بیرونی (دفترچه/گوشی/دستی)، پذیرایی، تدریس، تکرار
+// و یادداشت محرمانه.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
   AlertTriangle,
   Building2,
   CalendarClock,
   Check,
+  Coffee,
   Globe,
   GraduationCap,
+  Network,
+  Plus,
   Repeat,
+  ScrollText,
   Settings2,
   Tag,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { createMeeting, updateMeeting, type AdminLocation } from "@/lib/admin-api";
+import {
+  createMeeting,
+  createOrgUnit,
+  fetchOrgUnits,
+  updateMeeting,
+  type AdminLocation,
+  type OrgUnit,
+} from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import {
   meetingBadgeLabel,
   type Meeting,
   type MeetingScope,
   type MeetingType,
+  type MealType,
   type Mission,
+  type ParticipantRole,
 } from "@/lib/types";
+import { MEAL_TYPE_LABEL, PARTICIPANT_ROLE_LABEL } from "@/lib/sms-templates";
 import type { ServerUser } from "@/lib/endpoints";
 import { J_WEEKDAYS, dateToKey, fmtJDate, fmtJDateLong, jalaliDow, keyToDate } from "@/lib/jalali";
 import { clockToMin, fmtTime, minToClock, toFa } from "@/lib/format";
@@ -54,6 +68,7 @@ import {
   inputClass,
 } from "../ui";
 import { TimeField } from "../TimeField";
+import { GuestsEditor, type GuestRow } from "./GuestsEditor";
 
 type AccentTone = "primary" | "info" | "success" | "warn" | "neutral";
 
@@ -72,6 +87,9 @@ const CATEGORY_TONES: Record<TopCategory, AccentTone> = {
   amoozesh: "success",
 };
 
+const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner", "other"];
+const ROLES: ParticipantRole[] = ["member", "chair", "secretary", "guest"];
+
 export function MeetingFormDialog({
   meeting,
   users,
@@ -89,7 +107,8 @@ export function MeetingFormDialog({
   meetings?: Meeting[];
   defaultMissionId?: string;
   onClose: () => void;
-  onDone: () => void;
+  /** پس از ذخیرهٔ موفق — رویداد ساخته‌شده (برای اطلاع فیلتر) */
+  onDone: (created?: Meeting) => void;
 }) {
   const isEdit = Boolean(meeting);
   const activeUsers = useMemo(() => users.filter((u) => u.isActive !== false), [users]);
@@ -99,13 +118,44 @@ export function MeetingFormDialog({
   const [scope, setScope] = useState<MeetingScope>(initialType.startsWith("external_") ? "external" : "internal");
   const [type, setType] = useState<MeetingType>(initialType);
   const [title, setTitle] = useState(meeting?.title ?? "");
+  const [agenda, setAgenda] = useState(meeting?.agenda ?? "");
   const [date, setDate] = useState(meeting?.dateKey ?? dateToKey(new Date()));
   const [start, setStart] = useState(minToClock(meeting?.start ?? 10 * 60));
   const [end, setEnd] = useState(minToClock(meeting?.end ?? 11 * 60));
   const [location, setLocation] = useState(meeting?.location ?? locations[0]?.name ?? "");
+  const [locationAddress, setLocationAddress] = useState(meeting?.locationAddress ?? "");
+  const [locationNotes, setLocationNotes] = useState(meeting?.locationNotes ?? "");
   const [participants, setParticipants] = useState<string[]>(
     meeting?.participants.map((p) => p.personId) ?? [],
   );
+  const [roles, setRoles] = useState<Record<string, ParticipantRole>>(() => {
+    const map: Record<string, ParticipantRole> = {};
+    for (const p of meeting?.participants ?? []) if (p.role) map[p.personId] = p.role;
+    return map;
+  });
+  const [guests, setGuests] = useState<GuestRow[]>(() =>
+    (meeting?.guests ?? []).map((g) => ({
+      name: g.name,
+      position: g.position ?? "",
+      org: g.org ?? "",
+      mobile: g.mobile ?? "",
+      role: g.role ?? "member",
+      contactId: g.contactId ?? null,
+    })),
+  );
+  // واحدهای سازمانی
+  const [units, setUnits] = useState<OrgUnit[]>([]);
+  const [organizerUnitId, setOrganizerUnitId] = useState(meeting?.organizerUnitId ?? "");
+  const [hostUnitId, setHostUnitId] = useState(meeting?.hostUnitId ?? "");
+  const [relatedUnitIds, setRelatedUnitIds] = useState<string[]>(meeting?.relatedUnitIds ?? []);
+  const [newUnitName, setNewUnitName] = useState("");
+  const [creatingUnit, setCreatingUnit] = useState(false);
+
+  // پذیرایی
+  const [mealEnabled, setMealEnabled] = useState(Boolean(meeting?.mealEnabled));
+  const [mealType, setMealType] = useState<MealType>(meeting?.mealType ?? "lunch");
+  const [mealNotes, setMealNotes] = useState(meeting?.mealNotes ?? "");
+
   const [missionId, setMissionId] = useState(meeting?.missionId ?? defaultMissionId ?? "");
   const [term, setTerm] = useState(meeting?.term ?? "");
   const [courseName, setCourseName] = useState(meeting?.courseName ?? "");
@@ -125,6 +175,17 @@ export function MeetingFormDialog({
   const [pickDate, setPickDate] = useState(false);
   const [pickRecurEnd, setPickRecurEnd] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // فهرست واحدهای سازمانی
+  useEffect(() => {
+    void (async () => {
+      try {
+        setUnits(await fetchOrgUnits());
+      } catch {
+        /* فهرست واحدها بحرانی نیست */
+      }
+    })();
+  }, []);
 
   // وضعیت پاسخ قبلی شرکت‌کنندگان هنگام ویرایش حفظ می‌شود؛ اعضای تازه pending می‌مانند تا حضورشان را تایید کنند.
   const priorStatus = useMemo(
@@ -183,6 +244,37 @@ export function MeetingFormDialog({
     }
   };
 
+  const addUnit = async () => {
+    const name = newUnitName.trim();
+    if (name.length < 2) {
+      toast.error("نام واحد را وارد کنید");
+      return;
+    }
+    setCreatingUnit(true);
+    try {
+      const unit = await createOrgUnit(name);
+      setUnits((prev) => (prev.some((u) => u.id === unit.id) ? prev : [...prev, unit]));
+      setNewUnitName("");
+      toast.success(`واحد «${unit.name}» ثبت شد`);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setCreatingUnit(false);
+    }
+  };
+
+  // اعتبارسنجی مهمان‌ها — نام الزامی؛ شماره فقط برای پیامک
+  const guestsInvalid = guests.some((g) => g.name.trim().length === 0);
+  const guestsDuplicate = (() => {
+    const seen = new Set<string>();
+    for (const g of guests) {
+      const key = `${g.name.trim()}::${g.mobile.replace(/[^\d]/g, "")}`;
+      if (seen.has(key)) return true;
+      if (g.name.trim()) seen.add(key);
+    }
+    return false;
+  })();
+
   const submit = async () => {
     if (title.trim().length < 2) {
       toast.error("عنوان جلسه را وارد کنید");
@@ -194,6 +286,14 @@ export function MeetingFormDialog({
     }
     if (!location.trim()) {
       toast.error("مکان جلسه را وارد کنید");
+      return;
+    }
+    if (guestsInvalid) {
+      toast.error("نام همهٔ مهمانان الزامی است — ردیف‌های خالی را حذف کنید");
+      return;
+    }
+    if (guestsDuplicate) {
+      toast.error("مهمان تکراری — هر فرد فقط یک‌بار در جلسه اضافه می‌شود");
       return;
     }
     if (recurring && recurPattern === "weekly" && recurDays.length === 0) {
@@ -213,8 +313,28 @@ export function MeetingFormDialog({
         userId: id,
         // وضعیت پاسخ قبلی حفظ می‌شود؛ اعضای تازه pending می‌مانند
         status: priorStatus.get(id) ?? ("pending" as const),
+        role: roles[id],
       })),
       required: participants,
+      guests: guests
+        .filter((g) => g.name.trim())
+        .map((g) => ({
+          name: g.name.trim(),
+          position: g.position.trim() || null,
+          org: g.org.trim() || null,
+          mobile: g.mobile.trim() || null,
+          role: g.role,
+          contactId: g.contactId ?? null,
+        })),
+      agenda: agenda.trim() || null,
+      locationAddress: locationAddress.trim() || null,
+      locationNotes: locationNotes.trim() || null,
+      organizerUnitId: organizerUnitId || null,
+      hostUnitId: hostUnitId || null,
+      relatedUnitIds: relatedUnitIds.filter((id) => id && id !== organizerUnitId && id !== hostUnitId),
+      mealEnabled,
+      mealType: mealEnabled ? mealType : null,
+      mealNotes: mealEnabled && mealNotes.trim() ? mealNotes.trim() : null,
       missionId: missionId || null,
       note,
       ...(isTeaching
@@ -240,13 +360,14 @@ export function MeetingFormDialog({
     setBusy(true);
     try {
       if (isEdit && meeting) {
-        await updateMeeting(meeting.id, payload);
-        toast.success("جلسه ویرایش شد");
+        const updated = await updateMeeting(meeting.id, payload);
+        toast.success("رویداد ویرایش شد");
+        onDone(updated);
       } else {
-        await createMeeting(payload);
-        toast.success("جلسه ثبت شد");
+        const created = await createMeeting(payload);
+        toast.success("رویداد ثبت شد", { description: "فهرست بدون رفرش به‌روز می‌شود" });
+        onDone(created);
       }
-      onDone();
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -377,9 +498,17 @@ export function MeetingFormDialog({
           )}
         </FormSection>
 
-        <FormSection tone="info" icon={<CalendarClock size={16} />} title="زمان و مکان" hint="عنوان، تاریخ، ساعت و محل برگزاری">
+        <FormSection tone="info" icon={<CalendarClock size={16} />} title="زمان، مکان و شرح" hint="عنوان، تاریخ، ساعت، محل و دستور جلسه">
           <Field label="عنوان جلسه">
             <AdminInput value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+
+          <Field label="شرح جلسه / دستور جلسه (اختیاری)">
+            <AdminTextarea
+              value={agenda}
+              onChange={(e) => setAgenda(e.target.value)}
+              placeholder="مثال: بررسی پیشنهادهای همکاری و تعیین مسئول پیگیری"
+            />
           </Field>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -456,65 +585,123 @@ export function MeetingFormDialog({
           )}
 
           <Field label="مکان رویداد">
-            <AdminSelect
-              value={locations.some((l) => l.name === location) || !location ? location : "__custom__"}
-              onChange={(e) => {
-                if (e.target.value !== "__custom__") setLocation(e.target.value);
-              }}
-              aria-label="کمبوباکس انتخاب مکان"
-            >
-              {!location && <option value="">— انتخاب مکان —</option>}
+            <AdminInput
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              list="meeting-locations-list"
+              placeholder="نام مکان — آزاد (مثلاً سالن فرمانداری)"
+              aria-label="نام مکان رویداد"
+            />
+            <datalist id="meeting-locations-list">
               {locations.map((l) => (
-                <option key={l.id} value={l.name}>
-                  {l.name}
-                </option>
+                <option key={l.id} value={l.name} />
               ))}
-              {/* مکان فعلی رویدادهای قدیمی که در فهرست مکان‌ها نیست — فقط نمایش، بدون فیلد متنی موازی */}
-              {!locations.some((l) => l.name === location) && location && (
-                <option value="__custom__">{location} (مکان فعلی — در فهرست مکان‌ها نیست)</option>
-              )}
-            </AdminSelect>
-            {!locations.some((l) => l.name === location) && location && (
-              <p className="mt-1 text-[11.5px] text-cmuted">
-                مکان فعلی «{location}» در فهرست مکان‌ها نیست؛ برای نگه‌داشتن آن، آن را از تب «مکان‌ها» اضافه کنید.
-              </p>
-            )}
+            </datalist>
+            <p className="mt-1 text-[11.5px] text-cmuted">
+              مکان می‌تواند در معاونت یا سازمان دیگری باشد؛ از فهرست پیشنهادی انتخاب کنید یا نام جدید بنویسید.
+            </p>
           </Field>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="آدرس مکان (اختیاری)">
+              <AdminInput
+                value={locationAddress}
+                onChange={(e) => setLocationAddress(e.target.value)}
+                placeholder="مثال: ساختمان مرکزی، طبقهٔ دوم"
+              />
+            </Field>
+            <Field label="توضیحات مکان (اختیاری)">
+              <AdminInput
+                value={locationNotes}
+                onChange={(e) => setLocationNotes(e.target.value)}
+                placeholder="مثال: از در ورودی شمالی وارد شوید"
+              />
+            </Field>
+          </div>
         </FormSection>
 
-        {isTeaching && (
-          <FormSection tone="warn" icon={<GraduationCap size={16} />} title="مشخصات آموزشی" hint="فقط برای رویدادهای تدریس">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="ترم">
-                <AdminInput value={term} onChange={(e) => setTerm(e.target.value)} placeholder="مثال: ۱۴۰۴-۲" />
-              </Field>
-              <Field label="نام درس">
-                <AdminInput value={courseName} onChange={(e) => setCourseName(e.target.value)} />
-              </Field>
-              <Field label="کلاس/رشته">
-                <AdminInput value={className} onChange={(e) => setClassName(e.target.value)} placeholder="مثال: دهم ریاضی" />
-              </Field>
-              <Field label="شماره جلسه">
-                <AdminInput
-                  dir="ltr"
-                  className="num text-left"
-                  value={sessionNumber}
-                  onChange={(e) => setSessionNumber(e.target.value)}
-                  placeholder="1"
-                />
-              </Field>
+        <FormSection tone="neutral" icon={<Network size={16} />} title="واحدهای سازمانی" hint="برگزارکننده، میزبان و واحدهای مرتبط (جلسهٔ مشترک)">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="واحد برگزارکننده (اختیاری)">
+              <AdminSelect value={organizerUnitId} onChange={(e) => setOrganizerUnitId(e.target.value)}>
+                <option value="">—</option>
+                {units.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </AdminSelect>
+            </Field>
+            <Field label="واحد میزبان (اختیاری)">
+              <AdminSelect value={hostUnitId} onChange={(e) => setHostUnitId(e.target.value)}>
+                <option value="">—</option>
+                {units.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </AdminSelect>
+            </Field>
+          </div>
+
+          <Field label="سایر واحدهای مرتبط (جلسهٔ مشترک چند معاونت/واحد)">
+            <div className="flex flex-wrap gap-2">
+              {units
+                .filter((u) => u.id !== organizerUnitId && u.id !== hostUnitId)
+                .map((u) => {
+                  const on = relatedUnitIds.includes(u.id);
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => setRelatedUnitIds((prev) => toggle(prev, u.id))}
+                      aria-pressed={on}
+                      className={`rounded-full border px-3 py-1.5 text-[12.5px] font-bold transition-colors ${
+                        on
+                          ? "border-cprimary bg-cprimary-soft text-cprimary"
+                          : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
+                      }`}
+                    >
+                      {on && <Check size={11} className="ml-1 inline" aria-hidden />}
+                      {u.name}
+                    </button>
+                  );
+                })}
+              {units.length === 0 && (
+                <p className="text-[12px] font-semibold text-cmuted">هنوز واحدی ثبت نشده است — اولین واحد را اضافه کنید</p>
+              )}
             </div>
-          </FormSection>
-        )}
+          </Field>
+
+          <Field label="ثبت واحد جدید">
+            <div className="flex gap-2">
+              <AdminInput
+                value={newUnitName}
+                onChange={(e) => setNewUnitName(e.target.value)}
+                placeholder="مثال: معاونت برنامه‌ریزی و توسعه"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void addUnit();
+                  }
+                }}
+              />
+              <AdminButton tone="primary" busy={creatingUnit} onClick={() => void addUnit()}>
+                <Plus size={13} />
+                ثبت
+              </AdminButton>
+            </div>
+          </Field>
+        </FormSection>
 
         <FormSection
           tone="success"
           icon={<Users size={16} />}
-          title="شرکت‌کنندگان"
+          title="شرکت‌کنندگان داخلی"
           hint={
             participants.length
-              ? `${toFa(participants.length)} نفر انتخاب شده — حضور همه اجباری است`
-              : "همهٔ انتخاب‌شده‌ها حضورشان اجباری است"
+              ? `${toFa(participants.length)} نفر انتخاب شده — نقش هر فرد قابل تعیین است`
+              : "مدیران سامانه — نقش (رئیس/دبیر/عضو) در صورت نیاز"
           }
         >
           {/* انتخاب همه / لغو انتخاب همه — با یک کلیک */}
@@ -563,7 +750,112 @@ export function MeetingFormDialog({
               );
             })}
           </div>
+
+          {participants.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[11.5px] font-bold text-cmuted">نقش در جلسه (اختیاری):</p>
+              {participants.map((pid) => (
+                <div key={pid} className="flex items-center justify-between gap-2 rounded-lg border border-cborder bg-ccard px-3 py-1.5">
+                  <span className="truncate text-[13px] font-bold text-csoft">
+                    {activeUsers.find((u) => u.id === pid)?.name ?? pid}
+                  </span>
+                  <AdminSelect
+                    value={roles[pid] ?? "member"}
+                    onChange={(e) => setRoles((prev) => ({ ...prev, [pid]: e.target.value as ParticipantRole }))}
+                    aria-label={`نقش ${activeUsers.find((u) => u.id === pid)?.name ?? ""}`}
+                    className="w-36"
+                  >
+                    {ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {PARTICIPANT_ROLE_LABEL[r]}
+                      </option>
+                    ))}
+                  </AdminSelect>
+                </div>
+              ))}
+            </div>
+          )}
         </FormSection>
+
+        <FormSection
+          tone="warn"
+          icon={<Users size={16} />}
+          title="مهمانان بیرونی"
+          hint="بدون حساب کاربری — نام الزامی؛ شماره فقط برای پیامک"
+        >
+          <GuestsEditor guests={guests} onChange={setGuests} />
+        </FormSection>
+
+        <FormSection tone="primary" icon={<Coffee size={16} />} title="پذیرایی و وعدهٔ غذایی" hint="اختیاری — فقط رویدادهای همراه وعده">
+          <label className="flex items-center justify-between gap-2 rounded-xl border border-cborder bg-ccard p-3 text-[13.5px] font-bold">
+            <span className="flex items-center gap-2">
+              <Coffee size={15} className="text-cprimary" aria-hidden />
+              این رویداد همراه با وعدهٔ غذایی است
+            </span>
+            <input
+              type="checkbox"
+              checked={mealEnabled}
+              onChange={(e) => setMealEnabled(e.target.checked)}
+              className="h-4 w-4 accent-[var(--primary)]"
+            />
+          </label>
+
+          {mealEnabled && (
+            <div className="space-y-3">
+              <Field label="نوع وعده">
+                <div className="flex flex-wrap gap-2">
+                  {MEAL_TYPES.map((mt) => (
+                    <button
+                      key={mt}
+                      type="button"
+                      onClick={() => setMealType(mt)}
+                      aria-pressed={mealType === mt}
+                      className={`rounded-xl border px-3.5 py-2 text-[13px] font-bold transition-colors ${
+                        mealType === mt
+                          ? "border-cprimary bg-cprimary text-white"
+                          : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
+                      }`}
+                    >
+                      {MEAL_TYPE_LABEL[mt]}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+              <Field label="توضیحات پذیرایی (اختیاری)">
+                <AdminInput
+                  value={mealNotes}
+                  onChange={(e) => setMealNotes(e.target.value)}
+                  placeholder="مثال: پذیرایی صبحانه برای مهمانان — رستوران طبقهٔ همکف"
+                />
+              </Field>
+            </div>
+          )}
+        </FormSection>
+
+        {isTeaching && (
+          <FormSection tone="warn" icon={<GraduationCap size={16} />} title="مشخصات آموزشی" hint="فقط برای رویدادهای تدریس">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="ترم">
+                <AdminInput value={term} onChange={(e) => setTerm(e.target.value)} placeholder="مثال: ۱۴۰۴-۲" />
+              </Field>
+              <Field label="نام درس">
+                <AdminInput value={courseName} onChange={(e) => setCourseName(e.target.value)} />
+              </Field>
+              <Field label="کلاس/رشته">
+                <AdminInput value={className} onChange={(e) => setClassName(e.target.value)} placeholder="مثال: دهم ریاضی" />
+              </Field>
+              <Field label="شماره جلسه">
+                <AdminInput
+                  dir="ltr"
+                  className="num text-left"
+                  value={sessionNumber}
+                  onChange={(e) => setSessionNumber(e.target.value)}
+                  placeholder="1"
+                />
+              </Field>
+            </div>
+          </FormSection>
+        )}
 
         <FormSection tone="neutral" icon={<Settings2 size={16} />} title="تنظیمات پیشرفته" hint="ماموریت، تکرار و یادداشت محرمانه">
           <Field label="پیوند ماموریت (اختیاری)">
@@ -668,8 +960,8 @@ export function MeetingFormDialog({
 
       <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-center gap-1.5 text-[11.5px] text-cmuted">
-          <CalendarClock size={12} aria-hidden />
-          پس از ثبت، رویداد در تقویم معاونت نمایش داده می‌شود.
+          <ScrollText size={12} aria-hidden />
+          پس از ثبت، رویداد بلافاصله در فهرست و تقویم معاونت نمایش داده می‌شود.
         </p>
         <div className="flex justify-end gap-2">
           <AdminButton onClick={onClose}>انصراف</AdminButton>

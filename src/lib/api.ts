@@ -58,7 +58,7 @@ function withQuery(path: string, query?: RequestOptions["query"]): string {
 /** درخواست پایه — همهٔ متدها از این تابع استفاده می‌کنند */
 export async function apiRequest<T>(
   path: string,
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
   options: RequestOptions = {},
 ): Promise<T> {
   if (isApiMisconfigured()) {
@@ -127,6 +127,9 @@ export const apiPost = <T>(path: string, body?: unknown, options?: RequestOption
 
 export const apiPatch = <T>(path: string, body?: unknown, options?: RequestOptions) =>
   apiRequest<T>(path, "PATCH", { ...options, body });
+
+export const apiPut = <T>(path: string, body?: unknown, options?: RequestOptions) =>
+  apiRequest<T>(path, "PUT", { ...options, body });
 
 export const apiDelete = <T>(path: string, options?: RequestOptions) =>
   apiRequest<T>(path, "DELETE", options);

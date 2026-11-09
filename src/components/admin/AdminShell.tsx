@@ -11,6 +11,7 @@ import {
   House,
   LayoutDashboard,
   Users,
+  BookUser,
   CalendarDays,
   CalendarRange,
   ClipboardList,
@@ -40,6 +41,7 @@ import { FollowUpsTab } from "./tabs/FollowUpsTab";
 import { MissionsTab } from "./tabs/MissionsTab";
 import { NotificationsTab } from "./tabs/NotificationsTab";
 import { LocationsTab } from "./tabs/LocationsTab";
+import { ContactsTab } from "./tabs/ContactsTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 import { ReportsTab } from "./tabs/ReportsTab";
 
@@ -47,6 +49,7 @@ export type AdminTabKey =
   | "home"
   | "dashboard"
   | "users"
+  | "contacts"
   | "meetings"
   | "calendar"
   | "assignments"
@@ -77,6 +80,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "سازمان",
     items: [
       { key: "users", label: "کاربران", icon: Users },
+      { key: "contacts", label: "مخاطبین", icon: BookUser },
       { key: "locations", label: "مکان‌ها و اتاق‌ها", icon: MapPin },
     ],
   },
@@ -226,6 +230,8 @@ function TabBody({
       return <DashboardTab onNavigate={onNavigate} />;
     case "users":
       return <UsersTab me={me} />;
+    case "contacts":
+      return <ContactsTab />;
     case "meetings":
       return <MeetingsTab />;
     case "calendar":

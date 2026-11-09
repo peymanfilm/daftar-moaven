@@ -72,6 +72,7 @@ model User {
   assignmentEvents   AssignmentEvent[]
   sessions           AuthSession[]
   missionCompanions  MissionCompanion[]
+  createdContacts    Contact[]             @relation("ContactCreator")
 
   @@index([userRole])
   @@index([deletedAt])
@@ -228,6 +229,22 @@ enum TripStopKind {
 // ۴) جلسات و اجزای وابسته
 // ============================================================================
 
+/// نوع وعدهٔ غذایی همراه رویداد
+enum MealType {
+  breakfast // صبحانه
+  lunch // ناهار
+  dinner // شام
+  other // سایر
+}
+
+/// نقش فرد در جلسه — برای شرکت‌کنندگان داخلی و مهمانان بیرونی یکسان
+enum ParticipantRole {
+  chair // رئیس جلسه
+  secretary // دبیر جلسه
+  member // عضو
+  guest // مهمان
+}
+
 enum MeetingType {
   internal_teaching // تدریس (درون سازمانی)
   internal_training // تحصیل (درون سازمانی)
@@ -292,6 +309,34 @@ model Meeting {
   remindersSent ReminderDispatch[]
   councilDocs   CouncilDoc[]
 
+  // ---- دستور جلسه و پذیرایی ----
+  /// شرح جلسه / دستور جلسه — متن عمومی (برخلاف note که محرمانهٔ دفتر است)
+  agenda       String?
+  /// پذیرایی/وعدهٔ غذایی — اختیاری؛ رویدادهای فاقد وعده این فیلدها را ندارند
+  mealEnabled  Boolean   @default(false)
+  mealType     MealType?
+  mealNotes    String?
+
+  // ---- مکان تفصیلی — نام آزاد + آدرس + توضیح (محدود به فهرست مرجع نیست) ----
+  locationAddress String?
+  locationNotes   String?
+
+  // ---- واحدهای سازمانی ----
+  /// واحد برگزارکننده
+  organizerUnit   OrgUnit? @relation("MeetingOrganizerUnit", fields: [organizerUnitId], references: [id], onDelete: SetNull)
+  organizerUnitId String?
+  /// واحد میزبان (جلسه می‌تواند در معاونت/سازمان دیگری برگزار شود)
+  hostUnit   OrgUnit? @relation("MeetingHostUnit", fields: [hostUnitId], references: [id], onDelete: SetNull)
+  hostUnitId String?
+  /// سایر واحدهای مرتبط (جلسات مشترک چند معاونت/واحد)
+  relatedUnits MeetingOrgUnit[]
+  /// مهمانان بیرونی — بدون حساب کاربری
+  guests       EventGuest[]
+  /// پیامک‌های مرتبط (دعوت/یادآوری/لغو)
+  smsMessages  SmsMessage[]
+  /// یادآوری‌های پیامکی زمان‌بندی‌شده
+  smsReminders SmsReminder[]
+
   /// رویداد تکراری: این فیلد روی «نمونه‌های تولیدشده» به رویداد ریشهٔ سری اشاره می‌کند
   recurrenceOf    Meeting?  @relation("RecurrenceSeries", fields: [recurrenceOfId], references: [id], onDelete: Cascade)
   recurrenceOfId  String?
@@ -303,6 +348,8 @@ model Meeting {
   @@index([status])
   @@index([locationId])
   @@index([recurrenceOfId])
+  @@index([organizerUnitId])
+  @@index([hostUnitId])
   @@map("meetings")
 }
 
@@ -325,7 +372,7 @@ enum ParticipantStatus {
   declined // عذرخواهی کرده
 }
 
-/// شرکت‌کنندهٔ جلسه + وضعیت پاسخ
+/// شرکت‌کنندهٔ جلسه + وضعیت پاسخ + نقش در جلسه
 model Participant {
   id          String            @id @default(cuid())
   meeting     Meeting           @relation(fields: [meetingId], references: [id], onDelete: Cascade)
@@ -333,6 +380,8 @@ model Participant {
   user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId      String
   status      ParticipantStatus @default(pending)
+  /// نقش فرد در جلسه (رئیس/دبیر/عضو/مهمان) — nullable برای دادهٔ قدیمی بدون حدس
+  role        ParticipantRole?
   respondedAt DateTime?
   createdAt   DateTime          @default(now())
 
@@ -393,6 +442,155 @@ model ReminderDispatch {
 enum ReminderKind {
   pre_15_minutes
   start
+}
+
+// ============================================================================
+// ۴+) واحدهای سازمانی، مهمانان بیرونی، دفترچه مخاطبین و پیامک
+// ============================================================================
+
+/// واحد سازمانی (معاونت/ادارهٔ کل/واحد) — مرجع مشترک برای جلسات مشترک
+model OrgUnit {
+  id        String   @id @default(cuid())
+  /// نام نمایشی یکتا
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  organizedMeetings Meeting[]        @relation("MeetingOrganizerUnit")
+  hostedMeetings    Meeting[]        @relation("MeetingHostUnit")
+  relatedMeetings   MeetingOrgUnit[]
+
+  @@map("org_units")
+}
+
+/// جلسات مشترک: پیوند چندبه‌چند رویداد ↔ واحد مرتبط
+model MeetingOrgUnit {
+  id        String  @id @default(cuid())
+  meeting   Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId String
+  unit      OrgUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unitId    String
+
+  @@unique([meetingId, unitId])
+  @@index([unitId])
+  @@map("meeting_org_units")
+}
+
+/// مهمان بیرونی جلسه — نام الزامی؛ موبایل فقط برای پیامک لازم است؛
+/// بدون ساخت حساب کاربری. حذف جلسه → حذف همراه جلسه (Cascade)
+model EventGuest {
+  id        String           @id @default(cuid())
+  meeting   Meeting          @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId String
+  name      String
+  position  String?
+  org       String?
+  mobile    String?
+  role      ParticipantRole  @default(member)
+  /// اگر از دفترچه مخاطبین انتخاب شده باشد — حذف مخاطب از دفترچه سابقهٔ جلسات را نمی‌شکند (رشتهٔ مستقل، بدون FK)
+  contactId String?
+  createdAt DateTime         @default(now())
+
+  @@index([meetingId])
+  @@map("event_guests")
+}
+
+/// دفترچه مخاطبین سازمانی — مشترک وب و موبایل؛ حذف مخاطب سابقهٔ جلسات قبلی را حفظ می‌کند
+/// (EventGuest یک snapshot مستقل است و contactId آن بدون FK است)
+model Contact {
+  id          String   @id @default(cuid())
+  name        String
+  mobile      String?
+  position    String?
+  org         String?
+  notes       String?
+  createdById String?
+  createdBy   User?    @relation("ContactCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([name])
+  @@map("contacts")
+}
+
+/// نوع پیامک — دعوت/یادآوری/لغو/سفارشی
+enum SmsKind {
+  invite
+  reminder
+  cancel
+  custom
+}
+
+/// وضعیت پیامک — «ثبت درخواست» و «پذیرش سرویس» و «تحویل» تفکیک‌شده‌اند
+enum SmsStatus {
+  queued // ثبت‌شده در صف (ارسال آینده یا در انتظار زمان‌بند)
+  submitted // تحویل‌شده به سرویس پیامک (accepted)
+  sent // پاسخ موفق سرویس با شناسهٔ پیام
+  delivered // گزارش تحویل نهایی از سرویس (در صورت پشتیبانی)
+  failed // رد شده توسط سرویس یا خطا
+  cancelled // لغو شده پیش از ارسال (لغو/حذف رویداد)
+}
+
+/// رکورد هر پیامک — به‌ازای هر گیرنده یک ردیف؛ پس از حذف فیزیکی رویداد،
+/// سابقهٔ مالی/حسابرسی حفظ می‌شود (meetingTitle snapshot، پیوند SetNull)
+model SmsMessage {
+  id                String    @id @default(cuid())
+  meeting           Meeting?  @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  meetingId         String?
+  meetingTitle      String    @default("")
+  phone             String
+  message           String
+  kind              SmsKind   @default(custom)
+  status            SmsStatus @default(queued)
+  providerMessageId String?
+  error             String?
+  /// برای صف‌های زمان‌بندی‌شده — زمان موعد ارسال
+  scheduledFor      DateTime?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  createdById       String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([meetingId])
+  @@index([status, scheduledFor])
+  @@index([phone])
+  @@map("sms_messages")
+}
+
+/// یادآوری پیامکی زمان‌بندی‌شدهٔ یک رویداد — ارسال توسط زمان‌بند سمت سرور
+enum ScheduledReminderKind {
+  hours_24 // ۲۴ ساعت قبل از شروع
+  night_before // شب قبل در ساعت مشخص
+  custom_minutes // دلخواه: N دقیقه قبل از شروع
+}
+
+enum SmsReminderStatus {
+  pending
+  sent
+  failed
+  cancelled
+}
+
+model SmsReminder {
+  id          String                @id @default(cuid())
+  meeting     Meeting               @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId   String
+  kind        ScheduledReminderKind
+  /// برای night_before — ساعت ارسال شب قبل (دقیقه از نیمه‌شب)
+  nightHour   Int?
+  /// برای custom_minutes — چند دقیقه قبل از شروع
+  leadMinutes Int?
+  /// زمان دقیق ارسال (UTC) — با تغییر زمان جلسه بازمحاسبه می‌شود
+  sendAt      DateTime
+  status      SmsReminderStatus     @default(pending)
+  error       String?
+  sentAt      DateTime?
+  createdAt   DateTime              @default(now())
+
+  @@index([status, sendAt])
+  @@index([meetingId])
+  @@map("sms_reminders")
 }
 
 // ============================================================================
@@ -743,6 +941,8 @@ model AppSetting {
   reminderLead  Int       @default(10)
   morningDigest Boolean   @default(true)
   digestMin     Int       @default(480)
+  /// توکن اتصال اختیاری به مخاطبین گوگل (OAuth refresh token) — فقط با رضایت صریح کاربر
+  googleContactsToken Json?
   updatedAt     DateTime  @updatedAt
 
   @@map("app_settings")

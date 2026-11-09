@@ -1,6 +1,6 @@
-﻿// منطق دامنهٔ رویدادها — چرخهٔ عمر، شرکت‌کنندگان، چک‌لیست و تکرار
+// منطق دامنهٔ رویدادها — چرخهٔ عمر، شرکت‌کنندگان، مهمانان، واحدها، پذیرایی، تکرار و حذف فیزیکی
 
-import type { MeetingStatus, MeetingType, ParticipantStatus, Prisma } from "@prisma/client";
+import type { MeetingStatus, MeetingType, ParticipantRole, ParticipantStatus, Prisma } from "@prisma/client";
 
 /**Mapping old MeetingType values to new ones for backward compatibility */
 const TYPE_LEGACY_MAP: Record<string, MeetingType> = {
@@ -19,10 +19,11 @@ function mapType(type?: string): MeetingType | undefined {
 import { prisma } from "@/lib/db";
 import { ApiError } from "../http";
 import { canManage, meetingVisibility, type Viewer } from "../scope";
-import { keyToDateUTC, dateUTCToKey, todayKey } from "../date";
+import { keyToDateUTC, dateUTCToKey, todayKey, meetingStartUTC } from "../date";
 import { addDaysKey, diffDaysKeys, jalaliDow, jalaliMonthLength, keyToDate, parseJKey } from "@/lib/jalali";
 import type { CreateMeetingInput } from "../validators";
 import { resolveLocationId } from "./locations";
+import { normalizeMobile } from "../sms";
 
 /**
  * محدودیت دعوت برای غیر-دفتری‌ها: مدیرکل فقط برای خودش رویداد ثبت می‌کند، پس
@@ -49,6 +50,10 @@ export const meetingInclude = {
   participants: true,
   required: true,
   recurrence: true,
+  guests: true,
+  relatedUnits: { include: { unit: true } },
+  organizerUnit: true,
+  hostUnit: true,
 } satisfies Prisma.MeetingInclude;
 
 /**
@@ -66,17 +71,82 @@ async function bossUserIds(): Promise<Set<string>> {
 
 /** وضعیت نهایی ثبت شرکت‌کننده — معاون (boss) همیشه «تأیید» با پاسخ ثبت‌شده */
 function participantData(
-  p: { userId: string; status: ParticipantStatus },
+  p: { userId: string; status: ParticipantStatus; role?: ParticipantRole },
   bosses: Set<string>,
-): { userId: string; status: ParticipantStatus; respondedAt?: Date } {
+): { userId: string; status: ParticipantStatus; role?: ParticipantRole; respondedAt?: Date } {
   if (bosses.has(p.userId)) {
-    return { userId: p.userId, status: "accepted", respondedAt: new Date() };
+    return {
+      userId: p.userId,
+      status: "accepted",
+      ...(p.role ? { role: p.role } : {}),
+      respondedAt: new Date(),
+    };
   }
   return {
     userId: p.userId,
     status: p.status,
+    ...(p.role ? { role: p.role } : {}),
     ...(p.status === "pending" ? {} : { respondedAt: new Date() }),
   };
+}
+
+/**
+ * حذف تکراری مهمانان — کلید یکتایی: نام نرمال + موبایل نرمال.
+ * از افزودن دو ردیف یکسان به همان جلسه جلوگیری می‌شود.
+ */
+export function dedupeGuests(
+  guests: NonNullable<CreateMeetingInput["guests"]>,
+): { name: string; position?: string | null; org?: string | null; mobile?: string | null; role?: ParticipantRole; contactId?: string | null }[] {
+  const seen = new Set<string>();
+  const out: { name: string; position?: string | null; org?: string | null; mobile?: string | null; role?: ParticipantRole; contactId?: string | null }[] = [];
+  for (const g of guests) {
+    const name = g.name.trim();
+    if (!name) continue;
+    const mobile = normalizeMobile(g.mobile);
+    const key = `${name}::${mobile ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      name,
+      position: g.position?.trim() || null,
+      org: g.org?.trim() || null,
+      mobile,
+      role: g.role,
+      contactId: g.contactId ?? null,
+    });
+  }
+  return out;
+}
+
+/** اعتبارسنجی واحدها و برگرداندن شناسه‌های معتبر */
+async function validUnitIds(organizerUnitId?: string | null, hostUnitId?: string | null, relatedUnitIds?: string[]): Promise<{
+  organizerUnitId: string | null | undefined;
+  hostUnitId: string | null | undefined;
+  relatedUnitIds: string[] | undefined;
+}> {
+  const requested = [...(organizerUnitId ? [organizerUnitId] : []), ...(hostUnitId ? [hostUnitId] : []), ...(relatedUnitIds ?? [])];
+  if (requested.length === 0) {
+    return { organizerUnitId, hostUnitId, relatedUnitIds };
+  }
+  const unique = Array.from(new Set(requested));
+  const found = await prisma.orgUnit.findMany({ where: { id: { in: unique } }, select: { id: true } });
+  const foundSet = new Set(found.map((u) => u.id));
+  for (const uid of unique) {
+    if (!foundSet.has(uid)) throw ApiError.badRequest("واحد سازمانی انتخاب‌شده یافت نشد");
+  }
+  return { organizerUnitId, hostUnitId, relatedUnitIds: relatedUnitIds ? Array.from(new Set(relatedUnitIds)) : undefined };
+}
+
+/** دادهٔ ایجاد مهمان‌ها برای tx */
+function guestCreate(guests: ReturnType<typeof dedupeGuests>) {
+  return guests.map((g) => ({
+    name: g.name,
+    position: g.position ?? null,
+    org: g.org ?? null,
+    mobile: g.mobile ?? null,
+    role: g.role ?? ("member" as ParticipantRole),
+    contactId: g.contactId ?? null,
+  }));
 }
 
 export type MeetingRecord = Prisma.MeetingGetPayload<{ include: typeof meetingInclude }>;
@@ -185,7 +255,9 @@ export async function getMeeting(id: string): Promise<MeetingRecord> {
 
 /** ساخت رویداد جدید + روابط وابسته در یک تراکنش */
 export async function createMeeting(input: CreateMeetingInput, actor: { id: string; userRole: string }) {
-  const { date, participants, required, recurrence, missionId, ...rest } = input;
+  const { date, recurrence, missionId, guests, relatedUnitIds, ...rest } = input;
+  const participants = input.participants ?? [];
+  const required = input.required ?? [];
   // قاعدهٔ دسترسی: معاون/مسئول دفتر می‌توانند برای هر کس رویداد ثبت کنند؛ مدیرکل
   // فقط برای خودش. تلاش برای تعیین گردانندهٔ دیگران صریحاً رد می‌شود.
   if (!canManage(actor.userRole)) {
@@ -207,7 +279,9 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
   // حضور معاون پژوهش همیشه خودکار تأیید است — حتی اگر ثبت‌کننده وضعیت دیگری بفرستد
   const bosses = await bossUserIds();
   // پیوند خودکار به فهرست مرجع مکان‌ها در صورت تطابق نام
-  const locationId = await resolveLocationId(rest.location);
+  const locationId = await resolveLocationId(rest.location!);
+  const units = await validUnitIds(rest.organizerUnitId, rest.hostUnitId, relatedUnitIds);
+  const safeGuests = dedupeGuests(guests ?? []);
 
   // بسط رویداد تکراری — تاریخ‌های نمونه‌های آینده (ریشه خودش نمونهٔ اول است)
   const instanceKeys = recurrence ? recurrenceInstanceDateKeys(date, recurrence) : [];
@@ -216,6 +290,8 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
     const created = await tx.meeting.create({
       data: {
         ...rest,
+        ...(units.organizerUnitId !== undefined ? { organizerUnitId: units.organizerUnitId ?? null } : {}),
+        ...(units.hostUnitId !== undefined ? { hostUnitId: units.hostUnitId ?? null } : {}),
         date: keyToDateUTC(date),
         locationId,
         missionId: missionId ?? null,
@@ -226,6 +302,10 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
           create: safeParticipants.map((p) => participantData(p, bosses)),
         },
         required: { create: required.map((userId) => ({ userId })) },
+        guests: { create: guestCreate(safeGuests) },
+        ...(units.relatedUnitIds
+          ? { relatedUnits: { create: units.relatedUnitIds.map((unitId) => ({ unitId })) } }
+          : {}),
         ...(recurrence
           ? {
               recurrence: {
@@ -248,6 +328,8 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
       await tx.meeting.create({
         data: {
           ...rest,
+          ...(units.organizerUnitId !== undefined ? { organizerUnitId: units.organizerUnitId ?? null } : {}),
+          ...(units.hostUnitId !== undefined ? { hostUnitId: units.hostUnitId ?? null } : {}),
           date: keyToDateUTC(k),
           locationId,
           missionId: missionId ?? null,
@@ -259,6 +341,10 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
             create: safeParticipants.map((p) => participantData(p, bosses)),
           },
           required: { create: required.map((userId) => ({ userId })) },
+          guests: { create: guestCreate(safeGuests) },
+          ...(units.relatedUnitIds
+            ? { relatedUnits: { create: units.relatedUnitIds.map((unitId) => ({ unitId })) } }
+            : {}),
         },
       });
     }
@@ -274,7 +360,17 @@ export async function updateMeeting(
   actor?: { id: string; userRole: string },
 ) {
   const existing = await getMeeting(id);
-  const { date, owners, participants, required, recurrence, missionId, ...rest } = patch;
+  const {
+    date,
+    owners,
+    participants,
+    required,
+    recurrence,
+    missionId,
+    guests,
+    relatedUnitIds,
+    ...rest
+  } = patch;
   // مدیرکل نمی‌تواند با ویرایش، گرداننده/سازنده را به دیگری تغییر دهد (دور زدن قاعدهٔ ایجاد)
   if (actor && !canManage(actor.userRole) && owners) {
     const others = owners.filter((uid) => uid !== actor.id);
@@ -305,6 +401,20 @@ export async function updateMeeting(
   const locationId = rest.location !== undefined ? await resolveLocationId(rest.location) : undefined;
   // حضور معاون پژوهش همیشه خودکار تأیید است — در ویرایش هم (حتی با جایگزینی فهرست)
   const bosses = await bossUserIds();
+  // واحدهای سازمانی — فقط در صورت ارسال فیلد اعتبارسنجی/جایگزین می‌شوند
+  let unitPatch: {
+    organizerUnitId?: string | null;
+    hostUnitId?: string | null;
+    relatedUnitIds?: string[];
+  } = {};
+  if (rest.organizerUnitId !== undefined || rest.hostUnitId !== undefined || relatedUnitIds !== undefined) {
+    unitPatch = await validUnitIds(
+      rest.organizerUnitId,
+      rest.hostUnitId,
+      relatedUnitIds,
+    );
+  }
+  const safeGuests = guests !== undefined ? dedupeGuests(guests) : undefined;
 
   // تنظیمات نهایی تکرار پس از اعمال پچ (پچ یا مقدار موجود)
   const nextRecurrence =
@@ -320,25 +430,40 @@ export async function updateMeeting(
           }
         : null;
   const hadSeries = !!existing.recurrence || !!nextRecurrence;
-  // بازتولید نمونه‌ها فقط وقتی ساختار سری عوض شده (تاریخ/الگو/حضور) —
+  // بازتولید نمونه‌ها فقط وقتی ساختار سری عوض شده (تاریخ/الگو/حضور/مهمان/واحدها) —
   // ویرایش‌های متنی (عنوان/مکان/…) فقط به نمونه‌های آیندهٔ تنظیم‌شده «منتشر» می‌شوند
   const structuralChange =
     recurrence !== undefined ||
     date !== undefined ||
     owners !== undefined ||
     safeParticipants !== undefined ||
-    safeRequired !== undefined;
+    safeRequired !== undefined ||
+    safeGuests !== undefined ||
+    relatedUnitIds !== undefined ||
+    rest.organizerUnitId !== undefined ||
+    rest.hostUnitId !== undefined;
   const rootDateKey = date ?? dateUTCToKey(existing.date) ?? "";
   const finalOwners = owners ?? existing.owners.map((o) => o.userId);
   const finalParticipants =
-    safeParticipants ?? existing.participants.map((p) => ({ userId: p.userId, status: p.status }));
+    safeParticipants ?? existing.participants.map((p) => ({ userId: p.userId, status: p.status, role: p.role ?? undefined }));
   const finalRequired = safeRequired ?? existing.required.map((r) => r.userId);
+  const finalGuests = safeGuests ?? existing.guests.map((g) => ({
+    name: g.name,
+    position: g.position,
+    org: g.org,
+    mobile: g.mobile,
+    role: g.role,
+    contactId: g.contactId,
+  }));
+  const finalRelatedUnitIds = relatedUnitIds ?? existing.relatedUnits.map((r) => r.unitId);
 
   return prisma.$transaction(async (tx) => {
     const updated = await tx.meeting.update({
       where: { id },
       data: {
         ...rest,
+        ...(unitPatch.organizerUnitId !== undefined ? { organizerUnitId: unitPatch.organizerUnitId ?? null } : {}),
+        ...(unitPatch.hostUnitId !== undefined ? { hostUnitId: unitPatch.hostUnitId ?? null } : {}),
         ...(locationId !== undefined ? { locationId } : {}),
         ...(date ? { date: keyToDateUTC(date) } : {}),
         ...(missionId !== undefined ? { missionId: missionId ?? null } : {}),
@@ -352,6 +477,12 @@ export async function updateMeeting(
             }
           : {}),
         ...(safeRequired ? { required: { deleteMany: {}, create: safeRequired.map((userId: string) => ({ userId: userId })) } } : {}),
+        ...(safeGuests !== undefined
+          ? { guests: { deleteMany: {}, create: guestCreate(safeGuests) } }
+          : {}),
+        ...(unitPatch.relatedUnitIds !== undefined
+          ? { relatedUnits: { deleteMany: {}, create: unitPatch.relatedUnitIds.map((unitId) => ({ unitId })) } }
+          : {}),
         ...(recurrence !== undefined
           ? recurrence
             ? {
@@ -386,6 +517,8 @@ export async function updateMeeting(
       // ۱) انتشار تغییرات متنی روی نمونه‌های آیندهٔ تنظیم‌شده
       const instanceScalar = {
         ...rest,
+        ...(unitPatch.organizerUnitId !== undefined ? { organizerUnitId: unitPatch.organizerUnitId ?? null } : {}),
+        ...(unitPatch.hostUnitId !== undefined ? { hostUnitId: unitPatch.hostUnitId ?? null } : {}),
         ...(locationId !== undefined ? { locationId } : {}),
         ...(missionId !== undefined ? { missionId: missionId ?? null } : {}),
       };
@@ -409,11 +542,19 @@ export async function updateMeeting(
                 end: updated.end,
                 type: updated.type,
                 location: updated.location,
+                locationAddress: updated.locationAddress,
+                locationNotes: updated.locationNotes,
+                agenda: updated.agenda,
                 note: updated.note,
+                mealEnabled: updated.mealEnabled,
+                mealType: updated.mealType,
+                mealNotes: updated.mealNotes,
                 term: updated.term,
                 courseName: updated.courseName,
                 className: updated.className,
                 sessionNumber: updated.sessionNumber,
+                organizerUnitId: updated.organizerUnitId,
+                hostUnitId: updated.hostUnitId,
                 date: keyToDateUTC(k),
                 locationId: updated.locationId,
                 missionId: updated.missionId,
@@ -423,6 +564,10 @@ export async function updateMeeting(
                 owners: { create: finalOwners.map((userId) => ({ userId })) },
                 participants: { create: finalParticipants.map((p) => participantData(p, bosses)) },
                 required: { create: finalRequired.map((userId) => ({ userId })) },
+                guests: { create: guestCreate(finalGuests) },
+                ...(finalRelatedUnitIds.length
+                  ? { relatedUnits: { create: finalRelatedUnitIds.map((unitId) => ({ unitId })) } }
+                  : {}),
               },
             });
           }
@@ -430,23 +575,100 @@ export async function updateMeeting(
       }
     }
 
+    // تغییر زمان جلسه → یادآوری‌های پیامکی در صف باید با تنظیمات فعلی بازمحاسبه شوند
+    if (date !== undefined || rest.start !== undefined) {
+      const dateKey2 = date ?? dateUTCToKey(existing.date) ?? "";
+      const startMin = rest.start ?? existing.start;
+      await reschedulePendingReminders(tx, id, dateKey2, startMin);
+    }
+
     return updated;
   });
 }
 
-/** لغو رویداد — حذف فیزیکی ممنوع؛ فقط وضعیت و دلیل ثبت می‌شود (حفظ تاریخچه) */
+// ---------------------------------------------------------------------------
+// یادآوری پیامکی زمان‌بندی‌شده
+// ---------------------------------------------------------------------------
+
+export type ReminderSpec = {
+  kind: "hours_24" | "night_before" | "custom_minutes";
+  nightHour?: number | null;
+  leadMinutes?: number | null;
+};
+
+/** زمان دقیق ارسال یادآوری (UTC) بر اساس تنظیم و زمان جلسه */
+export function computeReminderSendAt(
+  spec: ReminderSpec,
+  dateKey: string,
+  startMin: number,
+): Date {
+  const startUtc = meetingStartUTC(dateKey, startMin);
+  if (spec.kind === "hours_24") {
+    return new Date(startUtc.getTime() - 24 * 60 * 60000);
+  }
+  if (spec.kind === "night_before") {
+    // «شب قبل در ساعت مشخص» — ساعت مشخص به وقت تهران، در ۲۴ ساعت منتهی به جلسه
+    const hourMin = spec.nightHour ?? 18 * 60;
+    // نیمه‌شب تهرانِ روز جلسه به UTC = startUtc − startMin دقیقه
+    const midnightUtcMs = startUtc.getTime() - startMin * 60000;
+    const sendUtc = midnightUtcMs - 24 * 60 * 60000 + hourMin * 60000;
+    // هرگز بعد از شروع جلسه ارسال نشود
+    return new Date(Math.min(sendUtc, startUtc.getTime() - 60 * 60000));
+  }
+  const lead = Math.max(0, spec.leadMinutes ?? 60);
+  return new Date(startUtc.getTime() - lead * 60000);
+}
+
+/** بازمحاسبهٔ sendAt یادآوری‌های در صف پس از تغییر زمان جلسه */
+async function reschedulePendingReminders(
+  tx: Prisma.TransactionClient,
+  meetingId: string,
+  dateKey: string,
+  startMin: number,
+): Promise<void> {
+  const pending = await tx.smsReminder.findMany({
+    where: { meetingId, status: "pending" },
+    select: { id: true, kind: true, nightHour: true, leadMinutes: true },
+  });
+  for (const r of pending) {
+    await tx.smsReminder.update({
+      where: { id: r.id },
+      data: { sendAt: computeReminderSendAt(r, dateKey, startMin) },
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// لغو و حذف فیزیکی
+// ---------------------------------------------------------------------------
+
+/** لغو رویداد — حفظ رکورد با وضعیت «لغوشده»؛ صف پیامک/یادآوری متوقف می‌شود */
 export async function cancelMeeting(id: string, reason?: string) {
   const current = await getMeeting(id);
   if (current.status === "cancelled") throw ApiError.conflict("این رویداد قبلاً لغو شده است");
 
-  const cancelled = await prisma.meeting.update({
-    where: { id },
-    data: {
-      status: "cancelled",
-      cancelledAt: new Date(),
-      cancelReason: reason?.trim() ? reason.trim() : null,
-    },
-    include: meetingInclude,
+  const cancelled = await prisma.$transaction(async (tx) => {
+    const updated = await tx.meeting.update({
+      where: { id },
+      data: {
+        status: "cancelled",
+        cancelledAt: new Date(),
+        cancelReason: reason?.trim() ? reason.trim() : null,
+      },
+      include: meetingInclude,
+    });
+
+    // توقف یادآوری‌های در صف و پیامک‌های زمان‌بندی‌شدهٔ ارسال‌نشده
+    await tx.smsReminder.updateMany({
+      where: { meetingId: id, status: "pending" },
+      data: { status: "cancelled" },
+    });
+    await tx.smsMessage.updateMany({
+      where: { meetingId: id, status: "queued" },
+      data: { status: "cancelled" },
+    });
+
+    return updated;
   });
 
   // لغو ریشهٔ یک سری تکراری → همهٔ نمونه‌های آیندهٔ تنظیم‌شده هم لغو می‌شوند
@@ -460,9 +682,46 @@ export async function cancelMeeting(id: string, reason?: string) {
         cancelReason: reason?.trim() ? `لغو سری: ${reason.trim()}` : "لغو رویداد ریشهٔ سری تکراری",
       },
     });
+    // صف یادآوری نمونه‌های لغوشده هم متوقف می‌شود
+    await prisma.smsReminder.updateMany({
+      where: { meeting: { recurrenceOfId: id }, status: "pending" },
+      data: { status: "cancelled" },
+    });
   }
 
   return cancelled;
+}
+
+/**
+ * حذف فیزیکی و دائمی رویداد از پایگاه داده — فقط معاون/مسئول دفتر.
+ *
+ * تصمیم شفاف نگهداشت داده:
+ *  • رکوردهای پیامک ارسال‌شده به‌عنوان سابقهٔ مالی/حسابرسی سازمانی «حفظ» می‌شوند
+ *    (پیوندشان با SetNull باز می‌شود و عنوان رویداد در خود رکورد snapshot شده است).
+ *  • یادآوری‌های در صف و پیامک‌های ارسال‌نشده «لغو» می‌شوند.
+ *  • مهمانان، شرکت‌کنندگان و واحدهای مرتبط همراه جلسه حذف می‌شوند.
+ *  • برای سری تکراری، نمونه‌های آیندهٔ تنظیم‌شده هم حذف می‌شوند (تاریخچه می‌ماند).
+ */
+export async function purgeMeeting(id: string, confirmTitle: string): Promise<{ deleted: true; title: string }> {
+  const current = await getMeeting(id);
+  if (current.title.trim() !== confirmTitle.trim()) {
+    throw ApiError.badRequest("عنوان واردشده با عنوان رویداد یکسان نیست");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    // توقف صف‌ها قبل از حذف
+    await tx.smsReminder.updateMany({
+      where: { meetingId: id, status: "pending" },
+      data: { status: "cancelled" },
+    });
+    await tx.smsMessage.updateMany({
+      where: { meetingId: id, status: "queued" },
+      data: { status: "cancelled" },
+    });
+    await tx.meeting.delete({ where: { id } });
+  });
+
+  return { deleted: true, title: current.title };
 }
 
 /** ثبت «انجام شد» — جلسه برگزار و تمام شده است (تاریخچه حفظ می‌شود) */
@@ -528,5 +787,3 @@ export async function markReminderDispatched(
     update: {},
   });
 }
-
-

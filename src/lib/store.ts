@@ -49,6 +49,7 @@ import {
   patchMeeting,
   patchMission,
   patchSettings,
+  purgeMeeting,
   recordAssignmentProgress,
   updateAssignment,
   ackCircular,
@@ -119,6 +120,8 @@ export interface AppState {
   updateMeeting: (id: string, patch: Partial<Meeting>) => Promise<void>;
   cancelMeeting: (id: string, reason?: string) => Promise<void>;
   restoreMeeting: (id: string) => Promise<void>;
+  /** حذف فیزیکی و دائمی — فقط دفتر؛ تأیید دوم با عنوان رویداد */
+  deleteMeeting: (id: string, confirmTitle: string) => Promise<void>;
   /** ثبت «انجام شد» — جلسه برگزار و تمام شده است */
   markMeetingDone: (id: string) => Promise<void>;
   /** پاسخ کاربر جاری به دعوت رویداد (حاضر/عذرخواهی) */
@@ -321,11 +324,24 @@ export const useApp = create<AppState>()(
 
       cancelMeeting: async (id, reason) => {
         const before = get().meetings;
-        // حذف نرم در دیتابیس است؛ در UI رویدادٔ لغوشده از فهرست کنار می‌رود
+        // لغو نرم — رکورد با وضعیت لغوشده حفظ می‌شود؛ در UI رویدادٔ لغوشده از فهرست کنار می‌رود
         set((s) => ({ meetings: s.meetings.filter((m) => m.id !== id) }));
         try {
           await apiCancelMeeting(id, reason);
           set({ lastSyncAt: Date.now() });
+        } catch (error) {
+          set({ meetings: before });
+          reportError(error, set);
+        }
+      },
+
+      deleteMeeting: async (id, confirmTitle) => {
+        const before = get().meetings;
+        set((s) => ({ meetings: s.meetings.filter((m) => m.id !== id) }));
+        try {
+          await purgeMeeting(id, confirmTitle);
+          set({ lastSyncAt: Date.now() });
+          toast.success("رویداد برای همیشه حذف شد");
         } catch (error) {
           set({ meetings: before });
           reportError(error, set);
