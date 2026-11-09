@@ -31,9 +31,10 @@ import {
 } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
 import { TYPE_STYLE } from "@/lib/constants";
-import { dateToKey, fmtJFull } from "@/lib/jalali";
+import { dateToKey, fmtJFull, startReached } from "@/lib/jalali";
 import { fmtDuration, fmtTime, toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
+import { useNow } from "@/hooks/use-now";
 import { AdminButton, AdminDialog, Badge } from "../ui";
 
 const STATUS_META: Record<ParticipantStatus, { label: string; color: string; icon: React.ElementType }> = {
@@ -57,6 +58,8 @@ export function MeetingDetailDialog({
 }) {
   const [busy, setBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  // گیت زمانی: «ثبت «انجام شد»» فقط پس از فرا رسیدن وقت شروع رویداد
+  const nowMs = useNow(30000);
 
   const byId = useMemo(() => {
     const map: Record<string, ServerUser> = {};
@@ -246,10 +249,13 @@ export function MeetingDetailDialog({
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         {st === "scheduled" && (
           <>
-            <AdminButton tone="success" onClick={() => void doMarkDone()} busy={busy} title="رویداد برگزار و تمام شده است">
-              <CheckCircle2 size={14} />
-              ثبت «انجام شد»
-            </AdminButton>
+            {/* «انجام شد» فقط پس از فرا رسیدن وقت شروع — هماهنگ با فهرست و موبایل */}
+            {startReached(meeting.dateKey, meeting.start, nowMs) ? (
+              <AdminButton tone="success" onClick={() => void doMarkDone()} busy={busy} title="رویداد برگزار و تمام شده است">
+                <CheckCircle2 size={14} />
+                ثبت «انجام شد»
+              </AdminButton>
+            ) : null}
             <AdminButton onClick={() => onEdit(meeting)}>
               <Pencil size={14} />
               ویرایش

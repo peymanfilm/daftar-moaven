@@ -263,13 +263,22 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           </div>
         </section>
 
-        {/* تایید حضور عضو — هر شرکت‌کننده باید حضورش را اعلام کند (تا پایان رویداد) */}
+        {/* تایید حضور عضو — هر شرکت‌کننده باید حضورش را اعلام کند (تا پایان رویداد)
+            استثنا: معاون پژوهش (نقش boss) نیازی به تأیید ندارد — حضورش همیشه تأیید است
+            (سرور هم هنگام ثبت رویداد پاسخش را خودکار «تأیید» می‌کند) */}
         {myParticipation && !ended && lifeStatus === "scheduled" && (
           <section
             className="glass-card border-cprimary/40 px-4 py-4"
             style={{ background: "color-mix(in srgb, var(--primary) 8%, var(--card))" }}
           >
-            {myParticipation.status === "pending" ? (
+            {myParticipation.status === "pending" && me?.userRole === "boss" ? (
+              <div className="flex items-center gap-2">
+                <span className="flex min-h-[36px] items-center gap-1.5 rounded-full bg-csuccess/10 px-3 py-1.5 text-[13px] font-extrabold text-csuccess">
+                  <ShieldCheck size={14} />
+                  حضور شما همیشه تأیید است — نیازی به ثبت پاسخ نیست
+                </span>
+              </div>
+            ) : myParticipation.status === "pending" ? (
               <>
                 <h3 className="flex items-center gap-2 text-[15px] font-extrabold text-cprimary">
                   <CheckCircle2 size={17} />
@@ -319,8 +328,9 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           </section>
         )}
 
-        {/* نتیجهٔ رویداد — فقط دفتر/سازنده؛ سرور هم همان مجوز manage را کنترل می‌کند */}
-        {canManage && lifeStatus === "scheduled" && (
+        {/* نتیجهٔ رویداد — فقط دفتر/سازنده و فقط پس از فرا رسیدن وقت شروع؛
+            سرور هم همان مجوز manage را کنترل می‌کند */}
+        {canManage && lifeStatus === "scheduled" && started && (
           <section className="glass-card px-4 py-4">
             <h3 className="flex items-center gap-2 text-[15px] font-extrabold">
               <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-csuccess/15 text-csuccess">

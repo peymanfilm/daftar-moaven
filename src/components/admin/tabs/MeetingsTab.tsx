@@ -55,6 +55,7 @@ import {
   jalaliDow,
   keyToDate,
   parseJKey,
+  startReached,
 } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/app/Pickers";
@@ -141,6 +142,14 @@ export function MeetingsTab() {
   const [missions, setMissions] = useState<Mission[]>([]);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 12;
+
+  // ساعت زنده (هر ۳۰ ثانیه) — مبنای گیت زمانی دکمهٔ «انجام شد»:
+  // دکمه فقط بعد از فرا رسیدن وقت شروع رویداد ظاهر می‌شود
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
 
   const load = async () => {
     setLoading(true);
@@ -521,7 +530,8 @@ export function MeetingsTab() {
                         </Td>
                         <Td className="text-left">
                           <div className="flex justify-end gap-1.5">
-                            {st === "scheduled" && (
+                            {/* «انجام شد» فقط پس از فرا رسیدن وقت شروع — طبق دستورالعمل */}
+                            {st === "scheduled" && startReached(m.dateKey, m.start, nowMs) && (
                               <AdminButton tone="success" onClick={() => void markDone(m)} title="این رویداد برگزار و تمام شد">
                                 <CheckCircle2 size={13} />
                                 انجام شد

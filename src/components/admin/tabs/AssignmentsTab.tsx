@@ -208,20 +208,28 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <AnalyticsTile label="در حال اقدام" value={analytics.byStatus.active} tone="text-cprimary" />
-        <AnalyticsTile label="در انتظار تمدید" value={analytics.byStatus.awaiting_ext} tone="text-cwarn" />
-        <AnalyticsTile label="در انتظار اختتام" value={analytics.byStatus.awaiting_closure} tone="text-cwarn" />
-        <AnalyticsTile label="بایگانی‌شده" value={analytics.byStatus.archived} tone="text-csuccess" />
-      </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <AnalyticsTile label="تأخیردار" value={overdueCount} tone="text-cdanger" />
-        <AnalyticsTile label="نزدیک مهلت (۴۸ ساعت)" value={analytics.dueSoon} tone="text-cwarn" />
-        <AnalyticsTile label="عادی" value={analytics.byImportance.normal} tone="text-cprimary" />
+      {/* کاشی‌های آمار — کلیک روی هر کاشی همان فیلتر را اعمال می‌کند (قابلیت جدید) */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <AnalyticsTile label="در حال اقدام" value={analytics.byStatus.active} tone="text-cprimary" active={status === "active"} onClick={() => setStatus((s) => (s === "active" ? "" : "active"))} />
+        <AnalyticsTile label="در انتظار تمدید" value={analytics.byStatus.awaiting_ext} tone="text-cwarn" active={status === "awaiting_ext"} onClick={() => setStatus((s) => (s === "awaiting_ext" ? "" : "awaiting_ext"))} />
+        <AnalyticsTile label="در انتظار اختتام" value={analytics.byStatus.awaiting_closure} tone="text-cwarn" active={status === "awaiting_closure"} onClick={() => setStatus((s) => (s === "awaiting_closure" ? "" : "awaiting_closure"))} />
+        <AnalyticsTile label="بایگانی‌شده" value={analytics.byStatus.archived} tone="text-csuccess" active={status === "archived"} onClick={() => setStatus((s) => (s === "archived" ? "" : "archived"))} />
+        <AnalyticsTile label="تأخیردار" value={overdueCount} tone="text-cdanger" active={range === "overdue"} onClick={() => setRange((r) => (r === "overdue" ? "" : "overdue"))} />
+        <AnalyticsTile label="نزدیک مهلت (۴۸ ساعت)" value={analytics.dueSoon} tone="text-cwarn" active={range === "dueSoon"} onClick={() => setRange((r) => (r === "dueSoon" ? "" : "dueSoon"))} />
+        <AnalyticsTile label="عادی" value={analytics.byImportance.normal} tone="text-cprimary" active={importance === "normal"} onClick={() => setImportance((i) => (i === "normal" ? "" : "normal"))} />
         <AnalyticsTile
-          label="فوری / آنی و حائز اهمیت"
-          value={analytics.byImportance.urgent + analytics.byImportance.critical}
+          label="فوری"
+          value={analytics.byImportance.urgent}
           tone="text-cdanger"
+          active={importance === "urgent"}
+          onClick={() => setImportance((i) => (i === "urgent" ? "" : "urgent"))}
+        />
+        <AnalyticsTile
+          label="آنی و حائز اهمیت"
+          value={analytics.byImportance.critical}
+          tone="text-cdanger"
+          active={importance === "critical"}
+          onClick={() => setImportance((i) => (i === "critical" ? "" : "critical"))}
         />
       </div>
       <AdminCard>
@@ -534,11 +542,47 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
   );
 }
 
-function AnalyticsTile({ label, value, tone }: { label: string; value: number; tone: string }) {
-  return (
-    <div className="rounded-2xl border border-cborder bg-ccard px-4 py-3">
+function AnalyticsTile({
+  label,
+  value,
+  tone,
+  onClick,
+  active,
+}: {
+  label: string;
+  value: number;
+  tone: string;
+  /** اگر داده شود، کاشی کلیک‌پذیر است و همان فیلتر را اعمال/برداشته می‌کند */
+  onClick?: () => void;
+  /** حالت فعال — فیلتر متناظر همین کاشی در حال اعمال است */
+  active?: boolean;
+}) {
+  const cls =
+    "rounded-2xl border bg-ccard px-4 py-3 text-right transition-colors " +
+    (active
+      ? "border-cprimary bg-cprimary-soft/50 "
+      : onClick
+        ? "border-cborder cursor-pointer hover:border-cprimary/50 "
+        : "border-cborder ");
+  const body = (
+    <>
       <p className={`num text-[23px] font-extrabold leading-7 ${tone}`}>{toFa(value)}</p>
-      <p className="mt-0.5 text-[12.5px] text-cmuted">{label}</p>
-    </div>
+      <p className="mt-0.5 text-[12.5px] text-cmuted">
+        {label}
+        {onClick && <span className="mr-1 text-[11px] font-bold text-cprimary/70">{active ? " — فعال" : " — کلیک"}</span>}
+      </p>
+    </>
+  );
+  if (!onClick) return <div className={cls}>{body}</div>;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active || undefined}
+      aria-label={`${label}: ${toFa(value)} — ${active ? "برای حذف فیلتر بزنید" : "برای اعمال فیلتر بزنید"}`}
+      className={cls}
+    >
+      {body}
+    </button>
   );
 }
