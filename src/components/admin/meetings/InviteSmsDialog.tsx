@@ -5,12 +5,14 @@
 // وضعیت‌ها تفکیک‌شده‌اند: ثبت درخواست (queued) → پذیرش سرویس (submitted) →
 // ارسال (sent) → تحویل (delivered) — و خطاها به‌صورت قابل‌فهم نمایش داده می‌شوند.
 
-import { useEffect, useMemo, useState } from "react";
-import { Check, MessageSquareText, RefreshCw, Send } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, MessageSquareText, RefreshCw, Send, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import {
+  fetchMeetingSms,
   fetchSmsRecipients,
   sendMeetingInvites,
+  type SmsMode,
   type SmsRecipientItem,
 } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
@@ -18,14 +20,17 @@ import type { Meeting } from "@/lib/types";
 import { buildInviteMessage, SMS_STATUS_LABEL, smsPartsCount, toFa } from "@/lib/sms-templates";
 import { AdminButton, AdminDialog, AdminTextarea } from "../ui";
 
+type ResultRow = { id: string; name: string; phone: string; status: string; error?: string };
+
 type SendState =
   | { phase: "idle" }
   | { phase: "sending" }
   | {
       phase: "done";
-      results: { name: string; phone: string; status: string; error?: string }[];
+      results: ResultRow[];
       sentCount: number;
       failedCount: number;
+      queuedCount: number;
       duplicates: number;
       noPhone: { name: string }[];
     };
@@ -41,10 +46,12 @@ export function InviteSmsDialog({
 }) {
   const [recipients, setRecipients] = useState<SmsRecipientItem[] | null>(null);
   const [smsConfigured, setSmsConfigured] = useState(true);
+  const [smsMode, setSmsMode] = useState<SmsMode>("panel");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState(() => buildInviteMessage(meeting));
   const [state, setState] = useState<SendState>({ phase: "idle" });
   const [loading, setLoading] = useState(true);
+  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -52,6 +59,7 @@ export function InviteSmsDialog({
         const res = await fetchSmsRecipients(meeting.id);
         setRecipients(res.recipients);
         setSmsConfigured(res.smsConfigured);
+        setSmsMode(res.smsMode ?? "panel");
         // پیش‌فرض: همهٔ دارای شمارهٔ معتبر انتخاب شده‌اند
         setSelected(new Set(res.recipients.filter((r) => r.valid).map((r) => r.key)));
       } catch (error) {
@@ -61,6 +69,61 @@ export function InviteSmsDialog({
       }
     })();
   }, [meeting.id]);
+
+  // پاک‌سازی تایمر پیگیری وضعیت هنگام بستن دیالوگ
+  useEffect(
+    () => () => {
+      if (pollTimer.current) clearInterval(pollTimer.current);
+    },
+    [],
+  );
+
+  /** پیگیری زندهٔ وضعیت پیامک‌های در صف (پل دستگاه) — هر ۳ ثانیه تا حداکثر ۵ دقیقه */
+  const startStatusPolling = useCallback(
+    (rows: ResultRow[]) => {
+      if (pollTimer.current) clearInterval(pollTimer.current);
+      const startedAt = Date.now();
+      pollTimer.current = setInterval(() => {
+        void (async () => {
+          try {
+            const { messages } = await fetchMeetingSms(meeting.id);
+            const byId = new Map(messages.map((m) => [m.id, m]));
+            let pending = false;
+            setState((prev) => {
+              if (prev.phase !== "done") return prev;
+              const results = prev.results.map((r) => {
+                const m = byId.get(r.id);
+                if (!m) return r;
+                if (m.status === "queued" || m.status === "submitted") pending = true;
+                return m.status !== r.status || m.error !== r.error
+                  ? { ...r, status: m.status, error: m.error ?? undefined }
+                  : r;
+              });
+              return {
+                ...prev,
+                results,
+                sentCount: results.filter((r) => r.status === "sent" || r.status === "delivered").length,
+                failedCount: results.filter((r) => r.status === "failed").length,
+                queuedCount: results.filter((r) => r.status === "queued" || r.status === "submitted").length,
+              };
+            });
+            // همه ترمینال شدند یا زمان تمام شد — توقف
+            const allTerminal = rows.every((r) => {
+              const m = byId.get(r.id);
+              return !m || (m.status !== "queued" && m.status !== "submitted");
+            });
+            if ((allTerminal || Date.now() - startedAt > 5 * 60_000) && pollTimer.current) {
+              clearInterval(pollTimer.current);
+              pollTimer.current = null;
+            }
+          } catch {
+            /* خطای موقتی شبکه — در تیک بعدی دوباره تلاش می‌شود */
+          }
+        })();
+      }, 3_000);
+    },
+    [meeting.id],
+  );
 
   const validSelected = useMemo(
     () => (recipients ?? []).filter((r) => r.valid && selected.has(r.key)),
@@ -90,14 +153,18 @@ export function InviteSmsDialog({
         message: message.trim() || undefined,
         resend,
       });
-      setState({
+      const next: SendState = {
         phase: "done",
         results: res.results,
         sentCount: res.sentCount,
         failedCount: res.failedCount,
+        queuedCount: res.queuedCount ?? 0,
         duplicates: res.duplicates,
         noPhone: res.noPhone,
-      });
+      };
+      setState(next);
+      // در حالت پل دستگاه، وضعیت با گزارش گوشی به‌روز می‌شود — پیگیری زنده
+      if ((res.queuedCount ?? 0) > 0) startStatusPolling(res.results);
       onSent();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -114,20 +181,37 @@ export function InviteSmsDialog({
         <p className="py-6 text-center text-[13.5px] font-bold text-cmuted">در حال بارگذاری گیرندگان...</p>
       ) : (
         <div className="space-y-3">
-          {!smsConfigured && (
-            <p className="rounded-xl border border-cwarn/40 bg-cwarn/10 px-3 py-2.5 text-[13px] font-bold text-cwarn">
-              سرویس پیامک در سرور پیکربندی نشده است — با پیکربندی متغیرهای SMS_PROVIDER_URL و SMS_API_KEY ارسال واقعی فعال می‌شود.
+          {smsMode === "device" ? (
+            <p className="flex items-start gap-2 rounded-xl border border-csuccess/40 bg-csuccess/10 px-3 py-2.5 text-[12.5px] font-bold leading-5 text-csuccess">
+              <Smartphone size={14} className="mt-0.5 shrink-0" aria-hidden />
+              ارسال با گوشی شخصی فعال است — پیام‌ها در صف قرار می‌گیرند و دستگاه متصل به‌صورت
+              خودکار با سیم‌کارت شما می‌فرستد. وضعیت هر نفر همین‌جا زنده به‌روز می‌شود.
             </p>
-          )}
+          ) : !smsConfigured ? (
+            <p className="rounded-xl border border-cwarn/40 bg-cwarn/10 px-3 py-2.5 text-[13px] font-bold text-cwarn">
+              سرویس پیامک در سرور پیکربندی نشده است — از «تنظیمات پیامک» در فهرست رویدادها می‌توانید
+              ارسال با گوشی شخصی (بدون پنل) را فعال کنید یا متغیرهای SMS_PROVIDER_URL و SMS_API_KEY را تنظیم کنید.
+            </p>
+          ) : null}
 
           {state.phase === "done" ? (
             <div className="space-y-3">
               <div className="rounded-xl border border-cborder bg-ccard2 px-3.5 py-3">
                 <p className="text-[14px] font-extrabold">
-                  نتیجهٔ ارسال: <span className="num text-csuccess">{toFa(state.sentCount)}</span> موفق،{" "}
+                  نتیجه: <span className="num text-csuccess">{toFa(state.sentCount)}</span> موفق،{" "}
                   <span className="num text-cdanger">{toFa(state.failedCount)}</span> ناموفق
+                  {state.queuedCount > 0 && (
+                    <>
+                      ، <span className="num text-cwarn">{toFa(state.queuedCount)}</span> در صف ارسال با دستگاه
+                    </>
+                  )}
                   {state.duplicates > 0 && <>، <span className="num">{toFa(state.duplicates)}</span> تکراری رد شد</>}
                 </p>
+                {state.queuedCount > 0 && (
+                  <p className="mt-1 text-[12px] font-semibold text-cmuted">
+                    دستگاه متصل هر چند ثانیه صف را می‌برد و با سیم‌کارت شما می‌فرستد؛ وضعیت‌ها همین‌جا به‌روز می‌شود.
+                  </p>
+                )}
                 {state.noPhone.length > 0 && (
                   <p className="mt-1 text-[12.5px] font-semibold text-cmuted">
                     بدون شمارهٔ معتبر: {state.noPhone.map((n) => n.name).join("، ")}
@@ -141,11 +225,13 @@ export function InviteSmsDialog({
                     <span
                       className={
                         "rounded-full px-2 py-0.5 text-[11.5px] font-extrabold " +
-                        (r.status === "sent" || r.status === "submitted" || r.status === "delivered"
+                        (r.status === "sent" || r.status === "delivered"
                           ? "bg-csuccess/10 text-csuccess"
                           : r.status === "failed"
                             ? "bg-cdanger/10 text-cdanger"
-                            : "bg-ccard2 text-cmuted")
+                            : r.status === "queued" || r.status === "submitted"
+                              ? "bg-cwarn/10 text-cwarn"
+                              : "bg-ccard2 text-cmuted")
                       }
                     >
                       {SMS_STATUS_LABEL[r.status] ?? r.status}

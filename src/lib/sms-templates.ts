@@ -50,9 +50,19 @@ export function buildReminderMessage(m: SmsMeetingInfo): string {
 /** خلاصهٔ وضعیت پیامک برای نمایش فارسی */
 export const SMS_STATUS_LABEL: Record<string, string> = {
   queued: "در صف ارسال",
-  submitted: "پذیرفته‌شده توسط سرویس",
+  submitted: "در حال ارسال",
   sent: "ارسال‌شده",
   delivered: "تحویل‌شده",
+  failed: "ناموفق",
+  cancelled: "لغوشده",
+  duplicate: "تکراری — ارسال نشد",
+};
+
+/** برچسب وضعیت یادآوری پیامکی */
+export const REMINDER_STATUS_LABEL: Record<string, string> = {
+  pending: "زمان‌بندی‌شده",
+  dispatched: "در صف دستگاه",
+  sent: "ارسال‌شده",
   failed: "ناموفق",
   cancelled: "لغوشده",
 };

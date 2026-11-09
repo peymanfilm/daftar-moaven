@@ -92,7 +92,7 @@ export interface SmsReminder {
   leadMinutes?: number | null;
   /** timestamp دقیق ارسال (ms) */
   sendAt: number;
-  status: "pending" | "sent" | "failed" | "cancelled";
+  status: "pending" | "dispatched" | "sent" | "failed" | "cancelled";
   error?: string | null;
 }
 

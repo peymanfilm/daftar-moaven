@@ -9,7 +9,13 @@
 import { useEffect, useState } from "react";
 import { CalendarX, MessageSquareWarning, Users } from "lucide-react";
 import { toast } from "sonner";
-import { cancelMeeting, sendCancelNotify, fetchSmsRecipients, type SmsRecipientItem } from "@/lib/admin-api";
+import {
+  cancelMeeting,
+  sendCancelNotify,
+  fetchSmsRecipients,
+  type SmsMode,
+  type SmsRecipientItem,
+} from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import type { Meeting } from "@/lib/types";
 import { buildCancelMessage, SMS_STATUS_LABEL, smsPartsCount, toFa } from "@/lib/sms-templates";
@@ -28,6 +34,7 @@ export function CancelMeetingDialog({
   const [notifyBySms, setNotifyBySms] = useState(false);
   const [recipients, setRecipients] = useState<SmsRecipientItem[] | null>(null);
   const [smsConfigured, setSmsConfigured] = useState(true);
+  const [smsMode, setSmsMode] = useState<SmsMode>("panel");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -37,6 +44,7 @@ export function CancelMeetingDialog({
         const res = await fetchSmsRecipients(meeting.id);
         setRecipients(res.recipients);
         setSmsConfigured(res.smsConfigured);
+        setSmsMode(res.smsMode ?? "panel");
       } catch (error) {
         toast.error(errorMessage(error));
         setNotifyBySms(false);
@@ -59,15 +67,25 @@ export function CancelMeetingDialog({
       if (notifyBySms) {
         try {
           const res = await sendCancelNotify(meeting.id, { includeReason: true });
-          toast.success(
-            `اطلاع‌رسانی لغو: ${toFa(res.sentCount)} ارسال‌شده، ${toFa(res.failedCount)} ناموفق`,
-            {
-              description:
-                res.noPhone.length > 0
-                  ? `${toFa(res.noPhone.length)} نفر شمارهٔ معتبر نداشتند`
-                  : undefined,
-            },
-          );
+          if ((res.queuedCount ?? 0) > 0) {
+            toast.success(
+              `اطلاع‌رسانی لغو: ${toFa(res.queuedCount)} پیامک در صف ارسال با دستگاه شما`,
+              {
+                description:
+                  "گوشی متصل صف را می‌برد و با سیم‌کارت شما می‌فرستد — نتیجهٔ هر گیرنده در جزئیات رویداد ثبت می‌شود.",
+              },
+            );
+          } else {
+            toast.success(
+              `اطلاع‌رسانی لغو: ${toFa(res.sentCount)} ارسال‌شده، ${toFa(res.failedCount)} ناموفق`,
+              {
+                description:
+                  res.noPhone.length > 0
+                    ? `${toFa(res.noPhone.length)} نفر شمارهٔ معتبر نداشتند`
+                    : undefined,
+              },
+            );
+          }
           const failed = res.results.filter((r) => r.status === "failed");
           if (failed.length > 0) {
             toast.error("نتیجهٔ هر گیرنده در جزئیات رویداد ثبت شد", {
@@ -123,11 +141,15 @@ export function CancelMeetingDialog({
 
         {notifyBySms && (
           <div className="mt-2.5 space-y-2">
-            {!smsConfigured && (
-              <p className="rounded-lg border border-cwarn/40 bg-cwarn/10 px-2.5 py-2 text-[12.5px] font-bold text-cwarn">
-                سرویس پیامک در سرور پیکربندی نشده است — درخواست ثبت می‌شود اما ارسال ناموفق ثبت خواهد شد.
+            {smsMode === "device" ? (
+              <p className="rounded-lg border border-csuccess/40 bg-csuccess/10 px-2.5 py-2 text-[12.5px] font-bold leading-5 text-csuccess">
+                ارسال با گوشی شخصی فعال است — پیامک‌های لغو در صف قرار می‌گیرد و دستگاه متصل به‌صورت خودکار با سیم‌کارت شما می‌فرستد.
               </p>
-            )}
+            ) : !smsConfigured ? (
+              <p className="rounded-lg border border-cwarn/40 bg-cwarn/10 px-2.5 py-2 text-[12.5px] font-bold text-cwarn">
+                سرویس پیامک در سرور پیکربندی نشده است — از «تنظیمات پیامک» می‌توانید ارسال با گوشی شخصی را فعال کنید.
+              </p>
+            ) : null}
             {recipients && (
               <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-cmuted">
                 <Users size={13} aria-hidden />

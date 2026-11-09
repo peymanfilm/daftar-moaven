@@ -1,15 +1,22 @@
-// دروازهٔ پیامک — لایهٔ نازک روی پنل پیامک سازمانی
+// دروازهٔ پیامک — لایهٔ نازک روی پنل پیامک سازمانی یا «پل دستگاه»
 //
-// تا زمانی که SMS_PROVIDER_URL تنظیم نشده باشد، هیچ پیامی «موفق» جعل نمی‌شود؛
-// نتیجه با خطای شفاف «سرویس پیامک پیکربندی نشده است» برمی‌گردد تا وضعیت هر
-// گیرنده در سامانه صادقانه ثبت شود. با پیکربندی، همان قرارداد روی پنل پیامک
-// (کاوه‌نگار و پنل‌های REST سازگار) اجرا می‌شود.
+// دو راه ارسال پشتیبانی می‌شود:
+//   ۱) پنل پیامک (SMS_PROVIDER_URL) — همان قرارداد قبلی
+//   ۲) پل دستگاه — گوشی اندروید شخصی با توکن، صف سرور را می‌برد و با سیم‌کارت
+//      خودش می‌فرستد (بدون خرید هیچ پنل پیامکی). در این حالت پیامک‌ها در
+//      وضعیت queued می‌مانند تا دستگاه بردارد و گزارش بدهد؛ هیچ موفقیتی جعل نمی‌شود.
 //
+// تا زمانی که هیچ‌کدام پیکربندی نشده باشد، نتیجه با خطای شفاف «سرویس پیامک
+// پیکربندی نشده است» برمی‌گردد تا وضعیت هر گیرنده صادقانه ثبت شود.
 // متغیرهای محیطی:
 //   SMS_PROVIDER_URL  — آدرس REST ارسال (POST application/json)
 //   SMS_API_KEY       — کلید/توکن (هدر Authorization: Bearer …)
 //   SMS_SENDER        — شمارهٔ خط ارسال (اختیاری)
 //   SMS_STATUS_URL    — (اختیاری) الگوی گزارش تحویل: {id} جایگزین شناسهٔ پیام می‌شود
+
+import { randomBytes, timingSafeEqual } from "crypto";
+import { prisma } from "@/lib/db";
+import { getSettings, SETTINGS_ID } from "./services/settings";
 
 export interface SmsResult {
   /** درخواست به سرویس رسید و سرویس پذیرفت (submitted) */
@@ -22,6 +29,90 @@ export interface SmsResult {
 
 export function isSmsConfigured(): boolean {
   return Boolean(process.env.SMS_PROVIDER_URL?.trim());
+}
+
+// ---------------------------------------------------------------------------
+// پل دستگاه — گوشی شخصی به‌عنوان درگاه ارسال (بدون پنل پیامکی)
+// ---------------------------------------------------------------------------
+
+export type SmsMode = "panel" | "device" | "none";
+
+/** حالت فعلی ارسال پیامک — پنل در صورت پیکربندی اولویت دارد؛ سپس پل دستگاه */
+export async function getSmsMode(): Promise<SmsMode> {
+  if (isSmsConfigured()) return "panel";
+  const s = await prisma.appSetting.findUnique({
+    where: { id: SETTINGS_ID },
+    select: { smsDeviceToken: true },
+  });
+  return s?.smsDeviceToken ? "device" : "none";
+}
+
+/** آیا ارسال از طریق پل دستگاه (گوشی شخصی) است؟ */
+export async function isDeviceSmsMode(): Promise<boolean> {
+  return (await getSmsMode()) === "device";
+}
+
+function newDeviceToken(): string {
+  return `dvc_${randomBytes(24).toString("base64url")}`;
+}
+
+/** فعال‌سازی پل دستگاه — توکن در صورت نبود ساخته می‌شود */
+export async function getOrCreateSmsDeviceToken(): Promise<string> {
+  const s = await prisma.appSetting.findUnique({
+    where: { id: SETTINGS_ID },
+    select: { smsDeviceToken: true },
+  });
+  if (s?.smsDeviceToken) return s.smsDeviceToken;
+  const token = newDeviceToken();
+  await getSettings(); // تضمین وجود رکورد سینگلتون تنظیمات
+  await prisma.appSetting.update({ where: { id: SETTINGS_ID }, data: { smsDeviceToken: token } });
+  return token;
+}
+
+/** بازتولید توکن دستگاه — توکن قبلی بی‌اعتبار می‌شود */
+export async function regenerateSmsDeviceToken(): Promise<string> {
+  const token = newDeviceToken();
+  await getSettings(); // تضمین وجود رکورد سینگلتون تنظیمات
+  await prisma.appSetting.update({ where: { id: SETTINGS_ID }, data: { smsDeviceToken: token } });
+  return token;
+}
+
+/** غیرفعال‌سازی پل دستگاه — توکن و وضعیت اتصال پاک می‌شود */
+export async function clearSmsDeviceToken(): Promise<void> {
+  await getSettings(); // تضمین وجود رکورد سینگلتون تنظیمات
+  await prisma.appSetting.update({
+    where: { id: SETTINGS_ID },
+    data: { smsDeviceToken: null, smsDeviceLastSeen: null },
+  });
+}
+
+/** بررسی توکن دستگاه از هدر Authorization: Bearer — مقایسهٔ زمان-ثابت */
+export async function verifyDeviceToken(req: Request): Promise<boolean> {
+  const s = await prisma.appSetting.findUnique({
+    where: { id: SETTINGS_ID },
+    select: { smsDeviceToken: true },
+  });
+  const expected = s?.smsDeviceToken;
+  if (!expected) return false;
+  const header = req.headers.get("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!token) return false;
+  const a = Buffer.from(token, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+/** ثبت heartbeat دستگاه (هنگام برداشتن صف) */
+export async function touchDeviceSeen(): Promise<void> {
+  try {
+    await prisma.appSetting.update({
+      where: { id: SETTINGS_ID },
+      data: { smsDeviceLastSeen: new Date() },
+    });
+  } catch {
+    /* رکورد تنظیمات هنوز ساخته نشده — بی‌اهمیت */
+  }
 }
 
 export function smsNotConfiguredError(): string {

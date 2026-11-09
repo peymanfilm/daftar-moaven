@@ -293,6 +293,26 @@ export const smsCancelNotifySchema = z.object({
   resend: z.boolean().optional(),
 });
 
+/** گزارش ارسال دستگاه (پل دستگاه — گوشی شخصی) */
+export const deviceReportSchema = z.object({
+  results: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(64),
+        ok: z.boolean(),
+        error: z.string().max(500).optional(),
+        providerMessageId: z.string().max(100).optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
+/** عملیات روی پل دستگاه — فعال‌سازی / بازتولید توکن / غیرفعال‌سازی */
+export const deviceTokenActionSchema = z.object({
+  action: z.enum(["enable", "regenerate", "disable"]),
+});
+
 /** یادآوری پیامکی — جایگزین کامل یادآوری‌های در صف رویداد */
 export const remindersSchema = z.object({
   items: z

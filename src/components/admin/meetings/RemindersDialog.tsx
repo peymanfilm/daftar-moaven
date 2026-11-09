@@ -20,12 +20,14 @@ import { AdminButton, AdminDialog, AdminInput, Field, inputClass } from "../ui";
 
 const REMINDER_STATUS_CLS: Record<string, string> = {
   pending: "bg-cwarn/10 text-cwarn",
+  dispatched: "bg-cprimary-soft text-cprimary",
   sent: "bg-csuccess/10 text-csuccess",
   failed: "bg-cdanger/10 text-cdanger",
   cancelled: "bg-ccard2 text-cmuted",
 };
 const REMINDER_STATUS_LABEL: Record<string, string> = {
   pending: "در انتظار ارسال",
+  dispatched: "در صف دستگاه",
   sent: "ارسال شد",
   failed: "ناموفق",
   cancelled: "لغوشده",

@@ -15,6 +15,7 @@ import {
   Check,
   Clock,
   BellRing,
+  MessageSquareText,
   Sunrise,
   Info,
 } from "lucide-react";
@@ -28,6 +29,7 @@ import { isNative } from "@/lib/native";
 import { scheduleNativeReminders, sendTestNotification } from "@/lib/native-reminders";
 import { Switch } from "@/components/shared/Switch";
 import { Sheet, TimePickerSheet } from "./Pickers";
+import { SmsSettingsSheet } from "./meeting-sms/SmsSettingsSheet";
 
 export function SettingsScreen() {
   const settings = useApp((s) => s.settings);
@@ -42,6 +44,7 @@ export function SettingsScreen() {
   const [hoursOpen, setHoursOpen] = useState(false);
   const [spin, setSpin] = useState(false);
   const [digestPick, setDigestPick] = useState(false);
+  const [smsSheetOpen, setSmsSheetOpen] = useState(false);
 
   const daysLabel =
     settings.workDays.length === 6
@@ -245,6 +248,28 @@ export function SettingsScreen() {
             </>
           )}
             </section>
+
+            {/* تنظیمات پیامک — پل دستگاه (ارسال با گوشی شخصی) */}
+            <section
+              role="button"
+              tabIndex={0}
+              onClick={() => setSmsSheetOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") setSmsSheetOpen(true);
+              }}
+              className="glass-card flex cursor-pointer items-center gap-3.5 px-4 py-4 transition-colors hover:border-cprimary/40"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-csuccess/15 text-csuccess">
+                <MessageSquareText size={19} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[15.5px] font-extrabold">پیامک سازمانی</h3>
+                <p className="mt-1 text-[13px] leading-5 text-cmuted">
+                  روش ارسال دعوت‌نامه و یادآوری — پل دستگاه با سیم‌کارت شخصی، بدون پنل
+                </p>
+              </div>
+              <ChevronLeft size={18} className="shrink-0 text-cmuted" aria-hidden />
+            </section>
           </>
         )}
 
@@ -415,6 +440,9 @@ export function SettingsScreen() {
               toast.success("ساعت خلاصه صبح به‌روزرسانی شد");
             }}
           />
+
+          {/* برگه تنظیمات پیامک — پل دستگاه */}
+          <SmsSettingsSheet open={smsSheetOpen} onClose={() => setSmsSheetOpen(false)} />
         </>
       )}
     </div>

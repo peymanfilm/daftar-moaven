@@ -17,6 +17,7 @@ import {
   Clock3,
   Coffee,
   Eye,
+  MessageSquareText,
   Minus,
   Network,
   Pencil,
@@ -76,6 +77,7 @@ import {
 import { MeetingFormDialog } from "../meetings/MeetingFormDialog";
 import { MeetingDetailDialog } from "../meetings/MeetingDetailDialog";
 import { CancelMeetingDialog } from "../meetings/CancelMeetingDialog";
+import { SmsSettingsDialog } from "../meetings/SmsSettingsDialog";
 
 type StatusFilter = "" | MeetingStatus;
 type Scope = "future" | "week" | "month" | "past" | "all";
@@ -133,6 +135,7 @@ export function MeetingsTab() {
   const [pickTo, setPickTo] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<Meeting | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [smsSettingsOpen, setSmsSettingsOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Meeting | null>(null);
   const [detail, setDetail] = useState<Meeting | null>(null);
   const [users, setUsers] = useState<ServerUser[]>([]);
@@ -293,10 +296,16 @@ export function MeetingsTab() {
           title="رویدادها"
           subtitle={`${toFa(stats.total)} رویداد — ${toFa(stats.scheduled)} تنظیم‌شده، ${toFa(stats.done)} انجام‌شده، ${toFa(stats.cancelled)} لغوشده`}
           action={
-            <AdminButton tone="primary" onClick={() => setFormOpen(true)}>
-              <Plus size={13} />
-              رویداد جدید
-            </AdminButton>
+            <div className="flex items-center gap-2">
+              <AdminButton onClick={() => setSmsSettingsOpen(true)}>
+                <MessageSquareText size={13} />
+                تنظیمات پیامک
+              </AdminButton>
+              <AdminButton tone="primary" onClick={() => setFormOpen(true)}>
+                <Plus size={13} />
+                رویداد جدید
+              </AdminButton>
+            </div>
           }
         />
 
@@ -674,6 +683,8 @@ export function MeetingsTab() {
           }}
         />
       )}
+
+      <SmsSettingsDialog open={smsSettingsOpen} onClose={() => setSmsSettingsOpen(false)} />
     </div>
   );
 }
