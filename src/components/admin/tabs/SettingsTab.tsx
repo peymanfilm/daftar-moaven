@@ -12,6 +12,7 @@ import { errorMessage } from "@/lib/api";
 import { J_WEEKDAYS } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { Switch } from "@/components/shared/Switch";
+import { SmsSettingsCard } from "./SmsSettingsCard";
 import { AdminButton, AdminCard, CardHeader, EmptyState } from "../ui";
 
 const PRESETS: { label: string; days: number[] }[] = [
@@ -97,6 +98,9 @@ export function SettingsTab() {
 
   return (
     <div className="space-y-4">
+      {/* پیامک سامانه — مقداردهی اولیهٔ دعوت‌نامه/یادآوری/لغو رویدادها */}
+      <SmsSettingsCard />
+
       <AdminCard>
         <CardHeader title="روزهای کاری" subtitle="روزهایی که دفتر فعال است و هشدارها ارسال می‌شود" />
         <div className="flex flex-wrap gap-2 px-4 py-4">

@@ -27,6 +27,63 @@ export interface SmsResult {
   error?: string;
 }
 
+/** پیکربندی پنل پیامک — اولویت با تنظیمات دیتابیس (صفحهٔ تنظیمات)، سپس متغیر محیطی */
+export interface SmsPanelConfig {
+  url: string;
+  apiKey: string;
+  sender: string;
+  /** منبع پیکربندی: db = صفحهٔ تنظیمات، env = متغیر محیطی، none = پیکربندی نشده */
+  source: "db" | "env" | "none";
+}
+
+/** خواندن پیکربندی پنل پیامک — دیتابیس مقدم بر متغیر محیطی است */
+export async function getSmsPanelConfig(): Promise<SmsPanelConfig> {
+  const s = await prisma.appSetting.findUnique({
+    where: { id: SETTINGS_ID },
+    select: { smsPanelUrl: true, smsPanelApiKey: true, smsPanelSender: true },
+  });
+  const dbUrl = s?.smsPanelUrl?.trim();
+  if (dbUrl) {
+    return {
+      url: dbUrl,
+      apiKey: s?.smsPanelApiKey?.trim() ?? "",
+      sender: s?.smsPanelSender?.trim() ?? "",
+      source: "db",
+    };
+  }
+  const envUrl = process.env.SMS_PROVIDER_URL?.trim();
+  if (envUrl) {
+    return {
+      url: envUrl,
+      apiKey: process.env.SMS_API_KEY?.trim() ?? "",
+      sender: process.env.SMS_SENDER?.trim() ?? "",
+      source: "env",
+    };
+  }
+  return { url: "", apiKey: "", sender: "", source: "none" };
+}
+
+/** آیا پنل پیامک (از دیتابیس یا محیط) پیکربندی شده است؟ */
+export async function isSmsPanelConfigured(): Promise<boolean> {
+  return (await getSmsPanelConfig()).url !== "";
+}
+
+/** نگاشت پیکربندی پنل به هدرها و بدنهٔ درخواست ارسال */
+function panelRequest(config: SmsPanelConfig, phone: string, message: string) {
+  return {
+    method: "POST" as const,
+    headers: {
+      "content-type": "application/json",
+      ...(config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {}),
+    },
+    body: JSON.stringify({
+      sender: config.sender,
+      receptor: phone,
+      message,
+    }),
+  };
+}
+
 export function isSmsConfigured(): boolean {
   return Boolean(process.env.SMS_PROVIDER_URL?.trim());
 }
@@ -37,9 +94,9 @@ export function isSmsConfigured(): boolean {
 
 export type SmsMode = "panel" | "device" | "none";
 
-/** حالت فعلی ارسال پیامک — پنل در صورت پیکربندی اولویت دارد؛ سپس پل دستگاه */
+/** حالت فعلی ارسال پیامک — پنل (دیتابیس یا محیط) اولویت دارد؛ سپس پل دستگاه */
 export async function getSmsMode(): Promise<SmsMode> {
-  if (isSmsConfigured()) return "panel";
+  if (await isSmsPanelConfigured()) return "panel";
   const s = await prisma.appSetting.findUnique({
     where: { id: SETTINGS_ID },
     select: { smsDeviceToken: true },
@@ -84,6 +141,21 @@ export async function clearSmsDeviceToken(): Promise<void> {
     where: { id: SETTINGS_ID },
     data: { smsDeviceToken: null, smsDeviceLastSeen: null },
   });
+}
+
+/** ذخیرهٔ پیکربندی پنل پیامک از صفحهٔ تنظیمات — مقدار خالی/null یعنی پاک شدن */
+export async function updateSmsPanelConfig(patch: {
+  smsPanelUrl?: string | null;
+  smsPanelApiKey?: string | null;
+  smsPanelSender?: string | null;
+}): Promise<void> {
+  await getSettings(); // تضمین وجود رکورد سینگلتون تنظیمات
+  const data: { smsPanelUrl?: string | null; smsPanelApiKey?: string | null; smsPanelSender?: string | null } = {};
+  if (patch.smsPanelUrl !== undefined) data.smsPanelUrl = patch.smsPanelUrl?.trim() || null;
+  if (patch.smsPanelApiKey !== undefined) data.smsPanelApiKey = patch.smsPanelApiKey?.trim() || null;
+  if (patch.smsPanelSender !== undefined) data.smsPanelSender = patch.smsPanelSender?.trim() || null;
+  if (Object.keys(data).length === 0) return;
+  await prisma.appSetting.update({ where: { id: SETTINGS_ID }, data });
 }
 
 /** بررسی توکن دستگاه از هدر Authorization: Bearer — مقایسهٔ زمان-ثابت */
@@ -141,25 +213,14 @@ export function isValidMobile(m: string | null | undefined): m is string {
 
 /** ارسال یک پیامک — نتیجهٔ واقعی سرویس را برمی‌گرداند (بدون جعل موفقیت) */
 export async function sendSms(phone: string, message: string): Promise<SmsResult> {
-  const url = process.env.SMS_PROVIDER_URL?.trim();
+  const config = await getSmsPanelConfig();
 
-  if (!url) {
+  if (!config.url) {
     return { ok: false, error: smsNotConfiguredError() };
   }
 
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        ...(process.env.SMS_API_KEY ? { authorization: `Bearer ${process.env.SMS_API_KEY}` } : {}),
-      },
-      body: JSON.stringify({
-        sender: process.env.SMS_SENDER ?? "",
-        receptor: phone,
-        message,
-      }),
-    });
+    const res = await fetch(config.url, panelRequest(config, phone, message));
 
     if (!res.ok) {
       // خطاهای رایج پنل‌ها را قابل‌فهم می‌کنیم
@@ -232,9 +293,9 @@ export interface OtpSmsResult {
 }
 
 export async function sendOtpSms(phone: string, code: string): Promise<OtpSmsResult> {
-  const url = process.env.SMS_PROVIDER_URL?.trim();
+  const config = await getSmsPanelConfig();
 
-  if (!url) {
+  if (!config.url) {
     // حالت توسعه: بدون پنل پیامک، کد فقط در لاگ سرور دیده می‌شود
     console.info(`[sms:dev] کد یکبارمصرف ${phone} → ${code}`);
     return { sent: false, devCode: code };
