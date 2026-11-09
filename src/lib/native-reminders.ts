@@ -420,9 +420,13 @@ export async function sendTestNotification(): Promise<boolean> {
     notifications: [
       {
         id: TEST_NOTIFICATION_ID,
-        title: `${toFa(st.reminderLead)} دقیقه تا شروع`,
-        body: sample?.title ?? "جلسهٔ هیئت‌رئیسه",
-        largeBody: sample ? meetingDetail(sample) : "این یک اعلان آزمایشی است.\n۱۰:۰۰ تا ۱۱:۰۰ • سالن جلسات",
+        // ⚠️ عنوان و متن باید بی‌ابهام «آزمایشی» باشد — وگرنه کاربر فکر می‌کند
+        // یادآور واقعیِ رویدادِ بعدی به‌اشتباه همان لحظه شلیک شده است.
+        title: `اعلان آزمایشی — ${toFa(st.reminderLead)} دقیقه تا شروع`,
+        body: sample ? `نمونهٔ یادآور «${sample.title}» — اعلان آزمایشی است` : "نمونهٔ اعلان یادآور رویداد — اعلان آزمایشی",
+        largeBody: sample
+          ? `این اعلان آزمایشی است؛ یادآورهای واقعی سر وقت خودشان شلیک می‌شوند.\n${meetingDetail(sample)}`
+          : "این یک اعلان آزمایشی است.\n۱۰:۰۰ تا ۱۱:۰۰ • سالن جلسات",
         summaryText: "کارساز • اعلان آزمایشی",
         channelId: CHANNEL_EVENTS,
         group: EVENT_GROUP,

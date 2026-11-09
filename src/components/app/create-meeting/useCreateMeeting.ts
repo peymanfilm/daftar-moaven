@@ -260,6 +260,10 @@ export function useCreateMeeting({
       toast.error("تداخل با رویدادها قبلی در این ساعت وجود دارد");
       return;
     }
+    if (isRecurring && recurPattern === "weekly" && recurDays.length === 0) {
+      toast.error("برای تکرار هفتگی حداقل یک روز هفته را انتخاب کنید");
+      return;
+    }
 
     // وضعیت قبلی شرکت‌کنندگان در حالت ویرایش — مبنای حفظ وضعیت هر عضو
     const prevStatus = new Map(
@@ -302,7 +306,7 @@ export function useCreateMeeting({
   }, [
     title, dateKey, start, end, participants, location, missionId, meetingType, term,
     courseName, isTeaching, conflicts, editing, addMeeting, updateMeeting, onDone,
-    isRecurring, recurringConfig, requiredParticipants, setTitleError,
+    isRecurring, recurPattern, recurDays, recurringConfig, requiredParticipants, setTitleError,
   ]);
 
   const canSubmit = Boolean(title.trim()) && !timeError && conflicts.length === 0;

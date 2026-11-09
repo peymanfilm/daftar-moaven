@@ -196,6 +196,10 @@ export function MeetingFormDialog({
       toast.error("مکان جلسه را وارد کنید");
       return;
     }
+    if (recurring && recurPattern === "weekly" && recurDays.length === 0) {
+      toast.error("برای تکرار هفتگی حداقل یک روز هفته را انتخاب کنید");
+      return;
+    }
 
     const payload = {
       title: title.trim(),
