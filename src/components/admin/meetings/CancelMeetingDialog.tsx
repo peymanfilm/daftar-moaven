@@ -147,7 +147,7 @@ export function CancelMeetingDialog({
               </p>
             ) : !smsConfigured ? (
               <p className="rounded-lg border border-cwarn/40 bg-cwarn/10 px-2.5 py-2 text-[12.5px] font-bold text-cwarn">
-                سرویس پیامک در سرور پیکربندی نشده است — از «تنظیمات پیامک» می‌توانید ارسال با گوشی شخصی را فعال کنید.
+                سرویس پیامک در سرور پیکربندی نشده است — از تب «تنظیمات» پنل مدیریت می‌توانید ارسال با گوشی شخصی را فعال کنید.
               </p>
             ) : null}
             {recipients && (
