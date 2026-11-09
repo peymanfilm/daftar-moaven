@@ -67,17 +67,41 @@ jobs:
           fi
           SERVICE="$(node -p "require('./chabok.json').service")"
           echo "سرویس مقصد: $SERVICE"
-          chabok login -t "$CHABOK_TOKEN"
-          # نکته: CLI گاهی حتی وقتی سرور آپلود را رد می‌کند exit 0 می‌دهد و گاهی
-          # برعکس؛ قضاوت نهایی با پروب build-stamp انجام می‌شود، نه با پیام CLI.
-          set +e
-          chabok deploy --path . --service "$SERVICE" 2>&1 | tee /tmp/chabok-deploy.log
-          CLI_EXIT=$?
-          set -e
-          echo "CLI exit code: $CLI_EXIT"
-          if grep -q "Deployment failed" /tmp/chabok-deploy.log; then
-            echo "::warning::CLI اعلام «Deployment failed» کرد — طبق رفتار ثبت‌شده (ران #19) ممکن است بیلد پلتفرم با تأخیر بازهم انجام شود؛ نتیجهٔ نهایی با پروب مهر بررسی می‌شود."
+          # نکته‌ها:
+          #   • CLI گاهی حتی وقتی سرور درخواست را رد می‌کند exit 0 می‌دهد (ران #32:
+          #     لاگین با ECONNABORTED تایم‌اوت شد اما exit 0 بود) — تشخیص فقط با
+          #     محتوای خروجی ممکن است، نه کد خروج.
+          #   • تایم‌اوت‌های گذرا به apihub.chabokan.net طبیعی‌اند؛ تا ۳ بار با
+          #     فاصله retry می‌کنیم.
+          DEPLOYED=0
+          for attempt in 1 2 3; do
+            echo "--- تلاش $attempt از ۳ ---"
+            chabok login -t "$CHABOK_TOKEN" 2>&1 | tee /tmp/chabok-login.log || true
+            if grep -qE "Request timeout|ECONNABORTED|not logged in|Error Details" /tmp/chabok-login.log; then
+              echo "::warning::لاگین چابکان شکست خورد (خطای گذرا) — تلاش مجدد پس از ۲۰ ثانیه..."
+              sleep 20
+              continue
+            fi
+            chabok deploy --path . --service "$SERVICE" 2>&1 | tee /tmp/chabok-deploy.log || true
+            if grep -qE "Request timeout|ECONNABORTED|not logged in|Error Details" /tmp/chabok-deploy.log; then
+              echo "::warning::استقرار با خطای گذرا متوقف شد — تلاش مجدد پس از ۲۰ ثانیه..."
+              sleep 20
+              continue
+            fi
+            if grep -q "Deployment failed" /tmp/chabok-deploy.log; then
+              echo "::warning::CLI اعلام «Deployment failed» کرد — طبق رفتار ثبت‌شده (ران #19) ممکن است بیلد پلتفرم با تأخیر بازهم انجام شود؛ تلاش مجدد..."
+              sleep 20
+              continue
+            fi
+            DEPLOYED=1
+            echo "CLI آپلود را پذیرفت (تلاش $attempt)."
+            break
+          done
+          if [ "$DEPLOYED" = "0" ]; then
+            echo "::error::پس از ۳ تلاش، آپلود به چابکان موفق نشد — لاگ‌های بالا را ببینید."
+            exit 1
           fi
+          # قضاوت نهایی دربارهٔ موفقیت استقرار با پروب build-stamp انجام می‌شود
 
       - name: Connect public domain (ghestet.ir)
         env:
