@@ -149,6 +149,23 @@ export function CalendarTab() {
     return `${toFa(a.jd)} ${J_MONTHS[a.jm - 1]} تا ${toFa(b.jd)} ${J_MONTHS[b.jm - 1]} ${toFa(b.jy)}`;
   }, [weekDayKeys]);
 
+  // خلاصهٔ هفته — تعداد کل، امروز، پرکارترین روز (قابلیت جدید)
+  const weekSummary = useMemo(() => {
+    let total = 0;
+    let busiestKey = "";
+    let busiestCount = 0;
+    for (const k of weekDayKeys) {
+      const n = (weekByDay[k] ?? []).filter((m) => m.type !== "internal_training").length;
+      total += n;
+      if (n > busiestCount) {
+        busiestCount = n;
+        busiestKey = k;
+      }
+    }
+    const todayCount = (weekByDay[todayKey] ?? []).filter((m) => m.type !== "internal_training").length;
+    return { total, busiestKey, busiestCount, todayCount };
+  }, [weekByDay, weekDayKeys, todayKey]);
+
   return (
     <div className="space-y-4">
       <AdminCard>
@@ -221,6 +238,26 @@ export function CalendarTab() {
                 این هفته
               </button>
             )}
+          </div>
+        </div>
+
+        {/* خلاصهٔ هفته — سه سنجهٔ فوری از وضعیت تقویم */}
+        <div className="grid grid-cols-3 gap-2 border-b border-cborder px-4 py-3">
+          <div className="rounded-xl bg-ccard2 px-3 py-2 text-center">
+            <p className="num text-[18px] font-black text-cprimary">{toFa(weekSummary.total)}</p>
+            <p className="text-[11.5px] font-bold text-cmuted">رویداد این هفته</p>
+          </div>
+          <div className="rounded-xl bg-ccard2 px-3 py-2 text-center">
+            <p className="num text-[18px] font-black text-ctext">{toFa(weekSummary.todayCount)}</p>
+            <p className="text-[11.5px] font-bold text-cmuted">رویداد امروز</p>
+          </div>
+          <div className="rounded-xl bg-ccard2 px-3 py-2 text-center">
+            <p className="truncate text-[14px] font-black text-ctext">
+              {weekSummary.busiestCount > 0
+                ? `${J_WEEKDAYS[jalaliDow(keyToDate(weekSummary.busiestKey))]} · ${toFa(weekSummary.busiestCount)}`
+                : "—"}
+            </p>
+            <p className="text-[11.5px] font-bold text-cmuted">پرکارترین روز</p>
           </div>
         </div>
 

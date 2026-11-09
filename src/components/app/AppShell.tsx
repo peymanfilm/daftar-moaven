@@ -28,6 +28,7 @@ import { usePersonLookup } from "@/hooks/use-people";
 import { initAndroidBack, initKeyboardFix, syncStatusBar, isNative, type ThemeName } from "@/lib/native";
 import {
   initNativeNotifications,
+  notifyNewMeetings,
   scheduleNativeReminders,
   type NotificationExtra,
 } from "@/lib/native-reminders";
@@ -231,11 +232,14 @@ function MainApp({
     };
     const cleanupNotifs = initNativeNotifications(openFromNotification);
 
-    // ---- زمان‌بندی یادآورها: هنگام شروع و پس از هر تغییر داده/تنظیمات ----
+    // ---- زمان‌بندی یادآورها + اعلان رویدادهای جدید: هنگام شروع و پس از هر تغییر داده/تنظیمات ----
     let resyncTimer: ReturnType<typeof setTimeout> | undefined;
     const resync = () => {
       if (resyncTimer) clearTimeout(resyncTimer);
       resyncTimer = setTimeout(() => {
+        // ۱) اعلان فوری «رویداد جدید ثبت شد» برای رویدادهایی که دستگاه تازه دیده
+        notifyNewMeetings().catch(() => {});
+        // ۲) یادآور شروع (حتی با برنامهٔ بسته شلیک می‌شود) — رویدادهای جدید هم همین‌جا زمان‌بندی می‌شوند
         scheduleNativeReminders().catch(() => {});
       }, 1200);
     };

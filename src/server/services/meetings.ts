@@ -50,6 +50,34 @@ export const meetingInclude = {
   recurrence: true,
 } satisfies Prisma.MeetingInclude;
 
+/**
+ * معاون پژوهش (نقش boss) نیازی به تأیید حضور ندارد — حضورش همیشه تأیید است.
+ * شناسهٔ کاربران با نقش boss را برمی‌گرداند تا در ایجاد/ویرایش رویداد، وضعیت
+ * شرکت‌کنندگی‌شان خودکار «تأیید» ثبت شود.
+ */
+async function bossUserIds(): Promise<Set<string>> {
+  const rows = await prisma.user.findMany({
+    where: { userRole: "boss", isActive: true },
+    select: { id: true },
+  });
+  return new Set(rows.map((r) => r.id));
+}
+
+/** وضعیت نهایی ثبت شرکت‌کننده — معاون (boss) همیشه «تأیید» با پاسخ ثبت‌شده */
+function participantData(
+  p: { userId: string; status: ParticipantStatus },
+  bosses: Set<string>,
+): { userId: string; status: ParticipantStatus; respondedAt?: Date } {
+  if (bosses.has(p.userId)) {
+    return { userId: p.userId, status: "accepted", respondedAt: new Date() };
+  }
+  return {
+    userId: p.userId,
+    status: p.status,
+    ...(p.status === "pending" ? {} : { respondedAt: new Date() }),
+  };
+}
+
 export type MeetingRecord = Prisma.MeetingGetPayload<{ include: typeof meetingInclude }>;
 
 /** لیست رویدادها — به‌صورت پیش‌فرض لغوشده‌ها حذف می‌شوند (حفظ تاریخچه در دیتابیس) */
@@ -115,6 +143,8 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
   const safeParticipants = canManage(actor.userRole)
     ? participants
     : participants.map((p) => (p.userId === actor.id ? p : { ...p, status: "pending" as const }));
+  // حضور معاون پژوهش همیشه خودکار تأیید است — حتی اگر ثبت‌کننده وضعیت دیگری بفرستد
+  const bosses = await bossUserIds();
   // پیوند خودکار به فهرست مرجع مکان‌ها در صورت تطابق نام
   const locationId = await resolveLocationId(rest.location);
 
@@ -128,11 +158,7 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
       createdById: actor.id,
       owners: { create: owners.map((userId) => ({ userId })) },
       participants: {
-        create: safeParticipants.map((p) => ({
-          userId: p.userId,
-          status: p.status,
-          ...(p.status === "pending" ? {} : { respondedAt: new Date() }),
-        })),
+        create: safeParticipants.map((p) => participantData(p, bosses)),
       },
       required: { create: required.map((userId) => ({ userId })) },
       ...(recurrence
@@ -189,6 +215,8 @@ export async function updateMeeting(
   }
   // اگر نام مکان تغییر کرد، پیوند مرجع هم بازمحاسبه می‌شود
   const locationId = rest.location !== undefined ? await resolveLocationId(rest.location) : undefined;
+  // حضور معاون پژوهش همیشه خودکار تأیید است — در ویرایش هم (حتی با جایگزینی فهرست)
+  const bosses = await bossUserIds();
 
   return prisma.meeting.update({
     where: { id },
@@ -202,11 +230,7 @@ export async function updateMeeting(
         ? {
             participants: {
               deleteMany: {},
-              create: safeParticipants.map((p) => ({
-                userId: p.userId,
-                status: p.status,
-                ...(p.status === "pending" ? {} : { respondedAt: new Date() }),
-              })),
+              create: safeParticipants.map((p) => participantData(p, bosses)),
             },
           }
         : {}),
@@ -293,9 +317,17 @@ export async function respondToInvite(
   });
   if (!participant) throw ApiError.notFound("شما در فهرست شرکت‌کنندگان این رویداد نیستید");
 
+  // معاون پژوهش (boss) نیازی به پاسخ ندارد — هر پاسخی برایش «تأیید» ثبت می‌شود
+  const actor = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { userRole: true },
+  });
+  const effective: ParticipantStatus =
+    actor?.userRole === "boss" ? "accepted" : status;
+
   await prisma.participant.update({
     where: { meetingId_userId: { meetingId, userId } },
-    data: { status, respondedAt: new Date() },
+    data: { status: effective, respondedAt: new Date() },
   });
 
   return getMeeting(meetingId);

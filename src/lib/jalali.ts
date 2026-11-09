@@ -171,6 +171,21 @@ export function addDaysKey(key: string, days: number): string {
   return dateToKey(d);
 }
 
+/**
+ * timestamp شروع یک رویداد به وقت محلی — مرجع واحد گیت‌های زمانی UI
+ * (مثل دکمهٔ «انجام شد» که فقط بعد از فرا رسیدن وقت شروع ظاهر می‌شود)
+ */
+export function meetingStartMs(dateKey: string, startMin: number): number {
+  const d = keyToDate(dateKey);
+  d.setHours(Math.floor(startMin / 60), startMin % 60, 0, 0);
+  return d.getTime();
+}
+
+/** آیا وقت شروع رویداد فرا رسیده است؟ (حتی چند لحظه بعد از شروع) */
+export function startReached(dateKey: string, startMin: number, nowMs: number): boolean {
+  return meetingStartMs(dateKey, startMin) <= nowMs;
+}
+
 export function diffDaysKeys(a: string, b: string): number {
   const ms = keyToDate(a).getTime() - keyToDate(b).getTime();
   return Math.round(ms / 86400000);

@@ -40,6 +40,17 @@ export function SettingsTab() {
     setDirty(true);
   };
 
+  /** بازگردانی به آخرین تنظیمات ذخیره‌شده (دور ریختن تغییرات محلی) */
+  const reloadSettings = async () => {
+    try {
+      setSettings(await fetchSettings());
+      setDirty(false);
+      toast.info("تغییرات بازگردانی شد");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+
   const save = async () => {
     if (!settings) return;
     setBusy(true);
@@ -253,10 +264,18 @@ export function SettingsTab() {
         <p className="text-[13.5px] text-cmuted">
           {dirty ? "تغییرات ذخیره‌نشده دارید" : "همهٔ تغییرات ذخیره شده است"}
         </p>
-        <AdminButton tone="primary" busy={busy} disabled={!dirty} onClick={() => void save()}>
-          <Save size={14} />
-          ذخیرهٔ تنظیمات
-        </AdminButton>
+        <div className="flex items-center gap-2">
+          {dirty && (
+            <AdminButton onClick={() => void reloadSettings()} title="بازگشت به آخرین تنظیمات ذخیره‌شده">
+              <RefreshCw size={14} />
+              بازگردانی تغییرات
+            </AdminButton>
+          )}
+          <AdminButton tone="primary" busy={busy} disabled={!dirty} onClick={() => void save()}>
+            <Save size={14} />
+            ذخیرهٔ تنظیمات
+          </AdminButton>
+        </div>
       </div>
     </div>
   );
