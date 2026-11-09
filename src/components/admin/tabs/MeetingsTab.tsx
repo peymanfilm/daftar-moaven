@@ -13,12 +13,12 @@ import {
   Ban,
   CalendarDays,
   CheckCircle2,
-  ChevronLeft,
+  ChevronDown,
   Clock3,
   Coffee,
   Eye,
+  MapPin,
   MessageSquareText,
-  Minus,
   Network,
   Pencil,
   Plus,
@@ -309,16 +309,28 @@ export function MeetingsTab() {
           }
         />
 
-        <div className="space-y-3 border-b border-cborder px-4 py-3">
-          <div className="flex flex-wrap gap-3">
-            <div className="flex min-w-[200px] flex-1 items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2">
-              <Search size={15} className="shrink-0 text-cmuted" />
+        {/* ---------- نوار ابزار: جست‌وجو، بازه و فیلتر پیشرفته ---------- */}
+        <div className="space-y-3 border-b border-cborder px-4 py-3.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors focus-within:border-cprimary/60">
+              <Search size={16} className="shrink-0 text-cmuted" aria-hidden />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="جست‌وجوی عنوان، مکان، نوع یا نام اعضا..."
-                className="w-full bg-transparent text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
+                aria-label="جست‌وجوی رویدادها"
+                className="w-full bg-transparent text-[14px] font-semibold text-ctext outline-none placeholder:text-cmuted/70"
               />
+              {query.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-cmuted transition-colors hover:bg-ccard hover:text-ctext"
+                  aria-label="پاک‌کردن جست‌وجو"
+                >
+                  <X size={13} aria-hidden />
+                </button>
+              )}
             </div>
             <button
               type="button"
@@ -340,6 +352,84 @@ export function MeetingsTab() {
               )}
             </button>
           </div>
+
+          {/* بازهٔ زمانی — کنترل یکپارچه به‌جای ردیف قرص‌های پراکنده */}
+          <div
+            role="group"
+            aria-label="بازهٔ زمانی رویدادها"
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-cborder bg-ccard2 p-1"
+          >
+            {SCOPES.map((s) => {
+              const sel = scope === s.key;
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => setScope(s.key)}
+                  aria-pressed={sel}
+                  className={
+                    "min-h-[38px] rounded-lg px-3.5 text-[13.5px] font-bold transition-colors " +
+                    (sel ? "bg-cprimary text-white" : "text-csoft hover:bg-ccard hover:text-ctext")
+                  }
+                >
+                  {s.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* آمار تعاملی — عدد بزرگ، برچسب آرام؛ کلیک = همان فیلتر */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="فیلتر وضعیت رویدادها">
+            <CountTile selected={status === ""} count={stats.total} label="همه" tone="neutral" onClick={() => setStatus("")} />
+            <CountTile
+              selected={status === "scheduled"}
+              count={stats.scheduled}
+              label={MEETING_STATUS_META.scheduled.label}
+              tone="warn"
+              onClick={() => setStatus("scheduled")}
+            />
+            <CountTile
+              selected={status === "done"}
+              count={stats.done}
+              label={MEETING_STATUS_META.done.label}
+              tone="success"
+              onClick={() => setStatus("done")}
+            />
+            <CountTile
+              selected={status === "cancelled"}
+              count={stats.cancelled}
+              label={MEETING_STATUS_META.cancelled.label}
+              tone="danger"
+              onClick={() => setStatus("cancelled")}
+            />
+          </div>
+
+          {/* فیلترهای فعال — کاربر همیشه می‌بیند چرا فهرست کوتاه شده است */}
+          {(status !== "" || advActiveCount > 0 || query.trim() !== "") && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span className="text-[12px] font-bold text-cmuted">فیلترهای فعال:</span>
+              {query.trim() && (
+                <FilterChip label={`جست‌وجو: ${query.trim()}`} onClear={() => setQuery("")} />
+              )}
+              {status !== "" && (
+                <FilterChip label={MEETING_STATUS_META[status].label} onClear={() => setStatus("")} />
+              )}
+              {advType && (
+                <FilterChip
+                  label={CATEGORIES.find((c) => c.key === advType)?.label ?? "نوع رویداد"}
+                  onClear={() => setAdvType("")}
+                />
+              )}
+              {advDomain && (
+                <FilterChip
+                  label={advDomain === "internal" ? "درون‌سازمانی" : "برون‌سازمانی"}
+                  onClear={() => setAdvDomain("")}
+                />
+              )}
+              {advFrom && <FilterChip label={`از ${fmtJDateLong(advFrom)}`} onClear={() => setAdvFrom("")} />}
+              {advTo && <FilterChip label={`تا ${fmtJDateLong(advTo)}`} onClear={() => setAdvTo("")} />}
+            </div>
+          )}
 
           {/* فیلتر پیشرفته: تاریخ، نوع، دامنه */}
           {advOpen && (
@@ -386,51 +476,6 @@ export function MeetingsTab() {
               )}
             </div>
           )}
-
-          {/* آمار تعاملی وضعیت — کلیک = فیلتر همان وضعیت */}
-          <div className="no-scrollbar flex gap-2 overflow-x-auto" role="group" aria-label="فیلتر وضعیت رویدادها">
-            <StatusPill selected={status === ""} count={stats.total} label="همه" dot="bg-cmuted" onClick={() => setStatus("")} />
-            <StatusPill
-              selected={status === "scheduled"}
-              count={stats.scheduled}
-              label={MEETING_STATUS_META.scheduled.label}
-              dot="bg-cwarn"
-              onClick={() => setStatus("scheduled")}
-            />
-            <StatusPill
-              selected={status === "done"}
-              count={stats.done}
-              label={MEETING_STATUS_META.done.label}
-              dot="bg-csuccess"
-              onClick={() => setStatus("done")}
-            />
-            <StatusPill
-              selected={status === "cancelled"}
-              count={stats.cancelled}
-              label={MEETING_STATUS_META.cancelled.label}
-              dot="bg-cdanger"
-              onClick={() => setStatus("cancelled")}
-            />
-          </div>
-
-          <div className="no-scrollbar flex gap-2 overflow-x-auto">
-            {SCOPES.map((s) => {
-              const sel = scope === s.key;
-              return (
-                <button
-                  key={s.key}
-                  type="button"
-                  onClick={() => setScope(s.key)}
-                  className={
-                    "shrink-0 rounded-full border px-3.5 py-1.5 text-[14px] font-bold transition-colors " +
-                    (sel ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
-                  }
-                >
-                  {s.label}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {loading ? (
@@ -438,71 +483,95 @@ export function MeetingsTab() {
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<CalendarDays size={20} />}
-            title="رویدادی یافت نشد"
-            hint="فیلترها یا بازهٔ زمانی را تغییر دهید"
+            title="رویدادی با این فیلترها پیدا نشد"
+            hint="بازهٔ زمانی یا فیلترها را تغییر دهید"
           />
         ) : (
           <>
-            <div className="space-y-3 p-4">
+            <div className="space-y-2.5 px-3 py-3 sm:px-4">
               {pageGroups.map((g) => {
                 const open = !closedDays[g.key];
+                const isTodayGroup = g.key === todayKey;
                 return (
-                  <section key={g.key} className="overflow-hidden rounded-2xl border border-cborder">
-                    {/* سرگروه روز — باز/بسته مستقل با − و +، با صفحه‌کلید هم کار می‌کند */}
+                  <section
+                    key={g.key}
+                    className="rounded-2xl border border-cborder bg-ccard focus-within:border-cprimary/40"
+                  >
+                    {/* سرگروه روز — چسبان تا در فهرست بلند گم نشوید */}
                     <button
                       type="button"
                       onClick={() => setClosedDays((prev) => ({ ...prev, [g.key]: !prev[g.key] }))}
                       aria-expanded={open}
                       aria-controls={`day-group-${g.key}`}
                       className={
-                        "flex w-full items-center gap-2 px-3.5 py-2.5 text-right transition-colors hover:bg-ccard2/80 " +
-                        (g.key === todayKey ? "bg-cprimary-soft/60" : "bg-ccard2/70")
+                        "sticky top-0 z-10 flex w-full items-center gap-2.5 border-b border-cborder px-3 py-2.5 text-right transition-colors hover:bg-ccard2 " +
+                        (isTodayGroup ? "bg-cprimary-soft " : "bg-ccard2 ") +
+                        (open ? "rounded-t-2xl" : "rounded-2xl border-b-0")
                       }
                     >
                       <span
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-cborder bg-ccard text-csoft"
+                        className={
+                          "num flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-[16px] font-black leading-none " +
+                          (isTodayGroup
+                            ? "border-cprimary/40 bg-ccard text-cprimary"
+                            : "border-cborder bg-ccard text-ctext")
+                        }
                         aria-hidden
                       >
-                        {open ? <Minus size={14} /> : <Plus size={14} />}
+                        {toFa(parseJKey(g.key).jd)}
                       </span>
-                      <CalendarDays size={14} className="shrink-0 text-cprimary" aria-hidden />
-                      <span
-                        className={
-                          "text-[13.5px] font-extrabold " + (g.key === todayKey ? "text-cprimary" : "text-ctext")
-                        }
-                      >
-                        {fmtJDateLong(g.key)}
+                      <span className="min-w-0">
+                        <span
+                          className={
+                            "block truncate text-[14px] font-extrabold " +
+                            (isTodayGroup ? "text-cprimary" : "text-ctext")
+                          }
+                        >
+                          {fmtJDateLong(g.key)}
+                        </span>
+                        <span className="num mt-0.5 block text-[11.5px] font-bold text-cmuted">
+                          {toFa(g.items.length)} رویداد
+                        </span>
                       </span>
-                      {g.key === todayKey && (
-                        <span className="rounded-full bg-cprimary px-2 py-0.5 text-[10.5px] font-extrabold text-white">امروز</span>
+                      {isTodayGroup && (
+                        <span className="shrink-0 rounded-full bg-cprimary px-2 py-0.5 text-[10.5px] font-extrabold text-white">
+                          امروز
+                        </span>
                       )}
-                      <span className="num text-[12px] font-bold text-cmuted">{toFa(g.items.length)} رویداد</span>
-                      <ChevronLeft
-                        size={15}
-                        className={"mr-auto text-cmuted transition-transform " + (open ? "-rotate-90" : "")}
+                      <ChevronDown
+                        size={16}
+                        className={"mr-auto shrink-0 text-cmuted transition-transform " + (open ? "" : "-rotate-90")}
                         aria-hidden
                       />
                     </button>
 
                     {open && (
-                      <div id={`day-group-${g.key}`} className="divide-y divide-cborder/70">
-                        {g.items.map((m) => {
+                      <div id={`day-group-${g.key}`} role="list">
+                        {g.items.map((m, idx) => {
                           const st: MeetingStatus = m.status ?? "scheduled";
-                          const style = TYPE_STYLE[m.type];
+                          const typeStyle = TYPE_STYLE[m.type];
                           const outcomePending = st === "scheduled" && m.dateKey < todayKey;
                           const guests = m.guests ?? [];
                           const totalPeople = m.participants.length + guests.length;
                           const relatedNames = m.relatedUnitNames ?? [];
+                          const sharedMeeting =
+                            relatedNames.length > 0 ||
+                            Boolean(m.organizerUnitName && m.hostUnitName && m.organizerUnitName !== m.hostUnitName);
+                          const isLast = idx === g.items.length - 1;
+                          const dotColor =
+                            st === "cancelled"
+                              ? "var(--danger)"
+                              : st === "done"
+                                ? "var(--success)"
+                                : outcomePending
+                                  ? "var(--warn)"
+                                  : "var(--primary)";
                           return (
                             <div
                               key={m.id}
-                              className={
-                                "group flex cursor-pointer flex-col gap-2 px-3.5 py-3 transition-colors hover:bg-ccard2/40 sm:flex-row sm:items-center " +
-                                (st === "cancelled" ? "opacity-70" : st === "done" ? "opacity-85" : outcomePending ? "bg-cwarn/[0.04]" : "")
-                              }
-                              onClick={() => setDetail(m)}
-                              role="button"
+                              role="listitem"
                               tabIndex={0}
+                              onClick={() => setDetail(m)}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter" || e.key === " ") {
                                   e.preventDefault();
@@ -510,105 +579,144 @@ export function MeetingsTab() {
                                 }
                               }}
                               aria-label={`جزئیات رویداد ${m.title}`}
+                              className={
+                                "group flex cursor-pointer flex-wrap items-start gap-x-3 gap-y-2 px-3 py-3.5 transition-colors hover:bg-ccard2/70 focus-visible:bg-ccard2/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary sm:flex-nowrap sm:px-4 " +
+                                (isLast ? "rounded-b-2xl " : "") +
+                                (st === "cancelled" ? "opacity-75" : "")
+                              }
                             >
-                              {/* ساعت — ستون ثابت */}
-                              <div className="num flex shrink-0 items-center gap-1.5 text-[13px] font-extrabold text-csoft sm:w-32">
-                                <Clock3 size={13} className="text-cmuted" aria-hidden />
-                                {fmtTime(m.start)}–{fmtTime(m.end)}
+                              {/* ساعت — ستون ثابت و هم‌تراز */}
+                              <div className="num w-[52px] shrink-0 pt-0.5 text-right sm:w-[58px]">
+                                <span className="block text-[14.5px] font-extrabold leading-5 text-ctext">
+                                  {fmtTime(m.start)}
+                                </span>
+                                <span className="mt-0.5 block text-[11.5px] font-semibold text-cmuted">
+                                  {fmtTime(m.end)}
+                                </span>
                               </div>
 
-                              {/* عنوان و نشان‌ها */}
+                              {/* ریل زمانی + نقطهٔ وضعیت: ستون فقرات فهرست */}
+                              <div className="relative flex w-2.5 shrink-0 self-stretch justify-center" aria-hidden>
+                                {!isLast && <span className="absolute bottom-[-14px] left-1/2 top-4 w-px -translate-x-1/2 bg-cborder" />}
+                                <span
+                                  className="relative mt-1.5 h-2.5 w-2.5 rounded-full border-2 border-ccard"
+                                  style={{ background: dotColor }}
+                                />
+                              </div>
+
+                              {/* محتوا */}
                               <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                   <span
                                     className={
-                                      "text-[14px] font-extrabold " +
-                                      (st === "cancelled" ? "text-cmuted line-through decoration-cdanger/50" : "text-ctext")
+                                      "text-[15px] font-extrabold leading-6 " +
+                                      (st === "cancelled"
+                                        ? "text-cmuted line-through decoration-cdanger/50"
+                                        : "text-ctext")
                                     }
                                   >
                                     {m.title}
                                   </span>
-                                  <span className={"rounded-full px-2 py-0.5 text-[10.5px] font-extrabold text-white " + style.bg}>
+                                  <span
+                                    className={"rounded-md px-1.5 py-0.5 text-[11px] font-extrabold " + typeStyle.text}
+                                    style={{ background: "color-mix(in srgb, currentColor 12%, transparent)" }}
+                                  >
                                     {meetingBadgeLabel(m.type)}
                                   </span>
-                                  <MeetingStatusBadge status={st} reason={m.cancelReason} />
-                                  {m.mealEnabled && (
-                                    <span
-                                      className="inline-flex items-center gap-1 rounded-full border border-cwarn/40 bg-cwarn/10 px-2 py-0.5 text-[10.5px] font-bold text-cwarn"
-                                      title={m.mealNotes || undefined}
-                                    >
-                                      <Coffee size={10} aria-hidden />
-                                      {MEAL_TYPE_LABEL[m.mealType ?? "other"]}
-                                    </span>
-                                  )}
-                                  {(relatedNames.length > 0 || (m.organizerUnitName && m.hostUnitName && m.organizerUnitName !== m.hostUnitName)) && (
-                                    <span
-                                      className="inline-flex items-center gap-1 rounded-full border border-cprimary/40 bg-cprimary-soft px-2 py-0.5 text-[10.5px] font-bold text-cprimary"
-                                      title={[m.organizerUnitName, m.hostUnitName, ...relatedNames].filter(Boolean).join(" • ")}
-                                    >
-                                      <Network size={10} aria-hidden />
-                                      جلسهٔ مشترک
-                                    </span>
-                                  )}
-                                  {m.recurring && (
-                                    <span
-                                      className="inline-flex items-center gap-1 rounded-full border border-cborder bg-ccard2 px-2 py-0.5 text-[10.5px] font-bold text-cmuted"
-                                      title="رویداد تکراری"
-                                    >
-                                      <Repeat size={10} aria-hidden />
-                                      تکراری
-                                    </span>
-                                  )}
+                                  {st !== "scheduled" && <MeetingStatusBadge status={st} reason={m.cancelReason} />}
                                   {outcomePending && (
-                                    <span className="rounded-full border border-cwarn/30 bg-cwarn/10 px-2 py-0.5 text-[10.5px] font-bold text-cwarn">
+                                    <span className="rounded-md border border-cwarn/30 bg-cwarn/10 px-1.5 py-0.5 text-[11px] font-extrabold text-cwarn">
                                       نتیجه ثبت نشده
                                     </span>
                                   )}
                                 </div>
-                                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] font-semibold text-cmuted">
-                                  <span className="flex items-center gap-1">
-                                    <CalendarDays size={11} aria-hidden />
-                                    {m.location}
+
+                                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] font-semibold text-csoft">
+                                  <span className="inline-flex min-w-0 items-center gap-1">
+                                    <MapPin size={12} className="shrink-0 text-cmuted" aria-hidden />
+                                    <span className="truncate">{m.location}</span>
                                   </span>
-                                  <span className="num flex items-center gap-1">
-                                    <Users size={11} aria-hidden />
+                                  <span className="num inline-flex items-center gap-1">
+                                    <Users size={12} className="shrink-0 text-cmuted" aria-hidden />
                                     {toFa(totalPeople)} نفر
-                                    {guests.length > 0 && <> (مهمان: {toFa(guests.length)})</>}
+                                    {guests.length > 0 && <> ({toFa(guests.length)} مهمان)</>}
                                   </span>
-                                  {st === "cancelled" && m.cancelReason && (
-                                    <span className="truncate text-cdanger" title={m.cancelReason}>
-                                      علت: {m.cancelReason}
+                                  {m.organizerUnitName && (
+                                    <span className="inline-flex min-w-0 items-center gap-1 text-cmuted">
+                                      <span className="truncate">{m.organizerUnitName}</span>
                                     </span>
                                   )}
                                 </div>
+
+                                {(m.mealEnabled || sharedMeeting || m.recurring || (st === "cancelled" && m.cancelReason)) && (
+                                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px] font-bold">
+                                    {m.mealEnabled && (
+                                      <span
+                                        className="inline-flex items-center gap-1 rounded-md border border-cwarn/35 bg-cwarn/10 px-1.5 py-0.5 text-cwarn"
+                                        title={m.mealNotes || undefined}
+                                      >
+                                        <Coffee size={10} aria-hidden />
+                                        {MEAL_TYPE_LABEL[m.mealType ?? "other"]}
+                                      </span>
+                                    )}
+                                    {sharedMeeting && (
+                                      <span
+                                        className="inline-flex items-center gap-1 rounded-md border border-cprimary/35 bg-cprimary-soft px-1.5 py-0.5 text-cprimary"
+                                        title={[m.organizerUnitName, m.hostUnitName, ...relatedNames]
+                                          .filter(Boolean)
+                                          .join(" • ")}
+                                      >
+                                        <Network size={10} aria-hidden />
+                                        جلسهٔ مشترک
+                                      </span>
+                                    )}
+                                    {m.recurring && (
+                                      <span
+                                        className="inline-flex items-center gap-1 rounded-md border border-cborder bg-ccard2 px-1.5 py-0.5 text-cmuted"
+                                        title="رویداد تکراری"
+                                      >
+                                        <Repeat size={10} aria-hidden />
+                                        تکراری
+                                      </span>
+                                    )}
+                                    {st === "cancelled" && m.cancelReason && (
+                                      <span className="min-w-0 truncate text-[11.5px] font-semibold text-cdanger" title={m.cancelReason}>
+                                        علت: {m.cancelReason}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
                               </div>
 
-                              {/* عملیات سریع — کلیک روی کارت جزئیات را باز می‌کند */}
-                              <div className="flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                              {/* عملیات — آیکونی و آرام تا چشم را نبرد */}
+                              <div
+                                className="flex w-full shrink-0 items-center justify-end gap-0.5 sm:w-auto sm:pt-0.5"
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => e.stopPropagation()}
+                              >
                                 {st === "scheduled" && startReached(m.dateKey, m.start, nowMs) && (
-                                  <AdminButton tone="success" onClick={() => void markDone(m)} title="این رویداد برگزار و تمام شد">
-                                    <CheckCircle2 size={13} />
-                                    انجام شد
-                                  </AdminButton>
+                                  <RowAction
+                                    label="ثبت انجام شد"
+                                    tone="success"
+                                    onClick={() => void markDone(m)}
+                                  >
+                                    <CheckCircle2 size={15} aria-hidden />
+                                  </RowAction>
                                 )}
-                                <AdminButton onClick={() => setEditTarget(m)} title="ویرایش رویداد">
-                                  <Pencil size={13} />
-                                  ویرایش
-                                </AdminButton>
-                                <AdminButton onClick={() => setDetail(m)} title="مشاهدهٔ جزئیات">
-                                  <Eye size={13} />
-                                  جزئیات
-                                </AdminButton>
+                                <RowAction label="ویرایش رویداد" onClick={() => setEditTarget(m)}>
+                                  <Pencil size={15} aria-hidden />
+                                </RowAction>
+                                <RowAction label="مشاهدهٔ جزئیات" onClick={() => setDetail(m)}>
+                                  <Eye size={15} aria-hidden />
+                                </RowAction>
                                 {st !== "scheduled" ? (
-                                  <AdminButton onClick={() => void restore(m)} title="بازگردانی به حالت تنظیم‌شده">
-                                    <RotateCcw size={13} />
-                                    احیا
-                                  </AdminButton>
+                                  <RowAction label="احیا" onClick={() => void restore(m)}>
+                                    <RotateCcw size={15} aria-hidden />
+                                  </RowAction>
                                 ) : (
-                                  <AdminButton tone="danger" onClick={() => setCancelTarget(m)} title="لغو رویداد با ثبت علت اختیاری">
-                                    <Ban size={13} />
-                                    لغو
-                                  </AdminButton>
+                                  <RowAction label="لغو رویداد" tone="danger" onClick={() => setCancelTarget(m)}>
+                                    <Ban size={15} aria-hidden />
+                                  </RowAction>
                                 )}
                               </div>
                             </div>
@@ -620,9 +728,7 @@ export function MeetingsTab() {
                 );
               })}
             </div>
-            <div className="px-4 pb-4">
-              <Pagination page={page} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />
-            </div>
+            <Pagination page={page} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />
           </>
         )}
       </AdminCard>
@@ -689,7 +795,7 @@ export function MeetingsTab() {
   );
 }
 
-/** صفحه‌بندی ساده — سبک‌تر از جدول قبلی */
+/** صفحه‌بندی — بازهٔ نمایش + ناوبری فشرده */
 function Pagination({
   page,
   pageSize,
@@ -703,52 +809,122 @@ function Pagination({
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (pages <= 1) return null;
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
   return (
-    <div className="flex items-center justify-center gap-2 pt-2">
-      <AdminButton disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
-        قبلی
-      </AdminButton>
-      <span className="num text-[13px] font-extrabold text-csoft">
-        {toFa(page)} از {toFa(pages)}
-      </span>
-      <AdminButton disabled={page >= pages} onClick={() => onPageChange(page + 1)}>
-        بعدی
-      </AdminButton>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cborder px-4 py-3">
+      <p className="text-[12.5px] font-semibold text-cmuted">
+        نمایش <span className="num font-extrabold text-csoft">{toFa(from)}</span> تا{" "}
+        <span className="num font-extrabold text-csoft">{toFa(to)}</span> از{" "}
+        <span className="num font-extrabold text-csoft">{toFa(total)}</span> رویداد
+      </p>
+      <div className="flex items-center gap-1.5">
+        <AdminButton disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
+          قبلی
+        </AdminButton>
+        <span className="num rounded-lg border border-cborder bg-ccard2 px-2.5 py-1.5 text-[12.5px] font-extrabold text-csoft">
+          {toFa(page)} / {toFa(pages)}
+        </span>
+        <AdminButton disabled={page >= pages} onClick={() => onPageChange(page + 1)}>
+          بعدی
+        </AdminButton>
+      </div>
     </div>
   );
 }
 
-/** قرص آمار/فیلتر وضعیت — با نقطهٔ رنگی و شمارنده */
-function StatusPill({
+/** رنگ معنایی کاشی‌های آمار — فقط از توکن‌ها */
+const COUNT_TONE = {
+  neutral: "var(--text-soft)",
+  warn: "var(--warn)",
+  success: "var(--success)",
+  danger: "var(--danger)",
+} as const;
+
+/** کاشی آمار/فیلتر وضعیت — عدد بزرگ، برچسب آرام و نقطهٔ رنگی */
+function CountTile({
   selected,
   count,
   label,
-  dot,
+  tone,
   onClick,
 }: {
   selected: boolean;
   count: number;
   label: string;
-  dot: string;
+  tone: keyof typeof COUNT_TONE;
   onClick: () => void;
 }) {
+  const color = COUNT_TONE[tone];
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={selected}
       className={
-        "flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13.5px] font-bold transition-colors " +
+        "flex min-h-[64px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-right transition-colors " +
         (selected
-          ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
-          : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
+          ? "border-cprimary bg-cprimary-soft"
+          : "border-cborder bg-ccard2 hover:border-cprimary/40")
       }
     >
-      <span className={"h-2 w-2 rounded-full " + dot} aria-hidden />
-      {label}
-      <span className="num rounded-full bg-ccard px-1.5 text-[11.5px] font-extrabold text-cmuted">
+      <span
+        className="num text-[22px] font-black leading-none"
+        style={{ color: selected ? "var(--primary)" : color }}
+      >
         {toFa(count)}
       </span>
+      <span className="mt-1 flex items-center gap-1.5 text-[12px] font-bold text-cmuted">
+        <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} aria-hidden />
+        {label}
+      </span>
+    </button>
+  );
+}
+
+/** چیپ فیلتر فعال — قابل حذف، تا کاربر بداند چرا فهرست کوتاه است */
+function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-cborder bg-ccard2 py-0.5 pl-1 pr-2.5 text-[12px] font-bold text-csoft">
+      <span className="truncate">{label}</span>
+      <button
+        type="button"
+        onClick={onClear}
+        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-cmuted transition-colors hover:bg-ccard hover:text-cdanger"
+        aria-label={`حذف فیلتر ${label}`}
+      >
+        <X size={11} aria-hidden />
+      </button>
+    </span>
+  );
+}
+
+/** دکمهٔ آیکونی ردیف — کم‌نویز، با tooltip و برچسب دسترس‌پذیر */
+function RowAction({
+  label,
+  onClick,
+  tone = "default",
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  tone?: "default" | "success" | "danger";
+  children: React.ReactNode;
+}) {
+  const tones = {
+    default: "text-cmuted hover:bg-cprimary-soft hover:text-cprimary",
+    success: "text-cmuted hover:bg-csuccess/10 hover:text-csuccess",
+    danger: "text-cmuted hover:bg-cdanger/10 hover:text-cdanger",
+  } as const;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={"flex h-8 w-8 items-center justify-center rounded-lg transition-colors " + tones[tone]}
+    >
+      {children}
     </button>
   );
 }
