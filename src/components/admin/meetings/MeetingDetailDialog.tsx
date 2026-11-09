@@ -31,8 +31,8 @@ import {
 } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
 import { TYPE_STYLE } from "@/lib/constants";
-import { dateToKey, fmtJFull, startReached } from "@/lib/jalali";
-import { fmtDuration, fmtTime, toFa } from "@/lib/format";
+import { dateToKey, fmtJFull, meetingStartMs, startReached } from "@/lib/jalali";
+import { fmtCountdownLong, fmtDuration, fmtTime, toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
 import { useNow } from "@/hooks/use-now";
 import { AdminButton, AdminDialog, Badge } from "../ui";
@@ -59,7 +59,14 @@ export function MeetingDetailDialog({
   const [busy, setBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   // گیت زمانی: «ثبت «انجام شد»» فقط پس از فرا رسیدن وقت شروع رویداد
-  const nowMs = useNow(30000);
+  // + شمارش معکوس زنده (هر ثانیه — هماهنگ با موبایل)
+  const nowMs = useNow(1000);
+
+  // ⚠️ مبنای شمارش: تایم‌استمپ واقعی رویداد (dateKey + ساعت شروع) — نه امروز
+  const startTsMs = meetingStartMs(meeting.dateKey, meeting.start);
+  const remaining = startTsMs - nowMs;
+  const started = remaining <= 0;
+  const ended = remaining + (meeting.end - meeting.start) * 60000 <= 0;
 
   const byId = useMemo(() => {
     const map: Record<string, ServerUser> = {};
@@ -177,6 +184,47 @@ export function MeetingDetailDialog({
             <CheckCircle2 size={15} className="shrink-0" />
             این رویداد برگزار و تمام شده است — در آمار «انجام شد» شمرده می‌شود.
           </p>
+        )}
+
+        {/* شمارش معکوس زنده — هماهنگ با موبایل (مبنای تاریخ واقعی رویداد) */}
+        {st === "scheduled" && (
+          <div
+            className="mt-3 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3"
+            style={{
+              borderColor:
+                started && !ended
+                  ? "color-mix(in srgb, var(--success) 40%, transparent)"
+                  : "color-mix(in srgb, var(--primary) 40%, transparent)",
+              background:
+                started && !ended
+                  ? "color-mix(in srgb, var(--success) 8%, var(--card))"
+                  : "color-mix(in srgb, var(--primary) 8%, var(--card))",
+            }}
+            role="status"
+          >
+            <div className="min-w-0">
+              <p className="text-[13.5px] font-bold text-csoft">
+                {ended
+                  ? "این رویداد زمانش گذشته است"
+                  : started
+                    ? "رویداد در حال برگزاری است"
+                    : "زمان مانده تا شروع رویداد"}
+              </p>
+              <p className="mt-0.5 text-[12px] font-semibold text-cmuted">
+                {ended
+                  ? "برای ثبت نتیجه از دکمهٔ «انجام شد» استفاده کنید."
+                  : started
+                    ? "حضار در محل رویداد در حال جمع شدن هستند."
+                    : "شمارشگر به‌صورت زنده به‌روزرسانی می‌شود."}
+              </p>
+            </div>
+            <span
+              className="num shrink-0 text-[24px] font-extrabold leading-none"
+              style={{ color: started && !ended ? "var(--success)" : "var(--primary)" }}
+            >
+              {ended ? "۰۰:۰۰:۰۰" : started ? "در جریان" : fmtCountdownLong(remaining)}
+            </span>
+          </div>
         )}
       </section>
 
