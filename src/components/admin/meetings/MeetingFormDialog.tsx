@@ -12,17 +12,28 @@ import {
   AlertTriangle,
   Building2,
   CalendarClock,
+  CalendarDays,
   Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  Clock3,
   Coffee,
   Globe,
   GraduationCap,
+  ListChecks,
+  MapPin,
   Network,
   Plus,
   Repeat,
-  ScrollText,
+  Search,
   Settings2,
   Tag,
+  UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -46,6 +57,7 @@ import {
 import { MEAL_TYPE_LABEL, PARTICIPANT_ROLE_LABEL } from "@/lib/sms-templates";
 import type { ServerUser } from "@/lib/endpoints";
 import { J_WEEKDAYS, dateToKey, fmtJDate, fmtJDateLong, jalaliDow, keyToDate } from "@/lib/jalali";
+import { norm } from "@/lib/persian";
 import { clockToMin, fmtTime, minToClock, toFa } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/app/Pickers";
 import {
@@ -58,12 +70,13 @@ import {
   durationChipLabel,
   type TopCategory,
 } from "@/components/app/create-meeting/config";
+import { pushBackHandler } from "@/lib/back-handler";
 import {
   AdminButton,
-  AdminDialog,
   AdminInput,
   AdminSelect,
   AdminTextarea,
+  Badge,
   Field,
   inputClass,
 } from "../ui";
@@ -86,6 +99,22 @@ const CATEGORY_TONES: Record<TopCategory, AccentTone> = {
   bazdid: "warn",
   amoozesh: "success",
 };
+
+/** مراحل فرم — هر مرحله یک رنگ تأکید دارد تا فرم یکنواخت نباشد */
+const STEPS: { key: string; label: string; tone: AccentTone; icon: React.ElementType }[] = [
+  { key: "type", label: "نوع رویداد", tone: "primary", icon: Tag },
+  { key: "when", label: "زمان و مکان", tone: "info", icon: CalendarClock },
+  { key: "people", label: "افراد", tone: "success", icon: Users },
+  { key: "extra", label: "تکمیل و تنظیمات", tone: "warn", icon: Settings2 },
+];
+
+/** راهنمای کوتاه هر مرحله — بالای پانوشت فرم */
+const STEP_HINTS = [
+  "دسته و دامنه را انتخاب کنید؛ زیرنوع‌های جلسهٔ درون‌سازمانی در همین مرحله مشخص می‌شوند.",
+  "عنوان، تاریخ، ساعت و مکان الزامی‌اند — چیپ‌های تاریخ و مدت، ثبت را سریع‌تر می‌کنند.",
+  "هر تعداد مدیر داخلی و مهمان بیرونی می‌توانید اضافه کنید؛ تعیین نقش اختیاری است.",
+  "واحدها، پذیرایی، تدریس و تکرار را اینجا کامل کنید — سپس رویداد را ثبت کنید.",
+];
 
 const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner", "other"];
 const ROLES: ParticipantRole[] = ["member", "chair", "secretary", "guest"];
@@ -175,6 +204,33 @@ export function MeetingFormDialog({
   const [pickDate, setPickDate] = useState(false);
   const [pickRecurEnd, setPickRecurEnd] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // افزودنی‌های تجربهٔ کاربری (بازطراحی دیالوگ) — بخشی از payload نیستند
+  const [step, setStep] = useState(0);
+  const [showErrors, setShowErrors] = useState(false);
+  const [userQuery, setUserQuery] = useState("");
+
+  // پیش‌نیازهای ثبت — برای نوار پیشرفت، چک‌لیست کنار فرم و بازخورد درون‌فرمی
+  const requiredChecks = [
+    { key: "title", label: "عنوان رویداد", ok: title.trim().length >= 2 },
+    { key: "date", label: "تاریخ برگزاری", ok: Boolean(date) },
+    { key: "time", label: "ساعت پایان بعد از شروع", ok: clockToMin(end) > clockToMin(start) },
+    { key: "location", label: "مکان رویداد", ok: location.trim().length > 0 },
+  ];
+  const filledRequired = requiredChecks.filter((c) => c.ok).length;
+  const completion = Math.round((filledRequired / requiredChecks.length) * 100);
+  const activeStep = STEPS[Math.min(step, STEPS.length - 1)];
+  const activeStepTone = ACCENTS[activeStep.tone];
+  const StepIcon = activeStep.icon;
+  const stepReady = step !== 1 || filledRequired === requiredChecks.length;
+  const goNext = () => {
+    if (!stepReady) {
+      setShowErrors(true);
+      toast.info("برای رفتن به مرحلهٔ بعد، عنوان، تاریخ، ساعت و مکان را کامل کنید");
+      return;
+    }
+    setStep((s) => Math.min(STEPS.length - 1, s + 1));
+  };
 
   // فهرست واحدهای سازمانی
   useEffect(() => {
@@ -276,6 +332,9 @@ export function MeetingFormDialog({
   })();
 
   const submit = async () => {
+    // بازخورد درون‌فرمی: خطاها کنار فیلدها و روی مرحلهٔ «زمان و مکان» نمایان می‌شوند
+    setShowErrors(true);
+    setStep(1);
     if (title.trim().length < 2) {
       toast.error("عنوان جلسه را وارد کنید");
       return;
@@ -375,636 +434,1148 @@ export function MeetingFormDialog({
     }
   };
 
+  // دکمهٔ بازگشت اندروید: همین دیالوگ بسته می‌شود
+  useEffect(
+    () =>
+      pushBackHandler(() => {
+        onClose();
+        return true;
+      }),
+    [onClose],
+  );
+
+  // میان‌برها: Esc = بستن، Ctrl/Cmd + Enter = ثبت
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (pickDate || pickRecurEnd) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      } else if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
+        if (!busy) void submit();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   return (
-    <AdminDialog
-      open
-      wide
-      onClose={onClose}
-      title={isEdit ? "ویرایش رویداد" : "رویداد جدید"}
-      subtitle={isEdit ? meeting?.title : "ثبت رویداد در تقویم معاونت"}
+    <div
+      className="fixed inset-0 z-50 flex items-stretch justify-center sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal
+      aria-labelledby="meeting-form-title"
     >
-      <div className="space-y-3">
-        <div className="flex items-center gap-3 rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3">
+      <div className="fixed inset-0 bg-black/75" onClick={onClose} />
+
+      <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden border border-cborder bg-ccard-solid sm:h-auto sm:max-h-[92dvh] sm:max-w-5xl sm:rounded-2xl">
+        {/* ——— سربرگ ——— */}
+        <header className="flex shrink-0 items-center gap-3 border-b border-cborder px-3.5 py-3 sm:px-4">
           <span
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
             style={{ background: activeTone.soft, color: activeTone.color }}
             aria-hidden
           >
-            <ActiveCategoryIcon size={19} />
+            <ActiveCategoryIcon size={18} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold text-cmuted">در حال ثبت</p>
-            <h3 className="truncate text-[15px] font-black text-ctext">
-              {activeCategory.label} · {scope === "internal" ? "درون سازمانی" : "برون سازمانی"}
-            </h3>
+            <div className="flex items-center gap-2">
+              <h2 id="meeting-form-title" className="truncate text-[16px] font-black text-ctext">
+                {isEdit ? "ویرایش رویداد" : "رویداد جدید"}
+              </h2>
+              <span className="hidden shrink-0 rounded-full border border-cborder bg-ccard2 px-2 py-0.5 text-[11px] font-bold text-csoft sm:inline-flex">
+                {meetingBadgeLabel(type)}
+              </span>
+            </div>
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] font-semibold text-cmuted">
+              <span style={{ color: activeTone.color }}>{activeCategory.label}</span>
+              <span aria-hidden>·</span>
+              {scope === "internal" ? "درون سازمانی" : "برون سازمانی"}
+              <span aria-hidden>·</span>
+              <span className="num">{fmtJDateLong(date)}</span>
+            </p>
           </div>
-          <span className="hidden shrink-0 rounded-full border border-cborder bg-ccard px-2.5 py-1 text-[11px] font-bold text-csoft sm:inline-flex">
-            {meetingBadgeLabel(type)}
-          </span>
-        </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cborder bg-ccard2 text-cmuted transition-colors hover:text-ctext"
+            aria-label="بستن فرم"
+          >
+            <X size={16} />
+          </button>
+        </header>
 
-        <FormSection tone="primary" icon={<Tag size={16} />} title="نوع و دامنه" hint="دسته‌بندی و سطح برگزاری">
-          <Field label="نوع رویداد">
-            <div className="grid grid-cols-4 gap-2">
-              {CATEGORIES.map((c) => {
-                const selected = c.key === topCategory;
-                const tone = ACCENTS[CATEGORY_TONES[c.key]];
-                const Icon = c.icon;
-                return (
-                  <button
-                    key={c.key}
-                    type="button"
-                    onClick={() => applyCategory(c.key)}
-                    aria-pressed={selected}
-                    style={selected ? { borderColor: tone.color, background: tone.soft, color: tone.color } : undefined}
-                    className={`flex min-h-[66px] flex-col items-center justify-center gap-1.5 rounded-xl border px-1 py-2 text-[12.5px] font-bold transition-colors ${
-                      selected ? "" : "border-cborder bg-ccard text-csoft hover:border-cprimary/40 hover:text-ctext"
-                    }`}
+        {/* ——— نشانگر مراحل ——— */}
+        <ol
+          className="no-scrollbar flex shrink-0 items-stretch gap-1.5 overflow-x-auto border-b border-cborder px-3 py-2 sm:px-4"
+          aria-label="مراحل ثبت رویداد"
+        >
+          {STEPS.map((s, i) => {
+            const tone = ACCENTS[s.tone];
+            const active = i === step;
+            const done = i < step;
+            const Icon = s.icon;
+            return (
+              <li key={s.key} className="min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => setStep(i)}
+                  aria-current={active ? "step" : undefined}
+                  className={
+                    "flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-right transition-colors " +
+                    (active ? "bg-ccard2" : "border-transparent hover:bg-ccard2/60")
+                  }
+                  style={active ? { borderColor: tone.color, background: tone.soft } : undefined}
+                >
+                  <span
+                    className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11.5px] font-black"
+                    style={{
+                      background: done ? "color-mix(in srgb, var(--success) 14%, transparent)" : tone.soft,
+                      color: done ? "var(--success)" : tone.color,
+                    }}
+                    aria-hidden
                   >
-                    <span
-                      className="flex h-7 w-7 items-center justify-center rounded-lg"
-                      style={{ background: tone.soft, color: tone.color }}
-                      aria-hidden
-                    >
-                      <Icon size={15} />
-                    </span>
-                    {c.label}
-                  </button>
-                );
-              })}
-            </div>
-          </Field>
+                    {done ? <Check size={12} /> : toFa(i + 1)}
+                  </span>
+                  <span
+                    className={"min-w-0 flex-1 truncate text-[12.5px] font-extrabold " + (active ? "" : "text-csoft")}
+                    style={active ? { color: tone.color } : undefined}
+                  >
+                    {s.label}
+                  </span>
+                  <Icon
+                    size={13}
+                    className="hidden shrink-0 sm:block"
+                    style={{ color: active ? tone.color : "var(--muted)" }}
+                    aria-hidden
+                  />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
 
-          <Field label="دامنه">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => applyScope("internal")}
-                aria-pressed={scope === "internal"}
-                style={
-                  scope === "internal"
-                    ? { borderColor: ACCENTS.primary.color, background: ACCENTS.primary.soft, color: ACCENTS.primary.color }
-                    : undefined
-                }
-                className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-3 text-[13.5px] font-bold transition-colors ${
-                  scope === "internal" ? "" : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
-                }`}
-              >
-                <Building2 size={16} aria-hidden />
-                درون سازمانی
-              </button>
-              <button
-                type="button"
-                onClick={() => applyScope("external")}
-                aria-pressed={scope === "external"}
-                style={
-                  scope === "external"
-                    ? { borderColor: ACCENTS.info.color, background: ACCENTS.info.soft, color: ACCENTS.info.color }
-                    : undefined
-                }
-                className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-3 text-[13.5px] font-bold transition-colors ${
-                  scope === "external" ? "" : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
-                }`}
-              >
-                <Globe size={16} aria-hidden />
-                برون سازمانی
-              </button>
-            </div>
-          </Field>
-
-          {topCategory === "jalaseh" && scope === "internal" && (
-            <Field label="سطح برگزاری">
-              <div className="flex flex-wrap gap-2">
-                {JALASEH_SUBTYPES.map((t) => {
-                  const selected = type === t;
+        {/* ——— بدنه: فرم + خلاصهٔ زنده ——— */}
+        <div className="flex min-h-0 flex-1">
+          <div className="slim-scroll min-w-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3 sm:px-4">
+            {/* ۱ · نوع و دامنه */}
+            <Section
+              id="type"
+              open={step === 0}
+              tone="primary"
+              icon={<Tag size={15} />}
+              title="نوع و دامنه"
+              hint="دسته‌بندی رویداد و سطح برگزاری"
+              status={meetingBadgeLabel(type)}
+            >
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {CATEGORIES.map((c) => {
+                  const selected = c.key === topCategory;
+                  const tone = ACCENTS[CATEGORY_TONES[c.key]];
+                  const Icon = c.icon;
                   return (
                     <button
-                      key={t}
+                      key={c.key}
                       type="button"
-                      onClick={() => setType(t)}
+                      onClick={() => applyCategory(c.key)}
                       aria-pressed={selected}
-                      className={`rounded-xl border px-3 py-2 text-[13px] font-bold transition-colors ${
-                        selected
-                          ? "border-cprimary bg-cprimary-soft text-cprimary"
-                          : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
+                      style={selected ? { borderColor: tone.color, background: tone.soft, color: tone.color } : undefined}
+                      className={`relative flex min-h-[62px] items-center justify-center gap-2 rounded-xl border px-2 text-[13px] font-bold transition-colors ${
+                        selected ? "" : "border-cborder bg-ccard text-csoft hover:border-cprimary/40 hover:text-ctext"
                       }`}
                     >
-                      {SUBTYPE_SHORT[t]}
+                      <Icon size={16} aria-hidden />
+                      {c.label}
+                      {selected && (
+                        <CheckCircle2
+                          size={13}
+                          className="absolute top-1.5 end-1.5"
+                          style={{ color: tone.color }}
+                          aria-hidden
+                        />
+                      )}
                     </button>
                   );
                 })}
               </div>
-            </Field>
-          )}
-        </FormSection>
 
-        <FormSection tone="info" icon={<CalendarClock size={16} />} title="زمان، مکان و شرح" hint="عنوان، تاریخ، ساعت، محل و دستور جلسه">
-          <Field label="عنوان جلسه">
-            <AdminInput value={title} onChange={(e) => setTitle(e.target.value)} />
-          </Field>
-
-          <Field label="شرح جلسه / دستور جلسه (اختیاری)">
-            <AdminTextarea
-              value={agenda}
-              onChange={(e) => setAgenda(e.target.value)}
-              placeholder="مثال: بررسی پیشنهادهای همکاری و تعیین مسئول پیگیری"
-            />
-          </Field>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Field label="تاریخ">
-              <button type="button" className={inputClass} onClick={() => setPickDate(true)}>
-                <span className="num">{fmtJDateLong(date)}</span>
-              </button>
-            </Field>
-            <Field label="ساعت شروع">
-              <TimeField value={start} onChange={setStart} ariaLabel="ساعت شروع" />
-            </Field>
-            <Field label="ساعت پایان">
-              <TimeField value={end} onChange={setEnd} ariaLabel="ساعت پایان" />
-            </Field>
-          </div>
-
-          {/* مدت رویداد — ساعت پایان در فیلد بالا به‌صورت دستی هم قابل ویرایش است؛
-              چیپ‌های زیر میان‌بر انتخاب سریع مدت‌اند و همان فیلد پایان را به‌روز می‌کنند. */}
-          <Field label="مدت رویداد">
-            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
-              {DURATIONS.map((d) => {
-                const selected = clockToMin(end) - clockToMin(start) === d;
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setEnd(minToClock(Math.min(24 * 60, clockToMin(start) + d)))}
-                    aria-pressed={selected}
-                    className={
-                      "shrink-0 rounded-full border px-3.5 py-1.5 text-[13.5px] font-bold transition-colors " +
-                      (selected
-                        ? "border-cprimary bg-cprimary text-white"
-                        : "border-cborder bg-ccard text-csoft hover:border-cprimary/40 hover:text-ctext")
-                    }
-                  >
-                    {durationChipLabel(d)}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-cmuted">
-              <CalendarClock size={12} aria-hidden />
-              زمان پایان:
-              <span className="num font-extrabold text-ctext">{fmtTime(clockToMin(end))}</span>
-            </p>
-          </Field>
-
-          {conflicts.length > 0 && (
-            <div className="rounded-xl border border-cwarn/40 bg-cwarn/10 px-3 py-3">
-              <p className="flex items-center gap-2 text-[13.5px] font-extrabold text-cwarn">
-                <AlertTriangle size={14} />
-                تداخل زمانی با {toFa(conflicts.length)} جلسهٔ دیگر
-              </p>
-              <ul className="mt-1.5 space-y-1">
-                {conflicts.slice(0, 4).map((c) => (
-                  <li key={c.id} className="num text-[12.5px] text-csoft">
-                    {fmtJDate(c.dateKey, { withYear: false })} · {fmtTime(c.start)}–{fmtTime(c.end)} · {c.title}
-                  </li>
-                ))}
-              </ul>
-              {suggestion && (
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setStart(minToClock(suggestion.start));
-                    setEnd(minToClock(suggestion.end));
-                  }}
-                  className="mt-2 rounded-xl bg-cwarn px-3 py-1.5 text-[13px] font-bold text-white transition-transform active:scale-95"
-                >
-                  پیشنهاد زمان بدون تداخل: {fmtTime(suggestion.start)} تا {fmtTime(suggestion.end)}
-                </button>
-              )}
-            </div>
-          )}
-
-          <Field label="مکان رویداد">
-            <AdminInput
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              list="meeting-locations-list"
-              placeholder="نام مکان — آزاد (مثلاً سالن فرمانداری)"
-              aria-label="نام مکان رویداد"
-            />
-            <datalist id="meeting-locations-list">
-              {locations.map((l) => (
-                <option key={l.id} value={l.name} />
-              ))}
-            </datalist>
-            <p className="mt-1 text-[11.5px] text-cmuted">
-              مکان می‌تواند در معاونت یا سازمان دیگری باشد؛ از فهرست پیشنهادی انتخاب کنید یا نام جدید بنویسید.
-            </p>
-          </Field>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="آدرس مکان (اختیاری)">
-              <AdminInput
-                value={locationAddress}
-                onChange={(e) => setLocationAddress(e.target.value)}
-                placeholder="مثال: ساختمان مرکزی، طبقهٔ دوم"
-              />
-            </Field>
-            <Field label="توضیحات مکان (اختیاری)">
-              <AdminInput
-                value={locationNotes}
-                onChange={(e) => setLocationNotes(e.target.value)}
-                placeholder="مثال: از در ورودی شمالی وارد شوید"
-              />
-            </Field>
-          </div>
-        </FormSection>
-
-        <FormSection tone="neutral" icon={<Network size={16} />} title="واحدهای سازمانی" hint="برگزارکننده، میزبان و واحدهای مرتبط (جلسهٔ مشترک)">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="واحد برگزارکننده (اختیاری)">
-              <AdminSelect value={organizerUnitId} onChange={(e) => setOrganizerUnitId(e.target.value)}>
-                <option value="">—</option>
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </AdminSelect>
-            </Field>
-            <Field label="واحد میزبان (اختیاری)">
-              <AdminSelect value={hostUnitId} onChange={(e) => setHostUnitId(e.target.value)}>
-                <option value="">—</option>
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </AdminSelect>
-            </Field>
-          </div>
-
-          <Field label="سایر واحدهای مرتبط (جلسهٔ مشترک چند معاونت/واحد)">
-            <div className="flex flex-wrap gap-2">
-              {units
-                .filter((u) => u.id !== organizerUnitId && u.id !== hostUnitId)
-                .map((u) => {
-                  const on = relatedUnitIds.includes(u.id);
-                  return (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => setRelatedUnitIds((prev) => toggle(prev, u.id))}
-                      aria-pressed={on}
-                      className={`rounded-full border px-3 py-1.5 text-[12.5px] font-bold transition-colors ${
-                        on
-                          ? "border-cprimary bg-cprimary-soft text-cprimary"
-                          : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
-                      }`}
-                    >
-                      {on && <Check size={11} className="ml-1 inline" aria-hidden />}
-                      {u.name}
-                    </button>
-                  );
-                })}
-              {units.length === 0 && (
-                <p className="text-[12px] font-semibold text-cmuted">هنوز واحدی ثبت نشده است — اولین واحد را اضافه کنید</p>
-              )}
-            </div>
-          </Field>
-
-          <Field label="ثبت واحد جدید">
-            <div className="flex gap-2">
-              <AdminInput
-                value={newUnitName}
-                onChange={(e) => setNewUnitName(e.target.value)}
-                placeholder="مثال: معاونت برنامه‌ریزی و توسعه"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    void addUnit();
+                  onClick={() => applyScope("internal")}
+                  aria-pressed={scope === "internal"}
+                  style={
+                    scope === "internal"
+                      ? { borderColor: ACCENTS.primary.color, background: ACCENTS.primary.soft, color: ACCENTS.primary.color }
+                      : undefined
                   }
-                }}
-              />
-              <AdminButton tone="primary" busy={creatingUnit} onClick={() => void addUnit()}>
-                <Plus size={13} />
-                ثبت
-              </AdminButton>
-            </div>
-          </Field>
-        </FormSection>
-
-        <FormSection
-          tone="success"
-          icon={<Users size={16} />}
-          title="شرکت‌کنندگان داخلی"
-          hint={
-            participants.length
-              ? `${toFa(participants.length)} نفر انتخاب شده — نقش هر فرد قابل تعیین است`
-              : "مدیران سامانه — نقش (رئیس/دبیر/عضو) در صورت نیاز"
-          }
-        >
-          {/* انتخاب همه / لغو انتخاب همه — با یک کلیک */}
-          <div className="flex items-center justify-between gap-2">
-            <span className="num text-[12.5px] font-bold text-cmuted">
-              {toFa(participants.length)} از {toFa(activeUsers.length)} نفر
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                const allOn = activeUsers.length > 0 && participants.length === activeUsers.length;
-                setParticipants(allOn ? [] : activeUsers.map((u) => u.id));
-              }}
-              aria-pressed={activeUsers.length > 0 && participants.length === activeUsers.length}
-              className={
-                "flex min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-bold transition-colors " +
-                (activeUsers.length > 0 && participants.length === activeUsers.length
-                  ? "border-cprimary bg-cprimary text-white"
-                  : "border-cborder bg-ccard text-csoft hover:border-cprimary/50 hover:text-cprimary")
-              }
-            >
-              <Check size={13} aria-hidden />
-              {activeUsers.length > 0 && participants.length === activeUsers.length
-                ? "لغو انتخاب همه"
-                : "انتخاب همه"}
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {activeUsers.map((u) => {
-              const on = participants.includes(u.id);
-              return (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => setParticipants((prev) => toggle(prev, u.id))}
-                  aria-pressed={on}
-                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors ${
-                    on
-                      ? "border-csuccess bg-csuccess/10 text-csuccess"
-                      : "border-cborder bg-ccard text-csoft hover:border-csuccess/40"
+                  className={`flex min-h-[46px] items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold transition-colors ${
+                    scope === "internal" ? "" : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
                   }`}
                 >
-                  {on && <Check size={12} aria-hidden />}
-                  {u.name}
+                  <Building2 size={15} aria-hidden />
+                  درون سازمانی
                 </button>
-              );
-            })}
-          </div>
+                <button
+                  type="button"
+                  onClick={() => applyScope("external")}
+                  aria-pressed={scope === "external"}
+                  style={
+                    scope === "external"
+                      ? { borderColor: ACCENTS.info.color, background: ACCENTS.info.soft, color: ACCENTS.info.color }
+                      : undefined
+                  }
+                  className={`flex min-h-[46px] items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold transition-colors ${
+                    scope === "external" ? "" : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
+                  }`}
+                >
+                  <Globe size={15} aria-hidden />
+                  برون سازمانی
+                </button>
+              </div>
 
-          {participants.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-[11.5px] font-bold text-cmuted">نقش در جلسه (اختیاری):</p>
-              {participants.map((pid) => (
-                <div key={pid} className="flex items-center justify-between gap-2 rounded-lg border border-cborder bg-ccard px-3 py-1.5">
-                  <span className="truncate text-[13px] font-bold text-csoft">
-                    {activeUsers.find((u) => u.id === pid)?.name ?? pid}
-                  </span>
-                  <AdminSelect
-                    value={roles[pid] ?? "member"}
-                    onChange={(e) => setRoles((prev) => ({ ...prev, [pid]: e.target.value as ParticipantRole }))}
-                    aria-label={`نقش ${activeUsers.find((u) => u.id === pid)?.name ?? ""}`}
-                    className="w-36"
-                  >
-                    {ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {PARTICIPANT_ROLE_LABEL[r]}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                </div>
-              ))}
-            </div>
-          )}
-        </FormSection>
-
-        <FormSection
-          tone="warn"
-          icon={<Users size={16} />}
-          title="مهمانان بیرونی"
-          hint="بدون حساب کاربری — نام الزامی؛ شماره فقط برای پیامک"
-        >
-          <GuestsEditor guests={guests} onChange={setGuests} />
-        </FormSection>
-
-        <FormSection tone="primary" icon={<Coffee size={16} />} title="پذیرایی و وعدهٔ غذایی" hint="اختیاری — فقط رویدادهای همراه وعده">
-          <label className="flex items-center justify-between gap-2 rounded-xl border border-cborder bg-ccard p-3 text-[13.5px] font-bold">
-            <span className="flex items-center gap-2">
-              <Coffee size={15} className="text-cprimary" aria-hidden />
-              این رویداد همراه با وعدهٔ غذایی است
-            </span>
-            <input
-              type="checkbox"
-              checked={mealEnabled}
-              onChange={(e) => setMealEnabled(e.target.checked)}
-              className="h-4 w-4 accent-[var(--primary)]"
-            />
-          </label>
-
-          {mealEnabled && (
-            <div className="space-y-3">
-              <Field label="نوع وعده">
-                <div className="flex flex-wrap gap-2">
-                  {MEAL_TYPES.map((mt) => (
-                    <button
-                      key={mt}
-                      type="button"
-                      onClick={() => setMealType(mt)}
-                      aria-pressed={mealType === mt}
-                      className={`rounded-xl border px-3.5 py-2 text-[13px] font-bold transition-colors ${
-                        mealType === mt
-                          ? "border-cprimary bg-cprimary text-white"
-                          : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
-                      }`}
-                    >
-                      {MEAL_TYPE_LABEL[mt]}
-                    </button>
-                  ))}
-                </div>
-              </Field>
-              <Field label="توضیحات پذیرایی (اختیاری)">
-                <AdminInput
-                  value={mealNotes}
-                  onChange={(e) => setMealNotes(e.target.value)}
-                  placeholder="مثال: پذیرایی صبحانه برای مهمانان — رستوران طبقهٔ همکف"
-                />
-              </Field>
-            </div>
-          )}
-        </FormSection>
-
-        {isTeaching && (
-          <FormSection tone="warn" icon={<GraduationCap size={16} />} title="مشخصات آموزشی" hint="فقط برای رویدادهای تدریس">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="ترم">
-                <AdminInput value={term} onChange={(e) => setTerm(e.target.value)} placeholder="مثال: ۱۴۰۴-۲" />
-              </Field>
-              <Field label="نام درس">
-                <AdminInput value={courseName} onChange={(e) => setCourseName(e.target.value)} />
-              </Field>
-              <Field label="کلاس/رشته">
-                <AdminInput value={className} onChange={(e) => setClassName(e.target.value)} placeholder="مثال: دهم ریاضی" />
-              </Field>
-              <Field label="شماره جلسه">
-                <AdminInput
-                  dir="ltr"
-                  className="num text-left"
-                  value={sessionNumber}
-                  onChange={(e) => setSessionNumber(e.target.value)}
-                  placeholder="1"
-                />
-              </Field>
-            </div>
-          </FormSection>
-        )}
-
-        <FormSection tone="neutral" icon={<Settings2 size={16} />} title="تنظیمات پیشرفته" hint="ماموریت، تکرار و یادداشت محرمانه">
-          <Field label="پیوند ماموریت (اختیاری)">
-            <AdminSelect value={missionId} onChange={(e) => setMissionId(e.target.value)}>
-              <option value="">—</option>
-              {missions.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.title}
-                </option>
-              ))}
-            </AdminSelect>
-          </Field>
-
-          <div className="rounded-xl border border-cborder bg-ccard p-3">
-            <label className="flex items-center justify-between gap-2 text-[13.5px] font-bold">
-              <span className="flex items-center gap-2">
-                <Repeat size={15} className="text-cprimary" aria-hidden />
-                تکرار رویداد
-              </span>
-              <input
-                type="checkbox"
-                checked={recurring}
-                onChange={(e) => {
-                  const v = e.target.checked;
-                  setRecurring(v);
-                  if (v && recurDays.length === 0) setRecurDays([jalaliDow(keyToDate(date))]);
-                }}
-                className="h-4 w-4 accent-[var(--primary)]"
-              />
-            </label>
-            {recurring && (
-              <div className="mt-3 space-y-3">
-                <div className="flex rounded-xl border border-cborder bg-ccard2 p-1">
-                  {(
-                    [
-                      { key: "weekly", label: "هفتگی" },
-                      { key: "monthly", label: "ماهانه" },
-                    ] as { key: "weekly" | "monthly"; label: string }[]
-                  ).map((p) => (
-                    <button
-                      key={p.key}
-                      type="button"
-                      onClick={() => setRecurPattern(p.key)}
-                      className={`flex-1 rounded-lg py-1.5 text-[13.5px] font-bold transition-colors ${
-                        recurPattern === p.key ? "bg-cprimary text-white" : "text-cmuted"
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-                {recurPattern === "weekly" ? (
+              {topCategory === "jalaseh" && scope === "internal" && (
+                <div>
+                  <p className="mb-1.5 text-[12px] font-bold text-cmuted">سطح برگزاری</p>
                   <div className="flex flex-wrap gap-2">
-                    {J_WEEKDAYS.map((d, i) => {
-                      const on = recurDays.includes(i);
+                    {JALASEH_SUBTYPES.map((t) => {
+                      const selected = type === t;
                       return (
                         <button
-                          key={d}
+                          key={t}
                           type="button"
-                          onClick={() =>
-                            setRecurDays((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]))
-                          }
-                          className={`rounded-xl border px-3 py-1.5 text-[13px] font-bold transition-colors ${
-                            on ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-cmuted"
+                          onClick={() => setType(t)}
+                          aria-pressed={selected}
+                          className={`min-h-[38px] rounded-xl border px-3.5 text-[12.5px] font-bold transition-colors ${
+                            selected
+                              ? "border-cprimary bg-cprimary-soft text-cprimary"
+                              : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
                           }`}
                         >
-                          {d}
+                          {SUBTYPE_SHORT[t]}
                         </button>
                       );
                     })}
                   </div>
+                </div>
+              )}
+            </Section>
+
+            {/* ۲ · زمان، مکان و شرح */}
+            <Section
+              id="when"
+              open={step === 1}
+              tone="info"
+              icon={<CalendarClock size={15} />}
+              title="زمان و مکان"
+              hint="عنوان، تاریخ، ساعت، محل و دستور جلسه"
+              status={
+                filledRequired === requiredChecks.length ? "کامل" : `${toFa(filledRequired)}/${toFa(requiredChecks.length)}`
+              }
+            >
+              <Field label="عنوان جلسه *">
+                <AdminInput
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="مثال: جلسهٔ هم‌اندیشی برنامهٔ عملیاتی"
+                  aria-invalid={showErrors && title.trim().length < 2}
+                  className={showErrors && title.trim().length < 2 ? "border-cdanger/60" : ""}
+                />
+                {showErrors && title.trim().length < 2 && <ErrorNote>عنوان باید حداقل ۲ حرف باشد.</ErrorNote>}
+              </Field>
+
+              <Field label="شرح جلسه / دستور جلسه (اختیاری)">
+                <AdminTextarea
+                  value={agenda}
+                  onChange={(e) => setAgenda(e.target.value)}
+                  placeholder="مثال: بررسی پیشنهادهای همکاری و تعیین مسئول پیگیری"
+                />
+              </Field>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-bold text-csoft">تاریخ برگزاری</span>
+                  <div className="flex items-center gap-1.5">
+                    {QUICK_DATE_OFFSETS.map((q) => {
+                      const key = dateToKey(shiftDays(new Date(), q.days));
+                      const selected = key === date;
+                      return (
+                        <button
+                          key={q.days}
+                          type="button"
+                          onClick={() => setDate(key)}
+                          aria-pressed={selected}
+                          className={`rounded-full border px-2.5 py-1 text-[11.5px] font-bold transition-colors ${
+                            selected
+                              ? "border-cprimary bg-cprimary-soft text-cprimary"
+                              : "border-cborder bg-ccard text-cmuted hover:text-ctext"
+                          }`}
+                        >
+                          {q.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={inputClass + " flex items-center justify-between gap-2"}
+                  onClick={() => setPickDate(true)}
+                >
+                  <span className="num">{fmtJDateLong(date)}</span>
+                  <CalendarDays size={15} className="text-cmuted" aria-hidden />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <Field label="ساعت شروع">
+                  <TimeField value={start} onChange={setStart} ariaLabel="ساعت شروع" />
+                </Field>
+                <Field label="ساعت پایان">
+                  <TimeField value={end} onChange={setEnd} ariaLabel="ساعت پایان" />
+                </Field>
+              </div>
+              {showErrors && clockToMin(end) <= clockToMin(start) && (
+                <ErrorNote>ساعت پایان باید بعد از ساعت شروع باشد.</ErrorNote>
+              )}
+
+              <div>
+                <p className="mb-1.5 text-[12px] font-bold text-cmuted">میان‌بر مدت رویداد</p>
+                <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+                  {DURATIONS.map((d) => {
+                    const selected = clockToMin(end) - clockToMin(start) === d;
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setEnd(minToClock(Math.min(24 * 60, clockToMin(start) + d)))}
+                        aria-pressed={selected}
+                        className={
+                          "min-h-[34px] shrink-0 rounded-full border px-3.5 text-[12.5px] font-bold transition-colors " +
+                          (selected
+                            ? "border-cprimary bg-cprimary text-white"
+                            : "border-cborder bg-ccard text-csoft hover:border-cprimary/40 hover:text-ctext")
+                        }
+                      >
+                        {durationChipLabel(d)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-cmuted">
+                  <Clock3 size={12} aria-hidden />
+                  مدت این رویداد
+                  <span className="num font-extrabold text-ctext">
+                    {toFa(Math.max(0, clockToMin(end) - clockToMin(start)))} دقیقه
+                  </span>
+                </p>
+              </div>
+
+              {conflicts.length > 0 && (
+                <div className="rounded-xl border border-cwarn/40 bg-cwarn/8 px-3 py-2.5">
+                  <p className="flex items-center gap-1.5 text-[13px] font-extrabold text-cwarn">
+                    <AlertTriangle size={14} aria-hidden />
+                    تداخل زمانی با {toFa(conflicts.length)} رویداد دیگر
+                  </p>
+                  <ul className="mt-1.5 space-y-1">
+                    {conflicts.slice(0, 4).map((c) => (
+                      <li key={c.id} className="num text-[12px] font-semibold text-csoft">
+                        {fmtJDate(c.dateKey, { withYear: false })} · {fmtTime(c.start)}–{fmtTime(c.end)} · {c.title}
+                      </li>
+                    ))}
+                  </ul>
+                  {suggestion && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStart(minToClock(suggestion.start));
+                        setEnd(minToClock(suggestion.end));
+                      }}
+                      className="mt-2 inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-cwarn px-3 text-[12.5px] font-bold text-white transition-opacity hover:opacity-90"
+                    >
+                      <Clock3 size={13} aria-hidden />
+                      استفاده از بازهٔ بدون تداخل: <span className="num">{fmtTime(suggestion.start)}–{fmtTime(suggestion.end)}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <Field label="مکان رویداد *">
+                <AdminInput
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  list="meeting-locations-list"
+                  placeholder="نام مکان — آزاد (مثلاً سالن فرمانداری)"
+                  aria-label="نام مکان رویداد"
+                  aria-invalid={showErrors && !location.trim()}
+                  className={showErrors && !location.trim() ? "border-cdanger/60" : ""}
+                />
+                <datalist id="meeting-locations-list">
+                  {locations.map((l) => (
+                    <option key={l.id} value={l.name} />
+                  ))}
+                </datalist>
+                {showErrors && !location.trim() ? (
+                  <ErrorNote>نام مکان الزامی است — از پیشنهادها انتخاب کنید یا نام جدید بنویسید.</ErrorNote>
                 ) : (
-                  <Field label="روز ماه">
+                  locations.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      <span className="text-[11px] font-bold text-cmuted">مکان‌های پرکاربرد:</span>
+                      {locations.slice(0, 4).map((l) => (
+                        <button
+                          key={l.id}
+                          type="button"
+                          onClick={() => setLocation(l.name)}
+                          className={
+                            "rounded-full border px-2.5 py-0.5 text-[11.5px] font-bold transition-colors " +
+                            (location === l.name
+                              ? "border-cprimary bg-cprimary-soft text-cprimary"
+                              : "border-cborder bg-ccard text-cmuted hover:text-ctext")
+                          }
+                        >
+                          {l.name}
+                        </button>
+                      ))}
+                    </div>
+                  )
+                )}
+              </Field>
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <Field label="آدرس مکان (اختیاری)">
+                  <AdminInput
+                    value={locationAddress}
+                    onChange={(e) => setLocationAddress(e.target.value)}
+                    placeholder="مثال: ساختمان مرکزی، طبقهٔ دوم"
+                  />
+                </Field>
+                <Field label="توضیحات مکان (اختیاری)">
+                  <AdminInput
+                    value={locationNotes}
+                    onChange={(e) => setLocationNotes(e.target.value)}
+                    placeholder="مثال: از در ورودی شمالی وارد شوید"
+                  />
+                </Field>
+              </div>
+            </Section>
+
+            {/* ۳ · واحدهای سازمانی */}
+            <Section
+              id="units"
+              open={step === 3}
+              tone="neutral"
+              icon={<Network size={15} />}
+              title="واحدهای سازمانی"
+              hint="برگزارکننده، میزبان و واحدهای مرتبط"
+              status={relatedUnitIds.length ? `${toFa(relatedUnitIds.length)} واحد مرتبط` : undefined}
+            >
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <Field label="واحد برگزارکننده (اختیاری)">
+                  <AdminSelect value={organizerUnitId} onChange={(e) => setOrganizerUnitId(e.target.value)}>
+                    <option value="">—</option>
+                    {units.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </AdminSelect>
+                </Field>
+                <Field label="واحد میزبان (اختیاری)">
+                  <AdminSelect value={hostUnitId} onChange={(e) => setHostUnitId(e.target.value)}>
+                    <option value="">—</option>
+                    {units.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </AdminSelect>
+                </Field>
+              </div>
+
+              <Field label="سایر واحدهای مرتبط (جلسهٔ مشترک)">
+                <div className="flex flex-wrap gap-2">
+                  {units
+                    .filter((u) => u.id !== organizerUnitId && u.id !== hostUnitId)
+                    .map((u) => {
+                      const on = relatedUnitIds.includes(u.id);
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => setRelatedUnitIds((prev) => toggle(prev, u.id))}
+                          aria-pressed={on}
+                          className={`inline-flex min-h-[34px] items-center gap-1 rounded-full border px-3 text-[12.5px] font-bold transition-colors ${
+                            on
+                              ? "border-cprimary bg-cprimary-soft text-cprimary"
+                              : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
+                          }`}
+                        >
+                          {on && <Check size={11} aria-hidden />}
+                          {u.name}
+                        </button>
+                      );
+                    })}
+                  {units.length === 0 && (
+                    <p className="text-[12px] font-semibold text-cmuted">هنوز واحدی ثبت نشده است — اولین واحد را اضافه کنید</p>
+                  )}
+                </div>
+              </Field>
+
+              <Field label="ثبت واحد جدید">
+                <div className="flex gap-2">
+                  <AdminInput
+                    value={newUnitName}
+                    onChange={(e) => setNewUnitName(e.target.value)}
+                    placeholder="مثال: معاونت برنامه‌ریزی و توسعه"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void addUnit();
+                      }
+                    }}
+                  />
+                  <AdminButton tone="primary" busy={creatingUnit} onClick={() => void addUnit()} className="shrink-0">
+                    <Plus size={13} />
+                    ثبت
+                  </AdminButton>
+                </div>
+              </Field>
+            </Section>
+
+            {/* ۴ · شرکت‌کنندگان داخلی */}
+            <Section
+              id="people"
+              open={step === 2}
+              tone="success"
+              icon={<Users size={15} />}
+              title="شرکت‌کنندگان داخلی"
+              hint="مدیران سامانه — نقش هر فرد قابل تعیین است"
+              status={participants.length ? `${toFa(participants.length)} نفر` : undefined}
+            >
+              <div className="flex items-center gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Search
+                    size={14}
+                    className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-cmuted"
+                    aria-hidden
+                  />
+                  <AdminInput
+                    value={userQuery}
+                    onChange={(e) => setUserQuery(e.target.value)}
+                    placeholder="جست‌وجوی نام…"
+                    className="ps-9"
+                    aria-label="جست‌وجوی شرکت‌کننده"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const allOn = activeUsers.length > 0 && participants.length === activeUsers.length;
+                    setParticipants(allOn ? [] : activeUsers.map((u) => u.id));
+                  }}
+                  aria-pressed={activeUsers.length > 0 && participants.length === activeUsers.length}
+                  className={
+                    "flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[12.5px] font-bold transition-colors " +
+                    (activeUsers.length > 0 && participants.length === activeUsers.length
+                      ? "border-cprimary bg-cprimary text-white"
+                      : "border-cborder bg-ccard text-csoft hover:border-cprimary/50 hover:text-cprimary")
+                  }
+                >
+                  <Check size={13} aria-hidden />
+                  {activeUsers.length > 0 && participants.length === activeUsers.length ? "لغو همه" : "همه"}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {activeUsers
+                  .filter((u) => !userQuery.trim() || norm(u.name).includes(norm(userQuery.trim())))
+                  .map((u) => {
+                    const on = participants.includes(u.id);
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() => setParticipants((prev) => toggle(prev, u.id))}
+                        aria-pressed={on}
+                        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-bold transition-colors ${
+                          on
+                            ? "border-csuccess bg-csuccess/10 text-csuccess"
+                            : "border-cborder bg-ccard text-csoft hover:border-csuccess/40"
+                        }`}
+                      >
+                        {on ? <Check size={11} aria-hidden /> : null}
+                        {u.name}
+                      </button>
+                    );
+                  })}
+                {activeUsers.filter((u) => !userQuery.trim() || norm(u.name).includes(norm(userQuery.trim()))).length === 0 && (
+                  <p className="text-[12px] font-semibold text-cmuted">نفری با این نام پیدا نشد.</p>
+                )}
+              </div>
+
+              {participants.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[11.5px] font-bold text-cmuted">نقش در جلسه (اختیاری)</p>
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {participants.map((pid) => (
+                      <div
+                        key={pid}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-cborder bg-ccard2 px-2.5 py-1.5"
+                      >
+                        <span className="truncate text-[12.5px] font-bold text-csoft">
+                          {activeUsers.find((u) => u.id === pid)?.name ?? pid}
+                        </span>
+                        <AdminSelect
+                          value={roles[pid] ?? "member"}
+                          onChange={(e) => setRoles((prev) => ({ ...prev, [pid]: e.target.value as ParticipantRole }))}
+                          aria-label={`نقش ${activeUsers.find((u) => u.id === pid)?.name ?? ""}`}
+                          className="w-28 shrink-0 px-2 py-1 text-[12px]"
+                        >
+                          {ROLES.map((r) => (
+                            <option key={r} value={r}>
+                              {PARTICIPANT_ROLE_LABEL[r]}
+                            </option>
+                          ))}
+                        </AdminSelect>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </Section>
+
+            {/* ۵ · مهمانان بیرونی */}
+            <Section
+              id="guests"
+              open={step === 2}
+              tone="warn"
+              icon={<UserPlus size={15} />}
+              title="مهمانان بیرونی"
+              hint="بدون حساب کاربری — نام الزامی؛ شماره فقط برای پیامک"
+              status={guests.length ? `${toFa(guests.length)} مهمان` : undefined}
+            >
+              <GuestsEditor guests={guests} onChange={setGuests} />
+            </Section>
+
+            {/* ۶ · پذیرایی */}
+            <Section
+              id="meal"
+              open={step === 3}
+              tone="primary"
+              icon={<Coffee size={15} />}
+              title="پذیرایی و وعدهٔ غذایی"
+              hint="اختیاری — فقط رویدادهای همراه وعده"
+              status={mealEnabled ? MEAL_TYPE_LABEL[mealType] : undefined}
+            >
+              <ToggleRow
+                checked={mealEnabled}
+                onChange={setMealEnabled}
+                icon={<Coffee size={15} />}
+                label="این رویداد همراه با وعدهٔ غذایی است"
+                description="با فعال‌کردن، نوع وعده و توضیحات پذیرایی نمایش داده می‌شود"
+              />
+
+              {mealEnabled && (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {MEAL_TYPES.map((mt) => (
+                      <button
+                        key={mt}
+                        type="button"
+                        onClick={() => setMealType(mt)}
+                        aria-pressed={mealType === mt}
+                        className={`min-h-[36px] rounded-xl border px-3.5 text-[12.5px] font-bold transition-colors ${
+                          mealType === mt
+                            ? "border-cprimary bg-cprimary-soft text-cprimary"
+                            : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
+                        }`}
+                      >
+                        {MEAL_TYPE_LABEL[mt]}
+                      </button>
+                    ))}
+                  </div>
+                  <AdminInput
+                    value={mealNotes}
+                    onChange={(e) => setMealNotes(e.target.value)}
+                    placeholder="توضیحات پذیرایی — مثال: رستوران طبقهٔ همکف"
+                    aria-label="توضیحات پذیرایی"
+                  />
+                </>
+              )}
+            </Section>
+
+            {/* ۷ · مشخصات آموزشی */}
+            {isTeaching && (
+              <Section
+                id="teaching"
+                open={step === 3}
+                tone="warn"
+                icon={<GraduationCap size={15} />}
+                title="مشخصات آموزشی"
+                hint="فقط برای رویدادهای تدریس"
+                status={courseName.trim() ? courseName.trim() : undefined}
+              >
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Field label="ترم">
+                    <AdminInput value={term} onChange={(e) => setTerm(e.target.value)} placeholder="مثال: ۱۴۰۴-۲" />
+                  </Field>
+                  <Field label="نام درس">
+                    <AdminInput value={courseName} onChange={(e) => setCourseName(e.target.value)} />
+                  </Field>
+                  <Field label="کلاس/رشته">
+                    <AdminInput
+                      value={className}
+                      onChange={(e) => setClassName(e.target.value)}
+                      placeholder="مثال: دهم ریاضی"
+                    />
+                  </Field>
+                  <Field label="شماره جلسه">
                     <AdminInput
                       dir="ltr"
                       className="num text-left"
-                      type="number"
-                      min={1}
-                      max={31}
-                      value={recurDayOfMonth}
-                      onChange={(e) => setRecurDayOfMonth(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
+                      value={sessionNumber}
+                      onChange={(e) => setSessionNumber(e.target.value)}
+                      placeholder="1"
                     />
                   </Field>
-                )}
-                <Field label="تاریخ پایان تکرار (اختیاری)">
-                  <button type="button" className={inputClass} onClick={() => setPickRecurEnd(true)}>
-                    <span className="num">{recurEnd ? fmtJDateLong(recurEnd) : "—"}</span>
-                  </button>
-                </Field>
-              </div>
+                </div>
+              </Section>
             )}
+
+            {/* ۸ · تنظیمات پیشرفته */}
+            <Section
+              id="advanced"
+              open={step === 3}
+              tone="neutral"
+              icon={<Settings2 size={15} />}
+              title="تنظیمات پیشرفته"
+              hint="ماموریت، تکرار و یادداشت محرمانه"
+              status={recurring ? (recurPattern === "weekly" ? "تکرار هفتگی" : "تکرار ماهانه") : undefined}
+            >
+              <Field label="پیوند ماموریت (اختیاری)">
+                <AdminSelect value={missionId} onChange={(e) => setMissionId(e.target.value)}>
+                  <option value="">—</option>
+                  {missions.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.title}
+                    </option>
+                  ))}
+                </AdminSelect>
+              </Field>
+
+              <ToggleRow
+                checked={recurring}
+                onChange={(v) => {
+                  setRecurring(v);
+                  if (v && recurDays.length === 0) setRecurDays([jalaliDow(keyToDate(date))]);
+                }}
+                icon={<Repeat size={15} />}
+                label="تکرار رویداد"
+                description="برای جلسات دوره‌ای — هفتگی یا ماهانه"
+              />
+
+              {recurring && (
+                <div className="space-y-2.5 rounded-xl border border-cborder bg-ccard2 p-2.5">
+                  <div className="flex rounded-lg border border-cborder bg-ccard p-1">
+                    {(
+                      [
+                        { key: "weekly", label: "هفتگی" },
+                        { key: "monthly", label: "ماهانه" },
+                      ] as { key: "weekly" | "monthly"; label: string }[]
+                    ).map((p) => (
+                      <button
+                        key={p.key}
+                        type="button"
+                        onClick={() => setRecurPattern(p.key)}
+                        aria-pressed={recurPattern === p.key}
+                        className={`min-h-[32px] flex-1 rounded-md text-[12.5px] font-bold transition-colors ${
+                          recurPattern === p.key ? "bg-cprimary text-white" : "text-cmuted hover:text-ctext"
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {recurPattern === "weekly" ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {J_WEEKDAYS.map((d, i) => {
+                        const on = recurDays.includes(i);
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() =>
+                              setRecurDays((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]))
+                            }
+                            aria-pressed={on}
+                            className={`min-h-[34px] rounded-lg border px-3 text-[12.5px] font-bold transition-colors ${
+                              on ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard text-cmuted"
+                            }`}
+                          >
+                            {d}
+                          </button>
+                        );
+                      })}
+                      {showErrors && recurDays.length === 0 && <ErrorNote>حداقل یک روز هفته را انتخاب کنید.</ErrorNote>}
+                    </div>
+                  ) : (
+                    <Field label="روز ماه">
+                      <AdminInput
+                        dir="ltr"
+                        className="num text-left"
+                        type="number"
+                        min={1}
+                        max={31}
+                        value={recurDayOfMonth}
+                        onChange={(e) => setRecurDayOfMonth(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
+                      />
+                    </Field>
+                  )}
+
+                  <Field label="تاریخ پایان تکرار (اختیاری)">
+                    <button
+                      type="button"
+                      className={inputClass + " flex items-center justify-between gap-2"}
+                      onClick={() => setPickRecurEnd(true)}
+                    >
+                      <span className="num">{recurEnd ? fmtJDateLong(recurEnd) : "بدون پایان"}</span>
+                      <CalendarDays size={15} className="text-cmuted" aria-hidden />
+                    </button>
+                  </Field>
+                </div>
+              )}
+
+              <Field label="یادداشت محرمانه (فقط رئیس و مسئول دفتر)">
+                <AdminTextarea value={note} onChange={(e) => setNote(e.target.value)} />
+              </Field>
+            </Section>
+
+            {/* راهنمای مرحله — زمینهٔ رنگی ملایم با رنگ تأکید همین مرحله */}
+            <div
+              className="flex items-start gap-2 rounded-xl border px-3 py-2.5"
+              style={{
+                borderColor: `color-mix(in srgb, ${activeStepTone.color} 30%, transparent)`,
+                background: `color-mix(in srgb, ${activeStepTone.color} 7%, transparent)`,
+              }}
+            >
+              <span
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full"
+                style={{ background: activeStepTone.soft, color: activeStepTone.color }}
+                aria-hidden
+              >
+                <StepIcon size={11} />
+              </span>
+              <p className="text-[11.5px] font-semibold leading-5 text-csoft">{STEP_HINTS[step] ?? STEP_HINTS[0]}</p>
+            </div>
           </div>
 
-          <Field label="یادداشت محرمانه (فقط رئیس و مسئول دفتر)">
-            <AdminTextarea value={note} onChange={(e) => setNote(e.target.value)} />
-          </Field>
-        </FormSection>
+          {/* ——— ستون خلاصهٔ زنده (دسکتاپ) ——— */}
+          <aside className="slim-scroll hidden w-[286px] shrink-0 space-y-2.5 overflow-y-auto border-s border-cborder bg-ccard2/40 p-3 lg:block">
+            <div className="rounded-xl border border-cborder bg-ccard p-3">
+              <span
+                className="mb-2 block h-0.5 w-9 rounded-full"
+                style={{ background: activeTone.color }}
+                aria-hidden
+              />
+              <p className="text-[11px] font-bold text-cmuted">پیش‌نمایش رویداد</p>
+              <h3 className="mt-1 line-clamp-2 text-[14px] font-black leading-6 text-ctext">
+                {title.trim() || "بدون عنوان"}
+              </h3>
+              <div className="mt-2.5 space-y-1.5">
+                <SummaryRow icon={<CalendarDays size={13} />}>
+                  <span className="num">{fmtJDateLong(date)}</span>
+                </SummaryRow>
+                <SummaryRow icon={<Clock3 size={13} />}>
+                  <span className="num">
+                    {fmtTime(clockToMin(start))}–{fmtTime(clockToMin(end))}
+                  </span>
+                  <span className="text-cmuted">· {toFa(Math.max(0, clockToMin(end) - clockToMin(start)))} دقیقه</span>
+                </SummaryRow>
+                <SummaryRow icon={<MapPin size={13} />}>
+                  <span className="truncate">{location.trim() || "مکان تعیین نشده"}</span>
+                </SummaryRow>
+                {organizerUnitId && (
+                  <SummaryRow icon={<Network size={13} />}>
+                    <span className="truncate">{units.find((u) => u.id === organizerUnitId)?.name}</span>
+                  </SummaryRow>
+                )}
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                <Badge tone="primary">{meetingBadgeLabel(type)}</Badge>
+                <Badge tone={participants.length ? "success" : "neutral"}>{toFa(participants.length)} نفر داخلی</Badge>
+                <Badge tone={guests.length ? "warn" : "neutral"}>{toFa(guests.length)} مهمان</Badge>
+                {mealEnabled && <Badge tone="primary">{MEAL_TYPE_LABEL[mealType]}</Badge>}
+                {recurring && <Badge tone="neutral">{recurPattern === "weekly" ? "هفتگی" : "ماهانه"}</Badge>}
+                {isTeaching && <Badge tone="neutral">تدریس</Badge>}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-cborder bg-ccard p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-[11.5px] font-bold text-cmuted">
+                  <ListChecks size={13} aria-hidden />
+                  پیش‌نیازهای ثبت
+                </p>
+                <span className="num text-[12px] font-extrabold text-csoft">
+                  {toFa(filledRequired)}/{toFa(requiredChecks.length)}
+                </span>
+              </div>
+              <ul className="mt-2 space-y-1.5">
+                {requiredChecks.map((c) => (
+                  <li key={c.key} className="flex items-center gap-1.5 text-[12px] font-bold">
+                    {c.ok ? (
+                      <CheckCircle2 size={13} className="text-csuccess" aria-hidden />
+                    ) : (
+                      <Circle size={13} className="text-cmuted/60" aria-hidden />
+                    )}
+                    <span className={c.ok ? "text-csoft" : "text-cmuted"}>{c.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {conflicts.length > 0 && (
+              <div className="rounded-xl border border-cwarn/40 bg-cwarn/8 p-3">
+                <p className="flex items-center gap-1.5 text-[12px] font-extrabold text-cwarn">
+                  <AlertTriangle size={13} aria-hidden />
+                  {toFa(conflicts.length)} تداخل زمانی
+                </p>
+                <p className="mt-1 text-[11.5px] font-semibold leading-5 text-csoft">
+                  در همین بازه، رویداد دیگری برای افراد انتخاب‌شده ثبت شده است.
+                </p>
+              </div>
+            )}
+
+            <p className="rounded-xl border border-dashed border-cborder p-3 text-[11.5px] font-semibold leading-5 text-cmuted">
+              پس از ثبت، رویداد فوراً در فهرست و تقویم معاونت دیده می‌شود. دعوت و پیامک از همین صفحه، بعد از ثبت، در دسترس است.
+            </p>
+          </aside>
+        </div>
+
+        {/* ——— پانوشت چسبان ——— */}
+        <footer className="shrink-0 border-t border-cborder bg-ccard-solid px-3.5 py-2.5 sm:px-4">
+          <div className="flex items-center gap-3">
+            <div className="hidden min-w-0 flex-1 sm:block">
+              <div className="flex items-center justify-between text-[11.5px] font-bold text-cmuted">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
+                    style={{ background: activeTone.soft, color: activeTone.color }}
+                    aria-hidden
+                  >
+                    <StepIcon size={10} />
+                  </span>
+                  <span className="truncate">
+                    مرحلهٔ <span className="num">{toFa(step + 1)}</span> از{" "}
+                    <span className="num">{toFa(STEPS.length)}</span> — {activeStep.label}
+                  </span>
+                </span>
+                <span className="num shrink-0">{toFa(completion)}٪ تکمیل</span>
+              </div>
+              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-ccard2">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${completion}%`,
+                    background: completion === 100 ? "var(--success)" : "var(--primary)",
+                  }}
+                />
+              </div>
+            </div>
+            <div className="flex flex-1 items-center justify-end gap-1.5 sm:flex-none">
+              {step > 0 && (
+                <AdminButton
+                  onClick={() => setStep((s) => Math.max(0, s - 1))}
+                  className="min-h-[40px] px-2.5"
+                  aria-label="مرحلهٔ قبل"
+                  title="مرحلهٔ قبل"
+                >
+                  <ChevronRight size={16} aria-hidden />
+                </AdminButton>
+              )}
+              <AdminButton onClick={onClose} className="min-h-[40px]">
+                انصراف
+              </AdminButton>
+              {step < STEPS.length - 1 ? (
+                <AdminButton tone="primary" onClick={goNext} className="min-h-[40px] px-4">
+                  مرحلهٔ بعد
+                  <ChevronLeft size={15} aria-hidden />
+                </AdminButton>
+              ) : (
+                <AdminButton
+                  tone="primary"
+                  busy={busy}
+                  onClick={() => void submit()}
+                  className="min-h-[40px] px-4"
+                >
+                  <Check size={15} />
+                  {isEdit ? "ذخیرهٔ تغییرات" : "ثبت رویداد"}
+                </AdminButton>
+              )}
+            </div>
+          </div>
+          <p className="mt-1.5 hidden text-[11px] font-semibold text-cmuted sm:block">
+            میان‌بر: <span className="rounded border border-cborder bg-ccard2 px-1 py-0.5 text-[10.5px]">Ctrl</span> +{" "}
+            <span className="rounded border border-cborder bg-ccard2 px-1 py-0.5 text-[10.5px]">Enter</span> برای ثبت —
+            کلید Esc فرم را می‌بندد.
+          </p>
+        </footer>
       </div>
 
       <JalaliDatePicker open={pickDate} onClose={() => setPickDate(false)} value={date} onChange={setDate} />
-      <JalaliDatePicker open={pickRecurEnd} onClose={() => setPickRecurEnd(false)} value={recurEnd || date} onChange={setRecurEnd} />
-
-      <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="flex items-center gap-1.5 text-[11.5px] text-cmuted">
-          <ScrollText size={12} aria-hidden />
-          پس از ثبت، رویداد بلافاصله در فهرست و تقویم معاونت نمایش داده می‌شود.
-        </p>
-        <div className="flex justify-end gap-2">
-          <AdminButton onClick={onClose}>انصراف</AdminButton>
-          <AdminButton tone="primary" busy={busy} onClick={() => void submit()}>
-            <Check size={14} />
-            {isEdit ? "ذخیرهٔ تغییرات" : "ثبت رویداد"}
-          </AdminButton>
-        </div>
-      </div>
-    </AdminDialog>
+      <JalaliDatePicker
+        open={pickRecurEnd}
+        onClose={() => setPickRecurEnd(false)}
+        value={recurEnd || date}
+        onChange={setRecurEnd}
+      />
+    </div>
   );
 }
 
-function FormSection({
+/** بازه‌های تاریخ پیشنهادی برای انتخاب یک‌ضربه‌ای */
+const QUICK_DATE_OFFSETS = [
+  { label: "امروز", days: 0 },
+  { label: "فردا", days: 1 },
+  { label: "هفتهٔ بعد", days: 7 },
+] as const;
+
+function shiftDays(base: Date, days: number) {
+  const d = new Date(base);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+/** کارت مرحله — سربرگ رنگیِ ثابت، بدون تاشو (نمایش فقط در مرحلهٔ فعال) */
+function Section({
+  id,
+  open,
+  tone,
   icon,
   title,
   hint,
-  tone,
+  status,
   children,
 }: {
+  id: string;
+  open: boolean;
+  /** سازگاری با فراخوانی‌های قبلی — دیگر استفاده نمی‌شود */
+  onToggle?: () => void;
+  tone: AccentTone;
   icon: ReactNode;
   title: string;
   hint?: string;
-  tone: AccentTone;
+  status?: string;
   children: ReactNode;
 }) {
+  if (!open) return null;
   const accent = ACCENTS[tone];
   return (
-    <section className="rounded-2xl border border-cborder bg-ccard2/50 p-3.5">
-      <header className="mb-3 flex items-center gap-2.5">
+    <section className="overflow-hidden rounded-xl border border-cborder bg-ccard">
+      <header
+        className="flex items-center gap-2.5 border-b border-cborder px-3 py-2.5"
+        style={{ background: accent.soft }}
+      >
         <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
-          style={{ background: accent.soft, color: accent.color }}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ccard-solid"
+          style={{ color: accent.color }}
           aria-hidden
         >
           {icon}
         </span>
-        <div className="min-w-0">
-          <h3 className="text-[13.5px] font-extrabold text-ctext">{title}</h3>
-          {hint && <p className="mt-0.5 truncate text-[11px] text-cmuted">{hint}</p>}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <h3 className="truncate text-[13px] font-extrabold text-ctext">{title}</h3>
+            {status && (
+              <span className="max-w-[45%] truncate rounded-full bg-ccard-solid px-2 py-0.5 text-[10.5px] font-bold text-csoft">
+                {status}
+              </span>
+            )}
+          </div>
+          {hint && <p className="mt-0.5 truncate text-[11.5px] font-semibold text-csoft/80">{hint}</p>}
         </div>
       </header>
-      <div className="space-y-3">{children}</div>
+      <div id={`meeting-sec-${id}`} className="space-y-2.5 px-3 py-3">
+        {children}
+      </div>
     </section>
+  );
+}
+
+/** ردیف خلاصه در ستون کنار */
+function SummaryRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <p className="flex items-center gap-1.5 text-[12px] font-semibold text-csoft">
+      <span className="text-cmuted" aria-hidden>
+        {icon}
+      </span>
+      {children}
+    </p>
+  );
+}
+
+/** کلید تعویضی (سوییچ) — دسترس‌پذیر، بدون سایه */
+function ToggleRow({
+  checked,
+  onChange,
+  icon,
+  label,
+  description,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  icon: ReactNode;
+  label: string;
+  description?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={
+        "flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-right transition-colors " +
+        (checked ? "border-cprimary/45 bg-cprimary-soft" : "border-cborder bg-ccard hover:border-cprimary/40")
+      }
+    >
+      <span
+        className={"flex h-8 w-8 shrink-0 items-center justify-center rounded-lg " + (checked ? "text-cprimary" : "text-cmuted")}
+        style={{ background: "color-mix(in srgb, currentColor 12%, transparent)" }}
+        aria-hidden
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-extrabold text-ctext">{label}</span>
+        {description && <span className="mt-0.5 block text-[11.5px] font-semibold text-cmuted">{description}</span>}
+      </span>
+      <span
+        className={
+          "relative h-5 w-9 shrink-0 rounded-full transition-colors " + (checked ? "bg-cprimary" : "bg-cmuted/35")
+        }
+        aria-hidden
+      >
+        <span
+          className={
+            "absolute top-0.5 h-4 w-4 rounded-full bg-ccard-solid transition-all " +
+            (checked ? "start-[18px]" : "start-0.5")
+          }
+        />
+      </span>
+    </button>
+  );
+}
+
+/** خطای درون‌فرمی — کنار همان فیلد */
+function ErrorNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="mt-1 flex items-start gap-1 text-[11.5px] font-bold text-cdanger">
+      <AlertTriangle size={11} className="mt-0.5 shrink-0" aria-hidden />
+      {children}
+    </p>
   );
 }

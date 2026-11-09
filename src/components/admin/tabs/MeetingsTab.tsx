@@ -492,6 +492,7 @@ export function MeetingsTab() {
               {pageGroups.map((g) => {
                 const open = !closedDays[g.key];
                 const isTodayGroup = g.key === todayKey;
+                const isPastGroup = g.key < todayKey;
                 return (
                   <section
                     key={g.key}
@@ -509,12 +510,20 @@ export function MeetingsTab() {
                         (open ? "rounded-t-2xl" : "rounded-2xl border-b-0")
                       }
                     >
+                      {/* چیپ روز — رنگ = نسبت روز با امروز (گذشته/امروز/آینده) */}
                       <span
                         className={
                           "num flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-[16px] font-black leading-none " +
                           (isTodayGroup
                             ? "border-cprimary/40 bg-ccard text-cprimary"
-                            : "border-cborder bg-ccard text-ctext")
+                            : isPastGroup
+                              ? "border-cborder bg-ccard2 text-muted"
+                              : "border-cborder bg-ccard text-ctext")
+                        }
+                        style={
+                          !isTodayGroup && !isPastGroup
+                            ? { borderColor: "color-mix(in srgb, var(--indigo) 35%, transparent)", color: "var(--indigo)" }
+                            : undefined
                         }
                         aria-hidden
                       >
@@ -585,6 +594,13 @@ export function MeetingsTab() {
                                 (st === "cancelled" ? "opacity-75" : "")
                               }
                             >
+                              {/* نوار رنگ نوع رویداد — نشانهٔ بصری در لبهٔ ردیف */}
+                              <span
+                                aria-hidden
+                                className={"w-[3px] shrink-0 self-stretch rounded-full " + typeStyle.text}
+                                style={{ background: "currentColor" }}
+                              />
+
                               {/* ساعت — ستون ثابت و هم‌تراز */}
                               <div className="num w-[52px] shrink-0 pt-0.5 text-right sm:w-[58px]">
                                 <span className="block text-[14.5px] font-extrabold leading-5 text-ctext">
@@ -636,8 +652,26 @@ export function MeetingsTab() {
                                     <MapPin size={12} className="shrink-0 text-cmuted" aria-hidden />
                                     <span className="truncate">{m.location}</span>
                                   </span>
-                                  <span className="num inline-flex items-center gap-1">
+                                  <span className="num inline-flex items-center gap-1.5">
                                     <Users size={12} className="shrink-0 text-cmuted" aria-hidden />
+                                    {m.participants.length > 0 && (
+                                      <span className="flex items-center -space-x-1.5 space-x-reverse" aria-hidden>
+                                        {m.participants.slice(0, 3).map((p) => {
+                                          const person = users.find((u) => u.id === p.personId);
+                                          const initial = (person?.name ?? "؟").trim().charAt(0);
+                                          return (
+                                            <span
+                                              key={p.personId}
+                                              className="flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-ccard text-[9px] font-black text-white"
+                                              style={{ background: person?.color ?? "var(--muted)" }}
+                                              title={person?.name}
+                                            >
+                                              {initial}
+                                            </span>
+                                          );
+                                        })}
+                                      </span>
+                                    )}
                                     {toFa(totalPeople)} نفر
                                     {guests.length > 0 && <> ({toFa(guests.length)} مهمان)</>}
                                   </span>
@@ -672,7 +706,12 @@ export function MeetingsTab() {
                                     )}
                                     {m.recurring && (
                                       <span
-                                        className="inline-flex items-center gap-1 rounded-md border border-cborder bg-ccard2 px-1.5 py-0.5 text-cmuted"
+                                        className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5"
+                                        style={{
+                                          borderColor: "color-mix(in srgb, var(--indigo) 35%, transparent)",
+                                          background: "color-mix(in srgb, var(--indigo) 10%, transparent)",
+                                          color: "var(--indigo)",
+                                        }}
                                         title="رویداد تکراری"
                                       >
                                         <Repeat size={10} aria-hidden />
@@ -861,11 +900,17 @@ function CountTile({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
+      style={
+        selected
+          ? undefined
+          : {
+              background: `color-mix(in srgb, ${color} 6%, transparent)`,
+              borderColor: `color-mix(in srgb, ${color} 22%, transparent)`,
+            }
+      }
       className={
         "flex min-h-[64px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-right transition-colors " +
-        (selected
-          ? "border-cprimary bg-cprimary-soft"
-          : "border-cborder bg-ccard2 hover:border-cprimary/40")
+        (selected ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard2 hover:border-cprimary/40")
       }
     >
       <span
