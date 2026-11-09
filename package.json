@@ -31,7 +31,7 @@
     "db:reset": "prisma migrate reset",
     "build:static": "node scripts/build-static.mjs",
     "build:android": "npm run build:static && npm run cap:sync",
-    "cap:sync": "node scripts/android-notification-icon.mjs && node scripts/android-app-icons.mjs && node scripts/android-splash.mjs && cap sync android",
+    "cap:sync": "node scripts/android-notification-icon.mjs && node scripts/android-app-icons.mjs && node scripts/android-splash.mjs && node scripts/android-permissions.mjs && cap sync android",
     "cap:open": "cap open android",
     "cap:icons": "capacitor-assets generate --android"
   },
@@ -96,6 +96,7 @@
     "zustand": "^5.0.6"
   },
   "devDependencies": {
+    "@capacitor-community/contacts": "7.2.0",
     "@capacitor/android": "^7.6.9",
     "@capacitor/app": "^7.1.2",
     "@capacitor/cli": "^7.6.9",

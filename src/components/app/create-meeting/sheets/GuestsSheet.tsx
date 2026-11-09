@@ -15,6 +15,8 @@ import type { ParticipantRole } from "@/lib/types";
 import { toFa } from "@/lib/format";
 import { norm } from "@/lib/persian";
 import { isContactPickerSupported, pickDeviceContacts } from "@/lib/contact-import";
+import { isNative } from "@/lib/native";
+import { DeviceContactsSheet } from "./DeviceContactsSheet";
 import { ContactsManagerSheet } from "@/components/app/ContactsManagerSheet";
 import type { GuestRow } from "../useCreateMeeting";
 
@@ -32,6 +34,7 @@ export function GuestsSheet({
   setGuests: (guests: GuestRow[]) => void;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [deviceOpen, setDeviceOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
   // ویرایش زنده روی وضعیت والد — بدون آینهٔ محلی (ریسک ناهمگامی ندارد)
   const local = guests;
@@ -71,6 +74,13 @@ export function GuestsSheet({
   };
 
   const addFromDevice = async () => {
+    // نسخهٔ بومی (APK): WebView کاپَسیتور Contact Picker API مرورگر را ندارد و
+    // فراخوانی آن با خطای «unable to open a contact selector» رد می‌شود —
+    // به جای آن شیت درون‌اپی با پلاگین بومی مخاطبین باز می‌شود
+    if (isNative()) {
+      setDeviceOpen(true);
+      return;
+    }
     if (!isContactPickerSupported()) {
       toast.error("مرورگر فعلی دسترسی به مخاطبین گوشی را پشتیبانی نمی‌کند", {
         description: "جایگزین: انتخاب از دفترچهٔ سازمانی یا افزودن دستی",
@@ -124,7 +134,7 @@ export function GuestsSheet({
             <Users size={13} aria-hidden />
             از دفترچهٔ مخاطبین
           </button>
-          {isContactPickerSupported() && (
+          {(isNative() || isContactPickerSupported()) && (
             <button
               type="button"
               onClick={() => void addFromDevice()}
@@ -247,6 +257,28 @@ export function GuestsSheet({
         onClose={() => setManagerOpen(false)}
         onChanged={() => {
           /* فهرست در بازکردن بعدی تازه می‌شود */
+        }}
+      />
+
+      {/* انتخاب از مخاطبین گوشی — فقط نسخهٔ بومی (APK) */}
+      <DeviceContactsSheet
+        open={deviceOpen}
+        onClose={() => setDeviceOpen(false)}
+        onPick={(picked) => {
+          addFromContacts(
+            picked.map((p, i) => ({
+              id: `device-${i}-${p.name}`,
+              name: p.name,
+              mobile: p.mobile ?? null,
+              position: p.position ?? null,
+              org: p.org ?? null,
+              notes: null,
+              createdAt: 0,
+            })),
+          );
+          if (picked.length > 0) {
+            toast.success(`${toFa(picked.length)} نفر از مخاطبین گوشی اضافه شد`);
+          }
         }}
       />
     </>
