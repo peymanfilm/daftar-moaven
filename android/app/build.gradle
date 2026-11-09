@@ -8,8 +8,8 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "ir.karsaz.app"
-        versionCode 10
-        versionName "1.6.0"
+        versionCode 11
+        versionName "1.7.0"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

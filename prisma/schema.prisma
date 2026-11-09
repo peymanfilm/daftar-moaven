@@ -292,10 +292,17 @@ model Meeting {
   remindersSent ReminderDispatch[]
   councilDocs   CouncilDoc[]
 
+  /// رویداد تکراری: این فیلد روی «نمونه‌های تولیدشده» به رویداد ریشهٔ سری اشاره می‌کند
+  recurrenceOf    Meeting?  @relation("RecurrenceSeries", fields: [recurrenceOfId], references: [id], onDelete: Cascade)
+  recurrenceOfId  String?
+  /// نمونه‌های آیندهٔ این سری (فقط روی رویداد ریشه)
+  seriesInstances Meeting[] @relation("RecurrenceSeries")
+
   @@index([date, start])
   @@index([missionId])
   @@index([status])
   @@index([locationId])
+  @@index([recurrenceOfId])
   @@map("meetings")
 }
 

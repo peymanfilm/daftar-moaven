@@ -33,6 +33,7 @@ import { TYPE_STYLE } from "@/lib/constants";
 import {
   addDaysKey,
   dateToKey,
+  diffDaysKeys,
   fmtJDate,
   jalaliDow,
   keyToDate,
@@ -136,7 +137,16 @@ export function CalendarTab() {
     return map;
   }, [scoped, weekDayKeys]);
 
-  const dayMeetings = weekByDay[selectedDate] ?? [];
+  // ⚠️ نمای روز: فیلتر مستقیم روی کل داده — نه محدود به پنجرهٔ هفتهٔ جاری.
+  // (باگ قبلی: تراشه‌های روز تا ۷ روز آینده می‌روند؛ روزهای خارج از هفتهٔ نمای
+  // هفته در weekByDay نبودند و نمای روز همیشه خالی نشان می‌داد)
+  const dayMeetings = useMemo(
+    () =>
+      scoped
+        .filter((m) => m.dateKey === selectedDate)
+        .sort((a, b) => a.start - b.start),
+    [scoped, selectedDate],
+  );
 
   const openMeeting = (id: string) => {
     const m = meetings.find((x) => x.id === id);
@@ -311,6 +321,11 @@ export function CalendarTab() {
             onSelect={(k) => {
               setSelectedDate(k);
               setView("day");
+              // همگام‌سازی پنجرهٔ نمای هفته با روز انتخابی — تا نمای هفته هم
+              // همان روز را ببیند (تراشه‌ها تا ۷ روز آینده می‌روند و ممکن است
+              // از مرز هفتهٔ جاری عبور کنند)
+              const ws = addDaysKey(k, -jalaliDow(keyToDate(k)));
+              setWeekOffset(Math.round(diffDaysKeys(ws, todayWeekStart) / 7));
             }}
           />
         </div>
