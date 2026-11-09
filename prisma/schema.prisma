@@ -523,8 +523,8 @@ enum SmsKind {
 
 /// وضعیت پیامک — «ثبت درخواست» و «پذیرش سرویس» و «تحویل» تفکیک‌شده‌اند
 enum SmsStatus {
-  queued // ثبت‌شده در صف (ارسال آینده یا در انتظار زمان‌بند)
-  submitted // تحویل‌شده به سرویس پیامک (accepted)
+  queued // ثبت‌شده در صف (ارسال آینده، در انتظار زمان‌بند یا برداشت توسط دستگاه)
+  submitted // تحویل‌شده به سرویس پیامک یا برداشته‌شده توسط دستگاه (در انتظار گزارش)
   sent // پاسخ موفق سرویس با شناسهٔ پیام
   delivered // گزارش تحویل نهایی از سرویس (در صورت پشتیبانی)
   failed // رد شده توسط سرویس یا خطا
@@ -544,6 +544,10 @@ model SmsMessage {
   status            SmsStatus @default(queued)
   providerMessageId String?
   error             String?
+  /// اگر این پیامک برای اجرای یک یادآوری زمان‌بندی‌شده باشد — پس از گزارش دستگاه،
+  /// وضعیت یادآوری از روی وضعیت همهٔ پیامک‌های همین یادآوری به‌روز می‌شود
+  reminder          SmsReminder? @relation(fields: [reminderId], references: [id], onDelete: SetNull)
+  reminderId        String?
   /// برای صف‌های زمان‌بندی‌شده — زمان موعد ارسال
   scheduledFor      DateTime?
   sentAt            DateTime?
@@ -567,6 +571,7 @@ enum ScheduledReminderKind {
 
 enum SmsReminderStatus {
   pending
+  dispatched // پیامک‌هایش به دستگاه تحویل شده و در انتظار گزارش ارسال است (پل دستگاه)
   sent
   failed
   cancelled
@@ -587,6 +592,7 @@ model SmsReminder {
   error       String?
   sentAt      DateTime?
   createdAt   DateTime              @default(now())
+  messages    SmsMessage[]
 
   @@index([status, sendAt])
   @@index([meetingId])
@@ -943,6 +949,10 @@ model AppSetting {
   digestMin     Int       @default(480)
   /// توکن اتصال اختیاری به مخاطبین گوگل (OAuth refresh token) — فقط با رضایت صریح کاربر
   googleContactsToken Json?
+  /// پل دستگاه پیامک — توکن دستگاه (گوشی شخصی به‌عنوان درگاه ارسال بدون پنل)؛ null یعنی غیرفعال
+  smsDeviceToken    String?
+  /// آخرین ارتباط موفق دستگاه پیامک (heartbeat هنگام برداشتن صف)
+  smsDeviceLastSeen DateTime?
   updatedAt     DateTime  @updatedAt
 
   @@map("app_settings")

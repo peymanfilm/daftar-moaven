@@ -7,7 +7,7 @@ import { requireUser } from "@/server/auth";
 import { getMeeting } from "@/server/services/meetings";
 import { assertMeetingAccess } from "@/server/scope";
 import { listSmsRecipients, sendMeetingInvites } from "@/server/services/meeting-sms";
-import { isSmsConfigured } from "@/server/sms";
+import { getSmsMode, isSmsConfigured } from "@/server/sms";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +19,11 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
   const { id } = await params;
   const meeting = await getMeeting(id);
   assertMeetingAccess(meeting, user, "view");
-  return ok({ ...(await listSmsRecipients(id)), smsConfigured: isSmsConfigured() });
+  return ok({
+    ...(await listSmsRecipients(id)),
+    smsConfigured: isSmsConfigured(),
+    smsMode: await getSmsMode(),
+  });
 });
 
 export const POST = handler(async (req: Request, { params }: Params) => {

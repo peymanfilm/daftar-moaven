@@ -8,7 +8,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "../http";
-import { fetchDeliveryStatus, isValidMobile, normalizeMobile, sendSms } from "../sms";
+import { fetchDeliveryStatus, getSmsMode, isValidMobile, normalizeMobile, sendSms, touchDeviceSeen } from "../sms";
+import { SETTINGS_ID } from "./settings";
 import { meetingStartUTC, todayKey } from "../date";
 import { buildCancelMessage, buildInviteMessage, buildReminderMessage } from "@/lib/sms-templates";
 import { computeReminderSendAt, type ReminderSpec } from "./meetings";
@@ -119,8 +120,9 @@ export async function sendMeetingInvites(
 
   const { withPhone, noPhone, invalid } = await resolveRecipients(meetingId, input);
   const message = input.message?.trim() || buildInviteMessage(meetingInfo(meeting));
+  const deviceMode = (await getSmsMode()) === "device";
 
-  const results: { name: string; phone: string; status: string; error?: string }[] = [];
+  const results: { id: string; name: string; phone: string; status: string; error?: string }[] = [];
   let duplicates = 0;
 
   const windowStart = new Date(Date.now() - DUPLICATE_WINDOW_MIN * 60000);
@@ -138,7 +140,7 @@ export async function sendMeetingInvites(
       });
       if (recent) {
         duplicates += 1;
-        results.push({ name: r.name, phone: r.phone, status: "duplicate" });
+        results.push({ id: recent.id, name: r.name, phone: r.phone, status: "duplicate" });
         continue;
       }
     }
@@ -155,6 +157,13 @@ export async function sendMeetingInvites(
       },
     });
 
+    if (deviceMode) {
+      // پل دستگاه: پیام در صف می‌ماند تا گوشی متصل بردارد و با سیم‌کارت شخصی بفرستد —
+      // وضعیت با گزارش دستگاه به‌روز می‌شود؛ هیچ موفقیتی اینجا جعل نمی‌شود
+      results.push({ id: record.id, name: r.name, phone: r.phone, status: "queued" });
+      continue;
+    }
+
     const result = await sendSms(r.phone, message);
     const updated = await prisma.smsMessage.update({
       where: { id: record.id },
@@ -168,6 +177,7 @@ export async function sendMeetingInvites(
     });
 
     results.push({
+      id: record.id,
       name: r.name,
       phone: r.phone,
       status: updated.status,
@@ -181,6 +191,7 @@ export async function sendMeetingInvites(
     noPhone,
     invalid,
     duplicates,
+    queuedCount: results.filter((r) => r.status === "queued").length,
     sentCount: results.filter((r) => r.status === "sent" || r.status === "submitted").length,
     failedCount: results.filter((r) => r.status === "failed").length,
   };
@@ -207,9 +218,10 @@ export async function sendCancelNotice(
       includeReason: input.includeReason ?? true,
     });
 
-  const results: { name: string; phone: string; status: string; error?: string }[] = [];
+  const results: { id: string; name: string; phone: string; status: string; error?: string }[] = [];
   let duplicates = 0;
   const windowStart = new Date(Date.now() - DUPLICATE_WINDOW_MIN * 60000);
+  const deviceMode = (await getSmsMode()) === "device";
 
   for (const r of withPhone) {
     if (!input.resend) {
@@ -225,7 +237,7 @@ export async function sendCancelNotice(
       });
       if (recent) {
         duplicates += 1;
-        results.push({ name: r.name, phone: r.phone, status: "duplicate" });
+        results.push({ id: recent.id, name: r.name, phone: r.phone, status: "duplicate" });
         continue;
       }
     }
@@ -242,6 +254,11 @@ export async function sendCancelNotice(
       },
     });
 
+    if (deviceMode) {
+      results.push({ id: record.id, name: r.name, phone: r.phone, status: "queued" });
+      continue;
+    }
+
     const result = await sendSms(r.phone, message);
     const updated = await prisma.smsMessage.update({
       where: { id: record.id },
@@ -255,6 +272,7 @@ export async function sendCancelNotice(
     });
 
     results.push({
+      id: record.id,
       name: r.name,
       phone: r.phone,
       status: updated.status,
@@ -268,6 +286,7 @@ export async function sendCancelNotice(
     noPhone,
     invalid,
     duplicates,
+    queuedCount: results.filter((r) => r.status === "queued").length,
     sentCount: results.filter((r) => r.status === "sent" || r.status === "submitted").length,
     failedCount: results.filter((r) => r.status === "failed").length,
   };
@@ -377,6 +396,7 @@ export async function runSmsSchedulerTick(): Promise<{
   let remindersProcessed = 0;
   let messagesSent = 0;
   let deliverySynced = 0;
+  const deviceMode = (await getSmsMode()) === "device";
 
   // ۱) یادآوری‌های موعده
   const due = await prisma.smsReminder.findMany({
@@ -417,8 +437,17 @@ export async function runSmsSchedulerTick(): Promise<{
           message,
           kind: "reminder",
           status: "queued",
+          // پیوند به یادآوری — پس از گزارش دستگاه، وضعیت یادآوری به‌روز می‌شود
+          reminderId: reminder.id,
         },
       });
+
+      if (deviceMode) {
+        // پل دستگاه: پیام در صف می‌ماند تا گوشی متصل بردارد؛ وضعیت یادآوری
+        // از روی گزارش دستگاه به‌روز می‌شود (نه اینجا)
+        continue;
+      }
+
       const result = await sendSms(r.phone, message);
       if (result.ok) {
         okCount += 1;
@@ -440,11 +469,13 @@ export async function runSmsSchedulerTick(): Promise<{
 
     await prisma.smsReminder.update({
       where: { id: reminder.id },
-      data: {
-        status: "sent",
-        sentAt: new Date(),
-        ...(okCount === 0 && failCount > 0 ? { error: "ارسال به همهٔ گیرندگان ناموفق بود" } : {}),
-      },
+      data: deviceMode
+        ? { status: "dispatched" }
+        : {
+            status: "sent",
+            sentAt: new Date(),
+            ...(okCount === 0 && failCount > 0 ? { error: "ارسال به همهٔ گیرندگان ناموفق بود" } : {}),
+          },
     });
   }
 
@@ -476,27 +507,172 @@ export async function runSmsSchedulerTick(): Promise<{
     }
   }
 
-  // ۳) پیامک‌های صف‌شدهٔ موعده (اگر رویدادی صف گذشته داشته باشد)
-  const queued = await prisma.smsMessage.findMany({
-    where: { status: "queued", scheduledFor: { lte: now } },
-    take: 30,
+  // ۳) پیامک‌های صف‌شدهٔ موعده (فقط حالت پنل — در حالت دستگاه، خود دستگاه
+  //    هنگام موعد از طریق endpoint صف برمی‌دارد)
+  if (!deviceMode) {
+    const queued = await prisma.smsMessage.findMany({
+      where: { status: "queued", scheduledFor: { lte: now } },
+      take: 30,
+    });
+    for (const msg of queued) {
+      const result = await sendSms(msg.phone, msg.message);
+      await prisma.smsMessage.update({
+        where: { id: msg.id },
+        data: result.ok
+          ? {
+              status: result.providerMessageId ? "sent" : "submitted",
+              providerMessageId: result.providerMessageId ?? null,
+              sentAt: new Date(),
+            }
+          : { status: "failed", error: result.error ?? "خطای نامشخص" },
+      });
+      if (result.ok) messagesSent += 1;
+    }
+  }
+
+  // ۴) پیامک‌های برداشته‌شده توسط دستگاه بدون گزارش پس از ۲۴ ساعت → ناموفق
+  //    (صادقانه: وضعیت نامشخص را ناموفق ثبت می‌کنیم تا در صف نماند)
+  const stale = await prisma.smsMessage.findMany({
+    where: {
+      status: "submitted",
+      providerMessageId: null,
+      updatedAt: { lt: new Date(now.getTime() - 24 * 3600_000) },
+    },
+    take: 50,
+    select: { id: true, reminderId: true },
   });
-  for (const msg of queued) {
-    const result = await sendSms(msg.phone, msg.message);
+  const staleReminderIds = new Set<string>();
+  for (const msg of stale) {
     await prisma.smsMessage.update({
       where: { id: msg.id },
-      data: result.ok
-        ? {
-            status: result.providerMessageId ? "sent" : "submitted",
-            providerMessageId: result.providerMessageId ?? null,
-            sentAt: new Date(),
-          }
-        : { status: "failed", error: result.error ?? "خطای نامشخص" },
+      data: { status: "failed", error: "دستگاه وضعیت ارسال را گزارش نکرد" },
     });
-    if (result.ok) messagesSent += 1;
+    if (msg.reminderId) staleReminderIds.add(msg.reminderId);
+  }
+  for (const rid of staleReminderIds) {
+    await syncReminderFromMessages(rid);
   }
 
   return { remindersProcessed, messagesSent, deliverySynced };
+}
+
+// ---------------------------------------------------------------------------
+// پل دستگاه — برداشتن صف و ثبت گزارش ارسال توسط گوشی شخصی
+// ---------------------------------------------------------------------------
+
+/** برداشتن پیامک‌های در صف توسط دستگاه — وضعیت به submitted تغییر می‌کند */
+export async function claimDevicePending(limit: number) {
+  const now = new Date();
+  const items = await prisma.smsMessage.findMany({
+    where: {
+      status: "queued",
+      OR: [{ scheduledFor: null }, { scheduledFor: { lte: now } }],
+    },
+    orderBy: [{ scheduledFor: "asc" }, { createdAt: "asc" }],
+    take: Math.min(Math.max(Math.floor(limit) || 10, 1), 50),
+    select: { id: true, phone: true, message: true },
+  });
+  if (items.length) {
+    await prisma.smsMessage.updateMany({
+      where: { id: { in: items.map((i) => i.id) }, status: "queued" },
+      data: { status: "submitted" },
+    });
+  }
+  await touchDeviceSeen();
+  return items;
+}
+
+export interface DeviceReportItem {
+  id: string;
+  ok: boolean;
+  error?: string;
+  providerMessageId?: string;
+}
+
+/** ثبت گزارش ارسال دستگاه — و به‌روزرسانی وضعیت یادآوری‌های مرتبط */
+export async function applyDeviceReport(results: DeviceReportItem[]) {
+  let applied = 0;
+  let unknown = 0;
+  const reminderIds = new Set<string>();
+
+  for (const item of results.slice(0, 100)) {
+    const existing = await prisma.smsMessage.findUnique({
+      where: { id: item.id },
+      select: { id: true, status: true, reminderId: true },
+    });
+    // فقط پیامک‌های برداشته‌شده توسط دستگاه قابل گزارش‌اند — جعل وضعیت ممنوع
+    if (!existing || existing.status !== "submitted") {
+      unknown += 1;
+      continue;
+    }
+    await prisma.smsMessage.update({
+      where: { id: item.id },
+      data: item.ok
+        ? {
+            status: "sent",
+            sentAt: new Date(),
+            providerMessageId: item.providerMessageId ?? null,
+            error: null,
+          }
+        : { status: "failed", error: item.error?.slice(0, 300) || "ارسال در دستگاه ناموفق بود" },
+    });
+    applied += 1;
+    if (existing.reminderId) reminderIds.add(existing.reminderId);
+  }
+
+  for (const rid of reminderIds) {
+    await syncReminderFromMessages(rid);
+  }
+  return { applied, unknown };
+}
+
+/** وضعیت یادآوری از روی وضعیت پیامک‌هایش — فقط وقتی همه ترمینال شده‌اند */
+async function syncReminderFromMessages(reminderId: string) {
+  const msgs = await prisma.smsMessage.findMany({
+    where: { reminderId },
+    select: { status: true },
+  });
+  if (!msgs.length) return;
+  const terminal = (s: string) => s === "sent" || s === "failed" || s === "cancelled";
+  if (!msgs.every((m) => terminal(m.status))) return;
+
+  const failed = msgs.filter((m) => m.status === "failed").length;
+  if (failed === 0) {
+    await prisma.smsReminder.updateMany({
+      where: { id: reminderId, status: "dispatched" },
+      data: { status: "sent", sentAt: new Date(), error: null },
+    });
+  } else if (failed === msgs.length) {
+    await prisma.smsReminder.updateMany({
+      where: { id: reminderId, status: "dispatched" },
+      data: { status: "failed", error: "ارسال به همهٔ گیرندگان ناموفق بود" },
+    });
+  } else {
+    await prisma.smsReminder.updateMany({
+      where: { id: reminderId, status: "dispatched" },
+      data: { status: "sent", sentAt: new Date(), error: "برخی گیرندگان ناموفق بودند" },
+    });
+  }
+}
+
+/** وضعیت پل دستگاه برای نمایش در تنظیمات (نقش دفتر) */
+export async function getSmsDeviceStatus() {
+  const mode = await getSmsMode();
+  const s = await prisma.appSetting.findUnique({
+    where: { id: SETTINGS_ID },
+    select: { smsDeviceToken: true, smsDeviceLastSeen: true },
+  });
+  const lastSeen = s?.smsDeviceLastSeen ?? null;
+  const pendingCount = await prisma.smsMessage.count({ where: { status: "queued" } });
+  return {
+    mode,
+    smsConfigured: mode !== "none",
+    deviceEnabled: Boolean(s?.smsDeviceToken),
+    deviceToken: s?.smsDeviceToken ?? null,
+    deviceLastSeen: lastSeen ? lastSeen.toISOString() : null,
+    deviceOnline: Boolean(lastSeen && Date.now() - lastSeen.getTime() < 3 * 60_000),
+    pendingCount,
+  };
 }
 
 /** راه‌اندازی حلقهٔ زمان‌بند در پروسهٔ سرور (از instrumentation) */

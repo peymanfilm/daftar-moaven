@@ -191,20 +191,50 @@ export async function purgeMeeting(id: string, confirmTitle: string): Promise<vo
 
 export interface SmsSendResult {
   message: string;
-  results: { name: string; phone: string; status: string; error?: string }[];
+  results: { id: string; name: string; phone: string; status: string; error?: string }[];
   noPhone: { name: string }[];
   invalid: { name: string; phone: string }[];
   duplicates: number;
+  /** پیامک‌های در صف — حالت پل دستگاه (گوشی شخصی) */
+  queuedCount: number;
   sentCount: number;
   failedCount: number;
 }
 
+export type SmsMode = "panel" | "device" | "none";
+
+/** وضعیت پل دستگاه پیامک (گوشی شخصی به‌عنوان درگاه ارسال) */
+export interface SmsDeviceStatus {
+  mode: SmsMode;
+  smsConfigured: boolean;
+  deviceEnabled: boolean;
+  deviceToken: string | null;
+  deviceLastSeen: string | null;
+  deviceOnline: boolean;
+  pendingCount: number;
+}
+
 export async function fetchSmsRecipients(
   meetingId: string,
-): Promise<{ recipients: SmsRecipient[]; smsConfigured: boolean }> {
-  return apiGet<{ recipients: SmsRecipient[]; smsConfigured: boolean }>(
+): Promise<{ recipients: SmsRecipient[]; smsConfigured: boolean; smsMode: SmsMode }> {
+  return apiGet<{ recipients: SmsRecipient[]; smsConfigured: boolean; smsMode: SmsMode }>(
     `/api/meetings/${meetingId}/sms/invite`,
   );
+}
+
+export async function fetchSmsDeviceStatus(): Promise<SmsDeviceStatus> {
+  return apiGet<SmsDeviceStatus>("/api/sms/device/status");
+}
+
+/** enable: فعال‌سازی — regenerate: بازتولید توکن — disable: غیرفعال‌سازی */
+export async function setSmsDevice(action: "enable" | "regenerate" | "disable"): Promise<SmsDeviceStatus> {
+  return apiPost<SmsDeviceStatus>("/api/sms/device/token", { action });
+}
+
+/** آدرس مطلق دانلود اسکریپت عامل گوشی — در اندروید با مرورگر بیرونی باز می‌شود */
+export function smsDeviceAgentUrl(): string {
+  const base = process.env.NEXT_PUBLIC_API_BASE?.trim().replace(/\/+$/, "");
+  return `${base || ""}/api/sms/device/agent`;
 }
 
 export async function sendSmsInvites(
