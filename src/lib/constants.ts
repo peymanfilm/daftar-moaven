@@ -34,6 +34,35 @@ export const TYPE_STYLE: Record<MeetingType, { bg: string; text: string; short: 
   external_meeting: { bg: "bg-csuccess/15", text: "text-csuccess", short: "جلسه" },
 };
 
+/**
+ * توکن رنگ هر نوع رویداد — منبع یگانه برای تقویم و فهرست رویدادها.
+ * فقط نام توکن؛ سایه‌های ملایم با color-mix ساخته می‌شوند (بدون hex در کامپوننت).
+ */
+export const MEETING_TYPE_TONE: Record<MeetingType, string> = {
+  internal_teaching: "--cyan",
+  external_teaching: "--cyan",
+  internal_training: "--indigo",
+  external_training: "--indigo",
+  internal_deputy: "--primary",
+  internal_external_deputy: "--primary",
+  internal_presidency: "--danger",
+  internal_applicant: "--warn",
+  external_applicant: "--warn",
+  external_meeting: "--success",
+};
+
+/** سه سایهٔ رنگ نوع رویداد: متن، زمینهٔ ملایم، زمینهٔ خیلی ملایم و خط */
+export function meetingTone(type: MeetingType) {
+  const token = MEETING_TYPE_TONE[type] ?? "--primary";
+  return {
+    token,
+    color: `var(${token})`,
+    soft: `color-mix(in srgb, var(${token}) 12%, transparent)`,
+    softer: `color-mix(in srgb, var(${token}) 6%, transparent)`,
+    line: `color-mix(in srgb, var(${token}) 34%, transparent)`,
+  };
+}
+
 // آیکون هر نوع رویداد (فقط lucide-react — مطابق قواعد طراحی)
 export const MEETING_TYPE_ICONS: Record<MeetingType, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
   // داخل سازمانی
