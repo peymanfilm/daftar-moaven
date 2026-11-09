@@ -19,9 +19,6 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore:
-      - '**.md'
-      - '.github/**'
 
 concurrency:
   group: deploy-apk-${{ github.ref }}
@@ -216,6 +213,7 @@ jobs:
           set -euo pipefail
           VER="${{ vars.APK_VERSION_TAG || '1.8.0' }}"
           CODE="$((1000 + ${{ github.run_number }}))"
+          echo "APK_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
           sed -i -E "s/( *)versionCode[ ]+[0-9]+/\\1versionCode ${CODE}/" android/app/build.gradle
           sed -i -E "s/( *)versionName[ ]+\"[^\"]*\"/\\1versionName \"${VER}\"/" android/app/build.gradle
           echo "APK version: versionName=${VER} versionCode=${CODE}"
@@ -326,7 +324,7 @@ jobs:
           name: Karsaz ${{ vars.APK_VERSION_TAG || '1.8.0' }}
           body: |
             ساخته‌شدهٔ خودکار توسط GitHub Actions — APK امضاشده و نصب‌پذیر.
-            نسخه: ${{ vars.APK_VERSION_TAG || '1.8.0' }} — versionCode: ${{ 1000 + github.run_number }}
+            نسخه: ${{ vars.APK_VERSION_TAG || '1.8.0' }} — versionCode: ${{ env.APK_VERSION_CODE || 1002 }}
             کامیت: ${{ github.sha }}
           files: |
             android/app/build/outputs/apk/release/app-release.apk
