@@ -17,12 +17,15 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Coffee,
   Globe,
   GraduationCap,
   MapPin,
+  Network,
   PenLine,
   Plus,
   Repeat,
+  ScrollText,
   Tag,
   Users,
   X,
@@ -31,6 +34,8 @@ import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { usePersonLookup } from "@/hooks/use-people";
 import { meetingBadgeLabel } from "@/lib/types";
+import { MEAL_TYPE_LABEL } from "@/lib/sms-templates";
+import type { MealType } from "@/lib/types";
 import { J_WEEKDAYS, J_WEEKDAYS_SHORT, addDaysKey, fmtJDate, fmtJDateLong } from "@/lib/jalali";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
 import { JalaliDatePicker, TimePickerSheet } from "./Pickers";
@@ -50,7 +55,9 @@ import { ErrorLine } from "./create-meeting/ui/ErrorLine";
 import { LocationSheet } from "./create-meeting/sheets/LocationSheet";
 import { MissionSheet } from "./create-meeting/sheets/MissionSheet";
 import { PeopleSheet } from "./create-meeting/sheets/PeopleSheet";
+import { GuestsSheet } from "./create-meeting/sheets/GuestsSheet";
 import { useCreateMeeting } from "./create-meeting/useCreateMeeting";
+import { createOrgUnit } from "@/lib/endpoints";
 
 export function CreateMeetingScreen({
   onDone,
@@ -63,6 +70,7 @@ export function CreateMeetingScreen({
 }) {
   const personById = usePersonLookup();
   const missions = useApp((s) => s.missions);
+  const refreshOrgUnits = useApp((s) => s.syncNow);
 
   const {
     title,
@@ -113,6 +121,29 @@ export function CreateMeetingScreen({
     setPickMission,
     pickRecurEnd,
     setPickRecurEnd,
+    agenda,
+    setAgenda,
+    locationAddress,
+    setLocationAddress,
+    locationNotes,
+    setLocationNotes,
+    mealEnabled,
+    setMealEnabled,
+    mealType,
+    setMealType,
+    mealNotes,
+    setMealNotes,
+    guests,
+    setGuests,
+    units,
+    organizerUnitId,
+    setOrganizerUnitId,
+    hostUnitId,
+    setHostUnitId,
+    relatedUnitIds,
+    setRelatedUnitIds,
+    pickGuests,
+    setPickGuests,
     editing,
     selectedMission,
     conflicts,
@@ -160,7 +191,7 @@ export function CreateMeetingScreen({
 
       {/* ===== بدنهٔ اسکرول ===== */}
       <div className="slim-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-40 pt-3">
-        {/* ---- ۱) عنوان ---- */}
+        {/* ---- ۱) عنوان و شرح ---- */}
         <Section icon={PenLine} title="نام رویداد" htmlFor="meeting-title" required>
           <input
             id="meeting-title"
@@ -187,6 +218,20 @@ export function CreateMeetingScreen({
               همین عنوان در تقویم و کارتابل حاضرین نمایش داده می‌شود.
             </p>
           )}
+          <div className="mt-3">
+            <label htmlFor="meeting-agenda" className="mb-1 flex items-center gap-1.5 text-[11.5px] text-cmuted">
+              <ScrollText size={12} aria-hidden />
+              شرح جلسه / دستور جلسه (اختیاری)
+            </label>
+            <textarea
+              id="meeting-agenda"
+              value={agenda}
+              onChange={(e) => setAgenda(e.target.value)}
+              rows={2}
+              placeholder="مثال: بررسی پیشنهادهای همکاری و تعیین مسئول پیگیری"
+              className="w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-semibold leading-6 outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+            />
+          </div>
         </Section>
 
         {/* ---- ۲) نوع رویداد ---- */}
@@ -488,7 +533,7 @@ export function CreateMeetingScreen({
           )}
         </Section>
 
-        {/* ---- ۶) حاضرین ---- */}
+        {/* ---- ۶) حاضرین داخلی ---- */}
         <Section
           icon={Users}
           title="حاضرین"
@@ -558,6 +603,214 @@ export function CreateMeetingScreen({
             onClick={() => setPickLoc(true)}
             muted={!location}
           />
+          <div className="mt-2 grid grid-cols-1 gap-2">
+            <input
+              value={locationAddress}
+              onChange={(e) => setLocationAddress(e.target.value)}
+              placeholder="آدرس مکان (اختیاری) — مثال: ساختمان مرکزی، طبقهٔ دوم"
+              className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[13.5px] font-semibold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+            />
+            <input
+              value={locationNotes}
+              onChange={(e) => setLocationNotes(e.target.value)}
+              placeholder="توضیحات مکان (اختیاری) — مثال: از در ورودی شمالی"
+              className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[13.5px] font-semibold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+            />
+          </div>
+        </Section>
+
+        {/* ---- ۸) واحدهای سازمانی (جلسهٔ مشترک) ---- */}
+        <Section icon={Network} title="واحدهای سازمانی" aside={<span className="text-[11px] text-cmuted">اختیاری</span>}>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label htmlFor="unit-organizer" className="mb-1 block text-[11.5px] text-cmuted">برگزارکننده</label>
+              <select
+                id="unit-organizer"
+                value={organizerUnitId}
+                onChange={(e) => setOrganizerUnitId(e.target.value)}
+                className="h-[44px] w-full rounded-xl border border-cborder bg-ccard2 px-2 text-[13px] font-bold text-csoft outline-none focus:border-cprimary/60"
+              >
+                <option value="">—</option>
+                {units.map((u) => (
+                  <option key={u.id} value={u.id}>{u.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="unit-host" className="mb-1 block text-[11.5px] text-cmuted">میزبان</label>
+              <select
+                id="unit-host"
+                value={hostUnitId}
+                onChange={(e) => setHostUnitId(e.target.value)}
+                className="h-[44px] w-full rounded-xl border border-cborder bg-ccard2 px-2 text-[13px] font-bold text-csoft outline-none focus:border-cprimary/60"
+              >
+                <option value="">—</option>
+                {units.map((u) => (
+                  <option key={u.id} value={u.id}>{u.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {units.length > 0 && (
+            <div className="mt-2.5">
+              <span className="mb-1.5 block text-[11.5px] text-cmuted">سایر واحدهای مرتبط (جلسهٔ مشترک)</span>
+              <div className="flex flex-wrap gap-1.5">
+                {units
+                  .filter((u) => u.id !== organizerUnitId && u.id !== hostUnitId)
+                  .map((u) => {
+                    const on = relatedUnitIds.includes(u.id);
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() =>
+                          setRelatedUnitIds((prev) => (prev.includes(u.id) ? prev.filter((x) => x !== u.id) : [...prev, u.id]))
+                        }
+                        aria-pressed={on}
+                        className={
+                          "rounded-full border px-3 py-1.5 text-[12.5px] font-bold transition-colors " +
+                          (on ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
+                        }
+                      >
+                        {u.name}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+          <div className="mt-2.5 flex gap-2">
+            <input
+              id="new-unit-name"
+              placeholder="ثبت واحد جدید — مثال: معاونت برنامه‌ریزی"
+              className="min-w-0 flex-1 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[13.5px] font-semibold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  const input = e.currentTarget;
+                  const name = input.value.trim();
+                  if (name.length < 2) {
+                    toast.error("نام واحد را وارد کنید");
+                    return;
+                  }
+                  void createOrgUnit(name)
+                    .then(() => {
+                      toast.success(`واحد «${name}» ثبت شد`);
+                      input.value = "";
+                      refreshOrgUnits();
+                    })
+                    .catch((err) => toast.error(err.message ?? "ثبت واحد ناموفق بود"));
+                }
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const input = document.getElementById("new-unit-name") as HTMLInputElement | null;
+                const name = input?.value.trim() ?? "";
+                if (name.length < 2) {
+                  toast.error("نام واحد را وارد کنید");
+                  return;
+                }
+                void createOrgUnit(name)
+                  .then(() => {
+                    toast.success(`واحد «${name}» ثبت شد`);
+                    if (input) input.value = "";
+                    refreshOrgUnits();
+                  })
+                  .catch((err) => toast.error(err.message ?? "ثبت واحد ناموفق بود"));
+              }}
+              className="flex h-[44px] shrink-0 items-center gap-1 rounded-xl bg-cprimary px-3.5 text-[13.5px] font-bold text-white transition-transform active:scale-95"
+            >
+              <Plus size={14} aria-hidden />
+              ثبت
+            </button>
+          </div>
+        </Section>
+
+        {/* ---- ۹) پذیرایی و وعدهٔ غذایی ---- */}
+        <Section
+          icon={Coffee}
+          title="پذیرایی و وعدهٔ غذایی"
+          aside={<Switch checked={mealEnabled} onChange={setMealEnabled} />}
+        >
+          {!mealEnabled ? (
+            <p className="text-[12px] text-cmuted">در صورت همراه بودن رویداد با وعدهٔ غذایی فعال کنید (اختیاری).</p>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(MEAL_TYPE_LABEL) as MealType[]).map((mt) => (
+                  <Choice key={mt} selected={mealType === mt} onClick={() => setMealType(mt)}>
+                    {MEAL_TYPE_LABEL[mt]}
+                  </Choice>
+                ))}
+              </div>
+              <input
+                value={mealNotes}
+                onChange={(e) => setMealNotes(e.target.value)}
+                placeholder="توضیحات پذیرایی (اختیاری)"
+                className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[13.5px] font-semibold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+              />
+            </div>
+          )}
+        </Section>
+
+        {/* ---- ۷-ب) مهمانان بیرونی ---- */}
+        <Section
+          icon={Users}
+          title="مهمانان بیرونی"
+          aside={
+            <button
+              type="button"
+              onClick={() => setPickGuests(true)}
+              aria-label="افزودن مهمان"
+              className="flex min-h-[32px] items-center gap-1 rounded-full border border-cprimary/40 bg-cprimary-soft px-2.5 py-1 text-[12px] font-bold text-cprimary transition-colors"
+            >
+              <Plus size={12} aria-hidden />
+              افزودن
+            </button>
+          }
+        >
+          {guests.length === 0 ? (
+            <button
+              type="button"
+              onClick={() => setPickGuests(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-cborder bg-ccard2 px-3 py-4 text-[13px] font-bold text-cmuted transition-colors hover:border-cprimary/50 hover:text-cprimary"
+            >
+              <Users size={15} aria-hidden />
+              مهمانی افزوده نشده — از دفترچه، گوشی یا دستی
+            </button>
+          ) : (
+            <div className="space-y-1.5">
+              {guests.map((g, i) => (
+                <div key={i} className="flex items-center justify-between gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-[13.5px] font-bold">{g.name}</p>
+                    <p className="truncate text-[11px] text-cmuted">
+                      {[g.position, g.org].filter(Boolean).join(" • ")}
+                      {g.mobile ? (g.position || g.org ? " • " : "") + g.mobile : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setGuests((prev) => prev.filter((_, gi) => gi !== i))}
+                    aria-label={`حذف ${g.name}`}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-cmuted transition-colors hover:bg-cdanger/10 hover:text-cdanger"
+                  >
+                    <X size={13} aria-hidden />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => setPickGuests(true)}
+                className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 text-[12.5px] font-bold text-csoft"
+              >
+                <Plus size={12} aria-hidden />
+                ویرایش مهمانان
+              </button>
+            </div>
+          )}
         </Section>
 
         {/* ---- ۸) مأموریت مرتبط ---- */}
@@ -663,6 +916,8 @@ export function CreateMeetingScreen({
         end={end}
         editingId={editing?.id}
       />
+
+      <GuestsSheet open={pickGuests} onClose={() => setPickGuests(false)} guests={guests} setGuests={setGuests} />
     </div>
   );
 }

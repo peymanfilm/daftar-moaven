@@ -4,18 +4,27 @@
 // این لایه آن‌ها را به نام‌های سرویس (Prisma/API) تبدیل می‌کند تا کامپوننت‌ها
 // هرگز درگیر جزئیات سرور نشوند.
 
-import { apiDelete, apiGet, apiPatch, apiPost } from "./api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "./api";
 import type {
   Assignment,
+  Contact,
   ExtRequest,
   Meeting,
   Mission,
   NewAssignmentInput,
   Notif,
+  OrgUnit,
   Person,
+  ReminderInput,
+  SmsMessage,
+  SmsRecipient,
+  SmsReminder,
   Settings,
   TripStop,
 } from "./types";
+
+// بازنشر انواع مشترک برای مصرف در اجزای موبایل
+export type { Contact, OrgUnit, SmsRecipient, SmsReminder, SmsMessage };
 
 // ---------------- کاربران (سرور) ----------------
 
@@ -132,6 +141,27 @@ function meetingPayload(m: Partial<Meeting>) {
             : null,
         }
       : {}),
+    ...(m.agenda !== undefined ? { agenda: m.agenda ?? null } : {}),
+    ...(m.mealEnabled !== undefined ? { mealEnabled: m.mealEnabled } : {}),
+    ...(m.mealType !== undefined ? { mealType: m.mealType ?? null } : {}),
+    ...(m.mealNotes !== undefined ? { mealNotes: m.mealNotes ?? null } : {}),
+    ...(m.locationAddress !== undefined ? { locationAddress: m.locationAddress ?? null } : {}),
+    ...(m.locationNotes !== undefined ? { locationNotes: m.locationNotes ?? null } : {}),
+    ...(m.organizerUnitId !== undefined ? { organizerUnitId: m.organizerUnitId ?? null } : {}),
+    ...(m.hostUnitId !== undefined ? { hostUnitId: m.hostUnitId ?? null } : {}),
+    ...(m.relatedUnitIds !== undefined ? { relatedUnitIds: m.relatedUnitIds } : {}),
+    ...(m.guests !== undefined
+      ? {
+          guests: (m.guests ?? []).map((g) => ({
+            name: g.name,
+            position: g.position ?? null,
+            org: g.org ?? null,
+            mobile: g.mobile ?? null,
+            role: g.role,
+            contactId: g.contactId ?? null,
+          })),
+        }
+      : {}),
   };
 }
 
@@ -150,6 +180,154 @@ export async function cancelMeeting(id: string, reason?: string): Promise<Meetin
     body: reason ? { reason } : {},
   });
   return data.meeting;
+}
+
+/** حذف فیزیکی و دائمی — فقط دفتر؛ تأیید دوم عنوان رویداد */
+export async function purgeMeeting(id: string, confirmTitle: string): Promise<void> {
+  await apiPost<{ deleted: boolean }>(`/api/meetings/${id}/purge`, { confirmTitle });
+}
+
+// ---------------- پیامک و یادآوری رویداد ----------------
+
+export interface SmsSendResult {
+  message: string;
+  results: { name: string; phone: string; status: string; error?: string }[];
+  noPhone: { name: string }[];
+  invalid: { name: string; phone: string }[];
+  duplicates: number;
+  sentCount: number;
+  failedCount: number;
+}
+
+export async function fetchSmsRecipients(
+  meetingId: string,
+): Promise<{ recipients: SmsRecipient[]; smsConfigured: boolean }> {
+  return apiGet<{ recipients: SmsRecipient[]; smsConfigured: boolean }>(
+    `/api/meetings/${meetingId}/sms/invite`,
+  );
+}
+
+export async function sendSmsInvites(
+  meetingId: string,
+  input: { userIds?: string[]; guestIds?: string[]; message?: string; resend?: boolean },
+): Promise<SmsSendResult> {
+  return apiPost<SmsSendResult>(`/api/meetings/${meetingId}/sms/invite`, input);
+}
+
+export async function sendCancelSms(
+  meetingId: string,
+  input: { includeReason?: boolean; message?: string; resend?: boolean },
+): Promise<SmsSendResult> {
+  return apiPost<SmsSendResult>(`/api/meetings/${meetingId}/sms/cancel-notify`, input);
+}
+
+export async function fetchMeetingSms(
+  meetingId: string,
+): Promise<{ messages: SmsMessage[]; reminders: SmsReminder[] }> {
+  return apiGet(`/api/meetings/${meetingId}/sms`);
+}
+
+export async function fetchMeetingReminders(meetingId: string): Promise<SmsReminder[]> {
+  const data = await apiGet<{ reminders: SmsReminder[] }>(`/api/meetings/${meetingId}/reminders`);
+  return data.reminders;
+}
+
+export async function setMeetingReminders(
+  meetingId: string,
+  items: ReminderInput[],
+): Promise<SmsReminder[]> {
+  const data = await apiPut<{ reminders: SmsReminder[] }>(`/api/meetings/${meetingId}/reminders`, {
+    items,
+  });
+  return data.reminders;
+}
+
+// ---------------- مخاطبین ----------------
+
+export async function fetchContacts(q?: string): Promise<Contact[]> {
+  const data = await apiGet<{ contacts: Contact[] }>("/api/contacts", {
+    query: q ? { q } : undefined,
+  });
+  return data.contacts;
+}
+
+export type ContactInput = {
+  name: string;
+  mobile?: string | null;
+  position?: string | null;
+  org?: string | null;
+  notes?: string | null;
+};
+
+export async function createContact(input: ContactInput): Promise<Contact> {
+  const data = await apiPost<{ contact: Contact }>("/api/contacts", input);
+  return data.contact;
+}
+
+export async function updateContact(id: string, patch: Partial<ContactInput>): Promise<Contact> {
+  const data = await apiPatch<{ contact: Contact }>(`/api/contacts/${id}`, patch);
+  return data.contact;
+}
+
+export async function deleteContact(id: string): Promise<void> {
+  await apiDelete(`/api/contacts/${id}`);
+}
+
+export interface ImportPreviewItem extends ContactInput {
+  duplicateOf?: string | null;
+}
+
+export async function previewContactImport(
+  items: ContactInput[],
+): Promise<{ items: ImportPreviewItem[] }> {
+  return apiPost("/api/contacts/import", { mode: "preview", items });
+}
+
+export async function commitContactImport(
+  items: (ContactInput & { selected?: boolean })[],
+  opts?: { skipDuplicates?: boolean },
+): Promise<{ created: number; updated: number; skipped: number }> {
+  return apiPost("/api/contacts/import", {
+    mode: "commit",
+    items,
+    ...(opts?.skipDuplicates !== undefined ? { skipDuplicates: opts.skipDuplicates } : {}),
+  });
+}
+
+// ---------------- اتصال گوگل (اختیاری) ----------------
+
+export interface GoogleStatus {
+  configured: boolean;
+  connected: boolean;
+  notConfiguredMessage: string | null;
+}
+
+export async function fetchGoogleStatus(): Promise<GoogleStatus> {
+  return apiGet<GoogleStatus>("/api/contacts/google");
+}
+
+export async function googleConnectUrl(origin: string): Promise<{ url: string }> {
+  return apiPost("/api/contacts/google", { action: "connect-url", origin });
+}
+
+export async function googlePreview(): Promise<{ items: ContactInput[]; count: number }> {
+  return apiPost("/api/contacts/google", { action: "preview" });
+}
+
+export async function googleDisconnect(): Promise<void> {
+  await apiPost("/api/contacts/google", { action: "disconnect" });
+}
+
+// ---------------- واحدهای سازمانی ----------------
+
+export async function fetchOrgUnits(): Promise<OrgUnit[]> {
+  const data = await apiGet<{ units: OrgUnit[] }>("/api/org-units");
+  return data.units;
+}
+
+export async function createOrgUnit(name: string): Promise<OrgUnit> {
+  const data = await apiPost<{ unit: OrgUnit }>("/api/org-units", { name });
+  return data.unit;
 }
 
 export async function restoreMeeting(id: string): Promise<Meeting> {

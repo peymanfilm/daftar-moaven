@@ -2,8 +2,9 @@
 
 // صفحه ۴: شناسنامه و اتاق وضعیت رویداد (Meeting Detail & Action)
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlarmClock,
   CalendarDays,
   ChevronRight,
   Clock,
@@ -14,23 +15,32 @@ import {
   Clock3,
   XCircle,
   ShieldCheck,
-  Phone,
   MessageSquareText,
   StickyNote,
   Trash2,
   Pencil,
   RotateCcw,
+  Coffee,
+  Network,
+  ScrollText,
+  Send,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { errorMessage } from "@/lib/api";
 import { useApp, isAdminRole } from "@/lib/store";
 import { useMe } from "@/hooks/use-people";
 import { usePersonLookup } from "@/hooks/use-people";
-import type { ParticipantStatus } from "@/lib/types";
+import type { ParticipantStatus, ParticipantRole } from "@/lib/types";
 import { MEETING_STATUS_META } from "@/lib/types";
+import { MEAL_TYPE_LABEL, PARTICIPANT_ROLE_LABEL, buildCancelMessage } from "@/lib/sms-templates";
+import { sendCancelSms } from "@/lib/endpoints";
 import { dateToKey, fmtJFull, meetingStartMs } from "@/lib/jalali";
 import { fmtTime, fmtDuration, fmtCountdownLong, toFa } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { useNow } from "@/hooks/use-now";
+import { InviteSmsSheet } from "./meeting-sms/InviteSmsSheet";
+import { RemindersSheet } from "./meeting-sms/RemindersSheet";
 
 const STATUS_META: Record<ParticipantStatus, { label: string; color: string; icon: React.ElementType; bg: string }> = {
   accepted: { label: "حاضر", color: "var(--success)", icon: CheckCircle2, bg: "color-mix(in srgb, var(--success) 10%, transparent)" },
@@ -45,6 +55,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
   const restoreMeeting = useApp((s) => s.restoreMeeting);
   const markMeetingDone = useApp((s) => s.markMeetingDone);
   const respondToMeeting = useApp((s) => s.respondToMeeting);
+  const deleteMeeting = useApp((s) => s.deleteMeeting);
   const settings = useApp((s) => s.settings);
   const personById = usePersonLookup();
   // مجوز مدیریت رویداد: دفتر (رئیس/مسئول دفتر) یا سازندهٔ همان رویداد.
@@ -56,7 +67,59 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
 
   const now = useNow();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelNotify, setCancelNotify] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [remindersOpen, setRemindersOpen] = useState(false);
+  const [confirmPurge, setConfirmPurge] = useState(false);
+  const [purgeText, setPurgeText] = useState("");
   const noteRef = useRef<HTMLTextAreaElement>(null);
+
+  // پیش‌نمایش پیامک لغو — همان قالبی که سرور ارسال می‌کند
+  const cancelSmsPreview = useMemo(
+    () =>
+      meeting
+        ? buildCancelMessage(
+            {
+              title: meeting.title,
+              dateKey: meeting.dateKey,
+              start: meeting.start,
+              location: meeting.location,
+              locationAddress: meeting.locationAddress,
+            },
+            { reason: cancelReason, includeReason: true },
+          )
+        : "",
+    [meeting, cancelReason],
+  );
+
+  // بازکردن برگهٔ لغو — ریست فیلدها
+  const openCancel = () => {
+    setCancelReason("");
+    setCancelNotify(false);
+    setPurgeText("");
+    setConfirmCancel(true);
+  };
+
+  const submitCancel = async () => {
+    if (!meeting) return;
+    try {
+      await cancelMeeting(meeting.id, cancelReason.trim() || undefined);
+      toast.success("رویداد لغو شد", { description: "رکورد با وضعیت لغوشده حفظ شد" });
+      if (cancelNotify) {
+        try {
+          const res = await sendCancelSms(meeting.id, { includeReason: true });
+          toast.success(`اطلاع‌رسانی لغو: ${toFa(res.sentCount)} موفق، ${toFa(res.failedCount)} ناموفق`);
+        } catch (error) {
+          toast.error(`اطلاع‌رسانی پیامکی: ${errorMessage(error)}`);
+        }
+      }
+      setConfirmCancel(false);
+      onDone();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
 
   // وضعیت چرخهٔ عمر رویداد — مبنای بنرها، اکشن‌ها و کارت‌های شرطی
   const lifeStatus = meeting?.status ?? "scheduled";
@@ -64,7 +127,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
   const isCancelled = lifeStatus === "cancelled";
 
   const groups = useMemo(() => {
-    const g: Record<ParticipantStatus, { personId: string; status: ParticipantStatus }[]> = {
+    const g: Record<ParticipantStatus, { personId: string; status: ParticipantStatus; role?: ParticipantRole }[]> = {
       accepted: [],
       pending: [],
       declined: [],
@@ -97,11 +160,11 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           {canManage && lifeStatus === "scheduled" && (
             <>
           <button
-            onClick={() => setConfirmCancel(true)}
+            onClick={openCancel}
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors hover:border-cdanger/50 hover:text-cdanger"
-            aria-label="ثبت «انجام نشد»"
+            aria-label="لغو رویداد با ثبت علت اختیاری"
           >
-            <Trash2 size={16} />
+            <XCircle size={16} />
           </button>
           <button
             onClick={() => onEdit(meeting.id)}
@@ -138,9 +201,57 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
                 <Row icon={<Clock size={13} className="text-cprimary" />} text={<span className="num">{fmtTime(meeting.start)} تا {fmtTime(meeting.end)}</span>} />
                 <Row icon={<Timer size={13} className="text-cprimary" />} text={<span className="num">{fmtDuration(meeting.end - meeting.start)}</span>} />
                 <Row icon={<MapPin size={13} className="text-cprimary" />} text={meeting.location} />
+                {meeting.locationAddress && (
+                  <Row icon={<MapPin size={13} className="text-cmuted" />} text={<span className="text-[12px] text-cmuted">آدرس: {meeting.locationAddress}</span>} />
+                )}
+                {meeting.locationNotes && (
+                  <Row icon={<MapPin size={13} className="text-cmuted" />} text={<span className="text-[12px] text-cmuted">{meeting.locationNotes}</span>} />
+                )}
               </div>
             </div>
           </div>
+
+          {/* شرح / دستور جلسه */}
+          {meeting.agenda && (
+            <p className="mt-3 flex items-start gap-1.5 rounded-xl border border-cborder bg-ccard px-3 py-2.5 text-[13px] font-semibold leading-5 text-csoft">
+              <ScrollText size={14} className="mt-0.5 shrink-0 text-cmuted" aria-hidden />
+              <span>
+                <span className="font-extrabold text-ctext">دستور جلسه: </span>
+                {meeting.agenda}
+              </span>
+            </p>
+          )}
+
+          {/* واحدهای سازمانی */}
+          {Boolean(meeting.organizerUnitName || meeting.hostUnitName || (meeting.relatedUnitNames && meeting.relatedUnitNames.length > 0)) && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <Network size={13} className="text-cmuted" aria-hidden />
+              {meeting.organizerUnitName && (
+                <span className="rounded-full border border-cborder bg-ccard2 px-2.5 py-1 text-[11px] font-bold text-csoft">
+                  برگزارکننده: {meeting.organizerUnitName}
+                </span>
+              )}
+              {meeting.hostUnitName && (
+                <span className="rounded-full border border-cborder bg-ccard2 px-2.5 py-1 text-[11px] font-bold text-csoft">
+                  میزبان: {meeting.hostUnitName}
+                </span>
+              )}
+              {(meeting.relatedUnitNames ?? []).map((n) => (
+                <span key={n} className="rounded-full border border-cprimary/40 bg-cprimary-soft px-2.5 py-1 text-[11px] font-bold text-cprimary">
+                  {n}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* پذیرایی */}
+          {meeting.mealEnabled && (
+            <p className="mt-3 flex items-center gap-1.5 rounded-xl border border-cwarn/40 bg-cwarn/10 px-3 py-2.5 text-[13px] font-semibold text-cwarn">
+              <Coffee size={14} className="shrink-0" aria-hidden />
+              همراه با وعدهٔ غذایی: <span className="font-extrabold">{MEAL_TYPE_LABEL[meeting.mealType ?? "other"]}</span>
+              {meeting.mealNotes ? ` — ${meeting.mealNotes}` : ""}
+            </p>
+          )}
         </section>
 
         {/* بنر وضعیت چرخهٔ عمر — انجام شد / انجام نشد (هماهنگ با وب) */}
@@ -395,7 +506,14 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
                         <div key={p.personId} className="flex items-center gap-2.5">
                           <Avatar name={person.name} color={person.color} src={person.photo} size={34} />
                           <div className="flex-1">
-                            <div className="text-[14px] font-bold">{person.name}</div>
+                            <div className="flex flex-wrap items-center gap-1.5 text-[14px] font-bold">
+                              {person.name}
+                              {p.role && p.role !== "member" && (
+                                <span className="rounded-full bg-cprimary-soft px-2 py-0.5 text-[10.5px] font-extrabold text-cprimary">
+                                  {PARTICIPANT_ROLE_LABEL[p.role]}
+                                </span>
+                              )}
+                            </div>
                             <div className="text-[12px] text-cmuted">{person.role}</div>
                           </div>
                         </div>
@@ -407,6 +525,40 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
             })}
           </div>
         </section>
+
+        {/* مهمانان بیرونی */}
+        {(meeting.guests?.length ?? 0) > 0 && (
+          <section className="glass-card px-4 py-4">
+            <h3 className="mb-3 flex items-center gap-2 text-[15px] font-extrabold">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-cprimary-soft text-cprimary">
+                <Users size={13} />
+              </span>
+              مهمانان بیرونی
+              <span className="num mr-auto rounded-full bg-ccard2 px-2 py-0.5 text-[12px] font-bold text-cmuted">
+                {toFa(meeting.guests?.length ?? 0)} نفر
+              </span>
+            </h3>
+            <div className="space-y-2">
+              {(meeting.guests ?? []).map((g) => (
+                <div key={g.id} className="rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[14px] font-bold">
+                    {g.name}
+                    {g.role !== "member" && (
+                      <span className="rounded-full bg-cprimary-soft px-2 py-0.5 text-[10.5px] font-extrabold text-cprimary">
+                        {PARTICIPANT_ROLE_LABEL[g.role]}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11.5px] font-semibold text-cmuted">
+                    {g.position && <span>{g.position}</span>}
+                    {g.org && <span>{g.org}</span>}
+                    {g.mobile && <span dir="ltr" className="num">{g.mobile}</span>}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* یادداشت محرمانه — فقط دفتر (معاون/مسئول دفتر)؛ سرور هم برای بقیه خالی برمی‌گرداند */}
         {isOffice && (
@@ -433,47 +585,90 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
 
       </div>
 
-      {/* اقدامات فوری */}
-      <div className="absolute inset-x-0 bottom-0 grid grid-cols-3 gap-2 border-t border-cborder bg-cbg/95 px-4 pb-5 pt-3 backdrop-blur-xl" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}>
-        <button
-          onClick={() => toast.info("در حال برقراری تماس با مسئول رویداد...", { description: "خط ویژه سازمانی — داخلی ۲۴۰" })}
-          className="flex flex-col items-center gap-1.5 rounded-2xl bg-cprimary py-3 text-white transition-transform active:scale-95"
-        >
-          <Phone size={18} />
-          <span className="text-[12.5px] font-bold">تماس تلفنی سریع</span>
-        </button>
-        <button
-          onClick={() => toast.success("پیامک هماهنگی ارسال شد", { description: "به همه شرکت‌کنندگان رویداد" })}
-          className="flex flex-col items-center gap-1.5 rounded-2xl bg-csuccess py-3 text-white transition-transform active:scale-95"
-        >
-          <MessageSquareText size={18} />
-          <span className="text-[12.5px] font-bold">پیامک هماهنگی</span>
-        </button>
-        <button
-          onClick={() => {
-            noteRef.current?.focus();
-            toast.info("یادداشت فوری", { description: "در کادر یادداشت محرمانه بنویسید." });
-          }}
-          className="flex flex-col items-center gap-1.5 rounded-2xl py-3 text-white transition-transform active:scale-95"
-          style={{ background: "var(--indigo)" }}
-        >
-          <StickyNote size={18} />
-          <span className="text-[12.5px] font-bold">یادداشت فوری</span>
-        </button>
-      </div>
+      {/* اقدامات واقعی — دعوت/یادآوری پیامکی واقعی با ثبت وضعیت هر گیرنده */}
+      {canManage && (
+        <div className="absolute inset-x-0 bottom-0 grid grid-cols-3 gap-2 border-t border-cborder bg-cbg/95 px-4 pb-5 pt-3 backdrop-blur-xl" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}>
+          {lifeStatus === "scheduled" ? (
+            <>
+              <button
+                onClick={() => setInviteOpen(true)}
+                className="flex flex-col items-center gap-1.5 rounded-2xl bg-cprimary py-3 text-white transition-transform active:scale-95"
+              >
+                <Send size={18} />
+                <span className="text-[12.5px] font-bold">دعوت پیامکی</span>
+              </button>
+              <button
+                onClick={() => setRemindersOpen(true)}
+                className="flex flex-col items-center gap-1.5 rounded-2xl bg-csuccess py-3 text-white transition-transform active:scale-95"
+              >
+                <AlarmClock size={18} />
+                <span className="text-[12.5px] font-bold">یادآوری پیامکی</span>
+              </button>
+              <button
+                onClick={() => {
+                  noteRef.current?.focus();
+                  toast.info("یادداشت فوری", { description: "در کادر یادداشت محرمانه بنویسید." });
+                }}
+                className="flex flex-col items-center gap-1.5 rounded-2xl py-3 text-white transition-transform active:scale-95"
+                style={{ background: "var(--indigo)" }}
+              >
+                <StickyNote size={18} />
+                <span className="text-[12.5px] font-bold">یادداشت فوری</span>
+              </button>
+            </>
+          ) : (
+            <>
+              {isOffice && (
+                <button
+                  onClick={() => setConfirmPurge(true)}
+                  className="flex flex-col items-center gap-1.5 rounded-2xl bg-cdanger py-3 text-white transition-transform active:scale-95"
+                >
+                  <Trash2 size={18} />
+                  <span className="text-[12.5px] font-bold">حذف دائمی</span>
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
-      {/* تایید «انجام نشد» */}
+      {/* لغو با علت اختیاری + گزینهٔ اطلاع‌رسانی پیامکی لغو */}
       {confirmCancel && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center p-6">
+        <div className="absolute inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
           <div className="absolute inset-0 bg-black/65 backdrop-blur-sm" onClick={() => setConfirmCancel(false)} />
-          <div className="glass-card relative w-full max-w-[330px] p-5 text-center" style={{ animation: "screen-in .2s ease-out" }}>
+          <div className="glass-card relative z-10 w-full max-w-[400px] p-5" style={{ animation: "screen-in .2s ease-out" }}>
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cdanger/15 text-cdanger">
-              <Trash2 size={22} />
+              <XCircle size={22} />
             </span>
-            <h3 className="mt-3 text-[16px] font-extrabold">ثبت «انجام نشد» این رویداد؟</h3>
-            <p className="mt-1.5 text-[13.5px] leading-5 text-cmuted">
-              «{meeting.title}» به‌عنوان رویدادی که با وجود تنظیم وقت، برگزار نشد ثبت می‌شود و به شرکت‌کنندگان اطلاع داده می‌شود.
+            <h3 className="mt-3 text-center text-[16px] font-extrabold">لغو این رویداد؟</h3>
+            <p className="mt-1 text-center text-[13px] leading-5 text-cmuted">
+              «{meeting.title}» لغو می‌شود و رکورد آن با وضعیت لغوشده حفظ می‌شود (حذف فیزیکی جداگانه است).
             </p>
+            <textarea
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              rows={2}
+              placeholder="علت لغو (اختیاری)"
+              className="mt-3 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-semibold outline-none focus:border-cdanger/50"
+            />
+            <label className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[13.5px] font-bold">
+              <span className="flex items-center gap-1.5">
+                <MessageSquareText size={14} className="text-cprimary" aria-hidden />
+                اطلاع‌رسانی پیامکی لغو به مدعوین
+              </span>
+              <input
+                type="checkbox"
+                checked={cancelNotify}
+                onChange={(e) => setCancelNotify(e.target.checked)}
+                className="h-4 w-4 accent-[var(--primary)]"
+              />
+            </label>
+            {cancelNotify && (
+              <div className="mt-2 rounded-lg border border-cborder bg-ccard px-3 py-2">
+                <p className="mb-1 text-[10.5px] font-bold text-cmuted">پیش‌نمایش پیامک:</p>
+                <p className="whitespace-pre-line text-[12px] leading-5 text-csoft">{cancelSmsPreview}</p>
+              </div>
+            )}
             <div className="mt-4 flex gap-2">
               <button
                 onClick={() => setConfirmCancel(false)}
@@ -482,19 +677,62 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
                 انصراف
               </button>
               <button
-                onClick={() => {
-                  cancelMeeting(meeting.id, "به دستور رئیس لغو شد");
-                  toast.success("«انجام نشد» ثبت شد");
-                  onDone();
-                }}
+                onClick={() => void submitCancel()}
                 className="flex-1 rounded-xl bg-cdanger py-2.5 text-[14.5px] font-bold text-white"
               >
-                تأیید «انجام نشد»
+                تأیید لغو
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* حذف دائمی — با تأیید دوم (تایپ عنوان) */}
+      {confirmPurge && (
+        <div className="absolute inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
+          <div className="absolute inset-0 bg-black/65 backdrop-blur-sm" onClick={() => setConfirmPurge(false)} />
+          <div className="glass-card relative z-10 w-full max-w-[400px] p-5" style={{ animation: "screen-in .2s ease-out" }}>
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cdanger/15 text-cdanger">
+              <Trash2 size={22} />
+            </span>
+            <h3 className="mt-3 text-center text-[16px] font-extrabold">حذف دائمی رویداد؟</h3>
+            <p className="mt-1 text-center text-[13px] leading-5 text-cmuted">
+              این عملیات غیرقابل‌بازگشت است — رویداد از پایگاه داده حذف و یادآوری‌های در صف متوقف می‌شوند. سوابق پیامک ارسال‌شده حفظ می‌شود.
+            </p>
+            <input
+              value={purgeText}
+              onChange={(e) => setPurgeText(e.target.value)}
+              placeholder={`برای تأیید بنویسید: ${meeting.title}`}
+              className="mt-3 w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-bold outline-none focus:border-cdanger/50"
+            />
+            <div className="mt-4 flex gap-2">
+              <button
+                onClick={() => setConfirmPurge(false)}
+                className="flex-1 rounded-xl border border-cborder bg-ccard2 py-2.5 text-[14.5px] font-bold text-csoft"
+              >
+                انصراف
+              </button>
+              <button
+                disabled={purgeText.trim() !== meeting.title.trim()}
+                onClick={() => {
+                  deleteMeeting(meeting.id, meeting.title.trim());
+                  setConfirmPurge(false);
+                  onDone();
+                }}
+                className={
+                  "flex-1 rounded-xl py-2.5 text-[14.5px] font-bold text-white " +
+                  (purgeText.trim() === meeting.title.trim() ? "bg-cdanger" : "bg-cmuted/40")
+                }
+              >
+                حذف دائمی
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <InviteSmsSheet open={inviteOpen} meeting={meeting} onClose={() => setInviteOpen(false)} />
+      <RemindersSheet open={remindersOpen} meeting={meeting} onClose={() => setRemindersOpen(false)} />
     </div>
   );
 }

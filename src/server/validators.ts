@@ -126,6 +126,31 @@ export const meetingTypeEnum = z.enum([
 
 export const participantStatusEnum = z.enum(["accepted", "pending", "declined"]);
 
+/** نقش فرد در جلسه — داخلی و مهمان یکسان */
+export const participantRoleEnum = z.enum(["chair", "secretary", "member", "guest"]);
+
+/** نوع وعدهٔ غذایی */
+export const mealTypeEnum = z.enum(["breakfast", "lunch", "dinner", "other"]);
+
+/** شمارهٔ موبایل ایران — فقط ارقام؛ نرمال‌سازی سمت سرویس انجام می‌شود */
+const mobileString = z
+  .string()
+  .trim()
+  .max(20)
+  .regex(/^[+0-9][0-9\s-]*$/, "شمارهٔ موبایل معتبر نیست")
+  .nullish();
+
+/** مهمان بیرونی جلسه — نام الزامی؛ موبایل فقط برای پیامک */
+export const guestInputSchema = z.object({
+  name: z.string().trim().min(1, "نام مهمان الزامی است").max(120),
+  position: z.string().trim().max(120).nullish(),
+  org: z.string().trim().max(160).nullish(),
+  mobile: mobileString,
+  role: participantRoleEnum.optional(),
+  contactId: id.nullish(),
+});
+export type GuestInput = z.infer<typeof guestInputSchema>;
+
 export const recurrenceSchema = z.object({
   pattern: z.enum(["weekly", "monthly"]),
   daysOfWeek: z.array(z.number().int().min(0).max(6)).optional(),
@@ -148,7 +173,13 @@ const meetingShape = {
   note: z.string(),
   // گرداننده خالی مجاز است؛ سرویس در این حالت سازنده را گرداننده می‌کند (قاعدهٔ نقش‌محور)
   owners: ids,
-  participants: z.array(z.object({ userId: id, status: participantStatusEnum })),
+  participants: z.array(
+    z.object({
+      userId: id,
+      status: participantStatusEnum,
+      role: participantRoleEnum.optional(),
+    }),
+  ),
   required: ids,
   missionId: id.nullish(),
   // فیلدهای تدریس
@@ -157,6 +188,21 @@ const meetingShape = {
   className: z.string().nullish(),
   sessionNumber: z.number().int().positive().nullish(),
   recurrence: recurrenceSchema.nullish(),
+  // دستور جلسه (متن عمومی — برخلاف یادداشت محرمانه)
+  agenda: z.string().max(5000).nullish(),
+  // پذیرایی / وعدهٔ غذایی — اختیاری
+  mealEnabled: z.boolean().optional(),
+  mealType: mealTypeEnum.nullish(),
+  mealNotes: z.string().max(500).nullish(),
+  // مکان تفصیلی
+  locationAddress: z.string().max(300).nullish(),
+  locationNotes: z.string().max(500).nullish(),
+  // واحدهای سازمانی
+  organizerUnitId: id.nullish(),
+  hostUnitId: id.nullish(),
+  relatedUnitIds: ids.optional(),
+  // مهمانان بیرونی (بدون حساب کاربری)
+  guests: z.array(guestInputSchema).optional(),
 };
 
 /** بازهٔ زمانی باید معتبر باشد */
@@ -168,6 +214,7 @@ export const createMeetingSchema = z
     note: meetingShape.note.default(""),
     participants: meetingShape.participants.default([]),
     required: meetingShape.required.default([]),
+    guests: meetingShape.guests.default([]),
   })
   .refine((m) => m.end > m.start, validTimeRange);
 
@@ -176,6 +223,11 @@ export const updateMeetingSchema = z.object(meetingShape).partial();
 
 export const cancelMeetingSchema = z.object({
   reason: z.string().max(500).optional(),
+});
+
+/** حذف فیزیکی — فقط دفتر؛ نام رویداد برای تأیید دوم سمت سرور */
+export const purgeMeetingSchema = z.object({
+  confirmTitle: z.string().min(1, "برای تأیید حذف، عنوان رویداد را تایپ کنید"),
 });
 
 export const participantResponseSchema = z.object({
@@ -194,6 +246,64 @@ export const meetingListQuerySchema = z.object({
     .union([z.literal("true"), z.literal("false")])
     .transform((v) => v === "true")
     .optional(),
+});
+
+// ---------------- مخاطبین (دفترچهٔ سازمانی) ----------------
+
+export const contactCreateSchema = z.object({
+  name: z.string().trim().min(1, "نام مخاطب الزامی است").max(120),
+  mobile: mobileString,
+  position: z.string().trim().max(120).nullish(),
+  org: z.string().trim().max(160).nullish(),
+  notes: z.string().max(500).nullish(),
+});
+export type ContactInput = z.infer<typeof contactCreateSchema>;
+
+export const contactUpdateSchema = contactCreateSchema.partial();
+
+export const contactImportSchema = z.object({
+  items: z.array(contactCreateSchema).min(1, "فهرست مخاطبین خالی است").max(500),
+});
+
+export const contactListQuerySchema = z.object({
+  q: z.string().max(120).optional(),
+});
+
+// ---------------- واحدهای سازمانی ----------------
+
+export const orgUnitCreateSchema = z.object({
+  name: z.string().trim().min(2, "نام واحد را وارد کنید").max(160),
+});
+
+// ---------------- پیامک (دعوت / لغو) و یادآوری زمان‌بندی‌شده ----------------
+
+export const smsInviteSchema = z.object({
+  userIds: ids.optional(),
+  guestIds: ids.optional(),
+  /** متن دلخواه — خالی = قالب پیش‌فرض با عنوان/تاریخ/ساعت/مکان */
+  message: z.string().max(500).optional(),
+  /** ارسال مجدد باوجود دعوت اخیر — محافظ ارسال تکراری را باز می‌کند */
+  resend: z.boolean().optional(),
+});
+
+export const smsCancelNotifySchema = z.object({
+  /** درج علت لغو در پیامک — با پیش‌نمایش و تأیید کاربر انجام می‌شود */
+  includeReason: z.boolean().optional(),
+  message: z.string().max(500).optional(),
+  resend: z.boolean().optional(),
+});
+
+/** یادآوری پیامکی — جایگزین کامل یادآوری‌های در صف رویداد */
+export const remindersSchema = z.object({
+  items: z
+    .array(
+      z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("hours_24") }),
+        z.object({ kind: z.literal("night_before"), nightHour: minute }),
+        z.object({ kind: z.literal("custom_minutes"), leadMinutes: z.number().int().min(5).max(10080) }),
+      ]),
+    )
+    .max(5),
 });
 
 // ---------------- ماموریت‌ها ----------------
@@ -471,8 +581,9 @@ export const updateSettingsSchema = z.object({
 // ---------------- انواع استخراج‌شده ----------------
 
 export type LoginInput = z.infer<typeof loginSchema>;
-export type CreateMeetingInput = z.infer<typeof createMeetingSchema>;
-export type UpdateMeetingInput = z.infer<typeof updateMeetingSchema>;
+// نوع ورودی (نه خروجی) — فیلدهای دارای default برای فراخواننده اختیاری می‌مانند
+export type CreateMeetingInput = z.input<typeof createMeetingSchema>;
+export type UpdateMeetingInput = z.input<typeof updateMeetingSchema>;
 /**
  * ویرایش تکلیف — همهٔ فیلدها اختیاری‌اند (PATCH واقعی).
  * کلاینت فرم کامل می‌فرستد، اما ثبت پاسخ یا تغییر موعد هم باید بدون ارسال کل

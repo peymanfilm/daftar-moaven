@@ -5,7 +5,7 @@
 // همهٔ توابع این فایل از کلاینت HTTP مشترک (`api.ts`) استفاده می‌کنند تا
 // کوکی نشست و قالب خطا یکسان بماند.
 
-import { apiDelete, apiGet, apiPatch, apiPost } from "./api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "./api";
 import type { AssignmentListFilter, ServerRole, ServerUser } from "./endpoints";
 import type {
   CreateMeetingInput,
@@ -13,7 +13,16 @@ import type {
   UpdateMeetingInput,
   UpdateAssignmentInput,
 } from "../server/validators";
-import type { Meeting, Mission, Assignment } from "./types";
+import type {
+  Contact,
+  MeetingGuest,
+  OrgUnit,
+  ReminderInput,
+  SmsMessage,
+  SmsRecipient,
+  SmsReminder,
+} from "./types";
+import type { Meeting, Mission, Assignment, MealType } from "./types";
 
 // ---------------- مکان‌ها ----------------
 
@@ -150,6 +159,161 @@ export async function markMeetingDone(id: string): Promise<Meeting> {
   const data = await apiPost<{ meeting: Meeting }>(`/api/meetings/${id}/complete`);
   return data.meeting;
 }
+
+/** حذف فیزیکی و دائمی رویداد — فقط دفتر؛ تأیید دوم با عنوان رویداد */
+export async function purgeMeeting(id: string, confirmTitle: string): Promise<void> {
+  await apiPost<{ deleted: boolean }>(`/api/meetings/${id}/purge`, { confirmTitle });
+}
+
+// ---------------- پیامک و یادآوری رویداد ----------------
+
+export interface SmsSendResult {
+  message: string;
+  results: { name: string; phone: string; status: string; error?: string }[];
+  noPhone: { name: string }[];
+  invalid: { name: string; phone: string }[];
+  duplicates: number;
+  sentCount: number;
+  failedCount: number;
+}
+
+export interface SmsRecipientItem {
+  key: string;
+  name: string;
+  phone: string | null;
+  valid: boolean;
+}
+
+export async function fetchSmsRecipients(
+  meetingId: string,
+): Promise<{ recipients: SmsRecipientItem[]; smsConfigured: boolean }> {
+  return apiGet(`/api/meetings/${meetingId}/sms/invite`);
+}
+
+export async function sendMeetingInvites(
+  meetingId: string,
+  input: { userIds?: string[]; guestIds?: string[]; message?: string; resend?: boolean },
+): Promise<SmsSendResult> {
+  return apiPost<SmsSendResult>(`/api/meetings/${meetingId}/sms/invite`, input);
+}
+
+export async function sendCancelNotify(
+  meetingId: string,
+  input: { includeReason?: boolean; message?: string; resend?: boolean },
+): Promise<SmsSendResult> {
+  return apiPost<SmsSendResult>(`/api/meetings/${meetingId}/sms/cancel-notify`, input);
+}
+
+export async function fetchMeetingSms(
+  meetingId: string,
+): Promise<{ messages: SmsMessage[]; reminders: SmsReminder[] }> {
+  return apiGet(`/api/meetings/${meetingId}/sms`);
+}
+
+export async function fetchMeetingReminders(meetingId: string): Promise<SmsReminder[]> {
+  const data = await apiGet<{ reminders: SmsReminder[] }>(`/api/meetings/${meetingId}/reminders`);
+  return data.reminders;
+}
+
+export async function setMeetingReminders(
+  meetingId: string,
+  items: ReminderInput[],
+): Promise<SmsReminder[]> {
+  const data = await apiPut<{ reminders: SmsReminder[] }>(`/api/meetings/${meetingId}/reminders`, {
+    items,
+  });
+  return data.reminders;
+}
+
+// ---------------- مخاطبین (دفترچهٔ سازمانی) ----------------
+
+export async function fetchContacts(q?: string): Promise<Contact[]> {
+  const data = await apiGet<{ contacts: Contact[] }>("/api/contacts", {
+    query: q ? { q } : undefined,
+  });
+  return data.contacts;
+}
+
+export interface ContactInput {
+  name: string;
+  mobile?: string | null;
+  position?: string | null;
+  org?: string | null;
+  notes?: string | null;
+}
+
+export async function createContact(input: ContactInput): Promise<Contact> {
+  const data = await apiPost<{ contact: Contact }>("/api/contacts", input);
+  return data.contact;
+}
+
+export async function updateContact(id: string, patch: Partial<ContactInput>): Promise<Contact> {
+  const data = await apiPatch<{ contact: Contact }>(`/api/contacts/${id}`, patch);
+  return data.contact;
+}
+
+export async function deleteContact(id: string): Promise<void> {
+  await apiDelete(`/api/contacts/${id}`);
+}
+
+export interface ImportPreviewItem extends ContactInput {
+  duplicateOf?: string | null;
+}
+
+export async function previewContactImport(items: ContactInput[]): Promise<{ items: ImportPreviewItem[] }> {
+  return apiPost("/api/contacts/import", { mode: "preview", items });
+}
+
+export async function commitContactImport(
+  items: (ContactInput & { selected?: boolean })[],
+  opts?: { skipDuplicates?: boolean },
+): Promise<{ created: number; updated: number; skipped: number }> {
+  return apiPost("/api/contacts/import", {
+    mode: "commit",
+    items,
+    ...(opts?.skipDuplicates !== undefined ? { skipDuplicates: opts.skipDuplicates } : {}),
+  });
+}
+
+// ---------------- اتصال گوگل (اختیاری — با پیکربندی سرور فعال می‌شود) ----------------
+
+export interface GoogleStatus {
+  configured: boolean;
+  connected: boolean;
+  notConfiguredMessage: string | null;
+}
+
+export async function fetchGoogleStatus(): Promise<GoogleStatus> {
+  return apiGet<GoogleStatus>("/api/contacts/google");
+}
+
+export async function googleConnectUrl(origin: string): Promise<{ url: string }> {
+  return apiPost<{ url: string }>("/api/contacts/google", { action: "connect-url", origin });
+}
+
+export async function googlePreview(): Promise<{ items: ContactInput[]; count: number }> {
+  return apiPost<{ items: ContactInput[]; count: number }>("/api/contacts/google", { action: "preview" });
+}
+
+export async function googleDisconnect(): Promise<void> {
+  await apiPost("/api/contacts/google", { action: "disconnect" });
+}
+
+// ---------------- واحدهای سازمانی ----------------
+
+export async function fetchOrgUnits(): Promise<OrgUnit[]> {
+  const data = await apiGet<{ units: OrgUnit[] }>("/api/org-units");
+  return data.units;
+}
+
+export async function createOrgUnit(name: string): Promise<OrgUnit> {
+  const data = await apiPost<{ unit: OrgUnit }>("/api/org-units", { name });
+  return data.unit;
+}
+
+// ---------------- انواع مشترک فرم رویداد ----------------
+
+export type { CreateMeetingInput, UpdateMeetingInput, MeetingGuest, MealType, ReminderInput, SmsRecipient, SmsMessage, SmsReminder, Contact, OrgUnit };
 
 // ---------------- تکالیف ----------------
 export async function createAssignment(input: CreateAssignmentInput): Promise<Assignment> {

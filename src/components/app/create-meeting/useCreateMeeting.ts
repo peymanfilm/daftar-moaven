@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useApp, newId, isAdminRole } from "@/lib/store";
 import { conflictsFor } from "@/lib/scheduling";
@@ -11,8 +11,11 @@ import {
   type Meeting,
   type MeetingScope,
   type MeetingType,
+  type MealType,
+  type ParticipantRole,
 } from "@/lib/types";
 import { MEETING_TYPE_ICONS } from "@/lib/constants";
+import { fetchOrgUnits, type OrgUnit } from "@/lib/endpoints";
 import {
   CATEGORIES,
   DURATIONS,
@@ -26,6 +29,17 @@ import {
 } from "./config";
 import { addDaysKey, dateToKey, jalaliDow, keyToDate, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
+import { norm } from "@/lib/persian";
+
+/** ردیف مهمان بیرونی در فرم موبایل — snapshot مستقل، بدون حساب کاربری */
+export interface GuestRow {
+  name: string;
+  position: string;
+  org: string;
+  mobile: string;
+  role: ParticipantRole;
+  contactId?: string | null;
+}
 
 export interface UseCreateMeetingProps {
   onDone: () => void;
@@ -107,6 +121,30 @@ export interface UseCreateMeetingReturn {
   toggleRecurring: (v: boolean) => void;
   applySuggested: () => void;
   handleSubmit: () => void;
+  // ---- شرح و پذیرایی و واحدها و مهمانان ----
+  agenda: string;
+  setAgenda: (v: string) => void;
+  locationAddress: string;
+  setLocationAddress: (v: string) => void;
+  locationNotes: string;
+  setLocationNotes: (v: string) => void;
+  mealEnabled: boolean;
+  setMealEnabled: (v: boolean) => void;
+  mealType: MealType;
+  setMealType: (v: MealType) => void;
+  mealNotes: string;
+  setMealNotes: (v: string) => void;
+  guests: GuestRow[];
+  setGuests: React.Dispatch<React.SetStateAction<GuestRow[]>>;
+  units: OrgUnit[];
+  organizerUnitId: string;
+  setOrganizerUnitId: (v: string) => void;
+  hostUnitId: string;
+  setHostUnitId: (v: string) => void;
+  relatedUnitIds: string[];
+  setRelatedUnitIds: React.Dispatch<React.SetStateAction<string[]>>;
+  pickGuests: boolean;
+  setPickGuests: (v: boolean) => void;
 }
 
 
@@ -162,6 +200,39 @@ export function useCreateMeeting({
   const [pickPeople, setPickPeople] = useState(false);
   const [pickMission, setPickMission] = useState(false);
   const [pickRecurEnd, setPickRecurEnd] = useState(false);
+  const [pickGuests, setPickGuests] = useState(false);
+
+  // ---- شرح، پذیرایی، مکان تفصیلی، واحدها و مهمانان ----
+  const [agenda, setAgenda] = useState(editing?.agenda ?? "");
+  const [locationAddress, setLocationAddress] = useState(editing?.locationAddress ?? "");
+  const [locationNotes, setLocationNotes] = useState(editing?.locationNotes ?? "");
+  const [mealEnabled, setMealEnabled] = useState(Boolean(editing?.mealEnabled));
+  const [mealType, setMealType] = useState<MealType>(editing?.mealType ?? "lunch");
+  const [mealNotes, setMealNotes] = useState(editing?.mealNotes ?? "");
+  const [guests, setGuests] = useState<GuestRow[]>(() =>
+    (editing?.guests ?? []).map((g) => ({
+      name: g.name,
+      position: g.position ?? "",
+      org: g.org ?? "",
+      mobile: g.mobile ?? "",
+      role: g.role ?? "member",
+      contactId: g.contactId ?? null,
+    })),
+  );
+  const [units, setUnits] = useState<OrgUnit[]>([]);
+  const [organizerUnitId, setOrganizerUnitId] = useState(editing?.organizerUnitId ?? "");
+  const [hostUnitId, setHostUnitId] = useState(editing?.hostUnitId ?? "");
+  const [relatedUnitIds, setRelatedUnitIds] = useState<string[]>(editing?.relatedUnitIds ?? []);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        setUnits(await fetchOrgUnits());
+      } catch {
+        /* فهرست واحدها بحرانی نیست */
+      }
+    })();
+  }, []);
 
   const [titleError, setTitleError] = useState<string | null>(null);
   const titleRef = useRef<HTMLInputElement | null>(null);
@@ -264,6 +335,22 @@ export function useCreateMeeting({
       toast.error("برای تکرار هفتگی حداقل یک روز هفته را انتخاب کنید");
       return;
     }
+    // مهمان‌ها — نام الزامی و بدون تکرار (نام+شماره)
+    const seenGuests = new Set<string>();
+    for (const g of guests) {
+      if (!g.name.trim()) {
+        toast.error("نام همهٔ مهمانان الزامی است — ردیف‌های خالی را حذف کنید");
+        setPickGuests(true);
+        return;
+      }
+      const key = `${norm(g.name)}::${g.mobile.replace(/[^\d]/g, "")}`;
+      if (seenGuests.has(key)) {
+        toast.error("مهمان تکراری — هر فرد فقط یک‌بار اضافه می‌شود");
+        setPickGuests(true);
+        return;
+      }
+      seenGuests.add(key);
+    }
 
     // وضعیت قبلی شرکت‌کنندگان در حالت ویرایش — مبنای حفظ وضعیت هر عضو
     const prevStatus = new Map(
@@ -283,6 +370,27 @@ export function useCreateMeeting({
       term: isTeaching ? term : undefined,
       courseName: isTeaching ? courseName : undefined,
       location,
+      locationAddress: locationAddress.trim() || null,
+      locationNotes: locationNotes.trim() || null,
+      agenda: agenda.trim() || null,
+      mealEnabled,
+      mealType: mealEnabled ? mealType : null,
+      mealNotes: mealEnabled && mealNotes.trim() ? mealNotes.trim() : null,
+      organizerUnitId: organizerUnitId || null,
+      hostUnitId: hostUnitId || null,
+      relatedUnitIds: relatedUnitIds.filter((id) => id && id !== organizerUnitId && id !== hostUnitId),
+      guests: guests
+        .filter((g) => g.name.trim())
+        .map((g, gi) => ({
+          // شناسهٔ نمایشی موقت — پس از پاسخ سرور با شناسهٔ واقعی جایگزین می‌شود
+          id: `guest-local-${gi}-${Date.now()}`,
+          name: g.name.trim(),
+          position: g.position.trim() || null,
+          org: g.org.trim() || null,
+          mobile: g.mobile.trim() || null,
+          role: g.role,
+          contactId: g.contactId ?? null,
+        })),
       // ثبت جدید = «در انتظار پاسخ» (عضو باید حضور را تایید کند)؛
       // ویرایش = حفظ وضعیت قبلی هر شرکت‌کننده
       participants: participants.map((pid) => ({
@@ -307,6 +415,8 @@ export function useCreateMeeting({
     title, dateKey, start, end, participants, location, missionId, meetingType, term,
     courseName, isTeaching, conflicts, editing, addMeeting, updateMeeting, onDone,
     isRecurring, recurPattern, recurDays, recurringConfig, requiredParticipants, setTitleError,
+    agenda, locationAddress, locationNotes, mealEnabled, mealType, mealNotes,
+    guests, organizerUnitId, hostUnitId, relatedUnitIds, setPickGuests,
   ]);
 
   const canSubmit = Boolean(title.trim()) && !timeError && conflicts.length === 0;
@@ -386,5 +496,28 @@ export function useCreateMeeting({
     toggleRecurring,
     applySuggested,
     handleSubmit,
+    agenda,
+    setAgenda,
+    locationAddress,
+    setLocationAddress,
+    locationNotes,
+    setLocationNotes,
+    mealEnabled,
+    setMealEnabled,
+    mealType,
+    setMealType,
+    mealNotes,
+    setMealNotes,
+    guests,
+    setGuests,
+    units,
+    organizerUnitId,
+    setOrganizerUnitId,
+    hostUnitId,
+    setHostUnitId,
+    relatedUnitIds,
+    setRelatedUnitIds,
+    pickGuests,
+    setPickGuests,
   };
 }

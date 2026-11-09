@@ -5,8 +5,14 @@ import type {
   Assignment,
   AssignmentCc,
   AssignmentEvent,
+  Contact,
+  EventGuest,
   ExtRequest,
   NoteDoc,
+  OrgUnit,
+  SmsMessage,
+  SmsReminder,
+  MeetingOrgUnit,
   VerbalDoc,
   CouncilDoc,
   MemoDoc,
@@ -93,6 +99,10 @@ type MeetingWithRelations = Meeting & {
   participants: Participant[];
   required: RequiredParticipant[];
   recurrence: Recurrence | null;
+  guests: EventGuest[];
+  relatedUnits: (MeetingOrgUnit & { unit: OrgUnit })[];
+  organizerUnit: OrgUnit | null;
+  hostUnit: OrgUnit | null;
 };
 
 /** نقش‌هایی که یادداشت محرمانهٔ رویداد را می‌بینند (رئیس و مسئول دفتر) */
@@ -114,7 +124,13 @@ export function serializeMeeting(m: MeetingWithRelations, viewer?: { userRole: s
     type: m.type,
     location: m.location,
     locationId: m.locationId,
+    locationAddress: m.locationAddress ?? null,
+    locationNotes: m.locationNotes ?? null,
     note: canSeeNote ? m.note : "",
+    agenda: m.agenda ?? null,
+    mealEnabled: m.mealEnabled,
+    mealType: m.mealType ?? null,
+    mealNotes: m.mealNotes ?? null,
     status: m.status,
     cancelReason: m.cancelReason,
     createdById: m.createdById ?? null,
@@ -124,8 +140,27 @@ export function serializeMeeting(m: MeetingWithRelations, viewer?: { userRole: s
     className: m.className,
     sessionNumber: m.sessionNumber,
     owners: m.owners.map((o) => o.userId),
-    participants: m.participants.map((p) => ({ personId: p.userId, status: p.status })),
+    participants: m.participants.map((p) => ({
+      personId: p.userId,
+      status: p.status,
+      ...(p.role ? { role: p.role } : {}),
+    })),
     requiredParticipants: m.required.map((r) => r.userId),
+    guests: m.guests.map((g) => ({
+      id: g.id,
+      name: g.name,
+      position: g.position,
+      org: g.org,
+      mobile: g.mobile,
+      role: g.role,
+      contactId: g.contactId,
+    })),
+    organizerUnitId: m.organizerUnitId,
+    organizerUnitName: m.organizerUnit?.name ?? null,
+    hostUnitId: m.hostUnitId,
+    hostUnitName: m.hostUnit?.name ?? null,
+    relatedUnitIds: m.relatedUnits.map((r) => r.unitId),
+    relatedUnitNames: m.relatedUnits.map((r) => r.unit.name),
     recurring: m.recurrence
       ? {
           pattern: m.recurrence.pattern,
@@ -136,6 +171,59 @@ export function serializeMeeting(m: MeetingWithRelations, viewer?: { userRole: s
         }
       : undefined,
     createdAt: m.createdAt.getTime(),
+  };
+}
+
+// ---------------- مخاطبین / واحدها / پیامک ----------------
+
+export function serializeContact(c: Contact) {
+  return {
+    id: c.id,
+    name: c.name,
+    mobile: c.mobile,
+    position: c.position,
+    org: c.org,
+    notes: c.notes,
+    createdAt: c.createdAt.getTime(),
+  };
+}
+
+export function serializeOrgUnit(u: OrgUnit) {
+  return {
+    id: u.id,
+    name: u.name,
+    isActive: u.isActive,
+  };
+}
+
+export function serializeSmsMessage(s: SmsMessage) {
+  return {
+    id: s.id,
+    meetingId: s.meetingId,
+    meetingTitle: s.meetingTitle,
+    phone: s.phone,
+    message: s.message,
+    kind: s.kind,
+    status: s.status,
+    error: s.error,
+    scheduledFor: s.scheduledFor ? s.scheduledFor.getTime() : null,
+    sentAt: s.sentAt ? s.sentAt.getTime() : null,
+    deliveredAt: s.deliveredAt ? s.deliveredAt.getTime() : null,
+    createdAt: s.createdAt.getTime(),
+  };
+}
+
+export function serializeSmsReminder(r: SmsReminder) {
+  return {
+    id: r.id,
+    meetingId: r.meetingId,
+    kind: r.kind,
+    nightHour: r.nightHour,
+    leadMinutes: r.leadMinutes,
+    /** timestamp دقیق ارسال (ms) */
+    sendAt: r.sendAt.getTime(),
+    status: r.status,
+    error: r.error,
   };
 }
 
