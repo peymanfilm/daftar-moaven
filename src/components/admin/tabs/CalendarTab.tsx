@@ -6,16 +6,25 @@
 // • فیلتر تفکیک‌شدهٔ هر مدیرکل (معادل صفحهٔ مدیران کل)
 // • ثبت/ویرایش رویداد و مشاهدهٔ شناسنامهٔ رویداد
 // • بر پایهٔ دادهٔ لایهٔ مدیریت (admin-api) و بدون وابستگی به استور موبایل
+//
+// رنگ‌ها: هر نوع رویداد یک توکن رنگ دارد (primary/indigo/cyan/success/warn/danger)
+// و همان رنگ در نوار ردیف، چیپ نوع و کاشی هفته تکرار می‌شود — بدون سایه و گرادیان.
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  CalendarCheck2,
   CalendarDays,
   CalendarRange,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock3,
+  Coffee,
   LayoutGrid,
   MapPin,
   Plus,
+  Timer,
+  UserRound,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,8 +37,14 @@ import {
 } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import { toPerson, type ServerUser } from "@/lib/endpoints";
-import { meetingBadgeLabel, type Meeting, type Mission, type Person } from "@/lib/types";
-import { TYPE_STYLE } from "@/lib/constants";
+import {
+  meetingBadgeLabel,
+  MEETING_TYPE_LABEL,
+  type Meeting,
+  type Mission,
+  type Person,
+} from "@/lib/types";
+import { MEETING_TYPE_ICONS, meetingTone } from "@/lib/constants";
 import {
   addDaysKey,
   dateToKey,
@@ -41,13 +56,15 @@ import {
   J_MONTHS,
   J_WEEKDAYS,
 } from "@/lib/jalali";
-import { fmtTime, fmtDuration, toFa } from "@/lib/format";
+import { fmtDuration, fmtTime, toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
 import { DayChips } from "@/components/dashboard/DayChips";
 import { EmptyDay } from "@/components/dashboard/EmptyDay";
 import { AdminButton, AdminCard, CardHeader, EmptyState } from "../ui";
 import { MeetingFormDialog } from "../meetings/MeetingFormDialog";
 import { MeetingDetailDialog } from "../meetings/MeetingDetailDialog";
+
+const WEEKDAY_SHORT = J_WEEKDAYS;
 
 export function CalendarTab() {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -138,13 +155,8 @@ export function CalendarTab() {
   }, [scoped, weekDayKeys]);
 
   // ⚠️ نمای روز: فیلتر مستقیم روی کل داده — نه محدود به پنجرهٔ هفتهٔ جاری.
-  // (باگ قبلی: تراشه‌های روز تا ۷ روز آینده می‌روند؛ روزهای خارج از هفتهٔ نمای
-  // هفته در weekByDay نبودند و نمای روز همیشه خالی نشان می‌داد)
   const dayMeetings = useMemo(
-    () =>
-      scoped
-        .filter((m) => m.dateKey === selectedDate)
-        .sort((a, b) => a.start - b.start),
+    () => scoped.filter((m) => m.dateKey === selectedDate).sort((a, b) => a.start - b.start),
     [scoped, selectedDate],
   );
 
@@ -159,38 +171,168 @@ export function CalendarTab() {
     return `${toFa(a.jd)} ${J_MONTHS[a.jm - 1]} تا ${toFa(b.jd)} ${J_MONTHS[b.jm - 1]} ${toFa(b.jy)}`;
   }, [weekDayKeys]);
 
-  // خلاصهٔ هفته — تعداد کل، امروز، پرکارترین روز (قابلیت جدید)
+  const selectedJ = useMemo(() => parseJKey(selectedDate), [selectedDate]);
+  const selectedDow = jalaliDow(keyToDate(selectedDate));
+
+  // خلاصهٔ هفته — تعداد کل، امروز، در حال برگزاری، پرکارترین روز
   const weekSummary = useMemo(() => {
     let total = 0;
     let busiestKey = "";
     let busiestCount = 0;
+    let ongoing = 0;
     for (const k of weekDayKeys) {
-      const n = (weekByDay[k] ?? []).filter((m) => m.type !== "internal_training").length;
-      total += n;
-      if (n > busiestCount) {
-        busiestCount = n;
+      const list = weekByDay[k] ?? [];
+      total += list.length;
+      if (list.length > busiestCount) {
+        busiestCount = list.length;
         busiestKey = k;
       }
+      if (k === todayKey) {
+        ongoing += list.filter((m) => m.start <= nowMin && nowMin < m.end).length;
+      }
     }
-    const todayCount = (weekByDay[todayKey] ?? []).filter((m) => m.type !== "internal_training").length;
-    return { total, busiestKey, busiestCount, todayCount };
-  }, [weekByDay, weekDayKeys, todayKey]);
+    const todayCount = (weekByDay[todayKey] ?? []).length;
+    return { total, busiestKey, busiestCount, todayCount, ongoing };
+  }, [weekByDay, weekDayKeys, todayKey, nowMin]);
+
+  const dayMinutes = useMemo(
+    () => dayMeetings.reduce((sum, m) => sum + Math.max(0, m.end - m.start), 0),
+    [dayMeetings],
+  );
+
+  const nextMeeting = useMemo(
+    () => dayMeetings.find((m) => isToday && m.end > nowMin) ?? null,
+    [dayMeetings, isToday, nowMin],
+  );
+
+  const goToday = () => {
+    setSelectedDate(todayKey);
+    setWeekOffset(0);
+    setView("day");
+  };
+
+  const openDay = (k: string) => {
+    setSelectedDate(k);
+    setView("day");
+    const ws = addDaysKey(k, -jalaliDow(keyToDate(k)));
+    setWeekOffset(Math.round(diffDaysKeys(ws, todayWeekStart) / 7));
+  };
 
   return (
     <div className="space-y-4">
       <AdminCard>
         <CardHeader
           title="تقویم"
-          subtitle={selectedDg ? "نمای فیلترشده برای مدیرکل انتخاب‌شده" : "نمای روز و هفتهٔ رویدادها"}
+          subtitle={
+            selectedDg
+              ? `نمای فیلترشده · ${weekLabel}`
+              : view === "day"
+                ? `نمای روز · ${fmtJDate(selectedDate, { withWeekday: true })}`
+                : `نمای هفته · ${weekLabel}`
+          }
           action={
             <AdminButton tone="primary" onClick={() => setFormOpen(true)}>
               <Plus size={13} />
-              رویدادٔ جدید
+              رویداد تازه
             </AdminButton>
           }
         />
 
-        {/* نوار ابزار: نمای روز/هفته + هفته پیش/بعد */}
+        {/* ——— هدر تاریخ + سنجه‌های هفته ——— */}
+        <div className="grid gap-3 border-b border-cborder p-4 sm:grid-cols-[minmax(0,210px)_1fr]">
+          <div
+            className="overflow-hidden rounded-2xl border"
+            style={{
+              borderColor: isToday
+                ? "color-mix(in srgb, var(--primary) 38%, transparent)"
+                : "var(--card-border)",
+              background: isToday
+                ? "color-mix(in srgb, var(--primary) 9%, transparent)"
+                : "var(--card-2)",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2 px-3 pt-2.5">
+              <span
+                className="text-[12px] font-extrabold"
+                style={{ color: isToday ? "var(--primary)" : "var(--cmuted)" }}
+              >
+                {WEEKDAY_SHORT[selectedDow]}
+              </span>
+              {isToday ? (
+                <span className="rounded-full bg-cprimary px-2 py-0.5 text-[11px] font-bold text-white">
+                  امروز
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={goToday}
+                  className="rounded-full border border-cborder bg-ccard px-2 py-0.5 text-[11px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+                >
+                  بازگشت به امروز
+                </button>
+              )}
+            </div>
+            <div className="flex items-end gap-2 px-3 pb-2.5 pt-1">
+              <span className="num text-[38px] font-black leading-none text-ctext">
+                {toFa(selectedJ.jd)}
+              </span>
+              <span className="mb-1 text-[13px] font-bold text-csoft">
+                {J_MONTHS[selectedJ.jm - 1]} {toFa(selectedJ.jy)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-cborder/70 px-3 py-2">
+              <span className="num flex items-center gap-1 text-[12px] font-bold text-csoft">
+                <CalendarCheck2 size={12} className="text-cmuted" />
+                {toFa(dayMeetings.length)} رویداد
+              </span>
+              <span className="num flex items-center gap-1 text-[12px] font-semibold text-cmuted">
+                <Timer size={12} />
+                {dayMeetings.length > 0 ? fmtDuration(dayMinutes) : "—"}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <Metric
+              label="رویدادهای این هفته"
+              value={toFa(weekSummary.total)}
+              token="--primary"
+              icon={<CalendarRange size={13} />}
+              hint={weekSummary.total > 0 ? "در ۷ روز این هفته" : "هفتهٔ خالی"}
+            />
+            <Metric
+              label="رویداد امروز"
+              value={toFa(weekSummary.todayCount)}
+              token="--indigo"
+              icon={<CalendarDays size={13} />}
+              hint={weekSummary.todayCount > 0 ? "در جریان امروز" : "امروز خالی است"}
+            />
+            <Metric
+              label="در حال برگزاری"
+              value={toFa(weekSummary.ongoing)}
+              token="--success"
+              icon={<Clock3 size={13} />}
+              hint={weekSummary.ongoing > 0 ? "همین حالا" : "چیزی در جریان نیست"}
+            />
+            <Metric
+              label="پرکارترین روز"
+              value={
+                weekSummary.busiestCount > 0
+                  ? WEEKDAY_SHORT[jalaliDow(keyToDate(weekSummary.busiestKey))]
+                  : "—"
+              }
+              token="--warn"
+              icon={<Users size={13} />}
+              hint={
+                weekSummary.busiestCount > 0
+                  ? `${toFa(weekSummary.busiestCount)} رویداد`
+                  : "رویدادی ثبت نشده"
+              }
+            />
+          </div>
+        </div>
+
+        {/* ——— نوار ابزار: نمای روز/هفته + پیمایش ——— */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cborder px-4 py-3">
           <div className="flex rounded-xl border border-cborder bg-ccard2 p-1">
             <button
@@ -198,7 +340,7 @@ export function CalendarTab() {
               onClick={() => setView("day")}
               aria-pressed={view === "day"}
               className={
-                "flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[14px] font-bold transition-colors " +
+                "flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-[13.5px] font-bold transition-colors " +
                 (view === "day" ? "bg-cprimary text-white" : "text-cmuted hover:text-csoft")
               }
             >
@@ -210,7 +352,7 @@ export function CalendarTab() {
               onClick={() => setView("week")}
               aria-pressed={view === "week"}
               className={
-                "flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[14px] font-bold transition-colors " +
+                "flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-[13.5px] font-bold transition-colors " +
                 (view === "week" ? "bg-cprimary text-white" : "text-cmuted hover:text-csoft")
               }
             >
@@ -219,61 +361,44 @@ export function CalendarTab() {
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setWeekOffset((w) => w - 1)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
               aria-label="هفتهٔ قبل"
             >
               <ChevronRight size={16} />
             </button>
-            <span className="num min-w-[150px] text-center text-[14px] font-bold text-csoft">
+            <span className="num min-w-[150px] text-center text-[13.5px] font-bold text-csoft">
               {weekLabel}
             </span>
             <button
               type="button"
               onClick={() => setWeekOffset((w) => w + 1)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
               aria-label="هفتهٔ بعد"
             >
               <ChevronLeft size={16} />
             </button>
-            {weekOffset !== 0 && (
-              <button
-                type="button"
-                onClick={() => setWeekOffset(0)}
-                className="rounded-lg border border-cborder bg-ccard2 px-2.5 py-1.5 text-[13px] font-bold text-csoft transition-colors hover:text-cprimary"
-              >
-                این هفته
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={goToday}
+              className={
+                "ms-1 rounded-xl border px-2.5 py-1.5 text-[12.5px] font-bold transition-colors " +
+                (isToday && weekOffset === 0
+                  ? "border-cprimary/50 bg-cprimary-soft text-cprimary"
+                  : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/50 hover:text-cprimary")
+              }
+            >
+              امروز
+            </button>
           </div>
         </div>
 
-        {/* خلاصهٔ هفته — سه سنجهٔ فوری از وضعیت تقویم */}
-        <div className="grid grid-cols-3 gap-2 border-b border-cborder px-4 py-3">
-          <div className="rounded-xl bg-ccard2 px-3 py-2 text-center">
-            <p className="num text-[18px] font-black text-cprimary">{toFa(weekSummary.total)}</p>
-            <p className="text-[11.5px] font-bold text-cmuted">رویداد این هفته</p>
-          </div>
-          <div className="rounded-xl bg-ccard2 px-3 py-2 text-center">
-            <p className="num text-[18px] font-black text-ctext">{toFa(weekSummary.todayCount)}</p>
-            <p className="text-[11.5px] font-bold text-cmuted">رویداد امروز</p>
-          </div>
-          <div className="rounded-xl bg-ccard2 px-3 py-2 text-center">
-            <p className="truncate text-[14px] font-black text-ctext">
-              {weekSummary.busiestCount > 0
-                ? `${J_WEEKDAYS[jalaliDow(keyToDate(weekSummary.busiestKey))]} · ${toFa(weekSummary.busiestCount)}`
-                : "—"}
-            </p>
-            <p className="text-[11.5px] font-bold text-cmuted">پرکارترین روز</p>
-          </div>
-        </div>
-
-        {/* فیلتر مدیران کل — معادل صفحهٔ مدیران کل اپ */}
+        {/* ——— فیلتر مدیران کل ——— */}
         <div className="border-b border-cborder px-4 py-3">
-          <div className="mb-2 flex items-center gap-1.5 text-[13.5px] font-bold text-cmuted">
+          <div className="mb-2 flex items-center gap-1.5 text-[12.5px] font-bold text-cmuted">
             <Users size={13} />
             مدیران کل
           </div>
@@ -282,23 +407,30 @@ export function CalendarTab() {
               type="button"
               onClick={() => setSelectedDg("")}
               className={
-                "flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[13.5px] font-bold transition-colors " +
+                "flex min-h-[34px] shrink-0 items-center gap-2 rounded-full border px-3 text-[12.5px] font-bold transition-colors " +
                 (selectedDg === ""
                   ? "border-cprimary bg-cprimary-soft text-cprimary"
                   : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
               }
             >
               همهٔ مدیران
+              <span className="num rounded-full bg-ccard px-1.5 py-0.5 text-[11px] font-black text-cmuted">
+                {toFa(scoped.length)}
+              </span>
             </button>
             {directors.map((d) => {
               const sel = selectedDg === d.id;
+              const list = weekDayKeys.reduce(
+                (n, k) => n + (weekByDay[k] ?? []).filter((m) => m.owners.includes(d.id)).length,
+                0,
+              );
               return (
                 <button
                   key={d.id}
                   type="button"
                   onClick={() => setSelectedDg(sel ? "" : d.id)}
                   className={
-                    "flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1.5 text-[13.5px] font-bold transition-colors " +
+                    "flex min-h-[34px] shrink-0 items-center gap-2 rounded-full border px-2.5 text-[12.5px] font-bold transition-colors " +
                     (sel
                       ? "border-cprimary bg-cprimary-soft text-cprimary"
                       : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
@@ -307,109 +439,221 @@ export function CalendarTab() {
                 >
                   <Avatar name={d.name} color={d.color} src={d.photo} size={20} />
                   {d.name}
+                  <span className="num rounded-full bg-ccard px-1.5 py-0.5 text-[11px] font-black text-cmuted">
+                    {toFa(list)}
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* نوار روزها */}
-        <div className="px-4 pt-3">
-          <DayChips
-            todayKey={todayKey}
-            selectedDate={selectedDate}
-            onSelect={(k) => {
-              setSelectedDate(k);
-              setView("day");
-              // همگام‌سازی پنجرهٔ نمای هفته با روز انتخابی — تا نمای هفته هم
-              // همان روز را ببیند (تراشه‌ها تا ۷ روز آینده می‌روند و ممکن است
-              // از مرز هفتهٔ جاری عبور کنند)
-              const ws = addDaysKey(k, -jalaliDow(keyToDate(k)));
-              setWeekOffset(Math.round(diffDaysKeys(ws, todayWeekStart) / 7));
-            }}
-          />
+        {/* ——— نوار روزها ——— */}
+        <div className="border-b border-cborder px-4 py-3">
+          <DayChips todayKey={todayKey} selectedDate={selectedDate} onSelect={openDay} />
         </div>
 
         {loading ? (
           <EmptyState icon={<CalendarRange size={20} />} title="در حال بارگذاری تقویم..." />
         ) : view === "week" ? (
-          <div className="space-y-3 p-4">
-            {weekDayKeys.map((k) => {
-              const list = (weekByDay[k] ?? []).filter((m) => m.type !== "internal_training");
-              const j = parseJKey(k);
-              const wd = jalaliDow(keyToDate(k));
-              const isT = k === todayKey;
-              return (
-                <div
-                  key={k}
-                  className={
-                    "overflow-hidden rounded-2xl border " +
-                    (isT ? "border-cprimary/50 bg-cprimary-soft/30" : "border-cborder bg-ccard2")
-                  }
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedDate(k);
-                      setView("day");
+          <>
+            {/* نمای هفته — دسکتاپ: شبکهٔ هفت‌ستونه */}
+            <div className="hidden gap-2 p-4 lg:grid lg:grid-cols-7">
+              {weekDayKeys.map((k) => {
+                const list = weekByDay[k] ?? [];
+                const j = parseJKey(k);
+                const wd = jalaliDow(keyToDate(k));
+                const isT = k === todayKey;
+                const isPast = k < todayKey;
+                const isWeekend = wd === 6;
+                return (
+                  <div
+                    key={k}
+                    className="flex min-h-[220px] min-w-0 flex-col rounded-xl border"
+                    style={{
+                      borderColor: isT
+                        ? "color-mix(in srgb, var(--primary) 45%, transparent)"
+                        : "var(--card-border)",
+                      background: isT
+                        ? "color-mix(in srgb, var(--primary) 6%, transparent)"
+                        : isPast
+                          ? "var(--card-2)"
+                          : "var(--card)",
                     }}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-right transition-colors hover:bg-cprimary-soft/40"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <span className={"text-[14.5px] font-extrabold " + (isT ? "text-cprimary" : "text-ctext")}>
-                        {J_WEEKDAYS[wd]}
+                    <button
+                      type="button"
+                      onClick={() => openDay(k)}
+                      className="flex items-center justify-between gap-1 rounded-t-xl px-2 py-1.5 text-right transition-colors hover:bg-cprimary-soft/40"
+                      title={fmtJDate(k, { withWeekday: true })}
+                    >
+                      <span
+                        className={
+                          "truncate text-[11.5px] font-extrabold " +
+                          (isT ? "text-cprimary" : isWeekend ? "text-cwarn" : isPast ? "text-cmuted" : "text-csoft")
+                        }
+                      >
+                        {WEEKDAY_SHORT[wd]}
                       </span>
-                      <span className="num text-[13px] font-semibold text-cmuted">
-                        {toFa(j.jd)} {J_MONTHS[j.jm - 1]}
+                      <span
+                        className={
+                          "num flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11.5px] font-black " +
+                          (isT ? "bg-cprimary text-white" : isPast ? "text-cmuted" : "text-ctext")
+                        }
+                      >
+                        {toFa(j.jd)}
                       </span>
-                      {isT && (
-                        <span className="rounded-full bg-cprimary px-2 py-0.5 text-[12px] font-bold text-white">
-                          امروز
+                    </button>
+
+                    <div className="flex flex-1 flex-col gap-1 px-1.5 pb-2">
+                      {list.length === 0 ? (
+                        <span className="mt-2 text-center text-[11px] font-semibold text-cmuted/70">
+                          {isWeekend ? "تعطیل" : "—"}
                         </span>
+                      ) : (
+                        list.map((m) => {
+                          const t = meetingTone(m.type);
+                          const Icon = MEETING_TYPE_ICONS[m.type];
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => openMeeting(m.id)}
+                              className="rounded-lg border px-1.5 py-1 text-right transition-colors hover:opacity-90"
+                              style={{ background: t.soft, borderColor: t.line }}
+                              title={`${fmtTime(m.start)} · ${meetingBadgeLabel(m.type)} · ${m.title}`}
+                            >
+                              <span className="flex items-center justify-between gap-1">
+                                <span className="num text-[10.5px] font-black" style={{ color: t.color }}>
+                                  {fmtTime(m.start)}
+                                </span>
+                                <span style={{ color: t.color }} aria-hidden>
+                                  <Icon size={10} />
+                                </span>
+                              </span>
+                              <span className="mt-0.5 block max-h-[2.6em] overflow-hidden text-[11.5px] font-bold leading-[1.3] text-ctext">
+                                {m.title}
+                              </span>
+                            </button>
+                          );
+                        })
                       )}
                     </div>
-                    <span className="num text-[13px] font-bold text-cmuted">
-                      {list.length > 0 ? `${toFa(list.length)} رویداد` : wd === 6 ? "تعطیل" : "بدون رویداد"}
-                    </span>
-                  </button>
-                  {list.length > 0 && (
-                    <div className="border-t border-cborder px-4 py-1">
-                      {list.map((m) => {
-                        const st = TYPE_STYLE[m.type] ?? TYPE_STYLE.internal_deputy;
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            onClick={() => openMeeting(m.id)}
-                            className="flex w-full items-center gap-3 border-b border-cborder py-2 text-right last:border-b-0 transition-colors hover:bg-cprimary-soft/30"
-                          >
-                            <span className="num ltr text-[14px] font-semibold text-ctext">{fmtTime(m.start)}</span>
-                            <span className={"h-8 w-1.5 shrink-0 rounded-full " + st.bg} />
-                            <span className="min-w-0 flex-1 truncate text-[14.5px] font-bold text-ctext">
-                              {m.title}
-                            </span>
-                            <span title={meetingBadgeLabel(m.type)} className={"inline-block max-w-[150px] truncate shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold text-white " + st.bg}>
-                              {meetingBadgeLabel(m.type)}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* نمای هفته — موبایل: فهرست روزها */}
+            <div className="space-y-2.5 p-4 lg:hidden">
+              {weekDayKeys.map((k) => {
+                const list = weekByDay[k] ?? [];
+                const j = parseJKey(k);
+                const wd = jalaliDow(keyToDate(k));
+                const isT = k === todayKey;
+                return (
+                  <div
+                    key={k}
+                    className="overflow-hidden rounded-2xl border"
+                    style={{
+                      borderColor: isT
+                        ? "color-mix(in srgb, var(--primary) 45%, transparent)"
+                        : "var(--card-border)",
+                      background: isT ? "color-mix(in srgb, var(--primary) 6%, transparent)" : "var(--card-2)",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => openDay(k)}
+                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-right"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={
+                            "text-[13px] font-extrabold " + (isT ? "text-cprimary" : "text-ctext")
+                          }
+                        >
+                          {WEEKDAY_SHORT[wd]}
+                        </span>
+                        <span className="num text-[12px] font-semibold text-cmuted">
+                          {toFa(j.jd)} {J_MONTHS[j.jm - 1]}
+                        </span>
+                        {isT && (
+                          <span className="rounded-full bg-cprimary px-2 py-0.5 text-[11px] font-bold text-white">
+                            امروز
+                          </span>
+                        )}
+                      </span>
+                      <span className="num text-[12px] font-bold text-cmuted">
+                        {list.length > 0 ? `${toFa(list.length)} رویداد` : wd === 6 ? "تعطیل" : "بدون رویداد"}
+                      </span>
+                    </button>
+                    {list.length > 0 && (
+                      <div className="border-t border-cborder px-2 py-1">
+                        {list.map((m) => {
+                          const t = meetingTone(m.type);
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => openMeeting(m.id)}
+                              className="flex w-full items-center gap-2 border-b border-cborder py-1.5 text-right last:border-b-0"
+                            >
+                              <span className="num w-10 shrink-0 text-[12.5px] font-bold text-csoft">
+                                {fmtTime(m.start)}
+                              </span>
+                              <span
+                                className="h-6 w-1 shrink-0 rounded-full"
+                                style={{ background: t.color }}
+                              />
+                              <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-ctext">
+                                {m.title}
+                              </span>
+                              <span
+                                className="shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-bold"
+                                style={{ background: t.soft, color: t.color }}
+                              >
+                                {MEETING_TYPE_LABEL[m.type]}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
         ) : (
           <div className="p-4">
-            <div className="mb-3 flex items-center justify-center gap-2 rounded-2xl border border-cborder bg-ccard2 px-4 py-2.5">
-              <CalendarDays size={16} className="shrink-0 text-cprimary" />
-              <span className="text-[14.5px] font-bold text-ctext">
-                {fmtJDate(selectedDate, { withWeekday: true, withYear: true })}
-              </span>
-              {isToday && (
-                <span className="rounded-full bg-cprimary px-2.5 py-0.5 text-[12.5px] font-bold text-white">
-                  امروز
+            {/* سرفصل روز */}
+            <div
+              className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5"
+              style={{
+                borderColor: isToday
+                  ? "color-mix(in srgb, var(--primary) 38%, transparent)"
+                  : "var(--card-border)",
+                background: isToday ? "color-mix(in srgb, var(--primary) 8%, transparent)" : "var(--card-2)",
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <CalendarDays size={16} className={isToday ? "text-cprimary" : "text-csoft"} />
+                <span className="text-[14.5px] font-bold text-ctext">
+                  {fmtJDate(selectedDate, { withWeekday: true, withYear: true })}
+                </span>
+                {isToday && (
+                  <span className="rounded-full bg-cprimary px-2.5 py-0.5 text-[12px] font-bold text-white">
+                    امروز
+                  </span>
+                )}
+              </div>
+              {nextMeeting && (
+                <span className="flex items-center gap-1.5 text-[12px] font-semibold text-cmuted">
+                  <Clock3 size={12} />
+                  رویداد بعدی:
+                  <span className="num font-bold text-csoft">{fmtTime(nextMeeting.start)}</span>
+                  <span className="max-w-[180px] truncate font-bold text-csoft">{nextMeeting.title}</span>
                 </span>
               )}
             </div>
@@ -421,53 +665,166 @@ export function CalendarTab() {
                 onCreate={() => setFormOpen(true)}
               />
             ) : (
-              <div className="space-y-2.5">
-                <div className="flex items-baseline justify-between">
-                  <h3 className="text-[15px] font-extrabold text-ctext">برنامهٔ روز</h3>
-                  <span className="num text-[13px] font-bold text-cmuted">
-                    {toFa(dayMeetings.length)} رویداد
+              <div className="space-y-2">
+                <div className="mb-1 flex items-baseline justify-between">
+                  <h3 className="text-[14.5px] font-extrabold text-ctext">برنامهٔ روز</h3>
+                  <span className="num text-[12.5px] font-bold text-cmuted">
+                    {toFa(dayMeetings.length)} رویداد · {fmtDuration(dayMinutes)}
                   </span>
                 </div>
+
+                {/* خط «اکنون» پیش از نخستین رویدادِ پیش‌رو */}
                 {dayMeetings.map((m) => {
-                  const st = TYPE_STYLE[m.type] ?? TYPE_STYLE.internal_deputy;
+                  const t = meetingTone(m.type);
+                  const Icon = MEETING_TYPE_ICONS[m.type];
                   const ongoing = isToday && m.start <= nowMin && nowMin < m.end;
                   const past = isToday && m.end <= nowMin;
+                  const showNow = isToday && m.start > nowMin && !dayMeetings.some(
+                    (x) => x.end > nowMin && x.start <= nowMin,
+                  ) && m === dayMeetings.find((x) => x.start > nowMin);
+
+                  const people = m.participants
+                    .map((p) => users.find((u) => u.id === p.personId))
+                    .filter((u): u is ServerUser => Boolean(u));
+                  const guests = m.guests?.length ?? 0;
+
                   return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => openMeeting(m.id)}
-                      className={
-                        "flex w-full items-center gap-3 rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 text-right transition-colors hover:border-cprimary/40 " +
-                        (past ? "opacity-55" : "")
-                      }
-                    >
-                      <div className="flex w-14 shrink-0 flex-col items-center">
-                        <span className="num ltr text-[15px] font-extrabold text-ctext">{fmtTime(m.start)}</span>
-                        <span className="num ltr text-[12.5px] font-semibold text-cmuted">{fmtTime(m.end)}</span>
-                      </div>
-                      <span className={"h-11 w-1.5 shrink-0 rounded-full " + st.bg} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-[15px] font-extrabold text-ctext">{m.title}</span>
-                          {ongoing && <span className={"pulse-dot h-2 w-2 shrink-0 rounded-full " + st.bg} />}
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] font-semibold text-cmuted">
-                          <span className="flex items-center gap-1">
-                            <CalendarRange size={11} />
-                            {meetingBadgeLabel(m.type)}
+                    <div key={m.id}>
+                      {showNow && (
+                        <div className="mb-2 flex items-center gap-2">
+                          <span className="num rounded-full bg-cdanger px-2 py-0.5 text-[10.5px] font-black text-white">
+                            اکنون {fmtTime(nowMin)}
                           </span>
-                          {m.location && (
-                            <span className="flex items-center gap-1">
-                              <MapPin size={11} />
-                              {m.location}
-                            </span>
-                          )}
-                          <span className="num">{fmtDuration(m.end - m.start)}</span>
+                          <span className="h-px flex-1 bg-cdanger/40" />
                         </div>
-                      </div>
-                      <ChevronLeft size={16} className="shrink-0 text-cmuted" />
-                    </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openMeeting(m.id)}
+                        className={
+                          "group relative flex w-full items-stretch gap-3 overflow-hidden rounded-2xl border p-3 text-right transition-colors " +
+                          (ongoing ? "" : "hover:border-cprimary/40")
+                        }
+                        style={{
+                          borderColor: ongoing ? t.line : "var(--card-border)",
+                          background: ongoing ? t.soft : "var(--card-2)",
+                          opacity: past && !ongoing ? 0.62 : 1,
+                        }}
+                      >
+                        {/* نوار رنگ نوع رویداد */}
+                        <span
+                          aria-hidden
+                          className="absolute inset-y-0 start-0 w-[3px]"
+                          style={{ background: t.color }}
+                        />
+
+                        {/* ستون ساعت */}
+                        <div className="flex w-[52px] shrink-0 flex-col items-center justify-center gap-0.5">
+                          <span className="num ltr text-[14.5px] font-extrabold text-ctext">
+                            {fmtTime(m.start)}
+                          </span>
+                          <span className="num ltr text-[11.5px] font-semibold text-cmuted">
+                            {fmtTime(m.end)}
+                          </span>
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md"
+                              style={{ background: t.soft, color: t.color }}
+                              aria-hidden
+                            >
+                              <Icon size={12} />
+                            </span>
+                            <span className="min-w-0 truncate text-[14.5px] font-extrabold text-ctext">
+                              {m.title}
+                            </span>
+                            {ongoing && (
+                              <span
+                                className="flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-black text-white"
+                                style={{ background: t.color }}
+                              >
+                                <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                                در حال برگزاری
+                              </span>
+                            )}
+                            {m.status === "done" && (
+                              <span className="flex shrink-0 items-center gap-1 rounded-full bg-csuccess/12 px-1.5 py-0.5 text-[10.5px] font-black text-csuccess">
+                                <CheckCircle2 size={10} />
+                                برگزار شد
+                              </span>
+                            )}
+                            {m.recurring && (
+                              <span
+                                className="shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-bold"
+                                style={{
+                                  background: "color-mix(in srgb, var(--indigo) 12%, transparent)",
+                                  color: "var(--indigo)",
+                                }}
+                              >
+                                تکراری
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] font-semibold text-cmuted">
+                            <span
+                              className="rounded-md px-1.5 py-0.5 font-bold"
+                              style={{ background: t.soft, color: t.color }}
+                            >
+                              {meetingBadgeLabel(m.type)}
+                            </span>
+                            {m.location && (
+                              <span className="flex min-w-0 items-center gap-1">
+                                <MapPin size={11} className="shrink-0" />
+                                <span className="max-w-[150px] truncate">{m.location}</span>
+                              </span>
+                            )}
+                            <span className="num flex items-center gap-1">
+                              <Timer size={11} />
+                              {fmtDuration(m.end - m.start)}
+                            </span>
+                            {people.length > 0 && (
+                              <span className="num flex items-center gap-1">
+                                <span className="flex items-center -space-x-1.5 space-x-reverse" aria-hidden>
+                                  {people.slice(0, 3).map((u) => (
+                                    <Avatar
+                                      key={u.id}
+                                      name={u.name}
+                                      color={u.color ?? "var(--primary)"}
+                                      size={16}
+                                      ring="var(--card-2)"
+                                    />
+                                  ))}
+                                </span>
+                                {toFa(people.length)} نفر
+                              </span>
+                            )}
+                            {guests > 0 && (
+                              <span className="num flex items-center gap-1">
+                                <UserRound size={11} />
+                                {toFa(guests)} مهمان
+                              </span>
+                            )}
+                            {m.mealEnabled && (
+                              <span className="flex items-center gap-1 text-cwarn">
+                                <Coffee size={11} />
+                                پذیرایی
+                              </span>
+                            )}
+                            {m.courseName && (
+                              <span className="max-w-[120px] truncate">{m.courseName}</span>
+                            )}
+                          </div>
+                        </div>
+
+                        <ChevronLeft
+                          size={16}
+                          className="shrink-0 self-center text-cmuted transition-transform group-hover:-translate-x-0.5"
+                        />
+                      </button>
+                    </div>
                   );
                 })}
               </div>
@@ -510,6 +867,45 @@ export function CalendarTab() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+/** کاشی سنجهٔ هفته — هر سنجه رنگ تأکید خودش را دارد */
+function Metric({
+  label,
+  value,
+  token,
+  icon,
+  hint,
+}: {
+  label: string;
+  value: string;
+  token: string;
+  icon: React.ReactNode;
+  hint?: string;
+}) {
+  return (
+    <div
+      className="rounded-xl border px-2.5 py-2"
+      style={{
+        borderColor: `color-mix(in srgb, var(${token}) 28%, transparent)`,
+        background: `color-mix(in srgb, var(${token}) 8%, transparent)`,
+      }}
+    >
+      <div className="flex items-center gap-1.5">
+        <span style={{ color: `var(${token})` }} aria-hidden>
+          {icon}
+        </span>
+        <span className="min-w-0 truncate text-[11.5px] font-bold text-cmuted">{label}</span>
+      </div>
+      <p
+        className="num mt-1 text-[19px] font-black leading-none"
+        style={{ color: `var(${token})` }}
+      >
+        {value}
+      </p>
+      {hint && <p className="mt-0.5 truncate text-[10.5px] font-semibold text-cmuted">{hint}</p>}
     </div>
   );
 }

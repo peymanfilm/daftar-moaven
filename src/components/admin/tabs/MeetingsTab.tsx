@@ -8,7 +8,7 @@
 // • آمار بالای فهرست تعاملی است: با کلیک، همان وضعیت فیلتر می‌شود.
 // • اگر فیلتر فعال مانع نمایش رویداد تازه ثبت‌شده شود، کاربر با امکان «نمایش» مطلع می‌شود.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   Ban,
   CalendarDays,
@@ -51,7 +51,7 @@ import {
 } from "@/lib/types";
 import { MEAL_TYPE_LABEL } from "@/lib/sms-templates";
 import type { ServerUser } from "@/lib/endpoints";
-import { TYPE_STYLE } from "@/lib/constants";
+import { TYPE_STYLE, meetingTone } from "@/lib/constants";
 import { norm } from "@/lib/persian";
 import {
   addDaysKey,
@@ -496,7 +496,15 @@ export function MeetingsTab() {
                 return (
                   <section
                     key={g.key}
-                    className="rounded-2xl border border-cborder bg-ccard focus-within:border-cprimary/40"
+                    className={
+                      "rounded-2xl border bg-ccard focus-within:border-cprimary/40 " +
+                      (isTodayGroup ? "border-cprimary/35" : isPastGroup ? "border-cborder" : "border-cborder")
+                    }
+                    style={
+                      !isTodayGroup && !isPastGroup
+                        ? { borderColor: "color-mix(in srgb, var(--indigo) 22%, transparent)" }
+                        : undefined
+                    }
                   >
                     {/* سرگروه روز — چسبان تا در فهرست بلند گم نشوید */}
                     <button
@@ -510,6 +518,19 @@ export function MeetingsTab() {
                         (open ? "rounded-t-2xl" : "rounded-2xl border-b-0")
                       }
                     >
+                      {/* نوار رنگ روز — همان منطق رنگ چیپ، برای دیدهشدن از دور */}
+                      <span
+                        aria-hidden
+                        className="h-8 w-[3px] shrink-0 rounded-full"
+                        style={{
+                          background: isTodayGroup
+                            ? "var(--primary)"
+                            : isPastGroup
+                              ? "var(--muted)"
+                              : "var(--indigo)",
+                        }}
+                      />
+
                       {/* چیپ روز — رنگ = نسبت روز با امروز (گذشته/امروز/آینده) */}
                       <span
                         className={
@@ -538,8 +559,18 @@ export function MeetingsTab() {
                         >
                           {fmtJDateLong(g.key)}
                         </span>
-                        <span className="num mt-0.5 block text-[11.5px] font-bold text-cmuted">
+                        <span className="num mt-0.5 flex items-center gap-1.5 text-[11.5px] font-bold text-cmuted">
                           {toFa(g.items.length)} رویداد
+                          {g.items.some((x) => x.status === "done") && (
+                            <span className="rounded-full bg-csuccess/12 px-1.5 text-[10.5px] font-black text-csuccess">
+                              {toFa(g.items.filter((x) => x.status === "done").length)} انجام شد
+                            </span>
+                          )}
+                          {g.items.some((x) => x.status === "cancelled") && (
+                            <span className="rounded-full bg-cdanger/12 px-1.5 text-[10.5px] font-black text-cdanger">
+                              {toFa(g.items.filter((x) => x.status === "cancelled").length)} لغو
+                            </span>
+                          )}
                         </span>
                       </span>
                       {isTodayGroup && (
@@ -589,10 +620,11 @@ export function MeetingsTab() {
                               }}
                               aria-label={`جزئیات رویداد ${m.title}`}
                               className={
-                                "group flex cursor-pointer flex-wrap items-start gap-x-3 gap-y-2 px-3 py-3.5 transition-colors hover:bg-ccard2/70 focus-visible:bg-ccard2/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary sm:flex-nowrap sm:px-4 " +
-                                (isLast ? "rounded-b-2xl " : "") +
-                                (st === "cancelled" ? "opacity-75" : "")
+                                "group flex cursor-pointer flex-wrap items-start gap-x-3 gap-y-2 bg-[var(--row-tint)] px-3 py-3.5 transition-colors hover:bg-ccard2/70 focus-visible:bg-ccard2/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary sm:flex-nowrap sm:px-4 " +
+                                (isLast ? "rounded-b-2xl " : "border-b border-cborder/70 ") +
+                                (st === "cancelled" ? "opacity-75 " : "")
                               }
+                              style={{ "--row-tint": meetingTone(m.type).softer } as CSSProperties}
                             >
                               {/* نوار رنگ نوع رویداد — نشانهٔ بصری در لبهٔ ردیف */}
                               <span
