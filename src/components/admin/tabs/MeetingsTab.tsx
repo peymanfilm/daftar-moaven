@@ -18,7 +18,6 @@ import {
   Coffee,
   Eye,
   MapPin,
-  MessageSquareText,
   Network,
   Pencil,
   Plus,
@@ -77,7 +76,6 @@ import {
 import { MeetingFormDialog } from "../meetings/MeetingFormDialog";
 import { MeetingDetailDialog } from "../meetings/MeetingDetailDialog";
 import { CancelMeetingDialog } from "../meetings/CancelMeetingDialog";
-import { SmsSettingsDialog } from "../meetings/SmsSettingsDialog";
 
 type StatusFilter = "" | MeetingStatus;
 type Scope = "future" | "week" | "month" | "past" | "all";
@@ -135,7 +133,6 @@ export function MeetingsTab() {
   const [pickTo, setPickTo] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<Meeting | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [smsSettingsOpen, setSmsSettingsOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Meeting | null>(null);
   const [detail, setDetail] = useState<Meeting | null>(null);
   const [users, setUsers] = useState<ServerUser[]>([]);
@@ -297,10 +294,6 @@ export function MeetingsTab() {
           subtitle={`${toFa(stats.total)} رویداد — ${toFa(stats.scheduled)} تنظیم‌شده، ${toFa(stats.done)} انجام‌شده، ${toFa(stats.cancelled)} لغوشده`}
           action={
             <div className="flex items-center gap-2">
-              <AdminButton onClick={() => setSmsSettingsOpen(true)}>
-                <MessageSquareText size={13} />
-                تنظیمات پیامک
-              </AdminButton>
               <AdminButton tone="primary" onClick={() => setFormOpen(true)}>
                 <Plus size={13} />
                 رویداد جدید
@@ -861,7 +854,6 @@ export function MeetingsTab() {
         />
       )}
 
-      <SmsSettingsDialog open={smsSettingsOpen} onClose={() => setSmsSettingsOpen(false)} />
     </div>
   );
 }
