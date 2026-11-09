@@ -62,6 +62,23 @@ export function fmtCountdown(ms: number): string {
   )}`;
 }
 
+/**
+ * شمارش معکوس بلند برای رویدادهای روزهای آینده — روزها را هم در می‌آورد.
+ * مثال: «۳ روز و ۰۵:۳۰:۱۲» یا برای همین امروز فقط «۰۵:۳۰:۱۲».
+ * مبنای محاسبه باید تایم‌استمپ واقعی رویداد (dateKey + ساعت شروع) باشد، نه امروز.
+ */
+export function fmtCountdownLong(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const days = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const clock = `${toFa(String(h).padStart(2, "0"))}:${toFa(String(m).padStart(2, "0"))}:${toFa(
+    String(s).padStart(2, "0"),
+  )}`;
+  return days > 0 ? `${toFa(days)} روز و ${clock}` : clock;
+}
+
 /** زمان جاری ۱۰:۲۴ */
 export function fmtNow(date: Date): string {
   return fmtTime(date.getHours() * 60 + date.getMinutes());

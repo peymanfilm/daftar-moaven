@@ -27,8 +27,8 @@ import { useMe } from "@/hooks/use-people";
 import { usePersonLookup } from "@/hooks/use-people";
 import type { ParticipantStatus } from "@/lib/types";
 import { MEETING_STATUS_META } from "@/lib/types";
-import { dateToKey, fmtJFull } from "@/lib/jalali";
-import { fmtTime, fmtDuration, fmtCountdown, toFa } from "@/lib/format";
+import { dateToKey, fmtJFull, meetingStartMs } from "@/lib/jalali";
+import { fmtTime, fmtDuration, fmtCountdownLong, toFa } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { useNow } from "@/hooks/use-now";
 
@@ -75,12 +75,13 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
 
   if (!meeting) return null;
 
-  const [startH, startM] = [Math.floor(meeting.start / 60), meeting.start % 60];
-  const startTs = new Date();
-  const isTodayMeeting = meeting.dateKey === dateToKey(startTs);
-  startTs.setHours(startH, startM, 0, 0);
+  // ⚠️ مبنای شمارش معکوس: تاریخِ خودِ رویداد (dateKey) + ساعت شروع — نه امروز!
+  // (باگ قبلی: startTs از تاریخ امروز ساخته می‌شد و برای رویدادهای روزهای دیگر
+  // مثلاً رویداد فردا را «در جریان» یا منفی نشان می‌داد)
+  const startTsMs = meetingStartMs(meeting.dateKey, meeting.start);
+  const isTodayMeeting = meeting.dateKey === dateToKey(new Date(now));
 
-  const remaining = startTs.getTime() - now;
+  const remaining = startTsMs - now;
   const started = remaining <= 0;
   const ended = remaining + (meeting.end - meeting.start) * 60000 <= 0;
 
@@ -219,13 +220,11 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
                   ? "نتیجهٔ رویداد"
                   : isCancelled
                     ? "نتیجهٔ رویداد"
-                    : isTodayMeeting
-                      ? ended
-                        ? "این رویداد زمانش گذشته است"
-                        : started
-                          ? "رویداد در حال برگزاری است"
-                          : "زمان مانده تا شروع رویداد"
-                      : "زمان رویداد"}
+                    : ended
+                      ? "این رویداد زمانش گذشته است"
+                      : started
+                        ? "رویداد در حال برگزاری است"
+                        : "زمان مانده تا شروع رویداد"}
               </div>
               <div
                 dir="auto"
@@ -240,7 +239,7 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
                         : "var(--primary)",
                 }}
               >
-                {isDone ? "انجام شد" : isCancelled ? "انجام نشد" : ended ? "۰۰:۰۰:۰۰" : started ? "در جریان" : fmtCountdown(remaining)}
+                {isDone ? "انجام شد" : isCancelled ? "انجام نشد" : ended ? "۰۰:۰۰:۰۰" : started ? "در جریان" : fmtCountdownLong(remaining)}
               </div>
               <div className="mt-1.5 text-[12px] text-cmuted">
                 {isDone
@@ -251,7 +250,9 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
                       ? "برای ثبت نتیجه از دکمهٔ «انجام شد» استفاده کنید."
                       : started
                         ? "حضار در محل رویداد در حال جمع شدن هستند."
-                        : "شمارشگر به‌صورت زنده به‌روزرسانی می‌شود."}
+                        : isTodayMeeting
+                          ? "شمارشگر به‌صورت زنده به‌روزرسانی می‌شود."
+                          : "شمارشگر روز و ساعت باقی‌مانده را زنده نشان می‌دهد."}
               </div>
             </div>
             <span
