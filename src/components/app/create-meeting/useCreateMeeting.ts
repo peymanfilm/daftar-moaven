@@ -357,15 +357,17 @@ export function useCreateMeeting({
       (editing?.participants ?? []).map((p) => [p.personId, p.status] as const),
     );
 
-    const payload: Meeting = {
+    // پایهٔ مشترک — بدون owners و note:
+    //   ویرایش: غیبت این دو فیلد یعنی سرور مقدار فعلی را حفظ کند (مدل کلاینت
+    //   گرداننده‌ها/یادداشت محرمانه را ندارد و ارسال مقدار خالی آن‌ها را پاک می‌کرد)
+    //   ثبت جدید: سرور سازنده را گرداننده می‌کند و note پیش‌فرض "" دارد
+    const payload: Omit<Meeting, "owners" | "note"> = {
       id: editing?.id ?? newId("mtg"),
       title: title.trim(),
       dateKey,
       start,
       end,
       type: meetingType,
-      // مالک تقویم توسط سرور برابر با سازندهٔ رویداد تعیین می‌شود
-      owners: [],
       missionId: missionId || undefined,
       term: isTeaching ? term : undefined,
       courseName: isTeaching ? courseName : undefined,
@@ -397,7 +399,6 @@ export function useCreateMeeting({
         personId: pid,
         status: prevStatus.get(pid) ?? "pending",
       })),
-      note: "",
       createdAt: editing?.createdAt ?? Date.now(),
       ...(isRecurring ? { recurring: recurringConfig } : {}),
       ...(requiredParticipants.length > 0 ? { requiredParticipants } : {}),
@@ -407,7 +408,8 @@ export function useCreateMeeting({
       updateMeeting(editing.id, payload);
       toast.success("رویداد به‌روزرسانی شد");
     } else {
-      addMeeting(payload);
+      // رکورد خوش‌بینانهٔ کلاینت به owners/note نیاز دارد؛ پاسخ سرور جایگزینش می‌کند
+      addMeeting({ ...payload, owners: [], note: "" });
       toast.success("رویداد ثبت شد");
     }
     onDone();

@@ -19,6 +19,48 @@ export function isContactPickerSupported(): boolean {
   return Boolean(nav.contacts?.select);
 }
 
+// ---------------- مسیر بومی (APK اندروید — Capacitor) ----------------
+
+/**
+ * فهرست کامل مخاطبین گوشی — فقط در نسخهٔ بومی (APK).
+ * در WebView کاپَسیتور، Contact Picker API مرورگر کار نمی‌کند (خطای
+ * «unable to open a contact selector»)؛ به همین دلیل از پلاگین بومی
+ * @capacitor-community/contacts استفاده می‌شود و انتخاب چندتایی با
+ * شیت درون‌اپی (DeviceContactsSheet) انجام می‌گیرد.
+ */
+export async function listDeviceContacts(): Promise<ContactInput[]> {
+  const { Capacitor } = await import("@capacitor/core");
+  if (!Capacitor.isNativePlatform()) return [];
+
+  const { Contacts } = await import("@capacitor-community/contacts");
+  let perm = await Contacts.checkPermissions();
+  if (perm.contacts !== "granted") {
+    perm = await Contacts.requestPermissions();
+  }
+  if (perm.contacts !== "granted") {
+    throw new Error("اجازهٔ دسترسی به مخاطبین داده نشد — از تنظیمات اندروید → مجوزها، دسترسی مخاطبین را فعال کنید");
+  }
+
+  const { contacts } = await Contacts.getContacts({
+    projection: { name: true, phones: true, organization: true },
+  });
+
+  const out: ContactInput[] = [];
+  for (const c of contacts) {
+    const name = c.name?.display?.trim() || [c.name?.given, c.name?.family].filter(Boolean).join(" ").trim();
+    if (!name) continue;
+    const phone = c.phones?.find((p) => p.isPrimary)?.number ?? c.phones?.[0]?.number ?? null;
+    out.push({
+      name,
+      mobile: phone ? phone.replace(/[^\d+]/g, "") || null : null,
+      position: c.organization?.jobTitle?.trim() || null,
+      org: c.organization?.company?.trim() || null,
+      notes: null,
+    });
+  }
+  return out;
+}
+
 /**
  * انتخاب مخاطبین گوشی — فقط با اقدام صریح کاربر و فقط مخاطبین انتخاب‌شده
  * خوانده می‌شوند. اگر پشتیبانی نبود null برمی‌گردد.

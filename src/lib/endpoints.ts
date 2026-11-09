@@ -121,7 +121,17 @@ function meetingPayload(m: Partial<Meeting>) {
     ...(m.location !== undefined ? { location: m.location } : {}),
     ...(m.note !== undefined ? { note: m.note } : {}),
     ...(m.owners !== undefined ? { owners: m.owners } : {}),
-    ...(m.participants !== undefined ? { participants: m.participants } : {}),
+    // مدل کلاینت participants را با personId نگه می‌دارد؛ قرارداد سرور userId است —
+    // بدون این تبدیل، ویرایش/ثبت از موبایل با خطای «داده‌های ورودی نامعتبر» رد می‌شد
+    ...(m.participants !== undefined
+      ? {
+          participants: m.participants.map((p) => ({
+            userId: p.personId,
+            status: p.status,
+            ...(p.role ? { role: p.role } : {}),
+          })),
+        }
+      : {}),
     ...(m.requiredParticipants !== undefined ? { required: m.requiredParticipants } : {}),
     ...(m.missionId !== undefined ? { missionId: m.missionId ?? null } : {}),
     ...(m.term !== undefined ? { term: m.term ?? null } : {}),
