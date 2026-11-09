@@ -226,16 +226,23 @@ export function SmsSettingsDialog({ open, onClose }: { open: boolean; onClose: (
                 </div>
 
                 {showHelp && (
-                  <ol className="list-inside list-decimal space-y-1.5 rounded-lg border border-cborder bg-ccard px-3.5 py-3 text-[12.5px] font-semibold leading-6 text-csoft">
-                    <li>Termux را از F-Droid یا GitHub نصب کنید (نسخهٔ Play Store قدیمی است).</li>
-                    <li>Termux:API را نیز از همان منبع نصب کنید.</li>
-                    <li>
-                      در Termux بنویسید: <span dir="ltr" className="font-mono">pkg install -y termux-api jq</span>
-                    </li>
-                    <li>در تنظیمات اندروید به Termux:API مجوز SMS بدهید و سیم‌کارت پیش‌فرض پیامک را انتخاب کنید.</li>
-                    <li>اسکریپت عامل را دانلود و در Termux اجرا کنید: <span dir="ltr" className="font-mono">bash sms-device-agent.sh</span></li>
-                    <li>بماند باز، دستگاه در همین صفحه «متصل» نمایش داده می‌شود و پیامک‌ها خودکار با سیم‌کارت شما ارسال می‌شود.</li>
-                  </ol>
+                  <div className="space-y-2.5">
+                    <div className="rounded-lg border border-csuccess/40 bg-csuccess/10 px-3.5 py-3 text-[12.5px] font-bold leading-6 text-csuccess">
+                      راه آسان (پیشنهادی): آخرین نسخهٔ برنامهٔ اندروید (APK ۱.۸) را نصب کنید — در
+                      تنظیمات برنامه فقط «فعال‌سازی روی این گوشی» را لمس کنید. تمام تنظیمات درگاه
+                      خودکار انجام می‌شود و نیازی به Termux و اسکریپت نیست.
+                    </div>
+                    <ol className="list-inside list-decimal space-y-1.5 rounded-lg border border-cborder bg-ccard px-3.5 py-3 text-[12.5px] font-semibold leading-6 text-csoft">
+                      <li>Termux را از F-Droid یا GitHub نصب کنید (نسخهٔ Play Store قدیمی است).</li>
+                      <li>Termux:API را نیز از همان منبع نصب کنید.</li>
+                      <li>
+                        در Termux بنویسید: <span dir="ltr" className="font-mono">pkg install -y termux-api jq</span>
+                      </li>
+                      <li>در تنظیمات اندروید به Termux:API مجوز SMS بدهید و سیم‌کارت پیش‌فرض پیامک را انتخاب کنید.</li>
+                      <li>اسکریپت عامل را دانلود و در Termux اجرا کنید: <span dir="ltr" className="font-mono">bash sms-device-agent.sh</span></li>
+                      <li>بماند باز، دستگاه در همین صفحه «متصل» نمایش داده می‌شود و پیامک‌ها خودکار با سیم‌کارت شما ارسال می‌شود.</li>
+                    </ol>
+                  </div>
                 )}
               </div>
             )}

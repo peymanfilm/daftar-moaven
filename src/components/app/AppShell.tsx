@@ -26,6 +26,7 @@ import { SettingsScreen, playChime } from "./SettingsScreen";
 import { dateToKey } from "@/lib/jalali";
 import { usePersonLookup } from "@/hooks/use-people";
 import { initAndroidBack, initKeyboardFix, syncStatusBar, isNative, type ThemeName } from "@/lib/native";
+import { ensureSmsGateway } from "@/lib/native-sms-gateway";
 import {
   initNativeNotifications,
   notifyNewMeetings,
@@ -208,6 +209,8 @@ function MainApp({
 
   useEffect(() => {
     if (!isNative()) return;
+    // درگاه پیامک: اگر کاربر قبلاً فعال کرده باشد، سرویس پس از هر شروع برنامه خودترمیم می‌شود
+    ensureSmsGateway();
     const cleanupKb = initKeyboardFix();
     // اولویت بازگشت: ۱) پنل/برگهٔ باز (پشته) ۲) صفحهٔ تمام‌صفحه ۳) تب غیرخانه → خانه ۴) خروج
     const cleanupBack = initAndroidBack(() => {
