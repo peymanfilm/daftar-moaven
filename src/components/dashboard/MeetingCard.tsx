@@ -1,25 +1,22 @@
 "use client";
 
-// کارت رویداد (تخت، کنتراست بالا) + شیت اعضای رویداد — کارساز
-//  - tap آرام: باز شدن کارت برای نمایش اطلاعات بیشتر
-//  - tap دوم یا timeout: باز شدن صفحه جزئیات
+// کارت رویداد — بازطراحی مدرن صفحهٔ رویدادها (اپ موبایل کارساز)
+//  - رنگ‌بندی معنادار هر نوع رویداد (tone) هم‌راستا با فهرست رویدادهای وب
+//  - لمس کارت → صفحهٔ جزئیات | لمس آواتارها → شیت اعضا | مداد → ویرایش سریع
+//  - نوار پیشرفت زنده برای رویداد «در جریان»
+//  - زبان طراحی تخت: بدون گرادیان، بدون سایه | تاچ تارگت ≥۴۴px برای دکمه‌ها
 
-import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Clock, MapPin, X, ChevronDown, ChevronUp, Users, Pencil, XCircle } from "lucide-react";
+import { useEffect } from "react";
+import { CheckCircle2, Clock, MapPin, Pencil, X, XCircle } from "lucide-react";
 import type { Meeting } from "@/lib/types";
 import { usePersonLookup } from "@/hooks/use-people";
 import { Avatar } from "@/components/app/Avatar";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
-import { TYPE_STYLE, CARD_PARTICIPANT_STATUS as P_STATUS } from "@/lib/constants";
+import { meetingTone, MEETING_TYPE_ICONS, TYPE_STYLE, CARD_PARTICIPANT_STATUS as P_STATUS } from "@/lib/constants";
 import { meetingBadgeLabel, MEETING_STATUS_META, type MeetingStatus } from "@/lib/types";
 import { PrayerMark } from "./PrayerMark";
 import { pushBackHandler } from "@/lib/back-handler";
 import { useMeetingStatus } from "@/hooks/use-meeting-status";
-
-/** مدت انیمیشن expand (ms) */
-const EXPAND_DURATION = 250;
-/** زمان قبل از باز شدن خودکار صفحه جزئیات (ms) */
-const AUTO_OPEN_DELAY = 2000;
 
 export function MeetingCard({
   m,
@@ -37,135 +34,109 @@ export function MeetingCard({
   onEdit?: (m: Meeting) => void;
 }) {
   const personById = usePersonLookup();
-  const st = TYPE_STYLE[m.type] ?? TYPE_STYLE.internal_deputy;
+  const tone = meetingTone(m.type);
+  const TypeIcon = MEETING_TYPE_ICONS[m.type] ?? MEETING_TYPE_ICONS.internal_deputy;
   const { isPrayer, ongoing, past } = useMeetingStatus(m, nowMin, isToday);
   // وضعیت چرخهٔ عمر — انجام‌شده کم‌رنگ اما خوانا؛ لغوشده با خط خوردگی عنوان
   const lifeStatus: MeetingStatus = m.status ?? "scheduled";
   const isDone = lifeStatus === "done";
   const isCancelled = lifeStatus === "cancelled";
 
-  const [isExpanded, setIsExpanded] = useState(false);
-  const expandTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // درصد گذشتهٔ رویداد در جریان — برای نوار پیشرفت زنده
+  const progress =
+    ongoing && m.end > m.start ? Math.min(100, Math.max(0, ((nowMin - m.start) / (m.end - m.start)) * 100)) : 0;
 
-  // پاک کردن timeout وقتی کامپوننت unmount می‌شود
-  useEffect(() => {
-    return () => {
-      if (expandTimeoutRef.current) clearTimeout(expandTimeoutRef.current);
-    };
-  }, []);
-
-  // باز شدن آرام کارت با tap
-  const handleTap = () => {
-    if (isExpanded) {
-      // اگر قبلاً باز است، صفحه جزئیات را باز کن
-      if (expandTimeoutRef.current) clearTimeout(expandTimeoutRef.current);
-      onOpen(m.id);
-    } else {
-      // اولین tap: آروم باز کن
-      setIsExpanded(true);
-      // بعد از delay، خودکار صفحه جزئیات را باز کن
-      expandTimeoutRef.current = setTimeout(() => {
-        onOpen(m.id);
-      }, AUTO_OPEN_DELAY);
-    }
-  };
-
-  // بستن expand با swipe down یا دکمه
-  const handleCollapse = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (expandTimeoutRef.current) clearTimeout(expandTimeoutRef.current);
-    setIsExpanded(false);
-  };
+  // زمینهٔ کارت: نماز → سبزِ بازهٔ آزاد | در جریان → کارت توپر با حاشیهٔ پررنگ | بقیه → تینت ملایم رنگ نوع
+  const bg = isPrayer && !ongoing ? "var(--free-soft)" : ongoing ? "var(--card)" : tone.softer;
+  const border = isPrayer && !ongoing ? "var(--free-border)" : ongoing ? tone.color : tone.line;
+  const accent = isCancelled ? "var(--danger)" : isDone ? "var(--success)" : tone.color;
 
   return (
-    <button
-      onClick={handleTap}
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(m.id)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(m.id);
+        }
+      }}
       className={
-        "relative block w-full overflow-hidden rounded-2xl border text-right transition-all duration-300 cursor-pointer " +
-        (past || isDone ? "opacity-70 saturate-[.65] " : "") +
-        (isCancelled ? "opacity-60 " : "") +
-        (ongoing ? "" : isDone ? "border-csuccess/30 " : isCancelled ? "border-cdanger/30 " : "border-cborder ") +
-        (isExpanded
-          ? "bg-ccard border-cprimary/30 shadow-sm"
-          : "bg-ccard2")
+        "relative block w-full cursor-pointer overflow-hidden rounded-2xl border text-right transition-all duration-200 active:scale-[0.985] " +
+        (past || isDone ? "opacity-75 saturate-[.6] " : "") +
+        (isCancelled ? "opacity-60 " : "")
       }
-      style={
-        ongoing && !isExpanded
-          ? { borderColor: st.bg }
-          : isPrayer && !isExpanded
-            ? { borderColor: "var(--free-border)", background: "var(--free-soft)" }
-            : undefined
-      }
-      aria-label={m.title}
+      style={{ background: bg, borderColor: border }}
+      aria-label={`${m.title}، ${fmtTime(m.start)} تا ${fmtTime(m.end)}`}
     >
-      {/* نوار رنگی نوع رویداد — لبهٔ راست (شروع در RTL) */}
-      <span className="absolute inset-y-0 right-0 w-1" style={{ background: isExpanded ? "var(--cprimary)" : st.bg }} />
+      {/* نوار رنگ نوع رویداد — لبهٔ راست (آغاز در RTL) */}
+      <span className="absolute inset-y-0 right-0 w-1" style={{ background: accent }} aria-hidden />
 
-      {/* محتوای کارت */}
-      <div className="px-3.5 py-2.5">
-        {/* ردیف ساعت + چیپ نوع/وضعیت */}
-        <div className="flex items-center justify-between gap-2">
-          <span className={"num whitespace-nowrap text-[14px] font-extrabold leading-[18px] text-ctext"}>
+      <div className="py-2.5 pe-3 ps-4">
+        {/* ردیف ۱: آیکن نوع + بازهٔ ساعت + چیپ وضعیت */}
+        <div className="flex items-center gap-2">
+          <span
+            className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg"
+            style={{ background: tone.soft, color: tone.color }}
+            aria-hidden
+          >
+            <TypeIcon size={15} strokeWidth={2} />
+          </span>
+          <span className="num whitespace-nowrap text-[14px] font-extrabold leading-[18px] text-ctext">
             {fmtTime(m.start)} تا {fmtTime(m.end)}
           </span>
+          <span className="flex-1" />
           <StatusChip
             ongoing={ongoing}
             isPrayer={isPrayer}
-            solid={st.bg}
-            label={meetingBadgeLabel(m.type)}
+            solid={tone.color}
+            label={TYPE_STYLE[m.type]?.short ?? meetingBadgeLabel(m.type)}
             lifeStatus={lifeStatus}
           />
         </div>
 
-        {/* عنوان */}
-        <div className="mt-1 flex items-center gap-1.5">
+        {/* ردیف ۲: عنوان + نشان «با رئیس» */}
+        <div className="mt-1.5 flex items-center gap-1.5">
           {isPrayer && <PrayerMark size={13} />}
-          <div className="min-w-0 flex-1 truncate text-[16px] font-bold leading-6 text-ctext">
+          <div className="min-w-0 flex-1 truncate text-[15.5px] font-extrabold leading-6 text-ctext">
             <span className={isCancelled ? "line-through decoration-cdanger/60" : ""}>{m.title}</span>
           </div>
           {m.owners.includes("boss") && (
-            <span className="text-[11px] font-bold text-cdanger bg-cdanger/10 rounded-full px-2 py-0.5 whitespace-nowrap border border-cdanger/20 flex-shrink-0">
+            <span className="shrink-0 rounded-full border border-cdanger/20 bg-cdanger/10 px-2 py-0.5 text-[11px] font-bold text-cdanger">
               با رئیس
             </span>
           )}
         </div>
 
-        {/* اطلاعات پایه */}
-        <div className="mt-1.5 flex items-center gap-2 text-[12.5px] font-semibold text-cmuted">
+        {/* ردیف ۳: اعضا + مکان + مدت + ویرایش سریع — متن ثانویه روی تینتِ tone پس‌زمینه با csoft خواناتر است */}
+        <div className="mt-2 flex items-center gap-2 text-[12px] font-semibold text-csoft">
           {m.participants.length > 0 && (
-            <span
-              role="button"
-              tabIndex={0}
+            <button
               onClick={(e) => {
                 e.stopPropagation();
                 onShowMembers(m);
               }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.stopPropagation();
-                  onShowMembers(m);
-                }
-              }}
-              className="flex shrink-0 items-center cursor-pointer"
+              className="flex shrink-0 cursor-pointer items-center transition-opacity active:opacity-60"
               aria-label={"اعضای رویداد، " + toFa(m.participants.length) + " نفر"}
             >
               {m.participants.slice(0, 4).map((p, i) => {
                 const person = personById(p.personId);
                 return (
                   <span key={p.personId} className="relative" style={{ marginInlineStart: i === 0 ? 0 : -8, zIndex: 10 - i }}>
-                    <Avatar name={person.name} color={person.color} src={person.photo} size={26} ring="var(--card-2)" />
+                    <Avatar name={person.name} color={person.color} src={person.photo} size={24} ring={bg} />
                   </span>
                 );
               })}
               {m.participants.length > 4 && (
                 <span
-                  className="num relative flex h-[26px] items-center justify-center rounded-full border-2 bg-cprimary-soft px-1 text-[12px] font-extrabold leading-none text-cprimary"
-                  style={{ marginInlineStart: -8, borderColor: "var(--card-2)", minWidth: 26, zIndex: 0 }}
+                  className="num relative flex h-[24px] items-center justify-center rounded-full border-2 px-1 text-[11px] font-extrabold leading-none"
+                  style={{ marginInlineStart: -8, borderColor: bg, background: tone.soft, color: tone.color, minWidth: 24, zIndex: 0 }}
                 >
                   +{toFa(m.participants.length - 4)}
                 </span>
               )}
-            </span>
+            </button>
           )}
           {m.location ? (
             <span className="flex min-w-0 flex-1 items-center gap-1">
@@ -179,73 +150,43 @@ export function MeetingCard({
             <Clock size={11} />
             {fmtDuration(m.end - m.start)}
           </span>
-        </div>
-
-        {/* اطلاعات اضافی که با expand نمایش داده می‌شود */}
-        <div
-          className="overflow-hidden transition-all duration-300 ease-out"
-          style={{
-            maxHeight: isExpanded ? 200 : 0,
-            opacity: isExpanded ? 1 : 0,
-          }}
-        >
-          <div className="mt-3 pt-3 border-t border-cborder/50 space-y-2">
-            {/* دکمه‌های اقدام سریع */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onShowMembers(m);
-                }}
-                className="flex items-center gap-1.5 rounded-lg bg-cprimary-soft px-3 py-1.5 text-[13px] font-semibold text-cprimary transition-all duration-200 active:scale-95 cursor-pointer"
-              >
-                <Users size={12} />
-                {toFa(m.participants.length)} شرکت‌کننده
-              </button>
-              {onEdit && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEdit(m);
-                  }}
-                  className="flex min-h-[36px] items-center gap-1.5 rounded-lg border border-cborder bg-ccard2 px-3 py-1.5 text-[13px] font-semibold text-csoft transition-all duration-200 hover:border-cprimary/50 hover:text-cprimary active:scale-95 cursor-pointer"
-                  aria-label={"ویرایش سریع " + m.title}
-                >
-                  <Pencil size={12} />
-                  ویرایش
-                </button>
-              )}
-              {m.location && (
-                <span className="flex items-center gap-1 text-[12.5px] text-cmuted">
-                  <MapPin size={11} />
-                  {m.location}
-                </span>
-              )}
-            </div>
-
-            {/* نشانگر ادامه */}
+          {onEdit && (
             <button
-              onClick={handleCollapse}
-              className="flex w-full items-center justify-center gap-1 py-1 text-[12px] text-cmuted transition-colors duration-200 cursor-pointer hover:text-cprimary"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit(m);
+              }}
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-cmuted transition-colors hover:bg-ccard2 hover:text-cprimary active:scale-90"
+              aria-label={"ویرایش سریع " + m.title}
             >
-              <ChevronUp size={14} />
-              بستن
+              <Pencil size={13.5} />
             </button>
-          </div>
+          )}
         </div>
 
-        {/* نشانگر expand که در حالت فشرده نشان داده می‌شود */}
-        {!isExpanded && (
-          <div className="mt-2 flex items-center justify-center gap-1 py-1 border-t border-cborder/30">
-            <ChevronDown size={14} className="text-cmuted/50" />
+        {/* نوار پیشرفت زندهٔ رویداد در جریان */}
+        {ongoing && (
+          <div
+            className="mt-2.5 h-1 overflow-hidden rounded-full"
+            style={{ background: tone.line }}
+            role="progressbar"
+            aria-valuenow={Math.round(progress)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="پیشرفت رویداد"
+          >
+            <div
+              className="h-full rounded-full transition-all duration-1000"
+              style={{ width: `${progress}%`, background: tone.color }}
+            />
           </div>
         )}
       </div>
-    </button>
+    </div>
   );
 }
 
-// ---------------- شیت اعضای رویداد (لمس علامت +) ----------------
+// ---------------- شیت اعضای رویداد (لمس آواتارها) ----------------
 
 // چیپ وضعیت کارت: «انجام شد» / «انجام نشد» / «در جریان» / «نماز» / برچسب نوع — استخراج‌شده برای خوانایی
 function StatusChip({
@@ -261,7 +202,9 @@ function StatusChip({
   label: string;
   lifeStatus: MeetingStatus;
 }) {
-  const cls = "shrink-0 rounded-md px-1.5 py-[3px] text-[11.5px] font-extrabold leading-none text-white";
+  // چیپ در عرض تنگ (۳۶۰px) باید بتواند جمع شود — وگرنه از لبهٔ کارت بیرون می‌زند و بریده می‌شود
+  const cls =
+    "min-w-0 max-w-full truncate rounded-md px-1.5 py-[3px] text-[11.5px] font-extrabold leading-none text-white";
   // وضعیت چرخهٔ عمر اولویت دارد — نتیجهٔ رویداد مهم‌تر از نوع آن است
   if (lifeStatus === "done") {
     return (

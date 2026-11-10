@@ -258,10 +258,12 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
   const { date, recurrence, missionId, guests, relatedUnitIds, ...rest } = input;
   const participants = input.participants ?? [];
   const required = input.required ?? [];
+  // owners در اسکیمای ثبت با default([]) اختیاری شده — مانند participants/required اینجا نرمال می‌شود
+  const ownersIn = input.owners ?? [];
   // قاعدهٔ دسترسی: معاون/مسئول دفتر می‌توانند برای هر کس رویداد ثبت کنند؛ مدیرکل
   // فقط برای خودش. تلاش برای تعیین گردانندهٔ دیگران صریحاً رد می‌شود.
   if (!canManage(actor.userRole)) {
-    const others = input.owners.filter((uid) => uid !== actor.id);
+    const others = ownersIn.filter((uid) => uid !== actor.id);
     if (others.length) {
       throw ApiError.forbidden("ثبت رویداد برای دیگران فقط توسط معاون یا مسئول دفتر مجاز است");
     }
@@ -272,7 +274,7 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
       actor.id,
     );
   }
-  const owners = canManage(actor.userRole) && input.owners.length ? input.owners : [actor.id];
+  const owners = canManage(actor.userRole) && ownersIn.length ? ownersIn : [actor.id];
   const safeParticipants = canManage(actor.userRole)
     ? participants
     : participants.map((p) => (p.userId === actor.id ? p : { ...p, status: "pending" as const }));

@@ -212,6 +212,9 @@ export const createMeetingSchema = z
   .object({
     ...meetingShape,
     note: meetingShape.note.default(""),
+    // ثبت جدید از موبایل/وب عمداً owners را نمی‌فرستد — سرویس سازنده را گرداننده می‌کند
+    // (قاعدهٔ نقش‌محور). بدون این default، ثبت رویداد با خطای «داده‌های ورودی نامعتبر» رد می‌شد.
+    owners: meetingShape.owners.default([]),
     participants: meetingShape.participants.default([]),
     required: meetingShape.required.default([]),
     guests: meetingShape.guests.default([]),
