@@ -10,8 +10,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarX2, ChevronLeft, Clock, Plus, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { useApp } from "@/lib/store";
 import type { Meeting, MeetingScope } from "@/lib/types";
-import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
-import { fmtDuration, toFa } from "@/lib/format";
+import { addDaysKey, fmtJDate } from "@/lib/jalali";
+import { fmtDuration, fmtTime, toFa } from "@/lib/format";
+import { minutesInDay, dayKeyInTz } from "@/lib/now";
 import { useLiveDate } from "@/hooks/use-live-date";
 import { JalaliDatePicker, Sheet } from "./Pickers";
 import { SearchScreen } from "./SearchScreen";
@@ -37,7 +38,7 @@ export function DashboardScreen({
 }) {
   const meetings = useApp((s) => s.meetings);
   const settings = useApp((s) => s.settings);
-  const [selectedDate, setSelectedDate] = useState(() => dateToKey(new Date()));
+  const [selectedDate, setSelectedDate] = useState(() => dayKeyInTz(new Date()));
   const [membersOf, setMembersOf] = useState<Meeting | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showDirectors, setShowDirectors] = useState(false);
@@ -86,10 +87,10 @@ export function DashboardScreen({
     return () => ro.disconnect();
   }, []);
 
-  // Update every second for "now" indicator
+  // Update every second for "now" indicator — پین‌شده به تهران، مستقل از ساعت دستگاه
   const now = useLiveDate(1000);
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const todayKey = dateToKey(now);
+  const nowMin = minutesInDay(now);
+  const todayKey = dayKeyInTz(now);
   const isToday = selectedDate === todayKey;
 
   // انتخاب روز از نوار هفته / تقویم / «امروز» — با انیمیشن ورود نرم
@@ -244,10 +245,22 @@ export function DashboardScreen({
         <div className="flex items-center gap-2 px-4 pt-4">
           <div className="min-w-0 flex-1">
             <h1 className="text-[22px] font-black leading-7 text-ctext">رویدادها</h1>
-            <p className="num mt-0.5 text-[12.5px] font-bold text-cmuted">
-              {fmtJDate(selectedDate, { withWeekday: true, withYear: false })}
-              {isToday ? " · امروز" : ""}
-            </p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="num text-[12.5px] font-bold text-cmuted">
+                {fmtJDate(selectedDate, { withWeekday: true, withYear: false })}
+                {isToday ? " · امروز" : ""}
+              </span>
+              {/* ساعت زندهٔ تهران — مرجع «الان» همیشه در دید، حتی در روز خالی */}
+              {isToday && (
+                <span
+                  className="num flex items-center gap-1.5 rounded-full bg-cdanger/10 px-2 py-[3px] text-[11px] font-black text-cdanger"
+                  aria-label={`ساعت فعلی ${fmtTime(nowMin)}`}
+                >
+                  <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-cdanger" aria-hidden />
+                  الان {fmtTime(nowMin)}
+                </span>
+              )}
+            </div>
           </div>
           <button
             onClick={() => setSearchOpen(true)}
