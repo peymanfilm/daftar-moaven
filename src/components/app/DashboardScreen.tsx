@@ -3,25 +3,28 @@
 // صفحهٔ رویدادها (تقویم) — بازطراحی مدرن اپ موبایل کارساز
 //  - هدر سرتیتر + جستجو و فیلتر | نوار هفتهٔ چسبان با نقطه‌های رویداد + پرش با تقویم شمسی
 //  - کارت‌های رنگ‌بندی‌شدهٔ رویداد در خط زمانی با ورود پله‌ای | کشیدن انگشت = تعویض روز
-//  - FAB توسعه‌یافتهٔ «رویداد جدید» | حالت خالی مدرن با اقدام درست (ثبت یا پاک‌کردن فیلتر)
+//  - FAB فشردهٔ «رویداد جدید» — واضح و در دسترس، بدون مزاحمت برای محتوا و نوار پایین
+//  - فیلترها در Bottom Sheet حرفه‌ای با دکمه‌های همیشه‌در‌دسترس (components/app/events/FilterSheet)
+//  - بخش «مدیران کل» به خانهٔ برنامه و مسیر URL `?page=directors` منتقل شد — صفحهٔ
+//    رویدادها فقط روی مشاهده/جست‌وجو/مدیریت رویداد متمرکز است
 //  - فقط اپ موبایل؛ کامپوننت‌های مشترک وب/ادمین دست‌نخورده مانده‌اند
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarX2, ChevronLeft, Clock, Plus, Search, SlidersHorizontal, Users, X } from "lucide-react";
+import { CalendarX2, Clock, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { useApp } from "@/lib/store";
-import type { Meeting, MeetingScope } from "@/lib/types";
+import type { Meeting } from "@/lib/types";
 import { addDaysKey, fmtJDate } from "@/lib/jalali";
 import { fmtDuration, fmtTime, toFa } from "@/lib/format";
 import { minutesInDay, dayKeyInTz } from "@/lib/now";
 import { useLiveDate } from "@/hooks/use-live-date";
-import { JalaliDatePicker, Sheet } from "./Pickers";
+import { JalaliDatePicker } from "./Pickers";
 import { SearchScreen } from "./SearchScreen";
-import { CATEGORIES, categoryOf, type TopCategory } from "./create-meeting/config";
+import { categoryOf } from "./create-meeting/config";
+import { FilterSheet, countActiveFilters, type EventFilterValue } from "./events/FilterSheet";
 
 import { TimelineView } from "@/components/dashboard/TimelineRow";
 import { MemberSheet } from "@/components/dashboard/MeetingCard";
 import { WeekStrip } from "@/components/dashboard/WeekStrip";
-import { DirectorsScreen } from "./DirectorsScreen";
 
 const SWIPE_THRESHOLD = 50;
 const ANIM_DURATION = 280;
@@ -41,23 +44,17 @@ export function DashboardScreen({
   const [selectedDate, setSelectedDate] = useState(() => dayKeyInTz(new Date()));
   const [membersOf, setMembersOf] = useState<Meeting | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [showDirectors, setShowDirectors] = useState(false);
   // پرش آزاد با تقویم شمسی + انیمیشن ورود محتوا هنگام انتخاب روز (خارج از کشیدن انگشت)
   const [pickOpen, setPickOpen] = useState(false);
   const [enterFx, setEnterFx] = useState(true);
 
-  // فیلتر پیشرفته (نوع، دامنه، وضعیت) — کشویی/Modal مطابق دستورالعمل موبایل
+  // فیلتر پیشرفته (نوع، دامنه، وضعیت) — Bottom Sheet با حالت پیش‌نویس
   const [filterOpen, setFilterOpen] = useState(false);
-  const [fType, setFType] = useState<"" | TopCategory>("");
-  const [fDomain, setFDomain] = useState<"" | MeetingScope>("");
-  // وضعیت: تنظیم‌شده / انجام شد — دادهٔ موبایل شامل لغوشده‌ها نیست (مثل قبل)
-  const [fStatus, setFStatus] = useState<"" | "scheduled" | "done">("");
-  const filterCount = (fType ? 1 : 0) + (fDomain ? 1 : 0) + (fStatus ? 1 : 0);
+  const [filter, setFilter] = useState<EventFilterValue>({ type: "", domain: "", status: "" });
+  const filterCount = countActiveFilters(filter);
 
   const clearFilters = useCallback(() => {
-    setFType("");
-    setFDomain("");
-    setFStatus("");
+    setFilter({ type: "", domain: "", status: "" });
   }, []);
 
   // Swipe state
@@ -103,11 +100,15 @@ export function DashboardScreen({
     (dateKey: string) => {
       const list = meetings
         .filter((m) => m.dateKey === dateKey)
-        .filter((m) => (fType ? categoryOf(m.type) === fType : true))
+        .filter((m) => (filter.type ? categoryOf(m.type) === filter.type : true))
         .filter((m) =>
-          fDomain === "internal" ? !m.type.startsWith("external") : fDomain === "external" ? m.type.startsWith("external") : true,
+          filter.domain === "internal"
+            ? !m.type.startsWith("external")
+            : filter.domain === "external"
+              ? m.type.startsWith("external")
+              : true,
         )
-        .filter((m) => (fStatus ? (m.status ?? "scheduled") === fStatus : true))
+        .filter((m) => (filter.status ? (m.status ?? "scheduled") === filter.status : true))
         .sort((a, b) => a.start - b.start);
       const isThisToday = dateKey === todayKey;
       if (list.length === 0) {
@@ -149,7 +150,7 @@ export function DashboardScreen({
         </>
       );
     },
-    [meetings, todayKey, nowMin, settings.workStart, settings.workEnd, onOpenMeeting, onCreate, onEditMeeting, fType, fDomain, fStatus, filterCount, clearFilters],
+    [meetings, todayKey, nowMin, settings.workStart, settings.workEnd, onOpenMeeting, onCreate, onEditMeeting, filter, filterCount, clearFilters],
   );
 
   const navigate = useCallback(
@@ -286,6 +287,29 @@ export function DashboardScreen({
           </button>
         </div>
 
+        {/* چیپ‌های فیلتر فعال — حذف سریع بدون بازکردن پنل */}
+        {filterCount > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 px-4">
+            {(
+              [
+                { key: "type" as const, label: filter.type },
+                { key: "domain" as const, label: filter.domain },
+                { key: "status" as const, label: filter.status },
+              ].filter((f) => f.label)
+            ).map((f) => (
+              <button
+                key={f.key}
+                onClick={() => setFilter((prev) => ({ ...prev, [f.key]: "" }))}
+                className="flex cursor-pointer items-center gap-1 rounded-full border border-cprimary/40 bg-cprimary-soft py-1 pl-1 pr-2.5 text-[11.5px] font-bold text-cprimary transition-all active:scale-95"
+                aria-label="حذف این فیلتر"
+              >
+                <span className="max-w-[120px] truncate">{filterChipLabel(f.key, f.label)}</span>
+                <X size={11} aria-hidden />
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* نوار هفته — چسبان زیر سرتیتر */}
         <div className="sticky top-0 z-20 mt-3 border-b border-cborder bg-cbg px-4 pb-2.5 pt-1.5">
           <WeekStrip
@@ -298,26 +322,6 @@ export function DashboardScreen({
             onOpenPicker={() => setPickOpen(true)}
             onGoToday={goToday}
           />
-        </div>
-
-        {/* دسترسی فشرده به صفحهٔ مدیران کل */}
-        <div className="px-4">
-          <button
-            onClick={() => setShowDirectors(true)}
-            className="mt-3 flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-cborder bg-ccard px-3.5 py-3 text-right transition-all active:scale-[0.98] min-h-[56px]"
-            aria-label="ورود به صفحه مدیران کل"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft">
-              <Users size={18} className="text-cprimary" strokeWidth={1.9} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14.5px] font-extrabold text-ctext">مدیران کل</span>
-              <span className="mt-0.5 block truncate text-[12px] font-medium text-cmuted">
-                رویدادهای تفکیک‌شدهٔ هر مدیرکل
-              </span>
-            </span>
-            <ChevronLeft size={18} className="shrink-0 text-cmuted" aria-hidden />
-          </button>
         </div>
 
         {/* محتوای روز — قابل کشیدن انگشت برای تعویض روز */}
@@ -358,14 +362,14 @@ export function DashboardScreen({
         </div>
       </div>
 
-      {/* دکمهٔ شناور توسعه‌یافته — ثبت رویداد جدید */}
+      {/* FAB فشرده — ثبت رویداد جدید: واضح و در دسترس، بدون اشغال فضای محتوا */}
       <button
         onClick={onCreate}
-        className="absolute bottom-24 left-4 z-30 flex h-[52px] cursor-pointer items-center gap-2 rounded-2xl bg-cprimary px-5 text-white transition-all active:scale-95 min-h-[52px]"
+        className="absolute bottom-[calc(env(safe-area-inset-bottom)+68px)] left-4 z-30 flex h-13 w-13 cursor-pointer items-center justify-center rounded-2xl bg-cprimary text-white transition-all active:scale-95 min-h-[52px] min-w-[52px]"
         aria-label="ثبت رویداد جدید"
+        title="ثبت رویداد جدید"
       >
-        <Plus size={20} strokeWidth={2.5} aria-hidden />
-        <span className="text-[14.5px] font-extrabold leading-none">رویداد جدید</span>
+        <Plus size={24} strokeWidth={2.5} aria-hidden />
       </button>
 
       {/* جستجوی سراسری رویدادها */}
@@ -383,72 +387,21 @@ export function DashboardScreen({
       {/* پرش آزاد با تقویم شمسی */}
       <JalaliDatePicker open={pickOpen} onClose={() => setPickOpen(false)} value={selectedDate} onChange={selectDay} />
 
-      {/* فیلتر پیشرفته — کشویی (Modal) */}
-      <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title="فیلتر پیشرفته رویدادها">
-        <div className="space-y-4 px-4 pb-6 pt-1">
-          <div>
-            <span className="mb-2 block text-[12.5px] font-bold text-cmuted">نوع رویداد</span>
-            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
-              <Chip selected={fType === ""} onClick={() => setFType("")}>
-                همه
-              </Chip>
-              {CATEGORIES.map((c) => (
-                <Chip key={c.key} selected={fType === c.key} onClick={() => setFType(c.key)}>
-                  <c.icon size={13} aria-hidden />
-                  {c.label}
-                </Chip>
-              ))}
-            </div>
-          </div>
-          <div>
-            <span className="mb-2 block text-[12.5px] font-bold text-cmuted">دامنه رویداد</span>
-            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
-              <Chip selected={fDomain === ""} onClick={() => setFDomain("")}>
-                همه
-              </Chip>
-              <Chip selected={fDomain === "internal"} onClick={() => setFDomain("internal")}>
-                درون‌سازمانی
-              </Chip>
-              <Chip selected={fDomain === "external"} onClick={() => setFDomain("external")}>
-                برون‌سازمانی
-              </Chip>
-            </div>
-          </div>
-          <div>
-            <span className="mb-2 block text-[12.5px] font-bold text-cmuted">وضعیت رویداد</span>
-            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
-              <Chip selected={fStatus === ""} onClick={() => setFStatus("")}>
-                همه
-              </Chip>
-              <Chip selected={fStatus === "scheduled"} onClick={() => setFStatus("scheduled")}>
-                تنظیم‌شده
-              </Chip>
-              <Chip selected={fStatus === "done"} onClick={() => setFStatus("done")}>
-                انجام شد
-              </Chip>
-            </div>
-          </div>
-          {filterCount > 0 && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard2 text-[15px] font-bold text-csoft transition-colors active:scale-[0.98]"
-            >
-              <X size={16} aria-hidden />
-              پاک‌کردن همهٔ فیلترها
-            </button>
-          )}
-        </div>
-      </Sheet>
-
-      {/* صفحهٔ مدیران کل */}
-      {showDirectors && (
-        <div className="absolute inset-0 z-50 bg-cbg">
-          <DirectorsScreen onBack={() => setShowDirectors(false)} />
-        </div>
+      {/* فیلتر پیشرفته — Bottom Sheet حرفه‌ای با اعمال/پاک‌کردن همیشه‌در‌دسترس
+          (شرطی mount می‌شود تا پیش‌نویس همیشه از فیلتر فعلی شروع شود) */}
+      {filterOpen && (
+        <FilterSheet onClose={() => setFilterOpen(false)} value={filter} onApply={setFilter} />
       )}
     </div>
   );
+}
+
+/** برچسب فارسی چیپ فیلتر فعال روی صفحهٔ اصلی */
+function filterChipLabel(key: "type" | "domain" | "status", value: string): string {
+  if (key === "type") return value;
+  if (key === "domain") return value === "internal" ? "درون‌سازمانی" : "برون‌سازمانی";
+  if (key === "status") return value === "scheduled" ? "تنظیم‌شده" : "انجام شد";
+  return value;
 }
 
 /** حالت خالی روز — مدرن و دارای اقدام درست: ثبت رویداد یا پاک‌کردن فیلترها */
@@ -465,8 +418,9 @@ function EmptyStateModern({
 }) {
   return (
     <div className="card-in flex flex-col items-center gap-3 rounded-3xl border border-dashed border-cborder bg-ccard px-6 py-9 text-center">
-      <span className="flex h-[72px] w-[72px] items-center justify-center rounded-[1.75rem] bg-cprimary-soft">
-        <CalendarX2 size={30} className="text-cprimary" strokeWidth={1.7} aria-hidden />
+      {/* سطح خنثی — آبی فقط برای اقدام اصلی (دکمهٔ ثبت) نگه داشته می‌شود */}
+      <span className="flex h-[72px] w-[72px] items-center justify-center rounded-[1.75rem] border border-cborder bg-ccard2 text-cmuted">
+        <CalendarX2 size={30} strokeWidth={1.7} aria-hidden />
       </span>
       <div className="mt-1 text-[16.5px] font-extrabold text-ctext">
         {filteredOut ? "با این فیلتر رویدادی نیست" : "این روز خالی است"}
@@ -494,30 +448,5 @@ function EmptyStateModern({
         </button>
       )}
     </div>
-  );
-}
-
-/** چیپ انتخاب فیلتر — هدف لمسی ≥۴۴px، استایل تخت هماهنگ با کارساز */
-function Chip({
-  selected,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={selected}
-      className={
-        "flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2.5 text-[14px] font-bold transition-all active:scale-95 cursor-pointer min-h-[44px] " +
-        (selected ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
-      }
-    >
-      {children}
-    </button>
   );
 }

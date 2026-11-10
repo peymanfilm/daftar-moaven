@@ -251,6 +251,44 @@ export const meetingListQuerySchema = z.object({
     .optional(),
 });
 
+// ---------------- الگوهای رویداد پرتکرار (ثبت سریع با تاریخ نامنظم) ----------------
+
+/** snapshot اعضا در الگو — بدون وضعیت پاسخ (در رویداد جدید همیشه pending می‌شود) */
+export const templateParticipantSchema = z.object({
+  userId: id,
+  role: participantRoleEnum.optional(),
+});
+
+/** ساخت الگو — از فرم ثبت یا از روی یک رویداد قبلی (سمت کلاینت نگاشت می‌شود) */
+export const meetingTemplateCreateSchema = z
+  .object({
+    name: z.string().trim().min(2, "نام الگو را وارد کنید").max(120),
+    title: z.string().trim().min(2, "عنوان رویداد را وارد کنید"),
+    type: meetingTypeEnum,
+    start: minute,
+    end: minute,
+    location: z.string().trim().min(1, "مکان رویداد را وارد کنید").max(200),
+    locationAddress: z.string().trim().max(300).nullish(),
+    locationNotes: z.string().trim().max(500).nullish(),
+    agenda: z.string().max(5000).nullish(),
+    mealEnabled: z.boolean().optional(),
+    mealType: mealTypeEnum.nullish(),
+    mealNotes: z.string().max(500).nullish(),
+    term: z.string().nullish(),
+    courseName: z.string().nullish(),
+    participants: z.array(templateParticipantSchema).default([]),
+    guests: z.array(guestInputSchema).default([]),
+    organizerUnitId: id.nullish(),
+    hostUnitId: id.nullish(),
+    relatedUnitIds: ids.optional(),
+  })
+  .refine((t) => t.end > t.start, validTimeRange);
+
+export type MeetingTemplateCreateInput = z.infer<typeof meetingTemplateCreateSchema>;
+
+/** ثبت استفاده از الگو — برای مرتب‌سازی فهرست بر اساس کاربرد واقعی */
+export const templateTouchSchema = z.object({});
+
 // ---------------- مخاطبین (دفترچهٔ سازمانی) ----------------
 
 export const contactCreateSchema = z.object({

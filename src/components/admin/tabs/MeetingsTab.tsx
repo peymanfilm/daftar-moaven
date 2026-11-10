@@ -16,6 +16,7 @@ import {
   ChevronDown,
   Clock3,
   Coffee,
+  Copy,
   Eye,
   MapPin,
   Network,
@@ -134,6 +135,8 @@ export function MeetingsTab() {
   const [cancelTarget, setCancelTarget] = useState<Meeting | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Meeting | null>(null);
+  /** مبدأ «ثبت دوباره» — فرم با دادهٔ قابل استفادهٔ مجدد پیش‌پر می‌شود */
+  const [duplicateTarget, setDuplicateTarget] = useState<Meeting | null>(null);
   const [detail, setDetail] = useState<Meeting | null>(null);
   const [users, setUsers] = useState<ServerUser[]>([]);
   const [locations, setLocations] = useState<AdminLocation[]>([]);
@@ -770,6 +773,15 @@ export function MeetingsTab() {
                                 <RowAction label="ویرایش رویداد" onClick={() => setEditTarget(m)}>
                                   <Pencil size={15} aria-hidden />
                                 </RowAction>
+                                <RowAction
+                                  label="ثبت دوباره از این رویداد"
+                                  onClick={() => {
+                                    setDuplicateTarget(m);
+                                    setFormOpen(true);
+                                  }}
+                                >
+                                  <Copy size={15} aria-hidden />
+                                </RowAction>
                                 <RowAction label="مشاهدهٔ جزئیات" onClick={() => setDetail(m)}>
                                   <Eye size={15} aria-hidden />
                                 </RowAction>
@@ -800,6 +812,7 @@ export function MeetingsTab() {
       {(formOpen || editTarget) && (
         <MeetingFormDialog
           meeting={editTarget}
+          fromMeeting={duplicateTarget}
           users={users}
           locations={locations}
           missions={missions}
@@ -807,11 +820,13 @@ export function MeetingsTab() {
           onClose={() => {
             setFormOpen(false);
             setEditTarget(null);
+            setDuplicateTarget(null);
           }}
           onDone={(created) => {
             // ویرایش یا ثبت — هر دو فهرست را بلافاصله تازه می‌کنند
             setFormOpen(false);
             setEditTarget(null);
+            setDuplicateTarget(null);
             void load();
             if (!editTarget && created && !matchesFilters(created)) {
               toast.info("رویداد با فیلترهای فعلی نمایش داده نمی‌شود", {
@@ -832,6 +847,11 @@ export function MeetingsTab() {
           onEdit={(m) => {
             setDetail(null);
             setEditTarget(m);
+          }}
+          onDuplicate={(m) => {
+            setDetail(null);
+            setDuplicateTarget(m);
+            setFormOpen(true);
           }}
           onChanged={() => {
             setDetail(null);

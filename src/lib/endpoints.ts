@@ -10,6 +10,7 @@ import type {
   Contact,
   ExtRequest,
   Meeting,
+  MeetingTemplate,
   Mission,
   NewAssignmentInput,
   Notif,
@@ -24,7 +25,7 @@ import type {
 } from "./types";
 
 // بازنشر انواع مشترک برای مصرف در اجزای موبایل
-export type { Contact, OrgUnit, SmsRecipient, SmsReminder, SmsMessage };
+export type { Contact, OrgUnit, SmsRecipient, SmsReminder, SmsMessage, MeetingTemplate };
 
 // ---------------- کاربران (سرور) ----------------
 
@@ -410,6 +411,61 @@ export async function fetchOrgUnits(): Promise<OrgUnit[]> {
 export async function createOrgUnit(name: string): Promise<OrgUnit> {
   const data = await apiPost<{ unit: OrgUnit }>("/api/org-units", { name });
   return data.unit;
+}
+
+// ---------------- الگوهای رویداد پرتکرار (ثبت سریع با تاریخ نامنظم) ----------------
+
+export async function fetchMeetingTemplates(): Promise<MeetingTemplate[]> {
+  const data = await apiGet<{ templates: MeetingTemplate[] }>("/api/meetings/templates");
+  return data.templates;
+}
+
+export type MeetingTemplateInput = Omit<
+  MeetingTemplate,
+  "id" | "createdById" | "createdByName" | "lastUsedAt" | "createdAt" | "participants" | "guests"
+> & {
+  /** اعضای الگو — فقط شناسه و نقش؛ وضعیت پاسخ در رویداد جدید همیشه pending می‌شود */
+  participants?: { userId: string; role?: MeetingTemplate["participants"][number]["role"] }[];
+  /** مهمانان الگو هنوز شناسه ندارند — snapshot بدون id */
+  guests?: Array<Omit<MeetingTemplate["guests"][number], "id"> & { id?: string }>;
+};
+
+export async function createMeetingTemplate(input: MeetingTemplateInput): Promise<MeetingTemplate> {
+  const data = await apiPost<{ template: MeetingTemplate }>("/api/meetings/templates", {
+    name: input.name,
+    title: input.title,
+    type: input.type,
+    start: input.start,
+    end: input.end,
+    location: input.location,
+    locationAddress: input.locationAddress ?? null,
+    locationNotes: input.locationNotes ?? null,
+    agenda: input.agenda ?? null,
+    mealEnabled: input.mealEnabled ?? false,
+    mealType: input.mealType ?? null,
+    mealNotes: input.mealNotes ?? null,
+    term: input.term ?? null,
+    courseName: input.courseName ?? null,
+    participants: input.participants ?? [],
+    guests: input.guests ?? [],
+    organizerUnitId: input.organizerUnitId ?? null,
+    hostUnitId: input.hostUnitId ?? null,
+    relatedUnitIds: input.relatedUnitIds ?? [],
+  });
+  return data.template;
+}
+
+export async function deleteMeetingTemplate(id: string): Promise<void> {
+  await apiDelete(`/api/meetings/templates/${id}`);
+}
+
+/** ثبت استفاده از الگو — پس از ساخت موفق رویداد از روی الگو (بی‌صدا، بدون توقف) */
+export async function touchMeetingTemplate(id: string): Promise<void> {
+  try {
+    await apiPost(`/api/meetings/templates/${id}/touch`, {});
+  } catch {
+    /* ثبت استفاده بحرانی نیست */
+  }
 }
 
 export async function restoreMeeting(id: string): Promise<Meeting> {

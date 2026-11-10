@@ -73,6 +73,7 @@ model User {
   sessions           AuthSession[]
   missionCompanions  MissionCompanion[]
   createdContacts    Contact[]             @relation("ContactCreator")
+  meetingTemplates   MeetingTemplate[]     @relation("MeetingTemplateCreator")
 
   @@index([userRole])
   @@index([deletedAt])
@@ -442,6 +443,53 @@ model ReminderDispatch {
 enum ReminderKind {
   pre_15_minutes
   start
+}
+
+/// الگوی رویداد پرتکرار با تاریخ نامنظم — برای ثبت سریع «شورای مدیران» و مشابه‌ها.
+/// فقط داده‌های قابل استفادهٔ مجدد نگه داشته می‌شود؛ داده‌های اختصاصی هر اجرا
+/// (وضعیت برگزاری، وضعیت پاسخ حاضرین، یادداشت محرمانه، نتیجه) عمداً کپی نمی‌شوند.
+model MeetingTemplate {
+  id    String @id @default(cuid())
+  /// نام نمایشی الگو در فهرست انتخاب — مثلاً «شورای مدیران»
+  name  String
+  title String
+  type  MeetingType
+  /// دقیقه از نیمه‌شب — به‌عنوان پیش‌فرض ساعت در رویداد جدید پیشنهاد می‌شود
+  start Int
+  end   Int
+  location        String
+  locationAddress String?
+  locationNotes   String?
+  agenda          String?
+
+  mealEnabled Boolean   @default(false)
+  mealType    MealType?
+  mealNotes   String?
+
+  /// مشخصات آموزشی (فقط انواع تدریس)
+  term       String?
+  courseName String?
+
+  /// snapshot اعضا — [{userId, role?}] — وضعیت پاسخ در رویداد جدید همیشه pending است
+  participants Json @default("[]")
+  /// snapshot مهمانان — [{name, position?, org?, mobile?, role, contactId?}]
+  guests       Json @default("[]")
+
+  organizerUnitId String?
+  hostUnitId      String?
+  relatedUnitIds  Json    @default("[]")
+
+  /// سازندهٔ الگو — همهٔ کاربران مجاز به ثبت رویداد، الگوهای مشترک را می‌بینند
+  createdBy   User?     @relation("MeetingTemplateCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+  /// آخرین استفاده — برای مرتب‌سازی فهرست بر اساس کاربرد واقعی
+  lastUsedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdById])
+  @@map("meeting_templates")
 }
 
 // ============================================================================

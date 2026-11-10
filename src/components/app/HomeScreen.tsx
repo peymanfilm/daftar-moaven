@@ -170,7 +170,15 @@ function Tile({
   );
 }
 
-export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; onOpenTrip: () => void }) {
+export function HomeScreen({
+  onOpen,
+  onOpenTrip,
+  onOpenDirectors,
+}: {
+  onOpen: (t: Tab) => void;
+  onOpenTrip: () => void;
+  onOpenDirectors: () => void;
+}) {
   const meetings = useApp((s) => s.meetings);
   const assignments = useApp((s) => s.assignments);
   const notifs = useApp((s) => s.notifs);
@@ -556,8 +564,15 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
             badge={overdueCount + awaitingCount}
             onClick={() => onOpen("followups")}
           />
-          <Tile title="اعلان‌ها" icon={Bell} color={C.cyan} badge={unread} onClick={() => onOpen("notifications")} />
-          <Tile title="تقویم" icon={CalendarDays} color={C.success} onClick={() => onOpen("dashboard")} />
+          {/* رویدادهای تفکیک‌شدهٔ هر مدیرکل — از صفحهٔ رویدادها به اینجا منتقل شد
+              (جایگزین کاشی تکراری «تقویم»؛ ورود اصلی رویدادها همان کارت بالای صفحه است) */}
+          <Tile
+            title="مدیران کل"
+            icon={Users}
+            color={C.cyan}
+            onClick={onOpenDirectors}
+          />
+          <Tile title="اعلان‌ها" icon={Bell} color={C.danger} badge={unread} onClick={() => onOpen("notifications")} />
         </div>
 
         {/* ===== ۷) میان‌بر تنظیمات ===== */}

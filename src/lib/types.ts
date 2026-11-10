@@ -64,6 +64,40 @@ export interface OrgUnit {
   isActive: boolean;
 }
 
+/**
+ * الگوی رویداد پرتکرار با تاریخ نامنظم — برای ثبت سریع رویدادهایی مثل
+ * «شورای مدیران» که اعضا و مشخصات مشابه دارند ولی زمان‌بندی تقویمی ثابت ندارند.
+ * عمداً بدون داده‌های اختصاصی هر اجرا (وضعیت برگزاری/پاسخ حاضرین/یادداشت محرمانه).
+ */
+export interface MeetingTemplate {
+  id: string;
+  /** نام نمایشی در فهرست انتخاب — مثلاً «شورای مدیران» */
+  name: string;
+  title: string;
+  type: MeetingType;
+  start: number;
+  end: number;
+  location: string;
+  locationAddress?: string | null;
+  locationNotes?: string | null;
+  agenda?: string | null;
+  mealEnabled?: boolean;
+  mealType?: MealType | null;
+  mealNotes?: string | null;
+  term?: string | null;
+  courseName?: string | null;
+  /** snapshot اعضا — وضعیت پاسخ در رویداد جدید همیشه pending می‌شود */
+  participants: { userId: string; role?: ParticipantRole }[];
+  guests: MeetingGuest[];
+  organizerUnitId?: string | null;
+  hostUnitId?: string | null;
+  relatedUnitIds?: string[];
+  createdById?: string | null;
+  createdByName?: string | null;
+  lastUsedAt?: number | null;
+  createdAt: number;
+}
+
 /** وضعیت پیامک — تفکیک ثبت/پذیرش/ارسال/تحویل */
 export type SmsStatus = "queued" | "submitted" | "sent" | "delivered" | "failed" | "cancelled";
 

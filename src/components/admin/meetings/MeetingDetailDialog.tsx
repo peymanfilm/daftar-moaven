@@ -13,6 +13,7 @@ import {
   Clock,
   Clock3,
   Coffee,
+  Copy,
   Lock,
   MapPin,
   MessageSquareText,
@@ -89,12 +90,15 @@ export function MeetingDetailDialog({
   users,
   onClose,
   onEdit,
+  onDuplicate,
   onChanged,
 }: {
   meeting: Meeting;
   users: ServerUser[];
   onClose: () => void;
   onEdit: (m: Meeting) => void;
+  /** ثبت دوباره از روی این رویداد — فرم با دادهٔ قابل استفادهٔ مجدد پیش‌پر می‌شود */
+  onDuplicate?: (m: Meeting) => void;
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -494,6 +498,12 @@ export function MeetingDetailDialog({
               <Pencil size={14} />
               ویرایش
             </AdminButton>
+            {onDuplicate && (
+              <AdminButton onClick={() => onDuplicate(meeting)} title="ثبت رویداد مشابه با دادهٔ قابل استفادهٔ مجدد">
+                <Copy size={14} />
+                ثبت دوباره
+              </AdminButton>
+            )}
             <AdminButton onClick={() => setInviteOpen(true)} title="ارسال دعوت‌نامهٔ پیامکی به مدعوین">
               <Send size={14} />
               دعوت پیامکی

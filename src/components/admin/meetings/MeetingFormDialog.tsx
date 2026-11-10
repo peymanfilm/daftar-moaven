@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
   AlertTriangle,
+  Bookmark,
   Building2,
   CalendarClock,
   CalendarDays,
@@ -38,10 +39,13 @@ import {
 import { toast } from "sonner";
 import {
   createMeeting,
+  createMeetingTemplate,
   createOrgUnit,
+  fetchMeetingTemplates,
   fetchOrgUnits,
   updateMeeting,
   type AdminLocation,
+  type MeetingTemplate,
   type OrgUnit,
 } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
@@ -57,6 +61,7 @@ import {
 import { MEAL_TYPE_LABEL, PARTICIPANT_ROLE_LABEL } from "@/lib/sms-templates";
 import type { ServerUser } from "@/lib/endpoints";
 import { J_WEEKDAYS, dateToKey, fmtJDate, fmtJDateLong, jalaliDow, keyToDate } from "@/lib/jalali";
+import { dayKeyInTz } from "@/lib/now";
 import { norm } from "@/lib/persian";
 import { clockToMin, fmtTime, minToClock, toFa } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/app/Pickers";
@@ -121,6 +126,7 @@ const ROLES: ParticipantRole[] = ["member", "chair", "secretary", "guest"];
 
 export function MeetingFormDialog({
   meeting,
+  fromMeeting,
   users,
   locations,
   missions,
@@ -130,6 +136,8 @@ export function MeetingFormDialog({
   onDone,
 }: {
   meeting?: Meeting | null;
+  /** ثبت دوباره از روی رویداد قبلی — فقط دادهٔ قابل استفادهٔ مجدد پیش‌پر می‌شود */
+  fromMeeting?: Meeting | null;
   users: ServerUser[];
   locations: AdminLocation[];
   missions: Mission[];
@@ -140,30 +148,35 @@ export function MeetingFormDialog({
   onDone: (created?: Meeting) => void;
 }) {
   const isEdit = Boolean(meeting);
+  // مبدأ «ثبت دوباره» — وضعیت برگزاری/پاسخ حاضرین/یادداشت محرمانه کپی نمی‌شود
+  const base = meeting ?? fromMeeting ?? null;
   const activeUsers = useMemo(() => users.filter((u) => u.isActive !== false), [users]);
 
-  const initialType = meeting?.type ?? "internal_deputy";
+  const initialType = base?.type ?? "internal_deputy";
   const [topCategory, setTopCategory] = useState<TopCategory>(() => categoryOf(initialType));
   const [scope, setScope] = useState<MeetingScope>(initialType.startsWith("external_") ? "external" : "internal");
   const [type, setType] = useState<MeetingType>(initialType);
-  const [title, setTitle] = useState(meeting?.title ?? "");
-  const [agenda, setAgenda] = useState(meeting?.agenda ?? "");
-  const [date, setDate] = useState(meeting?.dateKey ?? dateToKey(new Date()));
-  const [start, setStart] = useState(minToClock(meeting?.start ?? 10 * 60));
-  const [end, setEnd] = useState(minToClock(meeting?.end ?? 11 * 60));
-  const [location, setLocation] = useState(meeting?.location ?? locations[0]?.name ?? "");
-  const [locationAddress, setLocationAddress] = useState(meeting?.locationAddress ?? "");
-  const [locationNotes, setLocationNotes] = useState(meeting?.locationNotes ?? "");
+  const [title, setTitle] = useState(base?.title ?? "");
+  const [agenda, setAgenda] = useState(base?.agenda ?? "");
+  // تاریخ اجرای جدید تصمیم کاربر است — حتی در ثبت دوباره از امروز شروع می‌شود
+  // (مبنای «امروزِ تهران» — هماهنگ با کل برنامه، نه ساعت دستگاه)
+  const [date, setDate] = useState(meeting?.dateKey ?? dayKeyInTz(new Date()));
+  // ساعت پیشنهادی از مبدأ — کاربر در مرحلهٔ زمان آن را تأیید/اصلاح می‌کند
+  const [start, setStart] = useState(minToClock(base?.start ?? 10 * 60));
+  const [end, setEnd] = useState(minToClock(base?.end ?? 11 * 60));
+  const [location, setLocation] = useState(base?.location ?? locations[0]?.name ?? "");
+  const [locationAddress, setLocationAddress] = useState(base?.locationAddress ?? "");
+  const [locationNotes, setLocationNotes] = useState(base?.locationNotes ?? "");
   const [participants, setParticipants] = useState<string[]>(
-    meeting?.participants.map((p) => p.personId) ?? [],
+    (base?.participants ?? []).map((p) => p.personId),
   );
   const [roles, setRoles] = useState<Record<string, ParticipantRole>>(() => {
     const map: Record<string, ParticipantRole> = {};
-    for (const p of meeting?.participants ?? []) if (p.role) map[p.personId] = p.role;
+    for (const p of base?.participants ?? []) if (p.role) map[p.personId] = p.role;
     return map;
   });
   const [guests, setGuests] = useState<GuestRow[]>(() =>
-    (meeting?.guests ?? []).map((g) => ({
+    (base?.guests ?? []).map((g) => ({
       name: g.name,
       position: g.position ?? "",
       org: g.org ?? "",
@@ -174,20 +187,21 @@ export function MeetingFormDialog({
   );
   // واحدهای سازمانی
   const [units, setUnits] = useState<OrgUnit[]>([]);
-  const [organizerUnitId, setOrganizerUnitId] = useState(meeting?.organizerUnitId ?? "");
-  const [hostUnitId, setHostUnitId] = useState(meeting?.hostUnitId ?? "");
-  const [relatedUnitIds, setRelatedUnitIds] = useState<string[]>(meeting?.relatedUnitIds ?? []);
+  const [organizerUnitId, setOrganizerUnitId] = useState(base?.organizerUnitId ?? "");
+  const [hostUnitId, setHostUnitId] = useState(base?.hostUnitId ?? "");
+  const [relatedUnitIds, setRelatedUnitIds] = useState<string[]>(base?.relatedUnitIds ?? []);
   const [newUnitName, setNewUnitName] = useState("");
   const [creatingUnit, setCreatingUnit] = useState(false);
 
-  // پذیرایی
-  const [mealEnabled, setMealEnabled] = useState(Boolean(meeting?.mealEnabled));
-  const [mealType, setMealType] = useState<MealType>(meeting?.mealType ?? "lunch");
-  const [mealNotes, setMealNotes] = useState(meeting?.mealNotes ?? "");
+  // پذیرایی — دادهٔ قابل استفادهٔ مجدد (از رویداد مبدأ ثبت دوباره هم می‌آید)
+  const [mealEnabled, setMealEnabled] = useState(Boolean(base?.mealEnabled));
+  const [mealType, setMealType] = useState<MealType>(base?.mealType ?? "lunch");
+  const [mealNotes, setMealNotes] = useState(base?.mealNotes ?? "");
 
+  // ماموریت اختصاصی همان اجرا است — از مبدأ «ثبت دوباره» کپی نمی‌شود
   const [missionId, setMissionId] = useState(meeting?.missionId ?? defaultMissionId ?? "");
-  const [term, setTerm] = useState(meeting?.term ?? "");
-  const [courseName, setCourseName] = useState(meeting?.courseName ?? "");
+  const [term, setTerm] = useState(base?.term ?? "");
+  const [courseName, setCourseName] = useState(base?.courseName ?? "");
   const [className, setClassName] = useState(meeting?.className ?? "");
   const [sessionNumber, setSessionNumber] = useState(
     meeting?.sessionNumber != null ? String(meeting.sessionNumber) : "",
@@ -199,6 +213,7 @@ export function MeetingFormDialog({
   const [recurDays, setRecurDays] = useState<number[]>(meeting?.recurring?.daysOfWeek ?? []);
   const [recurDayOfMonth, setRecurDayOfMonth] = useState(meeting?.recurring?.dayOfMonth ?? 1);
   const [recurEnd, setRecurEnd] = useState(meeting?.recurring?.endDateKey ?? "");
+  // یادداشت محرمانه اختصاصی همان اجرا است — در ثبت دوباره کپی نمی‌شود
   const [note, setNote] = useState(meeting?.note ?? "");
 
   const [pickDate, setPickDate] = useState(false);
@@ -209,6 +224,11 @@ export function MeetingFormDialog({
   const [step, setStep] = useState(0);
   const [showErrors, setShowErrors] = useState(false);
   const [userQuery, setUserQuery] = useState("");
+  // کتابخانهٔ الگوها — ثبت سریع رویدادهای پرتکرار
+  const [templates, setTemplates] = useState<MeetingTemplate[] | null>(null);
+  const [templatesLoading, setTemplatesLoading] = useState(false);
+  const [tplSaving, setTplSaving] = useState(false);
+  const [tplName, setTplName] = useState("");
 
   // پیش‌نیازهای ثبت — برای نوار پیشرفت، چک‌لیست کنار فرم و بازخورد درون‌فرمی
   const requiredChecks = [
@@ -218,17 +238,49 @@ export function MeetingFormDialog({
     { key: "location", label: "مکان رویداد", ok: location.trim().length > 0 },
   ];
   const filledRequired = requiredChecks.filter((c) => c.ok).length;
-  const completion = Math.round((filledRequired / requiredChecks.length) * 100);
+  const requiredOk = filledRequired === requiredChecks.length;
+  // اعتبار مهمان‌ها — برای وضعیت مرحلهٔ «افراد»
+  const guestsOk = guests.every((g) => g.name.trim().length > 0);
+  const recurringOk = !recurring || (recurPattern === "weekly" ? recurDays.length > 0 : true);
   const activeStep = STEPS[Math.min(step, STEPS.length - 1)];
   const activeStepTone = ACCENTS[activeStep.tone];
   const StepIcon = activeStep.icon;
-  const stepReady = step !== 1 || filledRequired === requiredChecks.length;
-  const goNext = () => {
-    if (!stepReady) {
-      setShowErrors(true);
-      toast.info("برای رفتن به مرحلهٔ بعد، عنوان، تاریخ، ساعت و مکان را کامل کنید");
+
+  // وضعیت واقعی هر مرحله — مبنای نشانگر مراحل و نوار پیشرفت
+  const stepOk = [true, requiredOk, guestsOk, requiredOk && recurringOk] as const;
+  const completedSteps = stepOk.filter(Boolean).length;
+  const completion = Math.round((completedSteps / STEPS.length) * 100);
+
+  /** ورود به مرحلهٔ مقصد — عقب آزاد، جلو فقط با رعایت اعتبارسنجی مراحل بین راه */
+  const goToStep = (target: number) => {
+    if (target === step) return;
+    if (target < step) {
+      setStep(target);
       return;
     }
+    for (let k = step; k < target; k++) {
+      if (!stepOk[k]) {
+        setShowErrors(true);
+        toast.info(`برای رفتن به «${STEPS[target].label}» ابتدا «${STEPS[k].label}» را کامل کنید`);
+        setStep(k);
+        return;
+      }
+    }
+    setStep(target);
+  };
+
+  const stepReady = step !== 1 || requiredOk;
+  const goNext = () => {
+    if (!stepOk[step]) {
+      setShowErrors(true);
+      toast.info(
+        step === 1
+          ? "برای رفتن به مرحلهٔ بعد، عنوان، تاریخ، ساعت و مکان را کامل کنید"
+          : `مرحلهٔ «${STEPS[step].label}» کامل نیست`,
+      );
+      return;
+    }
+    setShowErrors(false);
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
   };
 
@@ -300,6 +352,95 @@ export function MeetingFormDialog({
     }
   };
 
+  /** اعمال الگو روی فرم — دادهٔ قابل استفادهٔ مجدد پیش‌پر می‌شود؛ تاریخ/ساعت جدید با کاربر است */
+  const applyTemplateToForm = (t: MeetingTemplate) => {
+    setTitle(t.title);
+    setAgenda(t.agenda ?? "");
+    setTopCategory(categoryOf(t.type));
+    setScope(t.type.startsWith("external") ? "external" : "internal");
+    setType(t.type);
+    setStart(minToClock(t.start));
+    setEnd(minToClock(t.end));
+    setLocation(t.location || locations[0]?.name || "");
+    setLocationAddress(t.locationAddress ?? "");
+    setLocationNotes(t.locationNotes ?? "");
+    setParticipants((t.participants ?? []).map((p) => p.userId).filter(Boolean));
+    setRoles(Object.fromEntries((t.participants ?? []).filter((p) => p.role).map((p) => [p.userId, p.role!])));
+    setGuests(
+      (t.guests ?? []).map((g) => ({
+        name: g.name,
+        position: g.position ?? "",
+        org: g.org ?? "",
+        mobile: g.mobile ?? "",
+        role: g.role ?? "member",
+        contactId: g.contactId ?? null,
+      })),
+    );
+    setOrganizerUnitId(t.organizerUnitId ?? "");
+    setHostUnitId(t.hostUnitId ?? "");
+    setRelatedUnitIds(t.relatedUnitIds ?? []);
+    setMealEnabled(Boolean(t.mealEnabled));
+    setMealType(t.mealType ?? "lunch");
+    setMealNotes(t.mealNotes ?? "");
+    setTerm(t.term ?? "");
+    setCourseName(t.courseName ?? "");
+    setMissionId("");
+    setShowErrors(false);
+    toast.success(`الگوی «${t.name}» اعمال شد`, { description: "تاریخ اجرای جدید را در مرحلهٔ زمان تعیین کنید" });
+  };
+
+  /** ذخیرهٔ وضعیت فعلی فرم به‌عنوان الگو */
+  const saveTemplateFromForm = async () => {
+    const name = tplName.trim() || title.trim();
+    if (name.length < 2) {
+      toast.error("نام الگو را وارد کنید");
+      return;
+    }
+    if (clockToMin(end) <= clockToMin(start)) {
+      toast.error("ساعت پایان باید بعد از شروع باشد");
+      return;
+    }
+    setTplSaving(true);
+    try {
+      await createMeetingTemplate({
+        name,
+        title: title.trim(),
+        type,
+        start: clockToMin(start),
+        end: clockToMin(end),
+        location: location.trim(),
+        locationAddress: locationAddress.trim() || null,
+        locationNotes: locationNotes.trim() || null,
+        agenda: agenda.trim() || null,
+        mealEnabled,
+        mealType: mealEnabled ? mealType : null,
+        mealNotes: mealEnabled && mealNotes.trim() ? mealNotes.trim() : null,
+        term: isTeaching && term.trim() ? term.trim() : null,
+        courseName: isTeaching && courseName.trim() ? courseName.trim() : null,
+        participants: participants.map((id) => ({ userId: id, ...(roles[id] ? { role: roles[id] } : {}) })),
+        guests: guests
+          .filter((g) => g.name.trim())
+          .map((g) => ({
+            name: g.name.trim(),
+            position: g.position.trim() || null,
+            org: g.org.trim() || null,
+            mobile: g.mobile.trim() || null,
+            role: g.role,
+            contactId: g.contactId ?? null,
+          })),
+        organizerUnitId: organizerUnitId || null,
+        hostUnitId: hostUnitId || null,
+        relatedUnitIds: relatedUnitIds.filter((id) => id && id !== organizerUnitId && id !== hostUnitId),
+      });
+      toast.success(`الگوی «${name}» ذخیره شد`, { description: "دفعهٔ بعد از مرحلهٔ «نوع رویداد» سریع اعمال کنید" });
+      setTplName("");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setTplSaving(false);
+    }
+  };
+
   const addUnit = async () => {
     const name = newUnitName.trim();
     if (name.length < 2) {
@@ -332,31 +473,36 @@ export function MeetingFormDialog({
   })();
 
   const submit = async () => {
-    // بازخورد درون‌فرمی: خطاها کنار فیلدها و روی مرحلهٔ «زمان و مکان» نمایان می‌شوند
+    // بازخورد درون‌فرمی + هدایت به مرحله و فیلد مربوط به خطا
     setShowErrors(true);
-    setStep(1);
     if (title.trim().length < 2) {
       toast.error("عنوان جلسه را وارد کنید");
+      setStep(1);
       return;
     }
     if (clockToMin(end) <= clockToMin(start)) {
       toast.error("ساعت پایان باید بعد از شروع باشد");
+      setStep(1);
       return;
     }
     if (!location.trim()) {
       toast.error("مکان جلسه را وارد کنید");
+      setStep(1);
       return;
     }
     if (guestsInvalid) {
       toast.error("نام همهٔ مهمانان الزامی است — ردیف‌های خالی را حذف کنید");
+      setStep(2);
       return;
     }
     if (guestsDuplicate) {
       toast.error("مهمان تکراری — هر فرد فقط یک‌بار در جلسه اضافه می‌شود");
+      setStep(2);
       return;
     }
     if (recurring && recurPattern === "weekly" && recurDays.length === 0) {
       toast.error("برای تکرار هفتگی حداقل یک روز هفته را انتخاب کنید");
+      setStep(3);
       return;
     }
 
@@ -514,14 +660,16 @@ export function MeetingFormDialog({
           {STEPS.map((s, i) => {
             const tone = ACCENTS[s.tone];
             const active = i === step;
-            const done = i < step;
+            // «کامل‌شده» با وضعیت واقعی فرم — نه فقط ایندکس مرحله
+            const done = i < step && stepOk[i];
             const Icon = s.icon;
             return (
               <li key={s.key} className="min-w-0 flex-1">
                 <button
                   type="button"
-                  onClick={() => setStep(i)}
+                  onClick={() => goToStep(i)}
                   aria-current={active ? "step" : undefined}
+                  title={done ? `${s.label} — کامل‌شده` : s.label}
                   className={
                     "flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-right transition-colors " +
                     (active ? "bg-ccard2" : "border-transparent hover:bg-ccard2/60")
@@ -569,6 +717,61 @@ export function MeetingFormDialog({
               hint="دسته‌بندی رویداد و سطح برگزاری"
               status={meetingBadgeLabel(type)}
             >
+              {/* ثبت سریع — الگوهای رویدادهای پرتکرار با تاریخ نامنظم */}
+              <details
+                className="rounded-xl border border-cborder bg-ccard2"
+                onToggle={(e) => {
+                  const open = (e.target as HTMLDetailsElement).open;
+                  if (open && templates === null && !templatesLoading) {
+                    setTemplatesLoading(true);
+                    void fetchMeetingTemplates()
+                      .then(setTemplates)
+                      .catch(() => setTemplates([]))
+                      .finally(() => setTemplatesLoading(false));
+                  }
+                }}
+              >
+                <summary className="flex cursor-pointer select-none items-center gap-2 px-3 py-2.5 text-[13px] font-extrabold text-csoft">
+                  <Bookmark size={15} className="text-cprimary" aria-hidden />
+                  استفاده از الگو — ثبت سریع رویدادهای پرتکرار
+                  <span className="ms-auto rounded-full bg-ccard px-2 py-0.5 text-[10.5px] font-bold text-cmuted">
+                    اختیاری
+                  </span>
+                </summary>
+                <div className="space-y-1.5 px-2.5 pb-2.5">
+                  {templatesLoading && (
+                    <p className="py-3 text-center text-[12px] font-bold text-cmuted">در حال بارگذاری الگوها…</p>
+                  )}
+                  {!templatesLoading && (templates?.length ?? 0) === 0 && (
+                    <p className="py-3 text-center text-[12px] leading-5 text-cmuted">
+                      هنوز الگویی ذخیره نشده است. پس از ثبت یک رویداد، از مرحلهٔ آخر فرم
+                      «ذخیره به‌عنوان الگو» را بزنید تا دفعهٔ بعد سریع ثبت شود.
+                    </p>
+                  )}
+                  {templates?.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => applyTemplateToForm(t)}
+                      className="flex w-full items-center gap-2 rounded-lg border border-cborder bg-ccard px-2.5 py-2 text-right transition-colors hover:border-cprimary/50"
+                    >
+                      <Bookmark size={14} className="shrink-0 text-cprimary" aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-extrabold text-ctext">{t.name}</span>
+                        <span className="num block truncate text-[11px] font-bold text-cmuted">
+                          {fmtTime(t.start)}–{fmtTime(t.end)} · {meetingBadgeLabel(t.type)} ·{" "}
+                          {toFa(t.participants?.length ?? 0)} نفر
+                        </span>
+                      </span>
+                      <ChevronLeft size={14} className="shrink-0 text-cmuted" aria-hidden />
+                    </button>
+                  ))}
+                  <p className="px-1 pt-1 text-[10.5px] leading-4 text-cmuted">
+                    با اعمال الگو، همه‌چیز قابل ویرایش است؛ تاریخ اجرای جدید را خودتان تعیین می‌کنید.
+                  </p>
+                </div>
+              </details>
+
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {CATEGORIES.map((c) => {
                   const selected = c.key === topCategory;
@@ -698,7 +901,8 @@ export function MeetingFormDialog({
                   <span className="text-[13px] font-bold text-csoft">تاریخ برگزاری</span>
                   <div className="flex items-center gap-1.5">
                     {QUICK_DATE_OFFSETS.map((q) => {
-                      const key = dateToKey(shiftDays(new Date(), q.days));
+                      // میان‌برهای تاریخ بر مبنای «امروزِ تهران» — هماهنگ با کل برنامه
+                      const key = shiftDayKeys(dayKeyInTz(new Date()), q.days);
                       const selected = key === date;
                       return (
                         <button
@@ -1250,6 +1454,38 @@ export function MeetingFormDialog({
               <Field label="یادداشت محرمانه (فقط رئیس و مسئول دفتر)">
                 <AdminTextarea value={note} onChange={(e) => setNote(e.target.value)} />
               </Field>
+
+              {/* ذخیره به‌عنوان الگو — برای ثبت سریع رویدادهای پرتکرار با تاریخ نامنظم */}
+              {!isEdit && (
+                <div className="rounded-xl border border-cborder bg-ccard2 p-2.5">
+                  <p className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-extrabold text-csoft">
+                    <Bookmark size={14} className="text-cprimary" aria-hidden />
+                    ذخیره به‌عنوان الگو
+                  </p>
+                  <p className="mb-2 text-[11px] leading-4 text-cmuted">
+                    عنوان، اعضا، مکان و تنظیمات فعلی برای ثبت سریع دوباره ذخیره می‌شود — وضعیت
+                    برگزاری، پاسخ حاضرین و یادداشت محرمانه در الگو ذخیره نمی‌شود.
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      value={tplName}
+                      onChange={(e) => setTplName(e.target.value)}
+                      placeholder="نام الگو — مثال: شورای مدیران"
+                      className="min-w-0 flex-1 rounded-lg border border-cborder bg-ccard px-2.5 py-2 text-[12.5px] font-bold outline-none placeholder:text-cmuted focus:border-cprimary/60"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void saveTemplateFromForm()}
+                      disabled={tplSaving}
+                      className="flex h-[38px] shrink-0 items-center gap-1 rounded-lg bg-cprimary px-3 text-[12.5px] font-extrabold text-white transition-transform active:scale-95 disabled:opacity-60"
+                      aria-busy={tplSaving}
+                    >
+                      <Bookmark size={13} aria-hidden />
+                      {tplSaving ? "…" : "ذخیره"}
+                    </button>
+                  </div>
+                </div>
+              )}
             </Section>
 
             {/* راهنمای مرحله — زمینهٔ رنگی ملایم با رنگ تأکید همین مرحله */}
@@ -1447,6 +1683,12 @@ function shiftDays(base: Date, days: number) {
   const d = new Date(base);
   d.setDate(d.getDate() + days);
   return d;
+}
+
+/** جابه‌جایی dateKey شمسی به‌صورت امن (بدون درگیری با timezone) */
+function shiftDayKeys(baseKey: string, days: number): string {
+  const d = keyToDate(baseKey);
+  return dateToKey(shiftDays(d, days));
 }
 
 /** کارت مرحله — سربرگ رنگیِ ثابت، بدون تاشو (نمایش فقط در مرحلهٔ فعال) */
