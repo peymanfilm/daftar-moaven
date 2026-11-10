@@ -47,6 +47,8 @@ export function InviteSmsDialog({
   const [recipients, setRecipients] = useState<SmsRecipientItem[] | null>(null);
   const [smsConfigured, setSmsConfigured] = useState(true);
   const [smsMode, setSmsMode] = useState<SmsMode>("panel");
+  /** اتصال زندهٔ درگاه — null یعنی هنوز پاسخ سرور نرسیده */
+  const [deviceOnline, setDeviceOnline] = useState<boolean | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState(() => buildInviteMessage(meeting));
   const [state, setState] = useState<SendState>({ phase: "idle" });
@@ -60,6 +62,7 @@ export function InviteSmsDialog({
         setRecipients(res.recipients);
         setSmsConfigured(res.smsConfigured);
         setSmsMode(res.smsMode ?? "panel");
+        setDeviceOnline(typeof res.deviceOnline === "boolean" ? res.deviceOnline : null);
         // پیش‌فرض: همهٔ دارای شمارهٔ معتبر انتخاب شده‌اند
         setSelected(new Set(res.recipients.filter((r) => r.valid).map((r) => r.key)));
       } catch (error) {
@@ -182,11 +185,17 @@ export function InviteSmsDialog({
       ) : (
         <div className="space-y-3">
           {smsMode === "device" ? (
-            <p className="flex items-start gap-2 rounded-xl border border-csuccess/40 bg-csuccess/10 px-3 py-2.5 text-[12.5px] font-bold leading-5 text-csuccess">
-              <Smartphone size={14} className="mt-0.5 shrink-0" aria-hidden />
-              ارسال با گوشی شخصی فعال است — پیام‌ها در صف قرار می‌گیرند و دستگاه متصل به‌صورت
-              خودکار با سیم‌کارت شما می‌فرستد. وضعیت هر نفر همین‌جا زنده به‌روز می‌شود.
-            </p>
+            deviceOnline ? (
+              <p className="flex items-start gap-2 rounded-xl border border-csuccess/40 bg-csuccess/10 px-3 py-2.5 text-[12.5px] font-bold leading-5 text-csuccess">
+                <Smartphone size={14} className="mt-0.5 shrink-0" aria-hidden />
+                درگاه گوشی فعال و متصل است — پیام‌ها در صف قرار می‌گیرد و دستگاه متصل به‌صورت خودکار با سیم‌کارت شما می‌فرستد.
+              </p>
+            ) : (
+              <p className="flex items-start gap-2 rounded-xl border border-cwarn/40 bg-cwarn/10 px-3 py-2.5 text-[12.5px] font-bold leading-5 text-cwarn">
+                <Smartphone size={14} className="mt-0.5 shrink-0" aria-hidden />
+                درگاه گوشی متصل نیست — «ارسال خودکار» فعلاً در صف می‌ماند تا گوشی متصل شود. درگاه را از تنظیمات یا خود اپ گوشی فعال کنید.
+              </p>
+            )
           ) : !smsConfigured ? (
             <p className="rounded-xl border border-cwarn/40 bg-cwarn/10 px-3 py-2.5 text-[13px] font-bold text-cwarn">
               سرویس پیامک در سرور پیکربندی نشده است — از تب «تنظیمات» پنل مدیریت می‌توانید
@@ -207,7 +216,12 @@ export function InviteSmsDialog({
                   )}
                   {state.duplicates > 0 && <>، <span className="num">{toFa(state.duplicates)}</span> تکراری رد شد</>}
                 </p>
-                {state.queuedCount > 0 && (
+                {state.queuedCount > 0 && deviceOnline === false && (
+                  <p className="mt-1 rounded-lg border border-cwarn/40 bg-cwarn/10 px-2.5 py-2 text-[12px] font-bold leading-5 text-cwarn">
+                    درگاه گوشی متصل نیست — این پیام‌ها تا اتصال گوشی در صف می‌مانند. درگاه را از تنظیمات یا خود اپ گوشی فعال کنید.
+                  </p>
+                )}
+                {state.queuedCount > 0 && deviceOnline !== false && (
                   <p className="mt-1 text-[12px] font-semibold text-cmuted">
                     دستگاه متصل هر چند ثانیه صف را می‌برد و با سیم‌کارت شما می‌فرستد؛ وضعیت‌ها همین‌جا به‌روز می‌شود.
                   </p>

@@ -6,7 +6,7 @@ import { smsInviteSchema } from "@/server/validators";
 import { requireUser } from "@/server/auth";
 import { getMeeting } from "@/server/services/meetings";
 import { assertMeetingAccess } from "@/server/scope";
-import { listSmsRecipients, sendMeetingInvites } from "@/server/services/meeting-sms";
+import { getSmsDeviceStatus, listSmsRecipients, sendMeetingInvites } from "@/server/services/meeting-sms";
 import { getSmsMode } from "@/server/sms";
 
 export const runtime = "nodejs";
@@ -19,11 +19,15 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
   const { id } = await params;
   const meeting = await getMeeting(id);
   assertMeetingAccess(meeting, user, "view");
+  const mode = await getSmsMode();
+  const device = await getSmsDeviceStatus();
   return ok({
     ...(await listSmsRecipients(id)),
     // «پیکربندی‌شده» یعنی هر یک از دو راه ارسال (پنل یا پل دستگاه) فعال باشد
-    smsConfigured: (await getSmsMode()) !== "none",
-    smsMode: await getSmsMode(),
+    smsConfigured: mode !== "none",
+    smsMode: mode,
+    // اتصال زندهٔ دستگاه — برای هشدار «صف تا اتصال گوشی می‌ماند»
+    deviceOnline: device.deviceOnline,
   });
 });
 

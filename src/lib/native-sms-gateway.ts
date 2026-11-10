@@ -33,6 +33,12 @@ export interface SmsGatewayPlugin {
   isRunning(): Promise<SmsGatewayRuntime>;
   checkPermissions(): Promise<{ sms: SmsGatewayPermission }>;
   requestPermissions(): Promise<{ sms: SmsGatewayPermission }>;
+  /**
+   * گشودن پیام‌رسان پیش‌فرض گوشی با گیرنده(ها) و متن آماده — ارسال دستی و قطعی؛
+   * پیام را خود اپ پیامک گوشی می‌فرستد، پس سابقه و پاسخ‌ها همان‌جا دیده می‌شود.
+   * فقط روی اندروید کار می‌کند؛ روی وب {opened:false} برمی‌گردد.
+   */
+  openDefaultSms(options: { phones: string[]; body: string }): Promise<{ opened: boolean }>;
 }
 
 /** پیاده‌سازی وب — همه‌چیز بی‌اثر؛ درگاه فقط روی APK معنا دارد */
@@ -71,6 +77,7 @@ const webFallback: SmsGatewayPlugin = {
   }),
   checkPermissions: async () => ({ sms: "granted" }),
   requestPermissions: async () => ({ sms: "granted" }),
+  openDefaultSms: async () => ({ opened: false }),
 };
 
 export const SmsGateway = registerPlugin<SmsGatewayPlugin>("SmsGateway", {
