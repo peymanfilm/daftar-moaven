@@ -83,8 +83,9 @@ export function MeetingCard({
           >
             <TypeIcon size={15} strokeWidth={2} />
           </span>
-          <span className="num whitespace-nowrap text-[14px] font-extrabold leading-[18px] text-ctext">
-            {fmtTime(m.start)} تا {fmtTime(m.end)}
+          {/* بازهٔ ساعت — فشرده و بدون «تا»ی اضافه؛ ltr برای ترتیب تضمینی اعداد */}
+          <span dir="ltr" className="num whitespace-nowrap text-[13.5px] font-extrabold leading-[18px] text-ctext">
+            {fmtTime(m.start)}–{fmtTime(m.end)}
           </span>
           <span className="flex-1" />
           <StatusChip
@@ -146,9 +147,10 @@ export function MeetingCard({
           ) : (
             <span className="flex-1" />
           )}
+          {/* مدت — برای رویداد در جریان، زمان باقی‌مانده خواناتر و کاربردی‌تر است */}
           <span className="num flex shrink-0 items-center gap-1">
             <Clock size={11} />
-            {fmtDuration(m.end - m.start)}
+            {ongoing ? `${fmtDuration(m.end - nowMin)} مانده` : fmtDuration(m.end - m.start)}
           </span>
           {onEdit && (
             <button

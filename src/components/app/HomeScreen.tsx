@@ -33,8 +33,9 @@ import {
 } from "lucide-react";
 import { useApp, isAdminRole } from "@/lib/store";
 import { useMe } from "@/hooks/use-people";
-import { dateToKey, diffDaysKeys, fmtJDate, fmtJFull } from "@/lib/jalali";
-import { fmtNow, fmtTime, toFa } from "@/lib/format";
+import { diffDaysKeys, fmtJDate, fmtJFull } from "@/lib/jalali";
+import { minutesInDay, dayKeyInTz } from "@/lib/now";
+import { fmtTime, toFa } from "@/lib/format";
 import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
 import { REFRESH_INTERVAL_FAST, MINUTES_PER_DAY } from "@/lib/constants";
 import { useLiveDate } from "@/hooks/use-live-date";
@@ -182,8 +183,8 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
 
   const now = useLiveDate(REFRESH_INTERVAL_FAST);
 
-  const todayKey = dateToKey(now);
-  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const todayKey = dayKeyInTz(now);
+  const nowMin = minutesInDay(now);
   const greeting = useGreeting();
 
   // رویدادها امروز
@@ -314,7 +315,7 @@ export function HomeScreen({ onOpen, onOpenTrip }: { onOpen: (t: Tab) => void; o
               <h1 className="mt-1 text-[20px] font-extrabold leading-7 text-ctext">مسئول دفتر معاونت</h1>
             </div>
             <div className="shrink-0 text-left">
-              <p className="num text-[27px] font-extrabold leading-none text-cprimary">{fmtNow(now)}</p>
+              <p className="num text-[27px] font-extrabold leading-none text-cprimary">{fmtTime(nowMin)}</p>
               <p className="mt-1 whitespace-nowrap text-[12.5px] font-bold text-cmuted">{fmtJFull(todayKey)}</p>
             </div>
           </div>

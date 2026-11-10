@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, CalendarDays, Users } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { usePeople } from "@/hooks/use-people";
-import { dateToKey, fmtJDate } from "@/lib/jalali";
+import { fmtJDate } from "@/lib/jalali";
+import { minutesInDay, dayKeyInTz } from "@/lib/now";
 import { toFa } from "@/lib/format";
 import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
 import { useLiveDate } from "@/hooks/use-live-date";
@@ -17,7 +18,7 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
   const people = usePeople();
   const settings = useApp((s) => s.settings);
 
-  const [selectedDate, setSelectedDate] = useState(() => dateToKey(new Date()));
+  const [selectedDate, setSelectedDate] = useState(() => dayKeyInTz(new Date()));
   const [selectedDg, setSelectedDg] = useState<string | null>(null);
   const now = useLiveDate(REFRESH_INTERVAL_NORMAL);
 
@@ -26,8 +27,8 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
     [people],
   );
 
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const todayKey = dateToKey(now);
+  const nowMin = minutesInDay(now);
+  const todayKey = dayKeyInTz(now);
   const isToday = selectedDate === todayKey;
 
   // رویدادها تاریخ انتخاب‌شده از کل داده‌ها (نه فقط هفتهٔ جاری) تا انتخاب هر روزی
