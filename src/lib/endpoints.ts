@@ -226,8 +226,8 @@ export interface SmsDeviceStatus {
 
 export async function fetchSmsRecipients(
   meetingId: string,
-): Promise<{ recipients: SmsRecipient[]; smsConfigured: boolean; smsMode: SmsMode }> {
-  return apiGet<{ recipients: SmsRecipient[]; smsConfigured: boolean; smsMode: SmsMode }>(
+): Promise<{ recipients: SmsRecipient[]; smsConfigured: boolean; smsMode: SmsMode; deviceOnline: boolean }> {
+  return apiGet<{ recipients: SmsRecipient[]; smsConfigured: boolean; smsMode: SmsMode; deviceOnline: boolean }>(
     `/api/meetings/${meetingId}/sms/invite`,
   );
 }

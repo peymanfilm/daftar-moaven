@@ -4,7 +4,8 @@
 // وضعیت هر گیرنده ثبت و نمایش داده می‌شود (پذیرش سرویس / ارسال / خطا).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, RefreshCw, Send, Smartphone } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { Check, MessageCircle, RefreshCw, Send, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet } from "../Pickers";
 import {
@@ -15,6 +16,7 @@ import {
   type SmsRecipient,
   type SmsSendResult,
 } from "@/lib/endpoints";
+import { SmsGateway } from "@/lib/native-sms-gateway";
 import { errorMessage } from "@/lib/api";
 import type { Meeting } from "@/lib/types";
 import { buildInviteMessage, SMS_STATUS_LABEL, smsPartsCount, toFa } from "@/lib/sms-templates";
@@ -47,6 +49,10 @@ export function InviteSmsSheet({
   const [recipients, setRecipients] = useState<SmsRecipient[]>([]);
   const [smsConfigured, setSmsConfigured] = useState(true);
   const [smsMode, setSmsMode] = useState<SmsMode>("panel");
+  /** اتصال زندهٔ درگاه — null یعنی هنوز پاسخ سرور نرسیده */
+  const [deviceOnline, setDeviceOnline] = useState<boolean | null>(null);
+  /** فقط روی APK — در مرورگر دکمهٔ پیام‌رسان گوشی معنا ندارد */
+  const [isNative, setIsNative] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState(() =>
     buildInviteMessage({
@@ -62,6 +68,10 @@ export function InviteSmsSheet({
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
+    setIsNative(Capacitor.isNativePlatform());
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     void (async () => {
       setLoading(true);
@@ -70,6 +80,7 @@ export function InviteSmsSheet({
         setRecipients(res.recipients);
         setSmsConfigured(res.smsConfigured);
         setSmsMode(res.smsMode ?? "panel");
+        setDeviceOnline(typeof res.deviceOnline === "boolean" ? res.deviceOnline : null);
         setSelected(new Set(res.recipients.filter((r) => r.valid).map((r) => r.key)));
       } catch (error) {
         toast.error(errorMessage(error));
@@ -166,6 +177,34 @@ export function InviteSmsSheet({
   const validCount = recipients.filter((r) => r.valid).length;
   const noPhone = recipients.filter((r) => !r.valid);
 
+  /** ارسال دستی با پیام‌رسان پیش‌فرض گوشی — قطعی و قابل‌مشاهده در خود اپ پیامک */
+  const sendViaSmsApp = async () => {
+    if (validSelected.length === 0) {
+      toast.error("گیرنده‌ای با شمارهٔ معتبر انتخاب نشده است");
+      return;
+    }
+    const phones = validSelected
+      .map((r) => r.phone?.trim())
+      .filter((p): p is string => Boolean(p));
+    if (phones.length === 0) {
+      toast.error("شماره‌ای برای ارسال نیست");
+      return;
+    }
+    try {
+      const r = await SmsGateway.openDefaultSms({ phones, body: message.trim() });
+      if (r.opened) {
+        toast.success("پیام‌رسان گوشی باز شد ✓", {
+          description: "متن و گیرنده‌ها آماده است — فقط «ارسال» را بزنید. سابقه و پاسخ‌ها در خود اپ پیامک گوشی دیده می‌شود.",
+          duration: 8_000,
+        });
+      } else {
+        toast.error("پیام‌رسان گوشی باز نشد — از «ارسال خودکار» استفاده کنید");
+      }
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+
   return (
     <Sheet open={open} onClose={onClose} title="دعوت‌نامهٔ پیامکی">
       {loading ? (
@@ -180,7 +219,12 @@ export function InviteSmsSheet({
               )}
               {state.result.duplicates > 0 && <>، {toFa(state.result.duplicates)} تکراری رد شد</>}
             </p>
-            {(state.result.queuedCount ?? 0) > 0 && (
+            {(state.result.queuedCount ?? 0) > 0 && deviceOnline === false && (
+              <p className="mt-1 rounded-lg border border-cwarn/40 bg-cwarn/10 px-2.5 py-2 text-[12px] font-bold leading-5 text-cwarn">
+                درگاه گوشی متصل نیست — این پیام‌ها تا اتصال گوشی در صف می‌مانند. برای ارسال فوری «ادامه» را بزنید و «ارسال با پیام‌رسان گوشی» را انتخاب کنید.
+              </p>
+            )}
+            {(state.result.queuedCount ?? 0) > 0 && deviceOnline !== false && (
               <p className="mt-1 text-[11.5px] font-semibold leading-5 text-cmuted">
                 گوشی متصل صف را می‌برد و با سیم‌کارت شما می‌فرستد — وضعیت‌ها همین‌جا به‌روز می‌شود.
               </p>
@@ -226,10 +270,17 @@ export function InviteSmsSheet({
             جلسه «{meeting.title}» — {fmtJFull(meeting.dateKey)} ساعت <span className="num">{fmtTime(meeting.start)}</span>
           </p>
           {smsMode === "device" ? (
-            <p className="flex items-start gap-2 rounded-lg border border-csuccess/40 bg-csuccess/10 px-3 py-2 text-[12.5px] font-bold leading-5 text-csuccess">
-              <Smartphone size={13} className="mt-0.5 shrink-0" aria-hidden />
-              ارسال با گوشی شخصی فعال است — پیام‌ها در صف قرار می‌گیرد و دستگاه متصل خودکار با سیم‌کارت شما می‌فرستد.
-            </p>
+            deviceOnline ? (
+              <p className="flex items-start gap-2 rounded-lg border border-csuccess/40 bg-csuccess/10 px-3 py-2 text-[12.5px] font-bold leading-5 text-csuccess">
+                <Smartphone size={13} className="mt-0.5 shrink-0" aria-hidden />
+                درگاه گوشی فعال و متصل است — «ارسال خودکار» با سیم‌کارت همین گوشی فرستاده می‌شود.
+              </p>
+            ) : (
+              <p className="flex items-start gap-2 rounded-lg border border-cwarn/40 bg-cwarn/10 px-3 py-2 text-[12.5px] font-bold leading-5 text-cwarn">
+                <Smartphone size={13} className="mt-0.5 shrink-0" aria-hidden />
+                درگاه گوشی متصل نیست — «ارسال خودکار» فعلاً در صف می‌ماند. برای ارسال قطعی و فوری از «ارسال با پیام‌رسان گوشی» استفاده کنید یا درگاه را در تنظیمات فعال کنید.
+              </p>
+            )
           ) : !smsConfigured ? (
             <p className="rounded-lg border border-cwarn/40 bg-cwarn/10 px-3 py-2 text-[12.5px] font-bold text-cwarn">
               سرویس پیامک سرور پیکربندی نشده — از تنظیمات می‌توانید ارسال با گوشی شخصی (بدون پنل) را فعال کنید.
@@ -298,17 +349,34 @@ export function InviteSmsSheet({
             />
           </div>
 
+          {isNative && (
+            <button
+              type="button"
+              disabled={validSelected.length === 0}
+              onClick={() => void sendViaSmsApp()}
+              className={
+                "flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[15px] font-extrabold text-white transition-transform active:scale-[0.98] " +
+                (validSelected.length ? "bg-csuccess" : "bg-cmuted/40")
+              }
+            >
+              <MessageCircle size={15} aria-hidden />
+              ارسال با پیام‌رسان گوشی
+            </button>
+          )}
+
           <button
             type="button"
             disabled={validSelected.length === 0 || state.phase === "sending"}
             onClick={() => void send(false)}
             className={
-              "flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[15px] font-extrabold text-white transition-transform active:scale-[0.98] " +
-              (validSelected.length ? "bg-cprimary" : "bg-cmuted/40")
+              "flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border text-[14px] font-extrabold transition-colors " +
+              (validSelected.length
+                ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
+                : "border-cborder bg-ccard2 text-cmuted")
             }
           >
             <Send size={15} aria-hidden />
-            ارسال به <span className="num">{toFa(validSelected.length)}</span> نفر
+            ارسال خودکار (درگاه پیامک)
           </button>
         </div>
       )}

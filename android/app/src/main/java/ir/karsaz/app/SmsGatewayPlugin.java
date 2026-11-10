@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 
 import androidx.core.content.ContextCompat;
 
@@ -13,6 +14,8 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
+
+import org.json.JSONArray;
 
 /**
  * پل جاوااسکریپت ↔ سرویس درگاه پیامک.
@@ -86,6 +89,49 @@ public class SmsGatewayPlugin extends Plugin {
     @PluginMethod
     public void isRunning(PluginCall call) {
         call.resolve(status());
+    }
+
+    /**
+     * گشودن پیام‌رسان پیش‌فرض گوشی با گیرنده(ها) و متن آماده.
+     *
+     * پیام را خود اپ پیامکِ پیش‌فرض (همان که کاربر هر روز استفاده می‌کند) می‌فرستد؛
+     * بنابراین سابقهٔ ارسال، تحویل و پاسخ‌ها در همان اپ قابل مشاهده است.
+     * مسیر دستی و قطعی — حتی وقتی درگاه (سرویس پس‌زمینه) فعال یا متصل نیست.
+     * چند شماره با «,» جدا می‌شود؛ اپ‌های پیامک اصلی (Google Messages، Samsung
+     * Messages و…) همهٔ آن‌ها را به‌عنوان گیرنده ثبت می‌کنند.
+     */
+    @PluginMethod
+    public void openDefaultSms(PluginCall call) {
+        JSONArray phones = call.getArray("phones");
+        String body = call.getString("body", "");
+        if (phones == null || phones.length() == 0) {
+            call.reject("شماره‌ای برای ارسال انتخاب نشده است");
+            return;
+        }
+        StringBuilder to = new StringBuilder();
+        for (int i = 0; i < phones.length(); i++) {
+            String p = phones.optString(i, "").trim();
+            if (!p.isEmpty()) {
+                if (to.length() > 0) to.append(",");
+                to.append(p);
+            }
+        }
+        if (to.length() == 0) {
+            call.reject("شمارهٔ معتبری برای ارسال نیست");
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + to.toString()));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            intent.putExtra("sms_body", body == null ? "" : body);
+            getContext().startActivity(intent);
+            JSObject res = new JSObject();
+            res.put("opened", true);
+            call.resolve(res);
+        } catch (Exception e) {
+            String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            call.reject("پیام‌رسان گوشی باز نشد: " + msg);
+        }
     }
 
     private JSObject status() {
