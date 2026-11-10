@@ -279,6 +279,23 @@ h1, h2, h3, h4, h5, h6 {
   animation: screen-in 0.28s ease-out both;
 }
 
+/* ورود نرم و پله‌ای کارت‌های رویداد — بازطراحی صفحهٔ رویدادها (اپ موبایل) */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.card-in {
+  /* backwards (نه both): پس از پایان انیمیشن، transform قفل نشود — وگرنه لغزش
+     افقیِ تعویض روز و حالت‌های فعال (active:scale) که روی همان لایه‌اند از کار می‌افتند */
+  animation: card-in 0.34s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
 /* لغزش افقی نرم برای تعویض روز در تقویم (هم‌راستا با کشیدن انگشت) */
 @keyframes slide-in-from-left {
   from {

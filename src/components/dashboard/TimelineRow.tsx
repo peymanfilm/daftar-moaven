@@ -1,18 +1,16 @@
 "use client";
 
-// خط زمانی (فهرستی) — Material Design 3
-//  ۱) گوشه‌های گرد 16px
-//  ۲) Surface Tint برای elevation
-//  ۳) تاچ تارگت ≥44px
-//  ۴) State Layer برای تعاملات
-//  ۵) انیمیشن‌های 200ms
-//  ۶) بهبود: "الان" هر ثانیه آپدیت میشه + دکمه ثبت رویداد روی گپ‌ها
+// خط زمانی (فهرستی) — بازطراحی مدرن صفحهٔ رویدادها (اپ موبایل کارساز)
+//  ۱) رنگ معنادار هر نوع رویداد روی نقطهٔ ریل (tone) — هم‌راستا با فهرست وب
+//  ۲) ورود پله‌ای کارت‌ها (card-in) با تاخیر کوتاه
+//  ۳) تاچ تارگت ≥۴۴px | زبان طراحی تخت: بدون گرادیان و سایه
+//  ۴) «الان» هر ثانیه آپدیت می‌شود + بلوک وقت آزاد با حالت فشرده/کامل
 
 import { useMemo } from "react";
 import { Coffee, Plus } from "lucide-react";
 import type { Meeting } from "@/lib/types";
 import { fmtTime, fmtDuration } from "@/lib/format";
-import { AXIS_TIME_CLASS, TYPE_STYLE } from "@/lib/constants";
+import { AXIS_TIME_CLASS, meetingTone } from "@/lib/constants";
 import { MeetingCard } from "./MeetingCard";
 
 /** حداقل مدت گپ برای نمایش کامل (دقیقه) */
@@ -91,18 +89,29 @@ export function TimelineView({
   return (
     <div>
       {items.map((it, idx) => {
+        // ورود پله‌ای — تاخیر کوتاه تا ردیف هفتم برای حس نرم بازطراحی
+        const delay = { animationDelay: `${Math.min(idx * 35, 240)}ms` };
         if (it.kind === "meeting") {
-          const st = TYPE_STYLE[it.m.type] ?? TYPE_STYLE.internal_deputy;
+          const tone = meetingTone(it.m.type);
           return (
             <TimelineRow
               key={it.m.id}
               label={<span className={AXIS_TIME_CLASS + " text-ctext"}>{fmtTime(it.m.start)}</span>}
-              dot={<span className="block h-[10px] w-[10px] rounded-full" style={{ background: st.bg }} />}
+              dot={<span className="block h-[10px] w-[10px] rounded-full" style={{ background: tone.color }} />}
               railTop={0}
               labelTop={8}
               dotTop={8}
             >
-              <MeetingCard m={it.m} isToday={isToday} nowMin={nowMin} onOpen={onOpenMeeting} onShowMembers={onShowMembers} onEdit={onEditMeeting} />
+              <div className="card-in" style={delay}>
+                <MeetingCard
+                  m={it.m}
+                  isToday={isToday}
+                  nowMin={nowMin}
+                  onOpen={onOpenMeeting}
+                  onShowMembers={onShowMembers}
+                  onEdit={onEditMeeting}
+                />
+              </div>
             </TimelineRow>
           );
         }
@@ -125,11 +134,13 @@ export function TimelineView({
               labelTop={8}
               dotTop={8}
             >
-              <FreeGap start={it.start} end={it.end} isCompact={isSmall} showButton={showButton} onCreateSlot={onCreateInSlot} />
+              <div className="card-in" style={delay}>
+                <FreeGap start={it.start} end={it.end} isCompact={isSmall} showButton={showButton} onCreateSlot={onCreateInSlot} />
+              </div>
             </TimelineRow>
           );
         }
-        // ردیف «الان» — M3 style with danger color
+        // ردیف «الان» — نقطهٔ تپنده و خط سرخِ ساعت جاری
         return (
           <TimelineRow
             key="now"
@@ -139,7 +150,7 @@ export function TimelineView({
             labelTop={8}
             dotTop={8}
           >
-            <div className="flex h-7 items-center gap-2.5">
+            <div className="card-in flex h-7 items-center gap-2.5" style={delay}>
               <span className="h-[2px] flex-1 rounded-full bg-cdanger/50" />
               <span className={AXIS_TIME_CLASS + " text-cdanger"}>{fmtTime(nowMin)}</span>
             </div>
@@ -147,7 +158,7 @@ export function TimelineView({
         );
       })}
 
-      {/* انتهای روز — M3 Typography */}
+      {/* انتهای روز */}
       <div className="flex items-stretch">
         <div className="flex w-12 shrink-0 items-start justify-start pt-[8px]">
           <span className={AXIS_TIME_CLASS + " text-ctext"}>{fmtTime(endLabel)}</span>
@@ -168,7 +179,7 @@ export function TimelineView({
   );
 }
 
-// یک ردیف خط زمانی: برچسب ساعت + نقطه روی ریل + محتوا — M3 List Item
+// یک ردیف خط زمانی: برچسب ساعت + نقطه روی ریل + محتوا
 export function TimelineRow({
   label,
   dot,
@@ -226,14 +237,11 @@ export function FreeGap({
   if (isCompact) {
     return (
       <div
-        className="flex items-center gap-2 rounded-lg border border-dashed border-cmuted/30 bg-cbg px-3 py-2 transition-all duration-200"
-        style={{ borderColor: "var(--free-border)" }}
+        className="flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 transition-all duration-200"
+        style={{ borderColor: "var(--free-border)", background: "var(--free-soft)" }}
       >
-        <div
-          className="h-2 w-2 rounded-full"
-          style={{ background: "var(--free)" }}
-        />
-        <span className={AXIS_TIME_CLASS + " text-[12px] text-cmuted flex-1"} style={{ color: "var(--free)" }}>
+        <div className="h-2 w-2 rounded-full" style={{ background: "var(--free)" }} />
+        <span className={AXIS_TIME_CLASS + " flex-1 text-[12px]"} style={{ color: "var(--free)" }}>
           {fmtTime(start)} - {fmtTime(end)}
         </span>
         {showButton && onCreateSlot && (
@@ -252,7 +260,7 @@ export function FreeGap({
   // حالت کامل: کارت بزرگ با جزئیات
   return (
     <div
-      className="flex items-center gap-2.5 rounded-2xl border-2 px-4 py-3 transition-all duration-200"
+      className="flex items-center gap-2.5 rounded-2xl border border-dashed px-4 py-3 transition-all duration-200"
       style={{ background: "var(--free-soft)", borderColor: "var(--free-border)" }}
     >
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ background: "var(--free)" }}>
@@ -262,7 +270,8 @@ export function FreeGap({
         <div className={AXIS_TIME_CLASS} style={{ color: "var(--free)" }}>
           {fmtTime(start)} تا {fmtTime(end)}
         </div>
-        <div className="mt-0.5 truncate text-[12.5px] font-medium text-cmuted">{fmtDuration(duration)} فرصت آزاد</div>
+        {/* متن ثانویه روی تینت سبزِ free-soft — csoft در هر دو تم خوانا می‌ماند */}
+        <div className="mt-0.5 truncate text-[12.5px] font-medium text-csoft">{fmtDuration(duration)} فرصت آزاد</div>
       </div>
       {showButton && onCreateSlot && (
         <button
