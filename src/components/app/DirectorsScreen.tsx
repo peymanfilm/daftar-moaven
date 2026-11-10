@@ -2,7 +2,7 @@
 
 // صفحه مدیریت — مدیران کل (فیلتر تفکیک‌شده بر اساس هر مدیرکل با عکس/آواتار)
 import { useMemo, useState } from "react";
-import { ArrowLeft, CalendarDays, Users } from "lucide-react";
+import { ChevronRight, CalendarDays, Users } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { usePeople } from "@/hooks/use-people";
 import { fmtJDate } from "@/lib/jalali";
@@ -13,7 +13,7 @@ import { useLiveDate } from "@/hooks/use-live-date";
 import { TimelineView } from "@/components/dashboard/TimelineRow";
 import { DayChips } from "@/components/dashboard/DayChips";
 
-export function DirectorsScreen({ onBack }: { onBack: () => void }) {
+export function DirectorsScreen({ onBack, onOpenMeeting }: { onBack: () => void; onOpenMeeting?: (id: string) => void }) {
   const meetings = useApp((s) => s.meetings);
   const people = usePeople();
   const settings = useApp((s) => s.settings);
@@ -50,7 +50,8 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
           className="flex h-10 w-10 items-center justify-center rounded-xl border border-cborder bg-ccard text-ctext transition-transform active:scale-95"
           aria-label="بازگشت"
         >
-          <ArrowLeft size={18} strokeWidth={1.8} />
+          {/* RTL: بازگشت به سمت راست — هماهنگ با سایر صفحات اپ */}
+          <ChevronRight size={18} strokeWidth={1.8} />
         </button>
         <div className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard/50 px-3 py-2">
           <Users size={14} className="shrink-0 text-cmuted" />
@@ -137,7 +138,7 @@ export function DirectorsScreen({ onBack }: { onBack: () => void }) {
             nowMin={nowMin}
             workStart={settings.workStart}
             workEnd={settings.workEnd}
-            onOpenMeeting={() => {}}
+            onOpenMeeting={(id) => onOpenMeeting?.(id)}
             onShowMembers={() => {}}
           />
         )}

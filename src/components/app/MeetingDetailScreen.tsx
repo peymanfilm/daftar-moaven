@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlarmClock,
+  Bookmark,
   CalendarDays,
   ChevronRight,
   Clock,
@@ -25,18 +26,22 @@ import {
   ScrollText,
   Send,
   Users,
+  Copy,
 } from "lucide-react";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/api";
+import { createMeetingTemplate } from "@/lib/endpoints";
 import { useApp, isAdminRole } from "@/lib/store";
 import { useMe } from "@/hooks/use-people";
 import { usePersonLookup } from "@/hooks/use-people";
 import type { ParticipantStatus, ParticipantRole } from "@/lib/types";
-import { MEETING_STATUS_META } from "@/lib/types";
+import { MEETING_STATUS_META, meetingBadgeLabel } from "@/lib/types";
 import { MEAL_TYPE_LABEL, PARTICIPANT_ROLE_LABEL, buildCancelMessage } from "@/lib/sms-templates";
 import { sendCancelSms } from "@/lib/endpoints";
 import { dateToKey, fmtJFull, meetingStartMs } from "@/lib/jalali";
 import { fmtTime, fmtDuration, fmtCountdownLong, toFa } from "@/lib/format";
+import { meetingToTemplateInput } from "./create-meeting/sheets/TemplateSheet";
+import { Sheet } from "./Pickers";
 import { Avatar } from "./Avatar";
 import { useNow } from "@/hooks/use-now";
 import { InviteSmsSheet } from "./meeting-sms/InviteSmsSheet";
@@ -48,7 +53,18 @@ const STATUS_META: Record<ParticipantStatus, { label: string; color: string; ico
   declined: { label: "عذرخواهی کرده", color: "var(--danger)", icon: XCircle, bg: "color-mix(in srgb, var(--danger) 10%, transparent)" },
 };
 
-export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: string; onDone: () => void; onEdit: (id: string) => void }) {
+export function MeetingDetailScreen({
+  meetingId,
+  onDone,
+  onEdit,
+  onDuplicate,
+}: {
+  meetingId: string;
+  onDone: () => void;
+  onEdit: (id: string) => void;
+  /** ثبت دوبارهٔ این رویداد — فرم ثبت با دادهٔ قابل استفادهٔ مجدد پیش‌پر می‌شود */
+  onDuplicate: (id: string) => void;
+}) {
   const meeting = useApp((s) => s.meetings.find((m) => m.id === meetingId));
   const setNote = useApp((s) => s.setNote);
   const cancelMeeting = useApp((s) => s.cancelMeeting);
@@ -73,6 +89,9 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
   const [remindersOpen, setRemindersOpen] = useState(false);
   const [confirmPurge, setConfirmPurge] = useState(false);
   const [purgeText, setPurgeText] = useState("");
+  const [saveTplOpen, setSaveTplOpen] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [savingTpl, setSavingTpl] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
 
   // پیش‌نمایش پیامک لغو — همان قالبی که سرور ارسال می‌کند
@@ -187,25 +206,50 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
       </header>
 
       <div className="slim-scroll flex-1 space-y-3 overflow-y-auto px-4 pb-8 pt-3">
-        {/* شناسنامه رویداد */}
-        <section className="glass-card relative overflow-hidden px-4 py-4">
-          <div className="pointer-events-none absolute -left-8 -top-8 h-28 w-28 rounded-full bg-cprimary/10 blur-2xl" />
-          <div className="flex items-start gap-3.5">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cprimary text-white">
-              <CalendarDays size={22} />
+        {/* شناسنامه رویداد — سلسله‌مراتب: عنوان و وضعیت → زمان → مکان → شرح */}
+        <section className="glass-card px-4 py-4">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary-soft text-cprimary">
+              <CalendarDays size={20} aria-hidden />
             </span>
-            <div className="flex-1">
-              <h2 className="text-[17px] font-extrabold leading-6">{meeting.title}</h2>
-              <div className="mt-2 space-y-1.5 text-[13.5px] text-csoft">
-                <Row icon={<CalendarDays size={13} className="text-cprimary" />} text={fmtJFull(meeting.dateKey)} />
-                <Row icon={<Clock size={13} className="text-cprimary" />} text={<span className="num">{fmtTime(meeting.start)} تا {fmtTime(meeting.end)}</span>} />
-                <Row icon={<Timer size={13} className="text-cprimary" />} text={<span className="num">{fmtDuration(meeting.end - meeting.start)}</span>} />
-                <Row icon={<MapPin size={13} className="text-cprimary" />} text={meeting.location} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h2 className="text-[17px] font-extrabold leading-6 text-ctext">{meeting.title}</h2>
+                <span className="shrink-0 rounded-full bg-cprimary-soft px-2 py-0.5 text-[11px] font-extrabold text-cprimary">
+                  {meetingBadgeLabel(meeting.type)}
+                </span>
+              </div>
+              {/* شبکهٔ زمان/مکان — فشرده و قابل اسکن */}
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-cborder bg-ccard2 px-2.5 py-2">
+                  <p className="flex items-center gap-1 text-[10.5px] font-bold text-cmuted">
+                    <CalendarDays size={11} aria-hidden />
+                    تاریخ
+                  </p>
+                  <p className="mt-0.5 text-[12.5px] font-extrabold text-ctext">{fmtJFull(meeting.dateKey)}</p>
+                </div>
+                <div className="rounded-xl border border-cborder bg-ccard2 px-2.5 py-2">
+                  <p className="flex items-center gap-1 text-[10.5px] font-bold text-cmuted">
+                    <Clock size={11} aria-hidden />
+                    ساعت
+                  </p>
+                  <p className="num mt-0.5 text-[12.5px] font-extrabold text-ctext">
+                    {fmtTime(meeting.start)} تا {fmtTime(meeting.end)}
+                  </p>
+                  <p className="num text-[10.5px] font-bold text-cmuted">{fmtDuration(meeting.end - meeting.start)}</p>
+                </div>
+              </div>
+              <div className="mt-2 rounded-xl border border-cborder bg-ccard2 px-2.5 py-2">
+                <p className="flex items-center gap-1 text-[10.5px] font-bold text-cmuted">
+                  <MapPin size={11} aria-hidden />
+                  مکان
+                </p>
+                <p className="mt-0.5 text-[13px] font-extrabold text-ctext">{meeting.location}</p>
                 {meeting.locationAddress && (
-                  <Row icon={<MapPin size={13} className="text-cmuted" />} text={<span className="text-[12px] text-cmuted">آدرس: {meeting.locationAddress}</span>} />
+                  <p className="mt-0.5 text-[11.5px] font-semibold text-cmuted">آدرس: {meeting.locationAddress}</p>
                 )}
                 {meeting.locationNotes && (
-                  <Row icon={<MapPin size={13} className="text-cmuted" />} text={<span className="text-[12px] text-cmuted">{meeting.locationNotes}</span>} />
+                  <p className="mt-0.5 text-[11.5px] font-semibold text-cmuted">{meeting.locationNotes}</p>
                 )}
               </div>
             </div>
@@ -316,14 +360,8 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           </section>
         )}
 
-        {/* شمارشگر معکوس زنده */}
-        <section
-          className="glass-card relative overflow-hidden px-4 py-4"
-          style={{
-            /* تینت تخت سازمانی — بدون گرادیان */
-            background: "color-mix(in srgb, var(--primary) 9%, var(--card))",
-          }}
-        >
+        {/* شمارشگر معکوس زنده — سطح خنثی؛ رنگ فقط برای وضعیت معنایی */}
+        <section className="glass-card px-4 py-4">
           <div className="flex items-center justify-between">
             <div>
               <div className="text-[14px] font-bold text-csoft">
@@ -475,6 +513,43 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           </section>
         )}
 
+        {/* ثبت سریع — رویدادهای پرتکرار با تاریخ نامنظم (مثل شورا) */}
+        {lifeStatus === "scheduled" && (
+          <section className="glass-card px-4 py-3.5">
+            <h3 className="mb-2 flex items-center gap-2 text-[14px] font-extrabold">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-cprimary-soft text-cprimary">
+                <Copy size={13} />
+              </span>
+              ثبت سریع دوباره
+            </h3>
+            <p className="mb-2.5 text-[11.5px] leading-5 text-cmuted">
+              برای برگزاری مشابه بعدی، دادهٔ قابل استفادهٔ مجدد (اعضا، مکان، تنظیمات) با یک لمس
+              به فرم ثبت منتقل می‌شود — فقط تاریخ و ساعت جدید را تعیین می‌کنید.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => onDuplicate(meeting.id)}
+                className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 text-[13px] font-extrabold text-csoft transition-all hover:border-cprimary/50 hover:text-cprimary active:scale-[0.98]"
+                aria-label="ثبت دوباره از روی این رویداد"
+              >
+                <Copy size={14} aria-hidden />
+                ثبت دوباره
+              </button>
+              <button
+                onClick={() => {
+                  setTemplateName(meeting.title);
+                  setSaveTplOpen(true);
+                }}
+                className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 text-[13px] font-extrabold text-csoft transition-all hover:border-cprimary/50 hover:text-cprimary active:scale-[0.98]"
+                aria-label="ذخیره به‌عنوان الگو"
+              >
+                <Bookmark size={14} aria-hidden />
+                ذخیره الگو
+              </button>
+            </div>
+          </section>
+        )}
+
         {/* شرکت‌کنندگان */}
         <section className="glass-card px-4 py-4">
           <h3 className="mb-3 flex items-center gap-2 text-[15px] font-extrabold">
@@ -585,46 +660,48 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
 
       </div>
 
-      {/* اقدامات واقعی — دعوت/یادآوری پیامکی واقعی با ثبت وضعیت هر گیرنده */}
+      {/* اقدامات — تمایز اصلی/فرعی: دعوت پیامکی اقدام اصلی، بقیه فرعی */}
       {canManage && (
-        <div className="absolute inset-x-0 bottom-0 grid grid-cols-3 gap-2 border-t border-cborder bg-cbg/95 px-4 pb-5 pt-3 backdrop-blur-xl" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}>
+        <div
+          className="absolute inset-x-0 bottom-0 border-t border-cborder bg-cbg px-4 pt-3"
+          style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
+        >
           {lifeStatus === "scheduled" ? (
-            <>
+            <div className="flex items-center gap-2">
               <button
                 onClick={() => setInviteOpen(true)}
-                className="flex flex-col items-center gap-1.5 rounded-2xl bg-cprimary py-3 text-white transition-transform active:scale-95"
+                className="flex min-h-[46px] flex-[1.4] items-center justify-center gap-1.5 rounded-2xl bg-cprimary text-[13.5px] font-extrabold text-white transition-transform active:scale-95"
               >
-                <Send size={18} />
-                <span className="text-[12.5px] font-bold">دعوت پیامکی</span>
+                <Send size={16} aria-hidden />
+                دعوت پیامکی
               </button>
               <button
                 onClick={() => setRemindersOpen(true)}
-                className="flex flex-col items-center gap-1.5 rounded-2xl bg-csuccess py-3 text-white transition-transform active:scale-95"
+                className="flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-cborder bg-ccard2 text-[13px] font-extrabold text-csoft transition-transform active:scale-95"
               >
-                <AlarmClock size={18} />
-                <span className="text-[12.5px] font-bold">یادآوری پیامکی</span>
+                <AlarmClock size={15} aria-hidden />
+                یادآوری
               </button>
               <button
                 onClick={() => {
                   noteRef.current?.focus();
                   toast.info("یادداشت فوری", { description: "در کادر یادداشت محرمانه بنویسید." });
                 }}
-                className="flex flex-col items-center gap-1.5 rounded-2xl py-3 text-white transition-transform active:scale-95"
-                style={{ background: "var(--indigo)" }}
+                className="flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-cborder bg-ccard2 text-[13px] font-extrabold text-csoft transition-transform active:scale-95"
               >
-                <StickyNote size={18} />
-                <span className="text-[12.5px] font-bold">یادداشت فوری</span>
+                <StickyNote size={15} aria-hidden />
+                یادداشت
               </button>
-            </>
+            </div>
           ) : (
             <>
               {isOffice && (
                 <button
                   onClick={() => setConfirmPurge(true)}
-                  className="flex flex-col items-center gap-1.5 rounded-2xl bg-cdanger py-3 text-white transition-transform active:scale-95"
+                  className="flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-2xl border border-cdanger/50 bg-cdanger/10 text-[13.5px] font-extrabold text-cdanger transition-transform active:scale-95"
                 >
-                  <Trash2 size={18} />
-                  <span className="text-[12.5px] font-bold">حذف دائمی</span>
+                  <Trash2 size={15} aria-hidden />
+                  حذف دائمی رویداد
                 </button>
               )}
             </>
@@ -730,6 +807,68 @@ export function MeetingDetailScreen({ meetingId, onDone, onEdit }: { meetingId: 
           </div>
         </div>
       )}
+
+      {/* ذخیره به‌عنوان الگو — برای ثبت سریع رویدادهای پرتکرار */}
+      <Sheet
+        open={saveTplOpen}
+        onClose={() => setSaveTplOpen(false)}
+        title="ذخیره به‌عنوان الگو"
+      >
+        <div className="space-y-3 pb-4">
+          <p className="text-[12.5px] leading-5 text-cmuted">
+            عنوان، اعضا، مکان و تنظیمات این رویداد در کتابخانهٔ الگوها ذخیره می‌شود؛
+            وضعیت برگزاری، وضعیت پاسخ حاضرین و یادداشت محرمانه در الگو ذخیره نمی‌شود.
+          </p>
+          <div>
+            <label htmlFor="detail-tpl-name" className="mb-1 block text-[11.5px] font-bold text-cmuted">
+              نام الگو
+            </label>
+            <input
+              id="detail-tpl-name"
+              value={templateName}
+              onChange={(e) => setTemplateName(e.target.value)}
+              placeholder="مثال: شورای مدیران"
+              className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-right text-[15px] font-bold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setSaveTplOpen(false)}
+              className="min-h-[48px] flex-1 rounded-xl border border-cborder bg-ccard2 text-[14.5px] font-extrabold text-csoft"
+            >
+              انصراف
+            </button>
+            <button
+              type="button"
+              disabled={savingTpl}
+              onClick={async () => {
+                if (!meeting) return;
+                const name = templateName.trim() || meeting.title.trim();
+                if (name.length < 2) {
+                  toast.error("نام الگو را وارد کنید");
+                  return;
+                }
+                setSavingTpl(true);
+                try {
+                  await createMeetingTemplate(meetingToTemplateInput(meeting, name));
+                  toast.success(`الگوی «${name}» ذخیره شد`);
+                  setSaveTplOpen(false);
+                } catch (err) {
+                  toast.error(errorMessage(err));
+                } finally {
+                  setSavingTpl(false);
+                }
+              }}
+              className="flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[14.5px] font-extrabold text-white disabled:opacity-60"
+              aria-busy={savingTpl}
+            >
+              <Bookmark size={15} aria-hidden />
+              {savingTpl ? "در حال ذخیره…" : "ذخیرهٔ الگو"}
+            </button>
+          </div>
+        </div>
+      </Sheet>
 
       <InviteSmsSheet open={inviteOpen} meeting={meeting} onClose={() => setInviteOpen(false)} />
       <RemindersSheet open={remindersOpen} meeting={meeting} onClose={() => setRemindersOpen(false)} />

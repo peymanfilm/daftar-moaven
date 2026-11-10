@@ -14,6 +14,7 @@ import { shouldEnterAdminPanel } from "@/lib/web-entry";
 import { HomeScreen } from "./HomeScreen";
 import { OverviewScreen } from "./OverviewScreen";
 import { DashboardScreen } from "./DashboardScreen";
+import { DirectorsScreen } from "./DirectorsScreen";
 import { CreateMeetingScreen } from "./CreateMeetingScreen";
 import { MissionsScreen } from "./MissionsScreen";
 import { MeetingDetailScreen } from "./MeetingDetailScreen";
@@ -43,7 +44,7 @@ import {
 
 type Overlay =
   | null
-  | { kind: "create"; editId?: string; missionId?: string }
+  | { kind: "create"; editId?: string; missionId?: string; fromId?: string }
   | { kind: "detail"; meetingId: string }
   | { kind: "assignment-new"; editId?: string }
   | { kind: "assignment-detail"; assignmentId: string }
@@ -135,6 +136,8 @@ function MainApp({
   setOverlay: (o: Overlay) => void;
 }) {
   const personById = usePersonLookup();
+  // صفحهٔ مدیران کل — لایهٔ روی پوسته با مسیر مستقل `?page=directors` (کشف‌پذیر از خانه)
+  const [directorsOpen, setDirectorsOpen] = useState(() => readPage() === "directors");
 
   /** ناوبری با ثبت آدرس — دکمهٔ بازگشت مرورگر/اندروید واقعاً کار می‌کند */
   const go = useCallback(
@@ -149,12 +152,13 @@ function MainApp({
     goRef.current = go;
   }, [go]);
 
-  // بازگشت/جلوی مرورگر → هم‌گام‌سازی تب با آدرس
+  // بازگشت/جلوی مرورگر → هم‌گام‌سازی تب و لایهٔ مدیران کل با آدرس
   useEffect(
     () =>
       onRouteChange(() => {
         const page = readPage();
         setTab(page ? PAGE_TO_TAB[page] : "home");
+        setDirectorsOpen(page === "directors");
       }),
     [setTab],
   );
@@ -202,20 +206,22 @@ function MainApp({
   // همگام‌سازی refها در افکت (نه در رندر) برای دسترسی امن در رویداد back اندروید
   const overlayRef = useRef(overlay);
   const tabRef = useRef(tab);
-  useEffect(() => {
-    overlayRef.current = overlay;
-    tabRef.current = tab;
-  }, [overlay, tab]);
+  const directorsRef = useRef(directorsOpen);
+  const closeDirectorsRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (!isNative()) return;
     // درگاه پیامک: اگر کاربر قبلاً فعال کرده باشد، سرویس پس از هر شروع برنامه خودترمیم می‌شود
     ensureSmsGateway();
     const cleanupKb = initKeyboardFix();
-    // اولویت بازگشت: ۱) پنل/برگهٔ باز (پشته) ۲) صفحهٔ تمام‌صفحه ۳) تب غیرخانه → خانه ۴) خروج
+    // اولویت بازگشت: ۱) پنل/برگهٔ باز (پشته) ۲) صفحهٔ مدیران کل ۳) صفحهٔ تمام‌صفحهٔ دیگر ۴) تب غیرخانه → خانه ۵) خروج
     const cleanupBack = initAndroidBack(() => {
       if (overlayRef.current) {
         setOverlay(null);
+        return true;
+      }
+      if (directorsRef.current) {
+        closeDirectorsRef.current();
         return true;
       }
       if (tabRef.current !== "home") {
@@ -283,6 +289,26 @@ function MainApp({
     [setTab],
   );
 
+  /** ورود به صفحهٔ مدیران کل — با مسیر مستقل (دکمهٔ بازگشت هم کار می‌کند) */
+  const openDirectors = useCallback(() => {
+    pushUrl(buildUrl("directors"));
+    setDirectorsOpen(true);
+  }, []);
+
+  /** بستن صفحهٔ مدیران کل — با replace تا لینک عمیق هم رفتار بازگشت درست داشته باشد */
+  const closeDirectors = useCallback(() => {
+    setDirectorsOpen(false);
+    pushUrl(buildUrl(null), true);
+  }, []);
+
+  // همگام‌سازی refهای ناوبری/بازگشت در افکت (نه در رندر)
+  useEffect(() => {
+    overlayRef.current = overlay;
+    tabRef.current = tab;
+    directorsRef.current = directorsOpen;
+    closeDirectorsRef.current = closeDirectors;
+  }, [overlay, tab, directorsOpen, closeDirectors]);
+
   return (
     <PhoneFrame>
       <div key={tab} className="screen-in min-h-0 flex-1 overflow-hidden">
@@ -290,6 +316,7 @@ function MainApp({
           <HomeScreen
             onOpen={go}
             onOpenTrip={() => setOverlay({ kind: "trip" })}
+            onOpenDirectors={openDirectors}
           />
         )}
         {tab === "overview" && (
@@ -320,12 +347,20 @@ function MainApp({
 
       <BottomNav active={tab} onChange={go} />
 
+      {/* صفحهٔ مدیران کل — پیش از لایه‌های رویداد تا جزئیات رویش باز شود */}
+      {directorsOpen && (
+        <div className="absolute inset-0 z-40 bg-cbg">
+          <DirectorsScreen onBack={closeDirectors} onOpenMeeting={openMeeting} />
+        </div>
+      )}
+
       {/* صفحات تمام‌صفحه روی پوسته */}
       {overlay?.kind === "create" && (
         <div className="absolute inset-0 z-40 bg-cbg">
           <CreateMeetingScreen
             editId={overlay.editId}
             initialMissionId={overlay.missionId}
+            fromId={overlay.fromId}
             onDone={() => setOverlay(null)}
           />
         </div>
@@ -336,6 +371,7 @@ function MainApp({
             meetingId={overlay.meetingId}
             onDone={() => setOverlay(null)}
             onEdit={(id) => setOverlay({ kind: "create", editId: id })}
+            onDuplicate={(id) => setOverlay({ kind: "create", fromId: id })}
           />
         </div>
       )}

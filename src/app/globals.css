@@ -276,7 +276,10 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 .screen-in {
-  animation: screen-in 0.28s ease-out both;
+  /* backwards (نه both): پس از پایان انیمیشن transform باقی نماند — وگرنه
+     stacking context دائمی می‌سازد و برگه‌های مودال (فیلتر و…) زیر نوار
+     پایین/دکمهٔ شناور محبوس می‌شوند */
+  animation: screen-in 0.28s ease-out backwards;
 }
 
 /* ورود نرم و پله‌ای کارت‌های رویداد — بازطراحی صفحهٔ رویدادها (اپ موبایل) */

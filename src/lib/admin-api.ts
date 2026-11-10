@@ -16,6 +16,7 @@ import type {
 import type {
   Contact,
   MeetingGuest,
+  MeetingTemplate,
   OrgUnit,
   ReminderInput,
   SmsMessage,
@@ -384,9 +385,33 @@ export async function createOrgUnit(name: string): Promise<OrgUnit> {
   return data.unit;
 }
 
+// ---------------- الگوهای رویداد پرتکرار (ثبت سریع با تاریخ نامنظم) ----------------
+
+export async function fetchMeetingTemplates(): Promise<MeetingTemplate[]> {
+  const data = await apiGet<{ templates: MeetingTemplate[] }>("/api/meetings/templates");
+  return data.templates;
+}
+
+export type MeetingTemplateInput = Omit<
+  MeetingTemplate,
+  "id" | "createdById" | "createdByName" | "lastUsedAt" | "createdAt" | "participants" | "guests"
+> & {
+  participants?: { userId: string; role?: MeetingTemplate["participants"][number]["role"] }[];
+  guests?: Array<Omit<MeetingTemplate["guests"][number], "id"> & { id?: string }>;
+};
+
+export async function createMeetingTemplate(input: MeetingTemplateInput): Promise<MeetingTemplate> {
+  const data = await apiPost<{ template: MeetingTemplate }>("/api/meetings/templates", input);
+  return data.template;
+}
+
+export async function deleteMeetingTemplate(id: string): Promise<void> {
+  await apiDelete(`/api/meetings/templates/${id}`);
+}
+
 // ---------------- انواع مشترک فرم رویداد ----------------
 
-export type { CreateMeetingInput, UpdateMeetingInput, MeetingGuest, MealType, ReminderInput, SmsRecipient, SmsMessage, SmsReminder, Contact, OrgUnit };
+export type { CreateMeetingInput, UpdateMeetingInput, MeetingGuest, MealType, ReminderInput, SmsRecipient, SmsMessage, SmsReminder, Contact, OrgUnit, MeetingTemplate };
 
 // ---------------- تکالیف ----------------
 export async function createAssignment(input: CreateAssignmentInput): Promise<Assignment> {
