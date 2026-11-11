@@ -12,13 +12,16 @@ import type { AuthUser } from "../auth";
 
 /** روابطی که همیشه همراه تکلیف برگردانده می‌شوند */
 export const assignmentInclude = {
-  cc: true,
+  // نام رونوشت‌خوان زمان ثبت — برای حفظ سابقه حتی پس از حذف نرمِ کاربر
+  cc: { include: { user: { select: { name: true, roleTitle: true } } } },
   extRequest: true,
   noteDoc: true,
   verbalDoc: true,
   councilDoc: true,
   memoDoc: { include: { recipients: true } },
   createdBy: { select: { id: true, name: true, roleTitle: true } },
+  // مجری زمان ثبت/ارجاع — مرجع پایدار با «شخص»، نه با «مدیرِ فعلیِ اداره کل»
+  mainDg: { select: { id: true, name: true, roleTitle: true } },
 } satisfies Prisma.AssignmentInclude;
 
 /** روابط + تاریخچهٔ رویدادها (فقط برای صفحهٔ جزئیات) */
@@ -267,10 +270,30 @@ function corrDocData(c?: CorrInfoInput | null, context?: string | null) {
       : {}),
   };
 }
+/**
+ * مجری تکلیف فقط مدیرکل فعال است — کنترل سمت سرور تا «معاون پژوهش» و سایر نقش‌ها
+ * از هیچ مسیری (اپ موبایل، پنل مدیریت یا API) به‌عنوان مجری پذیرفته نشوند.
+ * کاربر یافت‌شده برگردانده می‌شود تا در رویداد «تغییر مجری» نام واقعی ثبت شود.
+ */
+async function assertDirectorExecutor(mainDgId: string) {
+  const u = await prisma.user.findFirst({
+    where: { id: mainDgId, deletedAt: null, isActive: true },
+    select: { id: true, name: true, roleTitle: true, userRole: true },
+  });
+  if (!u) throw ApiError.badRequest("مجری انتخاب‌شده در سامانه یافت نشد");
+  if (u.userRole !== "director") {
+    throw ApiError.badRequest("مجری تکلیف باید مدیرکل باشد — انتخاب معاون یا سایر نقش‌ها مجاز نیست");
+  }
+  return u;
+}
+
 /** ثبت تکلیف جدید + رویداد «created» */
 export async function createAssignment(input: CreateAssignmentInput, actorId: string) {
   const { cc, followUpDate, missionId, orderMin, docContext, followUpLabel, mainDgId, circular, verbal, corr, council, ...rest } = input;
   const memoRecipients = circular ? await resolveRecipientsCreate(circular.recipients) : undefined;
+
+  // مجری فقط مدیرکل فعال است — کنترل سمت سرور مستقل از رابط کاربری
+  await assertDirectorExecutor(mainDgId);
 
   return prisma.assignment.create({
     data: {
@@ -317,6 +340,19 @@ export async function updateAssignment(
   const a = await getAssignment(id);
   const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, circular, verbal, corr, council, ...rest } = patch;
   const memoRecipientsUpdate = circular ? await resolveRecipientsCreate(circular.recipients) : null;
+
+  // تغییر مجری فقط به مدیرکل فعال — سوابق قدیمی با مجری ثابت‌شده بدون اعتبارسنجی مجدد قابل ویرایش می‌مانند
+  const newDirector =
+    mainDgId !== undefined && mainDgId !== a.mainDgId ? await assertDirectorExecutor(mainDgId) : null;
+  // ارجاع مجدد به‌عنوان تغییرِ قابل پیگیری در تاریخچه ثبت می‌شود؛ انتساب پیشین بازنویسی نمی‌شود
+  const reassignEvent =
+    newDirector && actorId
+      ? {
+          action: "reassign" as const,
+          detail: `تغییر مجری از «${a.mainDg?.name ?? a.mainDgId}» به «${newDirector.name} (${newDirector.roleTitle})» — سوابق پیشین حفظ شده است`,
+          actorId,
+        }
+      : null;
 
   // Find which document field is relevant (existing doc on assignment takes priority)
   const docFieldFromAssignment =
@@ -400,6 +436,7 @@ export async function updateAssignment(
             : docChanged && relKey === "memoDoc" && !circular
               ? { memoDoc: { update: { context: docContext !== undefined ? docContext : a.memoDoc!.context } } }
               : {}),
+      ...(reassignEvent ? { events: { create: reassignEvent } } : {}),
     },
     include: assignmentInclude,
   });

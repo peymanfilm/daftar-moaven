@@ -386,8 +386,13 @@ export interface Assignment {
   letterNo: string; // شماره نامه / اندیکاتور
   regDateKey: string; // تاریخ ثبت
   title: string; // موضوع کوتاه
-  mainDgId: string; // مدیرکل مجری اصلی (پاسخگو) — از PEOPLE (kind==="director")
+  mainDgId: string; // مدیرکل مجری اصلی (پاسخگو) — مرجع پایدار با «شخص»، نه مدیرِ فعلی اداره کل
+  /** نام و سمت مدیرکل زمان ثبت/ارجاع — از مرجع پایدار شخص؛ با جابه‌جایی مدیرکل عوض نمی‌شود */
+  mainDgName?: string | null;
+  mainDgRole?: string | null;
   ccDgIds: string[]; // ادارات کل همکار / رونوشت
+  /** نام رونوشت‌خوان‌ها زمان ثبت — هم‌تراز با ccDgIds؛ برای مخاطب حذف‌شده هم حفظ می‌شود */
+  ccDgNames?: (string | null)[];
   importance: Importance;
   deadlineDateKey: string; // تاریخ مهلت اقدام
   deadlineMin: number; // دقیقه پایان مهلت

@@ -1047,7 +1047,7 @@ export function NewAssignmentOverlay({
               <ListChecks size={14} className="text-cprimary" />
               اقدام مورد انتظار
             </div>
-            <p className="text-[14px] leading-6 text-csoft">{expectedAction.trim()}</p>
+            <p className="whitespace-pre-line text-[14px] leading-6 text-csoft">{expectedAction.trim()}</p>
           </div>
 
           {/* پیش‌نمایش پیام اعلان */}

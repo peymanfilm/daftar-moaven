@@ -153,6 +153,7 @@ export function AdminDialog({
   subtitle,
   children,
   wide,
+  footer,
 }: {
   open: boolean;
   onClose: () => void;
@@ -160,6 +161,8 @@ export function AdminDialog({
   subtitle?: string;
   children: React.ReactNode;
   wide?: boolean;
+  /** نوار اقدامات ثابت زیر محتوای اسکرول‌شونده — دکمه‌های ثبت/انصراف همیشه دیده می‌مانند */
+  footer?: React.ReactNode;
 }) {
   // دکمهٔ بازگشت اندروید: اول دیالوگ باز بسته می‌شود
   useEffect(() => {
@@ -191,6 +194,11 @@ export function AdminDialog({
           </button>
         </header>
         <div className="slim-scroll max-h-[70dvh] overflow-y-auto px-4 py-4">{children}</div>
+        {footer && (
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-cborder px-4 py-3">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

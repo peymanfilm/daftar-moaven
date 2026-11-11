@@ -291,12 +291,13 @@ export function serializeMission(m: Prisma.MissionGetPayload<{ include: { compan
 // ---------------- تکلیف ----------------
 
 type AssignmentWithRelations = Assignment & {
-  cc: AssignmentCc[];
+  cc: (AssignmentCc & { user?: { name: string; roleTitle: string } | null })[];
   extRequest: ExtRequest | null;
   noteDoc: NoteDoc | null;
   verbalDoc: VerbalDoc | null;
   councilDoc: CouncilDoc | null;
   memoDoc: MemoDoc & { recipients: MemoRecipient[] } | null;
+  mainDg?: { id: string; name: string; roleTitle: string } | null;
   createdBy?: { id: string; name: string; roleTitle: string } | null;
 };
 
@@ -308,7 +309,13 @@ export function serializeAssignment(a: AssignmentWithRelations) {
     regDateKey: dateUTCToKey(a.regDate),
     title: a.title,
     mainDgId: a.mainDgId,
+    /* نام و سمت مدیرکل زمان ثبت/ارجاع — خوانده‌شده از مرجع پایدار «شخص»؛
+       با جابه‌جایی مدیرکل عوض نمی‌شود و برای داده‌های قدیمی هم قابل جست‌وجوست */
+    mainDgName: a.mainDg?.name ?? null,
+    mainDgRole: a.mainDg?.roleTitle ?? null,
     ccDgIds: a.cc.map((c) => c.userId),
+    /* نام رونوشت‌خوان زمان ثبت — برای مخاطب حذف‌شده هم نام اصلی حفظ می‌شود */
+    ccDgNames: a.cc.map((c) => c.user?.name ?? null),
     importance: a.importance,
     deadlineDateKey: dateUTCToKey(a.deadlineDate),
     deadlineMin: a.deadlineMin,

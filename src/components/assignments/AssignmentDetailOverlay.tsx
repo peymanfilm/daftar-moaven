@@ -92,7 +92,11 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
   const sendReminder = useApp((s) => s.sendReminder);
 
   const imp = IMPORTANCE_STYLE[a.importance];
-  const main = personById(a.mainDgId);
+  const mainPerson = personById(a.mainDgId);
+  // اگر مدیرکلِ زمان ثبت دیگر در فهرست فعال نباشد (جابه‌جایی/بایگانی)، نام ثبت‌شده در تکلیف
+  // نمایش داده می‌شود — سابقهٔ ارجاع به همان شخص حفظ می‌ماند
+  const main =
+    mainPerson.name === a.mainDgId && a.mainDgName ? { ...mainPerson, name: a.mainDgName } : mainPerson;
   const dl = deadlineInfo(a, now);
 
   // نقش واقعی کاربر — منبع تصمیم برای نمایش اکشن‌ها (هم‌خوان با سرور)
@@ -312,7 +316,14 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
           </MetaRow>
           <MetaRow label="ادارات کل همکار">
             {a.ccDgIds.length > 0 ? (
-              <span className="text-[13.5px]">{a.ccDgIds.map((id) => personById(id).name).join("، ")}</span>
+              <span className="text-[13.5px]">
+                {a.ccDgIds
+                  .map((id, i) => {
+                    const p = personById(id);
+                    return p.name === id ? a.ccDgNames?.[i] ?? id : p.name;
+                  })
+                  .join("، ")}
+              </span>
             ) : (
               <span className="text-cmuted">ندارد</span>
             )}
@@ -368,7 +379,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
             <ListChecks size={15} className="text-cprimary" />
             شرح اقدام مورد انتظار معاونت
           </label>
-          <p className="text-[14.5px] leading-6 text-csoft">{a.expectedAction}</p>
+          <p className="whitespace-pre-line text-[14.5px] leading-6 text-csoft">{a.expectedAction}</p>
         </section>
 
         {/* پیشرفت جاری و آخرین اقدام ثبت‌شده */}
