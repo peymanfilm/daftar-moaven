@@ -3,7 +3,7 @@
 // فرم «ثبت و ارجاع دستور جدید» — اورلی تمام‌صفحه (صفحه ۱۰ طرح، فاز ۱)
 // نوع دستور → موضوع → شماره/تاریخ ثبت → مجری اصلی → رونوشت → اهمیت → مهلت → شرح اقدام → ابلاغ
 
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo } from "react";
 import {
   CalendarClock,
   CalendarDays,
@@ -23,7 +23,6 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
-import { errorMessage } from "@/lib/api";
 import { useApp } from "@/lib/store";
 import { useMe, usePeople } from "@/hooks/use-people";
 import {
@@ -61,16 +60,7 @@ function ImportanceBadge({ importance }: { importance: Importance }) {
   );
 }
 
-export function NewAssignmentOverlay({
-  onDone,
-  editId,
-  initialDocType,
-}: {
-  onDone: () => void;
-  editId?: string;
-  /** نوع سند پیش‌فرض هنگام ثبت جدید (از صفحهٔ اختصاصی همان نوع) */
-  initialDocType?: DocType;
-}) {
+export function NewAssignmentOverlay({ onDone, editId }: { onDone: () => void; editId?: string }) {
   const addAssignment = useApp((s) => s.addAssignment);
   const editAssignment = useApp((s) => s.editAssignment);
   const assignments = useApp((s) => s.assignments);
@@ -91,7 +81,7 @@ export function NewAssignmentOverlay({
     [assignments, editId],
   );
 
-  const [docType, setDocType] = useState<DocType>(editing?.docType ?? initialDocType ?? "note");
+  const [docType, setDocType] = useState<DocType>(editing?.docType ?? "note");
   const [title, setTitle] = useState(editing?.title ?? "");
   const [letterNo, setLetterNo] = useState(editing && editing.letterNo !== "—" ? editing.letterNo : "");
   const [regDateKey, setRegDateKey] = useState(editing?.regDateKey ?? todayKey);
@@ -135,20 +125,6 @@ export function NewAssignmentOverlay({
   const [pickMainDg, setPickMainDg] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
 
-  // خطاهای درون‌خطی هر فیلد (نمایش زیر همان فیلد به‌جای toast) + محافظ ثبت دوگانه
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [sending, setSending] = useState(false);
-  const sendingRef = useRef(false);
-
-  /** پاک‌کردن خطای یک فیلد به محض ویرایش همان فیلد */
-  const clearError = (key: string) =>
-    setErrors((prev) => {
-      if (!(key in prev)) return prev;
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-
   const mainDg = directors.find((p) => p.id === mainDgId);
   const ccCandidates = directors.filter((p) => p.id !== mainDgId);
   const field = DOC_FIELD[docType];
@@ -158,20 +134,24 @@ export function NewAssignmentOverlay({
     setCcDgIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   const submit = () => {
-    // اعتبارسنجی درون‌خطی — پیام خطا زیر همان فیلد نمایش داده می‌شود
-    const next: Record<string, string> = {};
-    if (!title.trim()) next.title = "موضوع را وارد کنید";
-    if (!mainDgId) next.mainDgId = "مدیرکل مجری را انتخاب کنید";
-    if (!expectedAction.trim()) next.expectedAction = "شرح اقدام مورد انتظار را وارد کنید";
-    if (!deadlineDateKey) next.deadlineDateKey = "مهلت اقدام را انتخاب کنید";
-    setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    if (!title.trim()) {
+      toast.error("موضوع تکلیف را وارد کنید");
+      return;
+    }
+    if (!mainDgId) {
+      toast.error("مدیرکل مجری اصلی (پاسخگو) را انتخاب کنید");
+      return;
+    }
+    if (!expectedAction.trim()) {
+      toast.error("شرح اقدام مورد انتظار را وارد کنید");
+      return;
+    }
     setSummaryOpen(true);
   };
 
   const canSubmit = Boolean(title.trim() && mainDgId && expectedAction.trim());
 
-  const sendNow = async () => {
+  const confirmSend = async () => {
     const input: NewAssignmentInput = {
       docType,
       letterNo: DOC_FIELD[docType].hasNum ? letterNo.trim() || "—" : "—",
@@ -236,29 +216,11 @@ export function NewAssignmentOverlay({
       ...(followUpDateKey ? { followUpDateKey, followUpLabel: `پاسخ تا ${fmtJDate(followUpDateKey)}` } : {}),
     };
 
-    // اکشن‌های استور خطا را درونی می‌گیرند (reportError) و پرتاب نمی‌کنند؛
-    // موفقیت را با به‌روزشدن lastSyncAt تشخیص می‌دهیم تا در صورت خطا، فرم و
-    // پیش‌نمایش باز بماند و داده‌های واردشده از دست نرود.
-    const before = useApp.getState();
-    const syncBefore = before.lastSyncAt;
-    const errBefore = before.syncError;
     if (editing) {
       await editAssignment(editing.id, input);
-    } else {
-      await addAssignment(input);
-    }
-
-    const after = useApp.getState();
-    const failed =
-      after.lastSyncAt === syncBefore || (Boolean(after.syncError) && after.syncError !== errBefore);
-    if (failed) {
-      // پیام خطا با toast خود استور نمایش داده شده است — فرم دست‌نخورده می‌ماند
-      return;
-    }
-
-    if (editing) {
       toast.success("تغییرات دستور ذخیره شد", { description: title.trim() });
     } else {
+      await addAssignment(input);
       toast.success("دستور به کارتابل مدیرکل ابلاغ شد", { description: title.trim() });
       if (mainDg) {
         pushNotif({
@@ -269,24 +231,7 @@ export function NewAssignmentOverlay({
       }
     }
 
-    setSummaryOpen(false);
     onDone();
-  };
-
-  /** محافظ ثبت دوگانه — حین ارسال، کلیک‌های تکراری نادیده گرفته می‌شوند */
-  const confirmSend = async () => {
-    if (sendingRef.current) return;
-    sendingRef.current = true;
-    setSending(true);
-    try {
-      await sendNow();
-    } catch (error) {
-      // مسیر دفاعی: اگر استور در نسخه‌ای خطا را پرتاب کند — فرم باز می‌ماند
-      toast.error(errorMessage(error));
-    } finally {
-      sendingRef.current = false;
-      setSending(false);
-    }
   };
 
   return (
@@ -342,22 +287,14 @@ export function NewAssignmentOverlay({
           <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
             <FileText size={15} className="text-cprimary" />
             موضوع تکلیف
-            <span className="text-cdanger" aria-hidden>*</span>
             <span className="text-[11.5px] font-bold text-cdanger">ضروری</span>
           </label>
           <input
             value={title}
-            onChange={(e) => {
-              setTitle(e.target.value);
-              clearError("title");
-            }}
-            className={
-              "w-full rounded-xl border bg-ccard2 px-3.5 py-3 text-[15.5px] font-semibold outline-none transition-colors placeholder:text-cmuted " +
-              (errors.title ? "border-cdanger/60" : "border-cborder focus:border-cprimary/60")
-            }
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[15.5px] font-semibold outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
             placeholder="مثال: بررسی فرآیند ارتقای رتبه کارکنان"
           />
-          {errors.title && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.title}</p>}
         </section>
 
         {/* مشخصات اختصاصی هر نوع سند — شماره/تاریخ/ساعت/زمینه */}
@@ -704,7 +641,6 @@ export function NewAssignmentOverlay({
           <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
             <UserCheck size={15} className="text-cprimary" />
             مدیرکل مجری اصلی (پاسخگو)
-            <span className="text-cdanger" aria-hidden>*</span>
             <span className="text-[11.5px] font-bold text-cdanger">ضروری</span>
           </label>
           <button
@@ -713,9 +649,7 @@ export function NewAssignmentOverlay({
               "flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 transition-colors " +
               (mainDg
                 ? "border-cprimary/50 bg-cprimary-soft"
-                : errors.mainDgId
-                  ? "border-cdanger/60 bg-ccard2 hover:border-cdanger/50"
-                  : "border-cborder bg-ccard2 hover:border-cprimary/50")
+                : "border-cborder bg-ccard2 hover:border-cprimary/50")
             }
           >
             {mainDg ? (
@@ -731,7 +665,6 @@ export function NewAssignmentOverlay({
             )}
             <ChevronDown size={16} className="text-cmuted" />
           </button>
-          {errors.mainDgId && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.mainDgId}</p>}
         </section>
 
         {/* ادارات کل همکار / رونوشت */}
@@ -794,17 +727,11 @@ export function NewAssignmentOverlay({
           <label className="mb-2.5 flex items-center gap-2 text-[14.5px] font-bold">
             <CalendarClock size={15} className="text-cprimary" />
             مهلت اقدام:
-            <span className="text-cdanger" aria-hidden>*</span>
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setPickDeadlineDate(true)}
-              className={
-                "num flex items-center gap-1.5 rounded-full border bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:text-cprimary " +
-                (errors.deadlineDateKey
-                  ? "border-cdanger/60 hover:border-cdanger/50"
-                  : "border-cborder hover:border-cprimary/50")
-              }
+              className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
             >
               <CalendarClock size={14} className="text-cprimary" />
               {fmtJDate(deadlineDateKey)}
@@ -817,7 +744,6 @@ export function NewAssignmentOverlay({
               ساعت {fmtTime(deadlineMin)}
             </button>
           </div>
-          {errors.deadlineDateKey && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.deadlineDateKey}</p>}
         </section>
 
         {/* تاریخ پیگیری خاص */}
@@ -851,22 +777,14 @@ export function NewAssignmentOverlay({
           <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
             <ListChecks size={15} className="text-cprimary" />
             شرح اقدام مورد انتظار معاونت
-            <span className="text-cdanger" aria-hidden>*</span>
             <span className="text-[11.5px] font-bold text-cdanger">ضروری</span>
           </label>
           <textarea
             value={expectedAction}
-            onChange={(e) => {
-              setExpectedAction(e.target.value);
-              clearError("expectedAction");
-            }}
-            className={
-              "min-h-28 w-full resize-none rounded-2xl border bg-ccard2 px-3.5 py-3 text-[15px] leading-6 outline-none transition-colors placeholder:text-cmuted " +
-              (errors.expectedAction ? "border-cdanger/60" : "border-cborder focus:border-cprimary/60")
-            }
+            onChange={(e) => setExpectedAction(e.target.value)}
+            className="min-h-28 w-full resize-none rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 text-[15px] leading-6 outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
             placeholder="اقدام مشخص، خروجی مورد انتظار و محدوده پاسخگویی اداره کل مجری را شرح دهید..."
           />
-          {errors.expectedAction && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.expectedAction}</p>}
         </section>
       </div>
 
@@ -877,10 +795,10 @@ export function NewAssignmentOverlay({
       >
         <button
           onClick={submit}
-          disabled={!canSubmit || sending}
+          disabled={!canSubmit}
           className={
             "flex w-full items-center justify-center gap-2.5 rounded-2xl py-3.5 text-[16px] font-extrabold text-white transition-transform active:scale-[0.98] " +
-            (canSubmit && !sending ? "bg-cprimary" : "cursor-not-allowed bg-cmuted/40")
+            (canSubmit ? "bg-cprimary" : "cursor-not-allowed bg-cmuted/40")
           }
         >
           <Send size={17} className="-scale-x-100" />
@@ -899,10 +817,7 @@ export function NewAssignmentOverlay({
         open={pickDeadlineDate}
         onClose={() => setPickDeadlineDate(false)}
         value={deadlineDateKey}
-        onChange={(k) => {
-          setDeadlineDateKey(k);
-          clearError("deadlineDateKey");
-        }}
+        onChange={setDeadlineDateKey}
       />
       <TimePickerSheet
         open={pickDeadlineTime}
@@ -934,7 +849,6 @@ export function NewAssignmentOverlay({
                 onClick={() => {
                   setMainDgId(p.id);
                   setCcDgIds((ids) => ids.filter((x) => x !== p.id));
-                  clearError("mainDgId");
                   setPickMainDg(false);
                 }}
                 className={
@@ -964,13 +878,7 @@ export function NewAssignmentOverlay({
       </Sheet>
 
       {/* برگه پیش‌نمایش پیش از ارسال */}
-      <Sheet
-        open={summaryOpen}
-        onClose={() => {
-          if (!sending) setSummaryOpen(false);
-        }}
-        title="پیش‌نمایش ارسال دستور"
-      >
+      <Sheet open={summaryOpen} onClose={() => setSummaryOpen(false)} title="پیش‌نمایش ارسال دستور">
         <div className="space-y-3 pb-2">
           {/* کارت خلاصه دستور */}
           <div className="rounded-2xl border border-cborder bg-ccard2 p-4">
@@ -1065,14 +973,10 @@ export function NewAssignmentOverlay({
 
           <button
             onClick={confirmSend}
-            disabled={sending}
-            className={
-              "flex w-full items-center justify-center gap-2 rounded-2xl bg-cprimary py-3.5 text-[15.5px] font-extrabold text-white transition-transform active:scale-[0.98] " +
-              (sending ? "cursor-not-allowed opacity-70" : "")
-            }
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-cprimary py-3.5 text-[15.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
           >
             <Send size={16} className="-scale-x-100" />
-            {sending ? "در حال ثبت…" : "تایید و ابلاغ نهایی"}
+            تایید و ابلاغ نهایی
           </button>
         </div>
       </Sheet>

@@ -64,13 +64,6 @@ export async function listDeviceContacts(): Promise<ContactInput[]> {
 /**
  * انتخاب مخاطبین گوشی — فقط با اقدام صریح کاربر و فقط مخاطبین انتخاب‌شده
  * خوانده می‌شوند. اگر پشتیبانی نبود null برمی‌گردد.
- *
- * محدودیت مسیر وب (غیربومی — خارج از کنترل ما، فقط مستند می‌شود): در این
- * مسیر رابط انتخاب و «جستجوی داخل آن» رابط خودِ مرورگر/سیستم‌عامل است
- * (Contact Picker API) و اپلیکیشن هیچ دسترسی‌ای به UI آن ندارد؛ بنابراین
- * جستجوی داخلی‌اش (از جمله تطبیق شماره‌های ایرانی با پیش‌شمارهٔ ۰۰۹۸/۹۸)
- * قابل تغییر یا رفع اشکال نیست و تضمینی برای رفتارش نداریم. بهبود جستجو
- * فقط در مسیر بومی ممکن است — شیت درون‌اپی DeviceContactsSheet.
  */
 export async function pickDeviceContacts(): Promise<ContactInput[] | null> {
   const nav = navigator as Navigator & { contacts?: ContactsManager };

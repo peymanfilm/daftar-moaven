@@ -1,0 +1,24 @@
+name: Chabokan API probe (diagnostic)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: chabokan-probe
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe hub API endpoints
+        env:
+          CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
+        run: |
+          set -euo pipefail
+          BASE="https://apihub.chabokan.net/fa/api/v1"
+          for P in "services/karsaz-app/" "services/karsaz-app/detail/" "services/karsaz-app/status/" "services/karsaz-app/plan/" "services/karsaz-app/config/" "services/karsaz-app/resources/" "services/karsaz-app/builds/" "services/karsaz-app/deployments/" "services/karsaz-app/backups/" "accounts/info/" "wallets/"; do
+            CODE=$(curl -sSL -m 20 -o /tmp/p.json -w "%{http_code}" -H "Authorization: Token $CHABOK_TOKEN" "$BASE/$P" || echo "ERR")
+            BODY=$(head -c 500 /tmp/p.json 2>/dev/null | tr '\n' ' ' || true)
+            echo "[$CODE] $P → $BODY"
+          done

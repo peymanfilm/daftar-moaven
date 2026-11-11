@@ -1,208 +1,176 @@
 "use client";
 
-// پنل «فعال» کارتابل تکالیف — فهرست زندهٔ همهٔ انواع با فیلتر واقعی و مرتب‌سازی
-//
-// اصلاحات این بازطراحی:
-//  • فیلتر مسئول و مرتب‌سازی که پیش‌تر به UI وصل بودند ولی اعمال نمی‌شدند، اکنون واقعی‌اند
-//  • فیلترهای drill-down از هاب/گزارش (rf: overdue|soon|important|awaiting + dg) پشتیبانی می‌شود
-//  • ردیف‌ها با قالب مشترک (کارت موبایل / جدول دسکتاپ) — بدون دکمهٔ اضافه؛ جزئیات با لمس
+// پنل «فعال» کارتابل تکالیف — فهرست زنده با فیلتر و کارت‌های اولویت‌دار (فاز ۱)
 
 import { useMemo, useState } from "react";
 import { Hourglass, Inbox } from "lucide-react";
 import { useApp } from "@/lib/store";
 import type { Assignment } from "@/lib/types";
-import { ASSIGNMENT_STATUS_LABEL, DOC_TYPE_LABEL } from "@/lib/types";
+import { ASSIGNMENT_STATUS_LABEL } from "@/lib/types";
 import { IMPORTANCE_STYLE, REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
-import { minutesToDeadline, deadlineInfo } from "@/lib/deadlines";
-import { norm } from "@/lib/persian";
+import { minutesToDeadline } from "@/lib/deadlines";
+import { deadlineInfo, deadlineChipClass } from "@/lib/deadlines";
+export type { DeadlineTone } from "@/lib/deadlines";
 import { toFa } from "@/lib/format";
+import { Avatar } from "@/components/app/Avatar";
 import { usePeople, usePersonLookup } from "@/hooks/use-people";
 import { useNow } from "@/hooks/use-now";
-import { AssignmentList, KpiChip, ListToolbar, SearchInput, chipToneClass, type AssignmentRowSpec } from "./shared";
-import { readRf, readDg } from "@/lib/url-route";
 
-type AFilter = "all" | "important" | "overdue" | "soon" | "awaiting";
+type AFilter = "all" | "important" | "overdue" | "awaiting";
 
 const FILTERS: { key: AFilter; label: string }[] = [
   { key: "all", label: "همه" },
-  { key: "overdue", label: "تاخیردار" },
-  { key: "soon", label: "نزدیک به مهلت" },
   { key: "important", label: "فوری" },
+  { key: "overdue", label: "تاخیردار" },
   { key: "awaiting", label: "در انتظار تایید" },
 ];
 
-type SortBy = "deadline" | "created" | "priority";
-
-export function ActivePane({
-  onOpenDetail,
-  initialFilter,
-  initialDg,
-}: {
-  onOpenDetail: (id: string) => void;
-  /** فیلتر drill-down از هاب/گزارش — کلید یکی از FILTERS */
-  initialFilter?: string | null;
-  /** فیلتر مسئول از هاب (شناسهٔ مدیرکل) */
-  initialDg?: string | null;
-}) {
+export function ActivePane({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
   const assignments = useApp((s) => s.assignments);
   const personById = usePersonLookup();
+  const [filter, setFilter] = useState<AFilter>("all");
+  // فیلتر مسئول و مرتب‌سازی — روی دادهٔ واقعی استور، بدون درخواست اضافه
+  const [assignee, setAssignee] = useState("");
+  const [sortBy, setSortBy] = useState<"deadline" | "created" | "priority">("deadline");
   const people = usePeople();
-  const [filter, setFilter] = useState<AFilter>(() => {
-    const rf = initialFilter ?? readRf();
-    return FILTERS.some((f) => f.key === rf) ? (rf as AFilter) : "all";
-  });
-  const [dg, setDg] = useState<string>(() => initialDg ?? readDg() ?? "");
-  const [sortBy, setSortBy] = useState<SortBy>("deadline");
-  const [q, setQ] = useState("");
-  const [view, setView] = useState<"cards" | "table">("cards");
   // به‌روزرسانی چیپ‌های مهلت هر ۳۰ ثانیه — هوک مشترک
   const nowMs = useNow(REFRESH_INTERVAL_NORMAL);
   const now = useMemo(() => new Date(nowMs), [nowMs]);
 
-  const live = useMemo(() => assignments.filter((a) => a.status !== "archived"), [assignments]);
-
-  // شمارش هر فیلتر — برای چیپ‌های شاخص
-  const counts = useMemo(() => {
-    const c: Record<AFilter, number> = { all: live.length, important: 0, overdue: 0, soon: 0, awaiting: 0 };
-    for (const a of live) {
-      const m = minutesToDeadline(a, now);
-      if (a.importance === "urgent" || a.importance === "critical") c.important += 1;
-      if (a.status === "active" && m < 0) c.overdue += 1;
-      else if (m >= 0 && m <= 72 * 60) c.soon += 1;
-      if (a.status === "awaiting_ext" || a.status === "awaiting_closure") c.awaiting += 1;
-    }
-    return c;
-  }, [live, now]);
-
   const list = useMemo(() => {
-    const nq = norm(q.trim());
+    const live = assignments.filter((a) => a.status !== "archived");
+    const overdueOf = (a: Assignment) => minutesToDeadline(a, now);
     const filtered = live.filter((a) => {
-      if (filter === "important" && !(a.importance === "urgent" || a.importance === "critical")) return false;
-      if (filter === "overdue" && !(a.status === "active" && minutesToDeadline(a, now) < 0)) return false;
-      if (filter === "soon") {
-        const m = minutesToDeadline(a, now);
-        if (!(m >= 0 && m <= 72 * 60)) return false;
-      }
-      if (filter === "awaiting" && !(a.status === "awaiting_ext" || a.status === "awaiting_closure")) return false;
-      if (dg && a.mainDgId !== dg) return false;
-      if (nq) {
-        const hay = norm(`${a.title} ${a.letterNo} ${a.expectedAction} ${personById(a.mainDgId).name}`);
-        if (!hay.includes(nq)) return false;
-      }
+      if (filter === "important") return a.importance === "urgent" || a.importance === "critical";
+      if (filter === "overdue") return a.status === "active" && overdueOf(a) < 0;
+      if (filter === "awaiting") return a.status === "awaiting_ext" || a.status === "awaiting_closure";
       return true;
     });
-    // مرتب‌سازی واقعی — پیش‌فرض: مهلت؛ سپس جدیدترین / اولویت
-    const overdueOf = (a: Assignment) => minutesToDeadline(a, now);
-    const impRank = { critical: 2, urgent: 1, normal: 0 } as const;
-    return [...filtered].sort((a, b) => {
-      if (sortBy === "created") return b.createdAt - a.createdAt;
-      if (sortBy === "priority") return impRank[b.importance] - impRank[a.importance] || overdueOf(a) - overdueOf(b);
-      return overdueOf(a) - overdueOf(b);
-    });
-  }, [live, filter, dg, q, sortBy, now, personById]);
-
-  const rows: AssignmentRowSpec[] = useMemo(
-    () =>
-      list.map((a) => {
-        const dl = deadlineInfo(a, now);
-        const imp = IMPORTANCE_STYLE[a.importance];
-        const late = a.status === "active" && minutesToDeadline(a, now) < 0;
-        return {
-          id: a.id,
-          title: a.title,
-          meta: DOC_TYPE_LABEL[a.docType],
-          badge: a.letterNo !== "—" ? a.letterNo : undefined,
-          dg: personById(a.mainDgId),
-          ccCount: a.ccDgIds.length,
-          statusLabel: a.status === "active" ? imp.label : ASSIGNMENT_STATUS_LABEL[a.status],
-          statusTone: a.status === "awaiting_ext" ? "warn" : a.status === "awaiting_closure" ? "primary" : a.importance === "critical" ? "danger" : a.importance === "urgent" ? "warn" : "muted",
-          deadlineText: dl.text,
-          deadlineTone: dl.tone,
-          progress: a.progress,
-          lastAction: a.lastAction || undefined,
-          extraChips: late ? [{ label: "تأخیر", tone: "late" as const }] : [],
-        };
-      }),
-    [list, now, personById],
-  );
-
-  const activeDgName = dg ? personById(dg).name : "";
+    // اولویت: تاخیردارتر، سپس نزدیک‌ترین مهلت
+    return [...filtered].sort((a, b) => overdueOf(a) - overdueOf(b));
+  }, [assignments, filter, now]);
 
   return (
     <div>
-      {/* فیلترهای سریع — چیپ‌های شاخص با شمارش واقعی */}
+      {/* فیلترها */}
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-2 pt-1">
-        {FILTERS.map((f) => (
-          <KpiChip
-            key={f.key}
-            label={f.label}
-            count={counts[f.key]}
-            selected={filter === f.key}
-            tone={f.key === "overdue" ? "late" : f.key === "soon" || f.key === "awaiting" ? "warn" : "muted"}
-            onClick={() => setFilter((prev) => (prev === f.key ? "all" : f.key))}
-          />
-        ))}
+        {FILTERS.map((f) => {
+          const sel = filter === f.key;
+          return (
+            <button
+              key={f.key}
+              onClick={() => setFilter(f.key)}
+              className={
+                "shrink-0 rounded-full border px-3.5 py-1.5 text-[14px] font-bold transition-all active:scale-95 " +
+                (sel ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
+              }
+            >
+              {f.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* جستجو + فیلتر مسئول + مرتب‌سازی — هر سه واقعی */}
-      <div className="pb-2">
-        <SearchInput value={q} onChange={setQ} placeholder="جستجو: موضوع، شماره، شرح..." label="جستجو در تکالیف فعال" />
-        <div className="mt-2 flex gap-2">
-          <select
-            value={dg}
-            onChange={(e) => setDg(e.target.value)}
-            aria-label="فیلتر مسئول اصلی"
-            className="min-w-0 flex-1 rounded-xl border border-cborder bg-ccard2 px-2.5 py-2 text-[13px] font-bold text-csoft outline-none focus:border-cprimary/60"
-          >
-            <option value="">همهٔ مسئولان</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortBy)}
-            aria-label="مرتب‌سازی"
-            className="min-w-0 flex-1 rounded-xl border border-cborder bg-ccard2 px-2.5 py-2 text-[13px] font-bold text-csoft outline-none focus:border-cprimary/60"
-          >
-            <option value="deadline">مرتب‌سازی: مهلت</option>
-            <option value="created">مرتب‌سازی: جدیدترین</option>
-            <option value="priority">مرتب‌سازی: اولویت</option>
-          </select>
-        </div>
-        {activeDgName && (
-          <button
-            type="button"
-            onClick={() => setDg("")}
-            className={"mt-2 flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold " + chipToneClass("primary")}
-          >
-            مسئول: {activeDgName} — حذف فیلتر ✕
-          </button>
-        )}
+      {/* فیلتر مسئول + مرتب‌سازی */}
+      <div className="flex gap-2 pb-2">
+        <select
+          value={assignee}
+          onChange={(e) => setAssignee(e.target.value)}
+          aria-label="فیلتر مسئول اصلی"
+          className="min-w-0 flex-1 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[13.5px] font-bold text-csoft outline-none focus:border-cprimary/60"
+        >
+          <option value="">همهٔ مسئولان</option>
+          {people.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+          aria-label="مرتب‌سازی"
+          className="min-w-0 flex-1 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[13.5px] font-bold text-csoft outline-none focus:border-cprimary/60"
+        >
+          <option value="deadline">مرتب‌سازی: مهلت</option>
+          <option value="created">مرتب‌سازی: جدیدترین</option>
+          <option value="priority">مرتب‌سازی: اولویت</option>
+        </select>
       </div>
 
-      <ListToolbar view={view} onViewChange={setView} resultCount={list.length} />
+      {/* فهرست کارت‌ها */}
+      <div className="space-y-2.5 pt-1">
+        {list.map((a) => {
+          const imp = IMPORTANCE_STYLE[a.importance];
+          const dl = deadlineInfo(a, now);
+          const main = personById(a.mainDgId);
+          return (
+            <button
+              key={a.id}
+              onClick={() => onOpenDetail(a.id)}
+              className="relative block w-full overflow-hidden rounded-2xl border border-cborder bg-ccard2 p-3.5 pl-4 text-right transition-transform active:scale-[0.985]"
+            >
+              {/* نوار لبه راست — رنگ درجه اهمیت (۴px تخت) */}
+              <span className="absolute inset-y-0 right-0 w-1" style={{ background: imp.color }} aria-hidden />
 
-      <AssignmentList
-        rows={rows}
-        view={view}
-        onOpenDetail={onOpenDetail}
-        emptyState={
-          <div className="flex flex-col items-center gap-3 py-14 text-center">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="text-[16px] font-bold leading-6">{a.title}</h3>
+                <span
+                  className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold"
+                  style={{ background: imp.soft, color: imp.color }}
+                >
+                  {imp.label}
+                </span>
+              </div>
+
+              {/* مجری اصلی و همکاران */}
+              <div className="mt-2 flex items-center gap-1.5">
+                <Avatar name={main.name} color={main.color} src={main.photo} size={20} />
+                <span className="text-[13px] text-cmuted">{main.name}</span>
+                {a.ccDgIds.length > 0 && (
+                  <span className="num text-[12px] text-cmuted">+{toFa(a.ccDgIds.length)} همکار</span>
+                )}
+                {a.status !== "active" && (
+                  <span
+                    className={
+                      "ms-auto rounded-full px-2 py-0.5 text-[11.5px] font-bold " +
+                      (a.status === "awaiting_ext" ? "bg-cwarn/10 text-cwarn" : "bg-cprimary-soft text-cprimary")
+                    }
+                  >
+                    {ASSIGNMENT_STATUS_LABEL[a.status]}
+                  </span>
+                )}
+              </div>
+
+              {/* مهلت + پیشرفت */}
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <span className={"num rounded-full px-2 py-0.5 text-[12px] font-bold " + deadlineChipClass(dl.tone)}>
+                  {dl.text}
+                </span>
+                <span className="flex flex-1 items-center gap-2">
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-cmuted/20">
+                    <span
+                      className="block h-full rounded-full bg-cprimary transition-all"
+                      style={{ width: `${Math.min(100, Math.max(0, a.progress))}%` }}
+                    />
+                  </span>
+                  <span className="num shrink-0 text-[12.5px] font-bold text-csoft">٪{toFa(a.progress)}</span>
+                </span>
+              </div>
+            </button>
+          );
+        })}
+
+        {list.length === 0 && (
+          <div className="flex flex-col items-center gap-3 py-16 text-center">
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ccard2 text-cmuted">
               {filter === "awaiting" ? <Hourglass size={26} /> : <Inbox size={26} />}
             </span>
-            <p className="text-[14px] font-bold text-csoft">
-              {q.trim() ? "نتیجه‌ای برای این جستجو نیست" : "تکلیفی در این فیلتر نیست"}
-            </p>
-            <p className="text-[12.5px] text-cmuted">
-              {q.trim() ? "عبارت دیگری را امتحان کنید یا فیلترها را پاک کنید" : "با دکمهٔ «ثبت تکلیف» در هاب، دستور جدید ثبت کنید"}
-            </p>
+            <p className="text-[14px] font-bold text-csoft">تکلیفی در این دسته نیست</p>
+            <p className="text-[12.5px] text-cmuted">با دکمه پایین صفحه دستور جدید ثبت کنید</p>
           </div>
-        }
-      />
+        )}
+      </div>
     </div>
   );
 }

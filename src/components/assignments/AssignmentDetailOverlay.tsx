@@ -36,7 +36,6 @@ import { jD } from "@/lib/persian";
 import { ReopenButton } from "@/components/shared/ReopenButton";
 import { AttachmentsSection, FollowUpsSection } from "./AssignmentExtras";
 import { CircularRecipientsSection } from "./CircularRecipientsSection";
-import { AssignmentTimeline } from "./AssignmentTimeline";
 
 function MetaRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -602,11 +601,6 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
             </div>
           </section>
         )}
-
-        {/* سوابق تغییرات — خط زمانی audit trail؛ برای همهٔ نقش‌ها زیر بخش‌های اقدامی.
-            سرور رویدادهای مجاز هر نقش را فیلتر می‌کند؛ پاسخ خالی/بدون events → حالت خالی.
-            refreshKey = updatedAt تکلیف: پس از هر موفقیّتِ اکشن‌ها سابقه خودکار تازه می‌شود. */}
-        <AssignmentTimeline assignmentId={a.id} refreshKey={a.updatedAt} />
       </div>
 
       {/* ============ برگه‌ها ============ */}
