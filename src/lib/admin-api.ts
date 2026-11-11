@@ -243,6 +243,11 @@ export async function setMeetingReminders(
 
 // ---------------- پل دستگاه پیامک (گوشی شخصی) ----------------
 
+/** خواندن وضعیت پل دستگاه — GET /api/sms/device/status */
+export async function fetchSmsDeviceStatus(): Promise<SmsDeviceStatus> {
+  return apiGet<SmsDeviceStatus>("/api/sms/device/status");
+}
+
 /** enable: فعال‌سازی — regenerate: بازتولید توکن — disable: غیرفعال‌سازی */
 export async function setSmsDevice(action: "enable" | "regenerate" | "disable"): Promise<SmsDeviceStatus> {
   return apiPost<SmsDeviceStatus>("/api/sms/device/token", { action });

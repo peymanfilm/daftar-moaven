@@ -306,11 +306,15 @@ export interface ExtRequest {
 }
 
 
+/** یک رویداد از تاریخچهٔ چرخهٔ تکلیف (audit trail) — همان شکل serializeAssignmentEvent سرور */
 export interface AssignmentEvent {
   id: string;
+  action: string; // مقدار enum سرور (AssignmentAction) — مقادیر ناشناخته در UI با متن خام نشان داده می‌شوند
+  detail: string; // شرح رویداد (ممکن است رشتهٔ خالی باشد)
   at: number; // epoch ms
-  text: string; // شرح اقدام/تغییر مهم (بدون محتوای حساس)
-  kind?: "progress" | "ext" | "closure" | "defect" | "reminder" | "other";
+  actorId?: string | null;
+  actorName?: string | null;
+  actorRoleTitle?: string | null;
 }
 
 // ---------------- مکاتبات (مرحله ۵) ----------------

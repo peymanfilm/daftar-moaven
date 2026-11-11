@@ -1,38 +1,30 @@
 "use client";
 
-// پنجرهٔ اختصاصی «ابلاغیه‌ها» (مرحله ۷) — روی زیرساخت مشترک تکالیف استور-محور
-// ساختار: خلاصه مدیریتی (شاخص‌ها) / جستجو و فیلتر / فهرست / ثبت و ویرایش (فرم مشترک) / جزئیات (اورلی مشترک) / گزارش اختصاصی
-// همهٔ اعداد از دادهٔ واقعی استور محاسبه می‌شوند.
-// طراحی تخت: بدون گرادیان و سایه — نمودارها به سبک AnalyticsPane.
+// پنجرهٔ اختصاصی «ابلاغیه‌ها» — قالب مشترک صفحات اختصاصی تکالیف
+// ساختار: سربرگ + چیپ‌های شاخص (کلیک = فیلتر) + جستجو/فیلتر + فهرست (کارت/جدول) + گزارش
+// ابلاغیهٔ اطلاع‌رسانی (needsAction=false) هرگز تأخیردار محسوب نمی‌شود.
+// رؤیت/رد ابلاغیهٔ خودم — تنها عمل مستقیم روی ردیف؛ بقیه در جزئیات.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, FileText, LayoutList, Table2, CheckCircle, XCircle } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { Megaphone, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { useApp } from "@/lib/store";
-import { minutesToDeadline } from "@/lib/deadlines";
-import { useMe, usePeople } from "@/hooks/use-people";
-
+import { useApp, isAdminRole } from "@/lib/store";
+import { useMe, usePersonLookup, usePeople } from "@/hooks/use-people";
+import { CIRCULAR_STATUS_LABEL, type Assignment, type DocType } from "@/lib/types";
 import {
-  type Assignment,
-  type CircularInfo,
-  type CircularStatus,
-  CIRCULAR_STATUS_LABEL,
-  CIRCULAR_ACK_LABEL,
-  DOC_TYPE_LABEL,
-} from "@/lib/types";
-import {
-  queryAssignments,
-  type AssignmentQuery,
   circularStatusOf,
   circularAckCounts,
   circularProgressFromRecipients,
+  queryAssignments,
+  type AssignmentQuery,
 } from "@/lib/assignment-query";
-import { personById } from "@/lib/data";
 import { dateToKey, diffDaysKeys, parseJKey, fmtJDate } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
-
-import { Avatar } from "@/components/app/Avatar";
-import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
+import { deadlineInfo, minutesToDeadline } from "@/lib/deadlines";
+import { useNow } from "@/hooks/use-now";
+import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
+import { readRf, readDg } from "@/lib/url-route";
+import { AssignmentList, KpiChip, ListToolbar, SearchInput, type AssignmentRowSpec, type ChipTone, ListEmptyState } from "./shared";
 
 type Period = "week" | "month" | "quarter" | "all";
 
@@ -43,13 +35,13 @@ const PERIODS: { key: Period; label: string }[] = [
   { key: "all", label: "همه" },
 ];
 
-const STATUS_FILTERS: { key: "pending" | "in_progress" | "completed" | "all"; label: string; color: string }[] = [
-  { key: "pending", label: "در انتظار رؤیت", color: "var(--warn)" },
-  { key: "in_progress", label: "در دسترسی", color: "var(--primary)" },
-  { key: "completed", label: "تکمیل‌شده", color: "var(--success)" },
+const STATUS_FILTERS: { key: "pending" | "in_progress" | "completed"; label: string; tone: ChipTone }[] = [
+  { key: "pending", label: "در انتظار رؤیت", tone: "warn" },
+  { key: "in_progress", label: "در جریان", tone: "primary" },
+  { key: "completed", label: "تکمیل‌شده", tone: "success" },
 ];
 
-/** آیا تاریخ ثبت ابلاغیه در بازهٔ انتخابی است؟ */
+/** آیا تاریخ ثبت در بازهٔ انتخابی است؟ (همه = بدون محدودیت) */
 function inPeriod(a: Assignment, period: Period, todayKey: string): boolean {
   if (period === "all") return true;
   if (period === "week") {
@@ -64,29 +56,43 @@ function inPeriod(a: Assignment, period: Period, todayKey: string): boolean {
   return r <= cur && r >= cur - 2;
 }
 
-export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
+export function CircularsPane({
+  onOpenDetail,
+  onNewDoc,
+  initialRf,
+  initialDg,
+}: {
+  onOpenDetail: (id: string) => void;
+  onNewDoc?: (docType: DocType) => void;
+  initialRf?: string | null;
+  initialDg?: string | null;
+}) {
   const assignments = useApp((s) => s.assignments);
   const acknowledgeCircular = useApp((s) => s.acknowledgeCircular);
-  // هویت واقعی کاربر جاری — پیش‌تر شناسهٔ هاردکد «dg» بود و فیلتر «ابلاغیه‌های من» هرگز کار نمی‌کرد
   const me = useMe();
+  const isOffice = isAdminRole(me);
   const people = usePeople();
+  const personById = usePersonLookup();
   const myPersonId = me?.id ?? "";
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(t);
-  }, []);
+  const nowMs = useNow(REFRESH_INTERVAL_NORMAL);
+  const now = useMemo(() => new Date(nowMs), [nowMs]);
   const todayKey = dateToKey(now);
 
-  // فیلترهای مشترک — فهرست، شاخص‌ها و گزارش‌ها همگی از همین پرس‌وجو تغذیه می‌شوند
   const [q, setQ] = useState("");
   const [period, setPeriod] = useState<Period>("all");
-  const [statusFilter, setStatusFilter] = useState<CircularStatus | "all">("all");
-  const [myFilter, setMyFilter] = useState<"all" | "mine" | "received">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "in_progress" | "completed">(() => {
+    const rf = initialRf ?? readRf();
+    return rf === "pending" || rf === "in_progress" || rf === "completed" ? rf : "all";
+  });
+  const [myFilter, setMyFilter] = useState<"all" | "mine" | "received">(() => {
+    const rf = initialRf ?? readRf();
+    // «my-ack» از هاب: ابلاغیه‌هایی که من مخاطبم و هنوز رؤیت نکرده‌ام
+    return rf === "mine" ? "mine" : rf === "received" || rf === "my-ack" ? "received" : "all";
+  });
+  const [ackPendingOnly] = useState<boolean>(() => (initialRf ?? readRf()) === "my-ack");
+  const [lateOnly, setLateOnly] = useState<boolean>(() => (initialRf ?? readRf()) === "late");
+  const [dg, setDg] = useState<string>(() => initialDg ?? readDg() ?? "");
   const [view, setView] = useState<"cards" | "table">("cards");
-  // «دارای تأخیر» فقط برای ابلاغیهٔ اقدام‌دار و باز معنا دارد
-  const [lateOnly, setLateOnly] = useState(false);
 
   /** تأخیر = ابلاغیهٔ اقدام‌دار، خاتمه‌نیافته و مهلت‌گذشته. ابلاغیهٔ اطلاع‌رسانی هرگز تأخیردار نیست. */
   const isCircularLate = useCallback(
@@ -100,29 +106,28 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
 
   // فهرست نهایی فیلترشده — مبنای همهٔ بخش‌های صفحه
   const list = useMemo(() => {
-    const base: AssignmentQuery = {
-      q: q || undefined,
-      docType: "memo" as const,
-      includeArchived: true,
-    };
+    const base: AssignmentQuery = { q: q || undefined, docType: "memo" as const, includeArchived: true };
     return queryAssignments(assignments, base, now)
       .filter((a) => {
         if (!a.circular) return false;
         if (lateOnly && !isCircularLate(a)) return false;
         if (!inPeriod(a, period, todayKey)) return false;
         if (statusFilter !== "all" && circularStatusOf(a, now) !== statusFilter) return false;
-        // فیلتر مخاطبین
+        if (dg && a.mainDgId !== dg) return false;
         if (myFilter === "mine") {
-          // فقط ابلاغیه‌هایی که من ارسال کرده‌ام (منพาะ مسئول اصلی)
           if (a.mainDgId !== myPersonId) return false;
         } else if (myFilter === "received") {
-          // فقط ابلاغیه‌هایی که من یکی از مخاطبانم
           if (!a.circular.recipients.some((r) => r.personId === myPersonId)) return false;
+          // حالت drill-down «نیازمند رؤیت من»
+          if (ackPendingOnly) {
+            const mine = a.circular.recipients.find((r) => r.personId === myPersonId);
+            if (!mine || mine.ackStatus !== "not_acknowledged") return false;
+          }
         }
         return true;
       })
       .sort((a, b) => {
-        // مرتب‌سازی پیش‌فرض: تاخیردارها اول، سپس نزدیک‌ترین مهلت
+        // مرتب‌سازی پیش‌فرض: در انتظار رؤیت اول، سپس نزدیک‌ترین مهلت
         const ta = circularStatusOf(a, now) === "pending" ? 0 : 1;
         const tb = circularStatusOf(b, now) === "pending" ? 0 : 1;
         if (ta !== tb) return ta - tb;
@@ -131,38 +136,37 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
           (diffDaysKeys(b.deadlineDateKey, todayKey) * 1440 + b.deadlineMin)
         );
       });
-  }, [assignments, q, period, statusFilter, myFilter, now, todayKey, myPersonId, lateOnly, isCircularLate]);
+  }, [assignments, q, period, statusFilter, myFilter, ackPendingOnly, lateOnly, dg, now, todayKey, myPersonId, isCircularLate]);
 
-  // شاخص‌ها روی فهرستِ فیلترشدهٔ مشترک
+  // شاخص‌ها — بدون فیلتر وضعیت و فیلترهای من (کلیک چیپ فقط همان فیلتر را تغییر می‌دهد)
   const stats = useMemo(() => {
-    const rows = list;
-    const counts: Record<CircularStatus, number> = { pending: 0, in_progress: 0, completed: 0 };
+    const base: AssignmentQuery = { q: q || undefined, docType: "memo" as const, includeArchived: true };
+    const rows = queryAssignments(assignments, base, now).filter(
+      (a) => a.circular && inPeriod(a, period, todayKey) && (!dg || a.mainDgId === dg) && (!lateOnly || isCircularLate(a)),
+    );
+    const counts: Record<"pending" | "in_progress" | "completed", number> = { pending: 0, in_progress: 0, completed: 0 };
     for (const a of rows) counts[circularStatusOf(a, now)] += 1;
     return counts;
-  }, [list, now]);
+  }, [assignments, q, period, dg, lateOnly, now, todayKey, isCircularLate]);
 
-  // شاخص‌های خاص: نیازمند اقدام (در انتظار رؤیت)، رؤیت‌شده، تکمیل‌شده
-  const needActionCount = useMemo(() => {
-    return list.filter((a) => {
-      return !a.circular || !a.circular.recipients.some((r) =>
-        r.ackStatus === "acknowledged" || r.ackStatus === "declined",
-      );
-    }).length;
-  }, [list]);
+  const lateCount = useMemo(
+    () => assignments.filter((a) => a.docType === "memo" && isCircularLate(a)).length,
+    [assignments, isCircularLate],
+  );
 
-  const myAcknowledgedCount = useMemo(() => {
-    return list.filter((a) => {
-      if (!a.circular || myFilter === "mine") return false;
-      return a.circular.recipients.some((r) => r.personId === myPersonId && r.ackStatus === "not_acknowledged");
-    }).length;
-  }, [list, myPersonId, myFilter]);
+  // ابلاغیه‌هایی که من مخاطبم و رؤیت نکرده‌ام — شمارش مستقل از فیلترهای جاری
+  const myAckPendingCount = useMemo(
+    () =>
+      assignments.filter(
+        (a) =>
+          a.docType === "memo" &&
+          a.status !== "archived" &&
+          a.circular?.recipients.some((r) => r.personId === myPersonId && r.ackStatus === "not_acknowledged"),
+      ).length,
+    [assignments, myPersonId],
+  );
 
-  const myReceivedCount = useMemo(() => {
-    return list.filter((a) => {
-      if (myFilter !== "received") return false;
-      return a.circular?.recipients.some((r) => r.personId === myPersonId);
-    }).length;
-  }, [list, myPersonId, myFilter]);  // گزارش اقدام مخاطبان — شمارش به تفکیک هر مخاطب در همین فهرست فیلترشده
+  // گزارش اقدام مخاطبان — از فهرست فیلترشده
   const actionByPerson = useMemo(() => {
     const map = new Map<string, { id: string; name: string; total: number; done: number }>();
     for (const a of list) {
@@ -182,17 +186,12 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
     return [...map.values()].sort((x, y) => y.total - x.total);
   }, [list, people]);
 
-  // ---------- گزارش‌ها (از همان فهرست فیلترشده) ----------
-  // ۱) توزیع ابلاغیه‌ها بر اساس مسئول ارسال
   const bySender = useMemo(() => {
     const map = new Map<string, number>();
     for (const a of list) map.set(a.mainDgId, (map.get(a.mainDgId) ?? 0) + 1);
-    return [...map.entries()]
-      .map(([id, count]) => ({ id, count }))
-      .sort((x, y) => y.count - x.count);
+    return [...map.entries()].map(([id, count]) => ({ id, count })).sort((x, y) => y.count - x.count);
   }, [list]);
 
-  // ۲) روند ثبت و تکمیل — ۶ هفتهٔ اخیر
   const trend = useMemo(() => {
     const weeks: { label: string; regs: number; completed: number }[] = [];
     for (let w = 5; w >= 0; w--) {
@@ -215,10 +214,9 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
   const maxTrend = Math.max(1, ...trend.flatMap((t) => [t.regs, t.completed]));
   const maxSender = Math.max(1, ...bySender.map((b) => b.count));
 
-  // خروجی جدولی CSV از فهرست فیلترشده
+  // خروجی CSV از فهرست فیلترشده
   const exportCsv = () => {
     const header = [
-      "شماره",
       "موضوع",
       "مسئول ارسال",
       "تاریخ ابلاغ",
@@ -231,13 +229,12 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
       "مهلت اقدام",
       "وضعیت مهلت",
       "تاریخ تکمیل",
-      "결과",
+      "نتیجه",
     ];
     const rows = list.map((a) => {
       const st = circularStatusOf(a, now);
       const counts = circularAckCounts(a);
       return [
-        a.letterNo,
         a.title,
         personById(a.mainDgId).name,
         fmtJDate(a.circular?.publishDateKey ?? a.regDateKey),
@@ -252,7 +249,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
         a.circular?.completionDateKey ? fmtJDate(a.circular.completionDateKey) : "",
         a.circular?.result ?? "",
       ]
-        .map((v) => `"${String(v).replace(/"/g, "'")}"`)
+        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
         .join(",");
     });
     const csv = "\uFEFF" + [header.join(","), ...rows].join("\n");
@@ -260,7 +257,7 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "kar-saz-ablagieh.csv";
+    link.download = "ablagihat.csv";
     link.click();
     URL.revokeObjectURL(url);
     toast.success("خروجی CSV از فهرست فیلترشده دانلود شد");
@@ -271,97 +268,184 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
     setPeriod("all");
     setStatusFilter("all");
     setMyFilter("all");
+    setLateOnly(false);
+    setDg("");
   };
+  const hasFilter = q.trim() || period !== "all" || statusFilter !== "all" || myFilter !== "all" || lateOnly || dg;
 
-  // آیا کاربر به دسترسی به این ابلاغیه دارد
-  const canAcknowledge = (a: Assignment, personId: string): boolean => {
-    if (!a.circular) return false;
-    const recipient = a.circular.recipients.find((r) => r.personId === personId);
-    return !!(recipient && recipient.ackStatus === "not_acknowledged");
-  };
+  const rows: AssignmentRowSpec[] = useMemo(
+    () =>
+      list.flatMap((a) => {
+        const circular = a.circular;
+        if (!circular) return [];
+        const st = circularStatusOf(a, now);
+        const counts = circularAckCounts(a);
+        const dl = deadlineInfo(a, now);
+        const myRecipient = circular.recipients.find((r) => r.personId === myPersonId);
+        const needsMyAck = !!myRecipient && myRecipient.ackStatus === "not_acknowledged" && a.status !== "archived";
+        const late = isCircularLate(a);
+        const row: AssignmentRowSpec = {
+          id: a.id,
+          title: a.title,
+          meta: `ارسال: ${personById(a.mainDgId).name} · ابلاغ: ${fmtJDate(circular.publishDateKey ?? a.regDateKey)}`,
+          badge: a.letterNo !== "—" ? a.letterNo : circular.source ?? undefined,
+          dg: personById(a.mainDgId),
+          ccCount: 0,
+          statusLabel: CIRCULAR_STATUS_LABEL[st],
+          statusTone: st === "completed" ? "success" : st === "in_progress" ? "primary" : "warn",
+          deadlineText: dl.text,
+          deadlineTone: dl.tone,
+          progress: circularProgressFromRecipients(circular.recipients) ?? 0,
+          lastAction: circular.result || undefined,
+          extraChips: [
+            { label: `${toFa(counts.acknowledged)}/${toFa(counts.total)} رؤیت`, tone: "muted" },
+            ...(late ? [{ label: "تأخیر", tone: "late" as const }] : []),
+          ],
+          // تنها عمل مستقیم ردیف: رؤیت/رد ابلاغیهٔ خودم
+          rowActions: needsMyAck
+            ? [
+                {
+                  label: "رؤیت و تایید",
+                  tone: "success",
+                  onClick: () => {
+                    acknowledgeCircular(a.id, myPersonId, "رؤیت شد");
+                    toast.success("ابلاغیه رؤیت شد");
+                  },
+                },
+                {
+                  label: "رد",
+                  tone: "danger",
+                  onClick: () => {
+                    acknowledgeCircular(a.id, myPersonId, "رد شد");
+                    toast.info("ابلاغیه رد شد");
+                  },
+                },
+              ]
+            : undefined,
+        };
+        return [row];
+      }),
+    [list, now, personById, myPersonId, acknowledgeCircular, isCircularLate],
+  );
 
   return (
     <div>
-      {/* ---------- ۱) شاخص‌های مهم ---------- */}
-      <div className="grid grid-cols-2 gap-2 pt-1">
-        {STATUS_FILTERS.map((s) => {
-          const sel = statusFilter === s.key;
-          return (
+      {/* سربرگ صفحه — توضیح یک‌خطی + عمل اصلی (فقط دفتر) */}
+      <div className="flex items-center justify-between gap-2 pb-1">
+        <p className="text-[12.5px] leading-5 text-cmuted">
+          ابلاغیه با ثبت رؤیت به تفکیک مخاطب؛ اقدام‌دارها مهلت اجرا دارند
+        </p>
+        {isOffice && onNewDoc && (
+          <button
+            type="button"
+            onClick={() => onNewDoc("memo")}
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-cprimary px-3.5 text-[13px] font-bold text-white transition-transform active:scale-95"
+          >
+            <Plus size={15} aria-hidden />
+            ثبت ابلاغیه
+          </button>
+        )}
+      </div>
+
+      {/* ۱) شاخص‌ها — کلیک = فیلتر */}
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-2 pt-1">
+        {STATUS_FILTERS.map((s) => (
+          <KpiChip
+            key={s.key}
+            label={s.label}
+            count={stats[s.key]}
+            tone={s.tone}
+            selected={statusFilter === s.key}
+            onClick={() => setStatusFilter((p) => (p === s.key ? "all" : s.key))}
+          />
+        ))}
+      </div>
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-2">
+        <KpiChip
+          label="ابلاغیه‌های من (ارسال‌کننده)"
+          count={list.filter((a) => a.mainDgId === myPersonId).length}
+          tone="primary"
+          selected={myFilter === "mine"}
+          onClick={() => setMyFilter((p) => (p === "mine" ? "all" : "mine"))}
+        />
+        <KpiChip
+          label="نیازمند رؤیت من"
+          count={myAckPendingCount}
+          tone="warn"
+          selected={myFilter === "received" && ackPendingOnly}
+          onClick={() => setMyFilter((p) => (p === "received" && ackPendingOnly ? "all" : "received"))}
+        />
+        <KpiChip
+          label="دارای تأخیر"
+          count={lateCount}
+          tone="late"
+          selected={lateOnly}
+          onClick={() => setLateOnly((v) => !v)}
+        />
+      </div>
+
+      {/* ۲) جستجو و فیلترها */}
+      <div className="pb-2">
+        <SearchInput value={q} onChange={setQ} placeholder="جستجو: موضوع، شماره، مرجع، مخاطب…" label="جستجو در ابلاغیه‌ها" />
+        <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
+          {PERIODS.map((p) => (
             <button
-              key={s.key}
-              onClick={() => setStatusFilter((prev) => (prev === s.key ? "all" : s.key))}
-              aria-pressed={sel}
+              key={p.key}
+              type="button"
+              onClick={() => setPeriod(p.key)}
+              aria-pressed={period === p.key}
               className={
-                "rounded-2xl border p-3 text-right transition-all active:scale-[0.97] " +
-                (sel ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard2 hover:border-cprimary/50")
+                "shrink-0 rounded-full border px-3.5 py-1.5 text-[13.5px] font-bold transition-all active:scale-95 " +
+                (period === p.key ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
               }
             >
-              <span className="block text-[12.5px] font-bold text-cmuted">{s.label}</span>
-              <span className="num mt-0.5 block text-[23px] font-extrabold leading-none" style={{ color: s.color }}>
-                {toFa(stats[s.key === "all" ? "pending" : s.key])}
-              </span>
+              {p.label}
             </button>
-          );
-        })}
+          ))}
+          {hasFilter && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="shrink-0 rounded-full border border-cdanger/40 bg-cdanger/10 px-3 py-1.5 text-[12.5px] font-bold text-cdanger transition-transform active:scale-95"
+            >
+              پاک‌سازی فیلترها
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* شاخص‌های خاص کاربر */}
-      <div className="mt-2 flex gap-2">
-        <button
-          onClick={() => setMyFilter((prev) => (prev === "mine" ? "all" : "mine"))}
-          aria-pressed={myFilter === "mine"}
-          className={
-            "flex-1 rounded-2xl border p-2.5 text-right transition-all active:scale-[0.97] " +
-            (myFilter === "mine" ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard2 hover:border-cprimary/50")
-          }
-        >
-          <span className="block text-[12px] font-bold text-cmuted">ابلاغیه‌های من</span>
-          <span className="num mt-0.5 block text-[19px] font-extrabold leading-none text-cprimary">
-            {toFa(list.filter((a) => a.mainDgId === myPersonId).length)}
-          </span>
-        </button>
-        <button
-          onClick={() => setMyFilter((prev) => (prev === "received" ? "all" : "received"))}
-          aria-pressed={myFilter === "received"}
-          className={
-            "flex-1 rounded-2xl border p-2.5 text-right transition-all active:scale-[0.97] " +
-            (myFilter === "received" ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard2 hover:border-cprimary/50")
-          }
-        >
-          <span className="block text-[12px] font-bold text-cmuted">دریافتی نیازمند اقدام</span>
-          <span className="num mt-0.5 block text-[19px] font-extrabold leading-none text-cwarn">
-            {toFa(needActionCount)}
-          </span>
-        </button>
+      {/* ۳) فهرست */}
+      <ListToolbar view={view} onViewChange={setView} onExport={exportCsv} canExport={list.length > 0} resultCount={list.length} />
+      <AssignmentList
+        rows={rows}
+        view={view}
+        onOpenDetail={onOpenDetail}
+        columns={[
+          { key: "source", label: "مرجع", render: (r) => <span className="text-cmuted">{r.badge ?? "—"}</span> },
+          { key: "acks", label: "رؤیت", render: (r) => <span className="num text-cmuted">{r.extraChips?.[0]?.label ?? "—"}</span> },
+        ]}
+        emptyState={
+          <ListEmptyState
+            icon={<Megaphone size={26} />}
+            title={q.trim() ? "نتیجه‌ای برای این جستجو نیست" : "ابلاغیه‌ای ثبت نشده است"}
+            hint={q.trim() ? "عبارت دیگری را امتحان کنید یا فیلترها را پاک کنید" : "با دکمهٔ «ثبت ابلاغیه» بالای صفحه، ابلاغیهٔ جدید ثبت کنید"}
+          />
+        }
+      />
 
-        <button
-          onClick={() => setLateOnly((v) => !v)}
-          aria-pressed={lateOnly}
-          className={
-            "flex-1 rounded-2xl border p-2.5 text-right transition-all active:scale-[0.97] " +
-            (lateOnly ? "border-cdanger bg-cdanger/10" : "border-cborder bg-ccard2 hover:border-cdanger/40")
-          }
-        >
-          <span className="block text-[12px] font-bold text-cmuted">دارای تأخیر</span>
-          <span className="num mt-0.5 block text-[19px] font-extrabold leading-none text-cdanger">
-            {toFa(assignments.filter((a) => a.docType === "memo" && isCircularLate(a)).length)}
-          </span>
-        </button>
-      </div>
-
-      {/* گزارش اقدام مخاطبان — از همان فهرست فیلترشده */}
+      {/* ۴) گزارش اختصاصی */}
       {actionByPerson.length > 0 && (
         <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-          <h3 className="text-[14.5px] font-extrabold">گزارش اقدام مخاطبان</h3>
+          <h3 className="text-[14px] font-extrabold">گزارش اقدام مخاطبان</h3>
           <p className="mt-0.5 text-[11.5px] text-cmuted">در همین فهرست فیلترشده — مبنا: هر مخاطب در هر ابلاغیه</p>
           <div className="mt-2 space-y-1.5">
             {actionByPerson.slice(0, 8).map((row) => (
               <div key={row.id} className="flex items-center gap-2">
-                <span className="w-28 shrink-0 truncate text-[12.5px] font-bold text-ctext">{row.name}</span>
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-cmuted/15">
-                  <div className="h-full rounded-full bg-csuccess" style={{ width: `${(row.done / row.total) * 100}%` }} />
-                </div>
-                <span className="num w-16 shrink-0 text-left text-[12px] font-bold text-cmuted">
+                <span className="w-28 shrink-0 truncate text-[12px] font-bold text-ctext">{row.name}</span>
+                <span className="h-2 flex-1 overflow-hidden rounded-full bg-cmuted/15">
+                  <span className="block h-full rounded-full bg-csuccess" style={{ width: `${(row.done / row.total) * 100}%` }} />
+                </span>
+                <span className="num w-16 shrink-0 text-left text-[11.5px] font-bold text-cmuted">
                   {toFa(row.done)}/{toFa(row.total)} اقدام
                 </span>
               </div>
@@ -370,289 +454,50 @@ export function CircularsPane({ onOpenDetail }: { onOpenDetail: (id: string) => 
         </section>
       )}
 
-      {/* ---------- ۲) جستجو و فیلترها ---------- */}
-      <div className="mt-3">
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          className="w-full rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14.5px] outline-none placeholder:text-cmuted focus:border-cprimary/60"
-          placeholder="جستجو: موضوع، شماره، مرجع، مخاطب..."
-          aria-label="جستجو در ابلاغیه‌ها"
-        />
-        <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
-          {PERIODS.map((p) => (
-            <button
-              key={p.key}
-              onClick={() => setPeriod(p.key)}
-              aria-pressed={period === p.key}
-              className={
-                "num shrink-0 rounded-full border px-3.5 py-1.5 text-[14px] font-bold transition-all active:scale-95 " +
-                (period === p.key ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
-              }
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ابزار نمای فهرست: کارت/جدول + خروجی CSV */}
-      <div className="mt-1 flex items-center gap-1.5 pb-1">
-        <button
-          onClick={() => setView("cards")}
-          aria-pressed={view === "cards"}
-          className={
-            "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12.5px] font-bold transition-all active:scale-95 " +
-            (view === "cards" ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-cmuted")
-          }
-        >
-          <LayoutList size={13} />
-          کارت
-        </button>
-        <button
-          onClick={() => setView("table")}
-          aria-pressed={view === "table"}
-          className={
-            "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12.5px] font-bold transition-all active:scale-95 " +
-            (view === "table" ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-cmuted")
-          }
-        >
-          <Table2 size={13} />
-          جدولی
-        </button>
-        <button
-          onClick={exportCsv}
-          disabled={list.length === 0}
-          className="ms-auto flex items-center gap-1 rounded-full border border-cborder bg-ccard2 px-2.5 py-1 text-[12.5px] font-bold text-cmuted transition-colors hover:text-cprimary disabled:opacity-50"
-        >
-          <Download size={13} />
-          خروجی CSV
-        </button>
-      </div>
-
-      {/* ---------- ۳) فهرست ابلاغیه‌ها ---------- */}
-      {view === "cards" ? (
-        list.length === 0 ? (
-          <EmptyState />
-        ) : (
-          <div className="space-y-2 pt-1">                {list.map((a) => {
-              const st = circularStatusOf(a, now);
-              const counts = circularAckCounts(a);
-              const circular = a.circular;
-              if (!circular) return null;
-              const progress = circularProgressFromRecipients(circular.recipients);
-              const myRecipient = circular.recipients.find((r) => r.personId === myPersonId);
-              const dl = deadlineInfo(a, now);              const isreceived = !!(myRecipient && myRecipient.ackStatus === "not_acknowledged");
-              return (
-                <button
-                  key={a.id}
-                  onClick={() => onOpenDetail(a.id)}
-                  className={"relative block w-full overflow-hidden rounded-2xl border border-cborder bg-ccard2 p-3.5 pl-4 text-right transition-transform active:scale-[0.985]" + (isreceived ? " border-cdanger" : "")}
-                >
-                  <span
-                    className="absolute inset-y-0 right-0 w-1"
-                    style={{
-                      background:
-                        st === "completed" ? "var(--success)" : st === "in_progress" ? "var(--primary)" : "var(--warn)",
-                    }}
-                    aria-hidden
-                  />
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-[16px] font-bold leading-6">{a.title}</h3>
-                    <span className="num shrink-0 rounded-full bg-ccard px-2 py-0.5 text-[11.5px] font-bold text-cmuted">
-                      {a.letterNo}
-                    </span>
-                  </div>
-                  <p className="mt-1 truncate text-[13px] text-cmuted">
-                    ارسال: {personById(a.mainDgId).name} · تاریخ ابلاغ: {fmtJDate(a.circular?.publishDateKey ?? a.regDateKey)}
-                    · مرجع: {a.circular?.source ?? "—"}
-                  </p>
-                  {/* کارت‌های مخاطبان */}
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {a.circular?.recipients.slice(0, 5).map((r, idx) => {
-                      const p = personById(r.personId);
-                      const label = CIRCULAR_ACK_LABEL[r.ackStatus];
-                      const color = r.ackStatus === "acknowledged" ? "text-emerald-500" : r.ackStatus === "declined" ? "text-red-500" : "text-amber-500";
-                      const isMy = r.personId === myPersonId;
-                      return (
-                        <div
-                          key={idx}
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${color} ${isMy ? "ring-2 ring-cprimary/50" : ""}`}
-                          title={`${p.name} - ${label}`}
-                        >
-                          <CheckCircle size={10} aria-hidden />
-                          {p.name}
-                        </div>
-                      );
-                    })}
-                    {circular?.recipients?.length && circular.recipients.length > 5 && (
-                      <span className="num rounded-full bg-ccard px-2 py-0.5 text-[11px] font-bold text-cmuted">
-                        +{toFa(circular.recipients.length - 5)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-2.5 flex items-center justify-between gap-2">
-                    <span className={"num rounded-full px-2 py-0.5 text-[12px] font-bold " + deadlineChipClass(dl.tone)}>
-                      {dl.text}
-                    </span>
-                    <span className="num rounded-full px-2 py-0.5 text-[12px] font-bold bg-cprimary-soft text-cprimary">
-                      {toFa(progress ?? 0)}٪ · {counts.acknowledged}/{counts.total} رؤیت
-                    </span>
-                  </div>
-                  {/* دکمه رؤیت برای کاربر */}
-                  {isreceived && (
-                    <div className="mt-2 flex gap-2">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          acknowledgeCircular(a.id, myPersonId, "رؤیت شد - بررسی و اجرای 날까지");
-                          toast.success("ابلاغیه رؤیت شد");
-                        }}
-                        className="flex-1 rounded-xl bg-emerald-600 py-2 text-[13px] font-extrabold text-white transition-transform active:scale-[0.97]"
-                      >
-                        رؤیت و تایید
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          acknowledgeCircular(a.id, myPersonId, "رد شد - نیاز به توضیح بیشتر");
-                          toast.info("ابلاغیه رد شد");
-                        }}
-                        className="rounded-xl border border-red-600/60 px-4 py-2 text-[13px] font-extrabold text-red-500 transition-transform active:scale-[0.97]"
-                      >
-                        رد
-                      </button>
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )
-      ) : list.length === 0 ? (
-        <EmptyState table />
-      ) : (
-        <div className="slim-scroll mt-1 overflow-x-auto rounded-2xl border border-cborder bg-ccard2">
-          <table className="w-full min-w-[560px] border-collapse text-right text-[13px]">
-            <thead>
-              <tr className="border-b border-cborder bg-ccard text-[12px] text-cmuted">
-                <th className="px-2 py-2 font-bold">شماره</th>
-                <th className="px-2 py-2 font-bold">موضوع</th>
-                <th className="px-2 py-2 font-bold">مسئول</th>
-                <th className="px-2 py-2 font-bold">مرجع</th>
-                <th className="px-2 py-2 font-bold">مخاطبان</th>
-                <th className="px-2 py-2 font-bold">وضعیت رؤیت</th>
-                <th className="px-2 py-2 font-bold">مهلت</th>
-                <th className="px-2 py-2 font-bold">وضعیت</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((a) => {
-                const st = circularStatusOf(a, now);
-                const counts = circularAckCounts(a);
-                const dl = deadlineInfo(a, now);
-                return (
-                  <tr
-                    key={a.id}
-                    onClick={() => onOpenDetail(a.id)}
-                    className="cursor-pointer border-b border-cborder/50 last:border-b-0 transition-colors hover:bg-ccard"
-                  >
-                    <td className="num px-2 py-2 whitespace-nowrap font-bold">{a.letterNo}</td>
-                    <td className="px-2 py-2 font-semibold">{a.title}</td>
-                    <td className="px-2 py-2 whitespace-nowrap">{personById(a.mainDgId).name}</td>
-                    <td className="px-2 py-2 whitespace-nowrap">{a.circular?.source ?? "—"}</td>
-                    <td className="num px-2 py-2 whitespace-nowrap">{counts.total}</td>
-                    <td className="px-2 py-2 whitespace-nowrap">
-                      <span className="rounded-full bg-emerald-600/10 px-2 py-0.5 text-[11px] font-bold text-emerald-500">
-                        {toFa(counts.acknowledged)}
-                      </span>
-                      <span className="text-[11px] text-cmuted mx-1">/</span>
-                      <span className="rounded-full bg-amber-600/10 px-2 py-0.5 text-[11px] font-bold text-amber-500">
-                        {toFa(counts.declined)}
-                      </span>
-                      <span className="text-[11px] text-cmuted mx-1">/</span>
-                      <span className="rounded-full bg-red-600/10 px-2 py-0.5 text-[11px] font-bold text-red-600">
-                        {toFa(counts.total - counts.acknowledged - counts.declined)}
-                      </span>
-                    </td>
-                    <td className="num px-2 py-2 whitespace-nowrap">{dl.text}</td>
-                    <td className="px-2 py-2 whitespace-nowrap">
-                      <span
-                        className={
-                          "rounded-full px-2 py-0.5 text-[11.5px] font-bold " +
-                          (st === "completed" ? "bg-emerald-600/10 text-emerald-500" : st === "in_progress" ? "bg-cprimary-soft text-cprimary" : "bg-cwarn/10 text-cwarn")
-                        }
-                      >
-                        {CIRCULAR_STATUS_LABEL[st]}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* ---------- ۶) گزارش اختصاصی (از همان فهرست فیلترشده) ---------- */}
       <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="text-[14.5px] font-extrabold">توزیع ابلاغیه‌ها بر اساس مسئول ارسال</h3>
+        <h3 className="text-[14px] font-extrabold">توزیع بر اساس مسئول ارسال</h3>
         {bySender.length === 0 ? (
-          <p className="py-3 text-center text-[13px] text-cmuted">داده‌ای برای نمایش نیست</p>
+          <p className="py-3 text-center text-[12.5px] text-cmuted">داده‌ای برای نمایش نیست</p>
         ) : (
           <div className="mt-2 space-y-1.5">
             {bySender.slice(0, 6).map((row) => (
-              <div key={row.id} className="flex items-center gap-2">
-                <Avatar name={personById(row.id).name} color={personById(row.id).color} src={personById(row.id).photo} size={20} />
-                <span className="w-24 shrink-0 truncate text-[12.5px] font-bold text-ctext">{personById(row.id).name}</span>
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-cmuted/15">
-                  <div className="h-full rounded-full bg-cprimary" style={{ width: `${(row.count / maxSender) * 100}%` }} />
-                </div>
-                <span className="num w-5 shrink-0 text-left text-[12px] font-bold text-cmuted">{toFa(row.count)}</span>
-              </div>
+              <button key={row.id} type="button" onClick={() => setDg(row.id)} className="flex w-full items-center gap-2 text-right">
+                <span className="w-24 shrink-0 truncate text-[12px] font-bold text-ctext">{personById(row.id).name}</span>
+                <span className="h-2 flex-1 overflow-hidden rounded-full bg-cmuted/15">
+                  <span className="block h-full rounded-full bg-cprimary" style={{ width: `${(row.count / maxSender) * 100}%` }} />
+                </span>
+                <span className="num w-5 shrink-0 text-left text-[11.5px] font-bold text-cmuted">{toFa(row.count)}</span>
+              </button>
             ))}
           </div>
         )}
       </section>
 
       <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="text-[14.5px] font-extrabold">روند ثبت و تکمیل ابلاغیه‌ها — ۶ هفته اخیر</h3>
+        <h3 className="text-[14px] font-extrabold">روند ثبت و تکمیل — ۶ هفته اخیر</h3>
         <div className="mt-3 flex items-end gap-3">
           {trend.map((t) => (
             <div key={t.label} className="flex flex-1 flex-col items-center">
-              <span className="num h-5 text-[13px] font-extrabold text-ctext">
+              <span className="num h-5 text-[12.5px] font-extrabold text-ctext">
                 {toFa(t.regs)}/{toFa(t.completed)}
               </span>
-              <div className="flex h-28 w-full items-end gap-1" role="img" aria-label={`ثبت: ${t.regs}، تکمیل: ${t.completed} — ${t.label}`}>
-                <div className="w-full rounded-t-md bg-blue-600" style={{ height: `${Math.max((t.regs / maxTrend) * 95, 2)}%`, minHeight: 2 }} />
-                <div className="w-full rounded-t-md bg-emerald-600" style={{ height: `${Math.max((t.completed / maxTrend) * 95, 2)}%`, minHeight: 2 }} />
+              <div className="flex h-24 w-full items-end gap-1" role="img" aria-label={`ثبت: ${t.regs}، تکمیل: ${t.completed} — ${t.label}`}>
+                <span className="w-full rounded-t-md bg-cprimary" style={{ height: `${Math.max((t.regs / maxTrend) * 95, 2)}%`, minHeight: 2 }} />
+                <span className="w-full rounded-t-md bg-csuccess" style={{ height: `${Math.max((t.completed / maxTrend) * 95, 2)}%`, minHeight: 2 }} />
               </div>
-              <span className="mt-1.5 text-center text-[11.5px] leading-4 text-cmuted">{t.label}</span>
+              <span className="mt-1.5 text-center text-[11px] leading-4 text-cmuted">{t.label}</span>
             </div>
           ))}
         </div>
-        <div className="mt-2 flex items-center justify-center gap-4 text-[11.5px] text-cmuted">
-          <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm bg-blue-600" /> ثبت ابلاغیه</span>
-          <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm bg-emerald-600" /> تکمیل (بررسی)</span>
+        <div className="mt-2 flex items-center justify-center gap-4 text-[11px] text-cmuted">
+          <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm bg-cprimary" /> ثبت ابلاغیه</span>
+          <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm bg-csuccess" /> تکمیل</span>
         </div>
       </section>
 
-      <p className="mt-3 text-center text-[12px] text-cmuted">
-        ثبت ابلاغیه جدید با دکمه (+) پایین صفحه انجام می‌شود؛ رؤیت و پیگیری با لمس هر ردیف افزوده می‌شود.
-      </p>
-    </div>
-  );
-}
-
-function EmptyState({ table = false }: { table?: boolean }) {
-  return (
-    <div className="flex flex-col items-center gap-3 py-14 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ccard2 text-cmuted">
-        <FileText size={26} />
-      </span>
-      <p className="text-[14px] font-bold text-csoft">{table ? "ردیفی در جدول نیست" : "ابلاغیه‌ای ثبت نشده است"}</p>
-      <p className="text-[12.5px] leading-4 text-cmuted">
-        برای ثبت ابلاغیه، از دکمه (+) پایین صفحه استفاده کنید و نوع «ابلاغیه» را انتخاب نمایید.
+      {/* راهنمای کوتاه */}
+      <p className="mt-3 rounded-xl bg-cmuted/10 px-3 py-2 text-center text-[11.5px] leading-5 text-cmuted">
+        جزئیات، مخاطبان و سوابق هر ابلاغیه با لمس ردیف باز می‌شود؛ رؤیت و رد ابلاغیهٔ خودتان مستقیم روی همین ردیف است.
       </p>
     </div>
   );
