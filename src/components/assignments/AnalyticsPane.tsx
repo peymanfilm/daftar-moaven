@@ -1,234 +1,505 @@
 "use client";
 
-// پنل «تحلیل» — داشبورد گزارش تحلیلی و رتبه‌بندی مدیران (صفحه ۱۳ طرح، فاز ۲)
-// همهٔ اعداد به‌صورت قطعی از استور محاسبه می‌شوند (بدون ثابت ساختگی)
-// طراحی تخت: نمودار میله‌ای سه‌ستونه با رنگ‌های تخت سازمانی
+// پنل «تحلیل» — گزارش مدیریتی تکالیف (بازنویسی صادقانه)
+//
+// اصول این گزارش:
+//  • همهٔ اعداد از رکوردهای واقعی استور و کتابخانهٔ src/lib/assignment-metrics.ts
+//    (منبع واحد حقیقت) محاسبه می‌شوند — هیچ عدد ساختگی وجود ندارد.
+//  • «پاسخ‌دادن ≠ تکمیل» — پاسخ مکاتبه و خاتمهٔ تکلیف دو شاخص جدایند.
+//  • هر درصد با پایهٔ صریح نمایش داده می‌شود؛ نبودِ دادهٔ کافی یعنی
+//    «دادهٔ کافی نیست»، نه صفر.
+//  • هر کارت با drill-down واقعی (buildUrl/pushUrl) به فهرست فیلترشده می‌رود.
+//  • «اکنون» با useNow تازه می‌شود (قبلاً در mount منجمد بود و چیپ‌ها کهنه می‌شدند).
+// طراحی تخت: بدون گرادیان و سایه — فقط توکن‌های تم.
 
-import { useMemo, useState } from "react";
-import { AlertTriangle, Clock } from "lucide-react";
-import { useApp } from "@/lib/store";
-import { usePeople } from "@/hooks/use-people";
-import { dateToKey, diffDaysKeys, parseJKey } from "@/lib/jalali";
+import { useMemo, type ReactNode } from "react";
+import { useApp, isAdminRole } from "@/lib/store";
+import { useMe, usePersonLookup } from "@/hooks/use-people";
+import { useNow } from "@/hooks/use-now";
+import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
+import {
+  docTypeMetrics,
+  dgResponsiveness,
+  isOpen,
+  isLate,
+  reportMetrics,
+} from "@/lib/assignment-metrics";
+import { corrReplyStateOf } from "@/lib/assignment-query";
+import { buildUrl, pushUrl } from "@/lib/url-route";
 import { toFa } from "@/lib/format";
-import { MINUTES_PER_DAY } from "@/lib/constants";
-import { Avatar } from "@/components/app/Avatar";
-import type { Assignment } from "@/lib/types";
+import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
+import type { DocType } from "@/lib/types";
 
-type Period = "week" | "month" | "quarter" | "year";
-
-const PERIODS: { key: Period; label: string }[] = [
-  { key: "week", label: "این هفته" },
-  { key: "month", label: "این ماه" },
-  { key: "quarter", label: "سه ماهه" },
-  { key: "year", label: "سالانه" },
+const DOC_TYPES: { key: DocType; label: string }[] = [
+  { key: "note", label: "مکاتبات" },
+  { key: "council", label: "مصوبات" },
+  { key: "memo", label: "ابلاغیه‌ها" },
+  { key: "verbal", label: "دستورات شفاهی" },
 ];
 
-/** آیا تاریخ ثبت تکلیف در بازهٔ انتخابی است؟ (هفته = ۷ روز اخیر، ماه/سال جلالی، سه‌ماهه = ۳ ماه جلالی اخیر) */
-function inPeriod(a: Assignment, period: Period, todayKey: string): boolean {
-  if (period === "week") {
-    const d = diffDaysKeys(a.regDateKey, todayKey);
-    return d >= -6 && d <= 0;
+/** عدد اعشاری با ممیز فارسی: 3.5 → «۳٫۵» */
+function faDec(x: number): string {
+  return toFa(x.toFixed(1)).replace(".", "٫");
+}
+
+/** کارت KPI — با onClick دکمهٔ ناوبری است، بدون آن عدد ساده (غیرقابل کلیک) */
+function KpiCard({
+  label,
+  count,
+  countClass,
+  sub,
+  onClick,
+  ariaLabel,
+}: {
+  label: string;
+  count: number;
+  countClass?: string;
+  sub?: ReactNode;
+  onClick?: () => void;
+  ariaLabel: string;
+}) {
+  const cls =
+    "flex min-h-[96px] flex-col items-start justify-center gap-1.5 rounded-2xl border border-cborder bg-ccard2 p-3.5 text-right";
+  const body = (
+    <>
+      <span className={"num text-[30px] font-extrabold leading-none " + (countClass ?? "text-ctext")}>
+        {toFa(count)}
+      </span>
+      <span className="text-[12px] font-bold leading-4 text-cmuted">{label}</span>
+      {sub}
+    </>
+  );
+  if (!onClick) {
+    return (
+      <div className={cls} role="group" aria-label={ariaLabel}>
+        {body}
+      </div>
+    );
   }
-  const reg = parseJKey(a.regDateKey);
-  const now = parseJKey(todayKey);
-  if (period === "month") return reg.jy === now.jy && reg.jm === now.jm;
-  if (period === "quarter") {
-    const cur = now.jy * 12 + (now.jm - 1);
-    const r = reg.jy * 12 + (reg.jm - 1);
-    return r <= cur && r >= cur - 2;
-  }
-  return reg.jy === now.jy;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      className={cls + " transition-colors hover:border-cprimary/40"}
+    >
+      {body}
+    </button>
+  );
 }
 
 export function AnalyticsPane() {
   const assignments = useApp((s) => s.assignments);
-  const people = usePeople();
-  const [period, setPeriod] = useState<Period>("month");
-  const [now] = useState(() => new Date());
+  const me = useMe();
+  const isOffice = isAdminRole(me);
+  const personById = usePersonLookup();
+
+  // ساعت زنده — شاخص‌ها و چیپ‌های مهلت هر ۳۰ ثانیه تازه می‌شوند
+  const nowMs = useNow(REFRESH_INTERVAL_NORMAL);
+  const now = useMemo(() => new Date(nowMs), [nowMs]);
   const todayKey = dateToKey(now);
-  const nowMin = now.getHours() * 60 + now.getMinutes();
 
-  const stats = useMemo(() => {
-    const list = assignments.filter((a) => inPeriod(a, period, todayKey));
-    const archived = list.filter((a) => a.status === "archived");
-    const nonArchived = list.filter((a) => a.status !== "archived");
-    const total = list.length;
+  // شاخص‌های اصلی گزارش — از منبع واحد حقیقت (assignment-metrics)
+  const m = useMemo(() => reportMetrics(assignments, now), [assignments, now]);
+  const dgRows = useMemo(() => dgResponsiveness(assignments, now), [assignments, now]);
+  const docStats = useMemo(
+    () => DOC_TYPES.map((t) => ({ ...t, mt: docTypeMetrics(assignments, now, t.key) })),
+    [assignments, now],
+  );
 
-    // نرخ تحقق = (تعداد بایگانی + مجموع نسبت پیشرفت فعال‌ها) / کل بازه
-    const sumProgress = nonArchived.reduce((n, a) => n + a.progress, 0);
-    const rate = total > 0 ? Math.round((100 * (archived.length + sumProgress / 100)) / total) : 0;
+  // تأخیرِ اقلام باز — شاخصی جدا از تأخیرِ ثبت‌شدهٔ خاتمه‌یافته‌ها
+  const openLate = useMemo(
+    () => assignments.filter((a) => isOpen(a, now) && isLate(a, now)).length,
+    [assignments, now],
+  );
 
-    // میانگین زمان پاسخگویی: فاصلهٔ ثبت تا خاتمه برای بایگانی‌شده‌های بازه
-    const closedOnes = archived.filter((a) => a.closedDateKey);
-    const avgResp =
-      closedOnes.length > 0
-        ? closedOnes.reduce((n, a) => n + diffDaysKeys(a.closedDateKey!, a.regDateKey), 0) / closedOnes.length
-        : null;
+  // تفکیک بی‌پاسخ مکاتبات — دقیقاً با همان قاعدهٔ فهرست مکاتبات (corrReplyStateOf)
+  const corr = useMemo(() => {
+    let awaiting = 0;
+    let late = 0;
+    for (const a of assignments) {
+      if (a.docType !== "note") continue;
+      const st = corrReplyStateOf(a, now);
+      if (st === "awaiting") awaiting += 1;
+      else if (st === "late") late += 1;
+    }
+    return { awaiting, late };
+  }, [assignments, now]);
 
-    // موارد بحرانی و رسوب‌کرده: اهمیت آنی یا (فعال و از مهلت گذشته)
-    const overMin = (a: Assignment) =>
-      diffDaysKeys(a.deadlineDateKey, todayKey) * MINUTES_PER_DAY + (a.deadlineMin - nowMin);
-    const criticalCount = list.filter(
-      (a) => a.status !== "archived" && (a.importance === "critical" || (a.status === "active" && overMin(a) < 0)),
-    ).length;
+  // میانگین تأخیرِ ثبت‌شدهٔ خاتمه‌یافته‌ها — فقط مقادیر مثبت (منفی = تعجیل، تأخیر نیست)
+  const closedDelay = useMemo(() => {
+    const vals: number[] = [];
+    for (const a of assignments) {
+      if (a.status === "archived" && typeof a.delayDays === "number" && a.delayDays > 0) {
+        vals.push(a.delayDays);
+      }
+    }
+    const base = vals.length;
+    const avg = base > 0 ? Math.round((vals.reduce((s, v) => s + v, 0) / base) * 10) / 10 : null;
+    return { base, avg };
+  }, [assignments]);
 
-    // نمودار وضعیت: تکمیل‌شده / در حال اقدام / تاخیردار
-    const completed = archived.length;
-    const inProgress = nonArchived.length;
-    const delayed = list.filter((a) => a.status === "active" && overMin(a) < 0).length;
+  // روند ۸ هفتهٔ اخیر — ثبت‌شده (regDateKey) و خاتمه‌یافته (closedDateKey) در پنجره‌های ۷ روزه
+  const trend = useMemo(() => {
+    const weeks: { label: string; created: number; closed: number }[] = [];
+    for (let i = 7; i >= 0; i -= 1) {
+      const startKey = addDaysKey(todayKey, -(7 * i + 6));
+      weeks.push({ label: fmtJDate(startKey, { withYear: false }), created: 0, closed: 0 });
+    }
+    for (const a of assignments) {
+      const regAgo = diffDaysKeys(todayKey, a.regDateKey);
+      if (regAgo >= 0 && regAgo < 56) weeks[7 - Math.floor(regAgo / 7)].created += 1;
+      if (a.closedDateKey) {
+        const closedAgo = diffDaysKeys(todayKey, a.closedDateKey);
+        if (closedAgo >= 0 && closedAgo < 56) weeks[7 - Math.floor(closedAgo / 7)].closed += 1;
+      }
+    }
+    return weeks;
+  }, [assignments, todayKey]);
 
-    // رتبه‌بندی مدیران (حداقل یک تکلیف در بازه)
-    type Row = { id: string; rate: number; lateActive: number };
-    const rows = people.filter((p) => p.kind === "director")
-      .map((p) => {
-        const mine = list.filter((a) => a.mainDgId === p.id);
-        if (mine.length === 0) return null;
-        const arc = mine.filter((a) => a.status === "archived").length;
-        const act = mine.filter((a) => a.status !== "archived");
-        const sp = act.reduce((n, a) => n + a.progress, 0);
-        const r: Row = {
-          id: p.id,
-          rate: Math.round((100 * (arc + sp / 100)) / mine.length),
-          lateActive: mine.filter((a) => a.status === "active" && overMin(a) < 0).length,
-        };
-        return r;
-      })
-      .filter((r): r is Row => r !== null)
-      .sort((a, b) => b.rate - a.rate);
+  const maxBar = Math.max(1, ...trend.map((w) => Math.max(w.created, w.closed)));
+  const onTimePct =
+    m.onTimeBase > 0 && m.onTimeCompleted != null
+      ? Math.round((m.onTimeCompleted / m.onTimeBase) * 100)
+      : null;
+  const latePctOfOpen = m.open > 0 ? Math.round((m.late / m.open) * 100) : null;
 
-    return { total, rate, avgResp, criticalCount, completed, inProgress, delayed, rows };
-  }, [assignments, people, period, todayKey, nowMin]);
-
-  const maxBar = Math.max(stats.completed, stats.inProgress, stats.delayed, 1);
-  const avgText =
-    stats.avgResp === null
-      ? "—"
-      : `${toFa(stats.avgResp.toFixed(1)).replace(".", "٫")} روز`;
-
-  const bars = [
-    { label: "تکمیل‌شده", count: stats.completed, color: "bg-csuccess" },
-    { label: "در حال اقدام", count: stats.inProgress, color: "bg-cprimary" },
-    { label: "تاخیردار", count: stats.delayed, color: "bg-cdanger" },
-  ];
+  // drill-down — نگاشت هر شاخص به فهرست فیلترشدهٔ همان شاخص
+  const goActive = () => pushUrl(buildUrl("assignments", null, { view: "active" }));
+  const goOverdue = () => pushUrl(buildUrl("assignments", null, { view: "active", rf: "overdue" }));
+  const goSoon = () => pushUrl(buildUrl("assignments", null, { view: "active", rf: "soon" }));
+  const goApprovals = () => pushUrl(buildUrl("assignments", null, { view: "approvals" }));
+  const goDg = (id: string) => pushUrl(buildUrl("assignments", null, { view: "active", dg: id }));
+  const goNote = (rf: string) => pushUrl(buildUrl("assignments", "note", { rf }));
+  const goCat = (cat: DocType) => pushUrl(buildUrl("assignments", cat));
 
   return (
     <div className="space-y-3 pt-1">
-      {/* چیپ‌های بازهٔ زمانی */}
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        {PERIODS.map((p) => {
-          const sel = period === p.key;
-          return (
-            <button
-              key={p.key}
-              onClick={() => setPeriod(p.key)}
-              aria-pressed={sel}
+      {/* خط سرآیند — مبنای گزارش */}
+      <p className="rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 text-[12px] leading-6 text-cmuted">
+        مبنای گزارش: <span className="num font-bold text-csoft">{toFa(m.total)}</span> رکورد واقعی ثبت‌شده — همهٔ
+        اعداد از همین داده محاسبه می‌شود؛ پاسخ‌دادن ≠ تکمیل.
+      </p>
+
+      {/* ردیف KPI — هر کارت به فهرست فیلترشدهٔ همان شاخص می‌رود */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <KpiCard
+          label="باز"
+          count={m.open}
+          onClick={goActive}
+          ariaLabel={`باز: ${toFa(m.open)} — نمایش کارتابل فعال`}
+        />
+        <KpiCard
+          label="دارای تأخیر"
+          count={m.late}
+          countClass={m.late > 0 ? "text-cdanger" : "text-ctext"}
+          sub={
+            latePctOfOpen != null ? (
+              <span className="num text-[11px] font-bold text-cdanger">{toFa(latePctOfOpen)}٪ از باز</span>
+            ) : undefined
+          }
+          onClick={goOverdue}
+          ariaLabel={`دارای تأخیر: ${toFa(m.late)} — نمایش فهرست تأخیردارها`}
+        />
+        <KpiCard
+          label="نزدیک به مهلت (۷۲ ساعت)"
+          count={m.dueSoon}
+          countClass={m.dueSoon > 0 ? "text-cwarn" : "text-ctext"}
+          onClick={goSoon}
+          ariaLabel={`نزدیک به مهلت: ${toFa(m.dueSoon)} — نمایش فهرست نزدیک به مهلت`}
+        />
+        <KpiCard
+          label="در انتظار تصمیم"
+          count={m.awaitingDecision}
+          countClass={m.awaitingDecision > 0 ? "text-cwarn" : "text-ctext"}
+          sub={
+            !isOffice ? (
+              <span className="text-[10.5px] leading-4 text-cmuted">نمای «تاییدات» فقط برای دفتر/رئیس</span>
+            ) : undefined
+          }
+          onClick={isOffice ? goApprovals : undefined}
+          ariaLabel={
+            isOffice
+              ? `در انتظار تصمیم: ${toFa(m.awaitingDecision)} — نمایش تاییدات`
+              : `در انتظار تصمیم: ${toFa(m.awaitingDecision)}`
+          }
+        />
+      </div>
+
+      {/* کیفیت تکمیل — با پایهٔ صریح و محدودیت صادقانه */}
+      <section className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
+        <h3 className="text-[14px] font-extrabold">کیفیت تکمیل</h3>
+
+        {/* نرخ تکمیل در موعد — مبنای محاسبه: خاتمه‌یافته‌های دارای تاریخ خاتمه */}
+        <div className="mt-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[12.5px] font-bold text-csoft">نرخ تکمیل در موعد</span>
+            {onTimePct != null ? (
+              <span className="num text-[24px] font-extrabold leading-none text-ctext">٪{toFa(onTimePct)}</span>
+            ) : (
+              <span className="text-[12.5px] font-bold text-cmuted">دادهٔ کافی نیست</span>
+            )}
+          </div>
+          {onTimePct != null && (
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-cmuted/20">
+              <div
+                className="h-full rounded-full bg-cprimary"
+                style={{ width: `${Math.min(100, Math.max(0, onTimePct))}%` }}
+              />
+            </div>
+          )}
+          <p className="num mt-1.5 text-[11px] text-cmuted">
+            از {toFa(m.onTimeBase)} خاتمه‌یافته با تاریخ خاتمه
+            {m.onTimeCompleted != null ? ` (${toFa(m.onTimeCompleted)} مورد در موعد)` : ""}
+          </p>
+          <p className="mt-1 text-[11px] leading-5 text-cmuted">
+            محدودیت: مقایسه بر پایهٔ مهلت نهایی انجام می‌شود؛ تاریخچهٔ تغییر مهلت (تمدید) نگهداری نمی‌شود.
+          </p>
+        </div>
+
+        {/* میانگین تأخیر ثبت‌شدهٔ خاتمه‌یافته‌ها */}
+        <div className="mt-3 border-t border-cborder/60 pt-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[12.5px] font-bold text-csoft">میانگین تأخیر خاتمه‌یافته‌ها</span>
+            {closedDelay.avg != null ? (
+              <span className="num text-[20px] font-extrabold leading-none text-ctext">
+                {faDec(closedDelay.avg)} روز
+              </span>
+            ) : (
+              <span className="text-[12.5px] font-bold text-cmuted">دادهٔ کافی نیست</span>
+            )}
+          </div>
+          <p className="num mt-1 text-[11px] text-cmuted">از {toFa(closedDelay.base)} رکورد دارای ثبت تأخیر</p>
+        </div>
+
+        {/* شاخص جدای «اقلام باز» — با یادآوری تفاوتش با تأخیرِ خاتمه‌یافته‌ها */}
+        <div className="mt-3 border-t border-cborder/60 pt-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[12.5px] font-bold text-csoft">تأخیرِ اقلام باز</span>
+            <span
               className={
-                "shrink-0 rounded-full border px-3.5 py-1.5 text-[14px] font-bold transition-all active:scale-95 " +
-                (sel ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
+                "num text-[20px] font-extrabold leading-none " + (openLate > 0 ? "text-cdanger" : "text-ctext")
               }
             >
-              {p.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ردیف KPI */}
-      <div className="grid grid-cols-2 gap-3">
-        {/* نرخ تحقق کل */}
-        <div className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
-          <span className="text-[13px] font-bold text-cmuted">نرخ تحقق کل</span>
-          <div className="num mt-1 text-[32px] font-extrabold leading-none text-ctext">٪{toFa(stats.rate)}</div>
-          <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-cmuted/20">
-            <div className="h-full rounded-full bg-cprimary" style={{ width: `${Math.min(100, Math.max(0, stats.rate))}%` }} />
+              {toFa(openLate)}
+            </span>
           </div>
-        </div>
-
-        {/* میانگین زمان پاسخگویی */}
-        <div className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
-          <span className="flex items-center gap-1.5 text-[13px] font-bold text-cmuted">
-            <Clock size={13} className="text-cprimary" aria-hidden />
-            میانگین زمان پاسخگویی
-          </span>
-          <div className="num mt-1.5 text-[27px] font-extrabold leading-none text-ctext">{avgText}</div>
-          <p className="mt-2 text-[11.5px] text-cmuted">از ثبت تا خاتمه — تکالیف بایگانی‌شدهٔ بازه</p>
-        </div>
-
-        {/* موارد بحرانی و رسوب‌کرده */}
-        <div className="col-span-2 flex items-center gap-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cdanger/10 text-cdanger">
-            <AlertTriangle size={22} aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[14.5px] font-bold">موارد بحرانی و رسوب‌کرده</p>
-            <p className="text-[13px] text-cmuted">نیازمند پیگیری فوری</p>
-          </div>
-          <span className="num text-[27px] font-extrabold leading-none text-cdanger">{toFa(stats.criticalCount)}</span>
-        </div>
-      </div>
-
-      {/* وضعیت تکالیف — نمودار میله‌ای تخت */}
-      <section className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="text-[14.5px] font-extrabold">وضعیت تکالیف</h3>
-        <div className="mt-3 flex items-end gap-3">
-          {bars.map((b) => {
-            const pct = (b.count / maxBar) * 100;
-            return (
-              <div key={b.label} className="flex flex-1 flex-col items-center">
-                <span className="num h-5 text-[14px] font-extrabold text-ctext">{toFa(b.count)}</span>
-                <div className="flex h-28 w-full items-end" role="img" aria-label={`${b.label}: ${b.count}`}>
-                  <div
-                    className={"w-full rounded-t-lg " + b.color}
-                    style={{ height: `${Math.max(pct, (6 / 112) * 100)}%`, minHeight: 6 }}
-                  />
-                </div>
-                <span className="mt-1.5 text-center text-[12px] leading-4 text-cmuted">{b.label}</span>
-              </div>
-            );
-          })}
+          <p className="mt-1 text-[11px] leading-5 text-cmuted">
+            شاخصی جدا از تأخیرِ خاتمه‌یافته‌ها — وضعیت جاری اقلام باز است، نه سابقهٔ خاتمه‌ها.
+          </p>
         </div>
       </section>
 
-      {/* رتبه‌بندی مدیران */}
+      {/* پاسخ‌گویی مکاتبات — پاسخ‌دادن با خاتمهٔ تکلیف یکی نیست */}
       <section className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="text-[14.5px] font-extrabold">رتبه‌بندی مدیران</h3>
-        <div className="mt-2.5 space-y-2">
-          {stats.rows.map((row, i) => {
-            const p = people.find((x) => x.id === row.id);
-            if (!p) return null;
-            const rank = i + 1;
-            return (
-              <div key={row.id} className="flex items-center gap-2.5 rounded-2xl border border-cborder bg-ccard2 p-3">
-                <Avatar name={p.name} color={p.color} src={p.photo} size={34} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14.5px] font-bold">{p.name}</p>
-                  <p className="truncate text-[12px] text-cmuted">{p.role}</p>
-                  {row.lateActive > 0 && (
-                    <p className="num mt-0.5 text-[12px] font-bold text-cdanger">({toFa(row.lateActive)} تاخیر فعال)</p>
-                  )}
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="num text-[15px] font-extrabold text-ctext">تحقق ٪{toFa(row.rate)}</span>
-                  <span
+        <h3 className="text-[14px] font-extrabold">پاسخ‌گویی مکاتبات</h3>
+
+        {/* بی‌پاسخ = نیازمند پاسخِ بدون پاسخ ثبت‌شده (در انتظار + تأخیر) */}
+        <div className="mt-3 flex items-baseline justify-between gap-2">
+          <span className="text-[12.5px] font-bold text-csoft">بی‌پاسخ (نیازمند پاسخ، بدون پاسخ)</span>
+          <span
+            className={
+              "num text-[24px] font-extrabold leading-none " + (m.corrNoReply > 0 ? "text-cdanger" : "text-ctext")
+            }
+          >
+            {toFa(m.corrNoReply)}
+          </span>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => goNote("awaiting")}
+            aria-label={`در انتظار پاسخ در موعد: ${toFa(corr.awaiting)} — نمایش در فهرست مکاتبات`}
+            className="flex min-h-[36px] items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[12px] font-bold text-ctext transition-colors hover:border-cprimary/40"
+          >
+            در انتظار (در موعد)
+            <span className="num text-cwarn">{toFa(corr.awaiting)}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => goNote("late")}
+            aria-label={`تأخیر در پاسخ: ${toFa(corr.late)} — نمایش در فهرست مکاتبات`}
+            className="flex min-h-[36px] items-center gap-1.5 rounded-full border border-cdanger/30 bg-cdanger/10 px-3 py-1.5 text-[12px] font-bold text-cdanger transition-colors hover:border-cdanger/50"
+          >
+            تأخیر در پاسخ
+            <span className="num">{toFa(corr.late)}</span>
+          </button>
+        </div>
+
+        {/* میانگین روز تا اولین پاسخ — فقط پاسخ‌های ثبت‌شده وارد میانگین می‌شوند */}
+        <div className="mt-3 border-t border-cborder/60 pt-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[12.5px] font-bold text-csoft">میانگین روز تا اولین پاسخ</span>
+            {m.avgDaysToFirstReply != null ? (
+              <span className="num text-[20px] font-extrabold leading-none text-ctext">
+                {faDec(m.avgDaysToFirstReply)} روز
+              </span>
+            ) : (
+              <span className="text-[12.5px] font-bold text-cmuted">دادهٔ کافی نیست</span>
+            )}
+          </div>
+          <p className="num mt-1 text-[11px] leading-5 text-cmuted">
+            از {toFa(m.replyBase)} پاسخ ثبت‌شده
+            {m.replyBase === 0 ? " — پاسخ ثبت‌نشده وارد میانگین نمی‌شود" : ""}
+          </p>
+        </div>
+
+        <p className="mt-3 text-[11px] leading-5 text-cmuted">
+          فقط مکاتبات نیازمند پاسخ شمرده می‌شوند؛ مکاتبهٔ بی‌نیاز از پاسخ تأخیردار نیست.
+        </p>
+      </section>
+
+      {/* وضعیت مدیرکل‌ها — درصد با پایهٔ «باز»؛ ردیف‌ها به کارتابل فعالِ همان مدیرکل می‌روند */}
+      <section className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
+        <h3 className="text-[14px] font-extrabold">وضعیت مدیرکل‌ها</h3>
+        {dgRows.length === 0 ? (
+          <p className="py-6 text-center text-[12.5px] text-cmuted">
+            هنوز تکلیفی ثبت و ارجاع نشده است؛ این جدول با نخستین ارجاع ساخته می‌شود.
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-[minmax(0,1fr)_48px_40px_40px_60px] gap-1 px-1 pb-1.5 text-[10.5px] font-bold leading-4 text-cmuted">
+              <span>مدیرکل</span>
+              <span className="text-center">ارجاع‌شده</span>
+              <span className="text-center">باز</span>
+              <span className="text-center">تأخیر</span>
+              <span className="text-center">٪ از باز</span>
+            </div>
+            <div className="overflow-hidden rounded-xl border border-cborder">
+              {dgRows.map((row, i) => {
+                const p = personById(row.id);
+                return (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={() => goDg(row.id)}
+                    aria-label={`تکالیف ${p.name} — ارجاع‌شده: ${toFa(row.total)}، باز: ${toFa(row.open)}، تأخیر: ${toFa(row.late)} — نمایش کارتابل فعال این مدیرکل`}
                     className={
-                      "num rounded-full px-2 py-0.5 text-[11.5px] font-bold " +
-                      (rank === 1
-                        ? "bg-csuccess text-white"
-                        : rank === 2
-                          ? "bg-cprimary text-white"
-                          : "border border-cborder bg-ccard2 text-cmuted")
+                      "grid min-h-[44px] w-full grid-cols-[minmax(0,1fr)_48px_40px_40px_60px] items-center gap-1 px-2.5 py-1.5 text-right transition-colors hover:bg-ccard " +
+                      (i > 0 ? "border-t border-cborder/60" : "")
                     }
                   >
-                    رتبه {toFa(rank)}
-                  </span>
+                    <span className="truncate text-[12.5px] font-bold text-ctext">{p.name}</span>
+                    <span className="num text-center text-[12.5px] text-cmuted">{toFa(row.total)}</span>
+                    <span className="num text-center text-[12.5px] text-ctext">{toFa(row.open)}</span>
+                    <span
+                      className={
+                        "num text-center text-[12.5px] font-bold " + (row.late > 0 ? "text-cdanger" : "text-cmuted")
+                      }
+                    >
+                      {toFa(row.late)}
+                    </span>
+                    <span className="num text-center text-[12.5px] font-bold text-ctext">
+                      {row.latePct != null ? `٪${toFa(row.latePct)}` : "—"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[11px] leading-5 text-cmuted">
+              درصدها با پایهٔ «باز» محاسبه می‌شوند؛ کنار درصد، تعداد ملاک است.
+            </p>
+          </>
+        )}
+      </section>
+
+      {/* روند ۸ هفتهٔ اخیر — ثبت‌شده در برابر خاتمه‌یافته (بدون دادهٔ ساختگی) */}
+      <section className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[14px] font-extrabold">روند ۸ هفتهٔ اخیر</h3>
+          <div className="flex shrink-0 items-center gap-3 text-[11px] font-bold text-cmuted">
+            <span className="flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-sm bg-cprimary" aria-hidden />
+              ثبت‌شده
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-sm bg-csuccess" aria-hidden />
+              خاتمه‌یافته
+            </span>
+          </div>
+        </div>
+        <div className="mt-3 flex items-end gap-1.5">
+          {trend.map((w, i) => {
+            const cPct = (w.created / maxBar) * 100;
+            const kPct = (w.closed / maxBar) * 100;
+            return (
+              <div key={`w${i}`} className="flex min-w-0 flex-1 flex-col items-center">
+                <div
+                  className="flex items-end gap-[3px]"
+                  role="img"
+                  aria-label={`هفتهٔ ${w.label}: ثبت‌شده ${toFa(w.created)}، خاتمه‌یافته ${toFa(w.closed)}`}
+                >
+                  <div className="flex flex-col items-center">
+                    <span className="num h-3.5 text-[9px] font-bold leading-[14px] text-ctext">
+                      {toFa(w.created)}
+                    </span>
+                    <div className="flex h-24 w-2.5 items-end">
+                      <div
+                        className="w-full rounded-t bg-cprimary"
+                        style={{ height: `${w.created > 0 ? Math.max(6, cPct) : 2}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-center">
+                    <span className="num h-3.5 text-[9px] font-bold leading-[14px] text-ctext">
+                      {toFa(w.closed)}
+                    </span>
+                    <div className="flex h-24 w-2.5 items-end">
+                      <div
+                        className="w-full rounded-t bg-csuccess"
+                        style={{ height: `${w.closed > 0 ? Math.max(6, kPct) : 2}%` }}
+                      />
+                    </div>
+                  </div>
                 </div>
+                <span className="num mt-1 whitespace-nowrap text-[9.5px] leading-3 text-cmuted">{w.label}</span>
               </div>
             );
           })}
+        </div>
+        <p className="mt-2 text-[11px] leading-5 text-cmuted">
+          هر جفت میله یک هفتهٔ ۷ روزه است — از قدیمی‌ترین (راست) تا هفتهٔ جاری (چپ)؛ «ثبت‌شده» بر پایهٔ تاریخ ثبت و
+          «خاتمه‌یافته» بر پایهٔ تاریخ خاتمه شمرده می‌شود.
+        </p>
+      </section>
 
-          {stats.rows.length === 0 && (
-            <p className="py-8 text-center text-[13.5px] text-cmuted">در این بازه تکلیفی ثبت نشده است</p>
-          )}
+      {/* تفکیک بر اساس نوع سند — همان شاخص‌های کاشی‌های هاب */}
+      <section aria-labelledby="analytics-doctypes">
+        <h3 id="analytics-doctypes" className="px-1 text-[14px] font-extrabold">
+          تفکیک بر اساس نوع سند
+        </h3>
+        <div className="mt-2 grid grid-cols-2 gap-2.5">
+          {docStats.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => goCat(t.key)}
+              aria-label={`${t.label} — باز: ${toFa(t.mt.open)}، تأخیر: ${toFa(t.mt.late)} — نمایش فهرست این دسته`}
+              className="min-h-[44px] rounded-2xl border border-cborder bg-ccard2 p-3 text-right transition-colors hover:border-cprimary/40"
+            >
+              <span className="block text-[13px] font-extrabold leading-5">{t.label}</span>
+              <span className="mt-1.5 flex items-baseline gap-3">
+                <span className="flex items-baseline gap-1">
+                  <span className="num text-[19px] font-extrabold leading-none text-ctext">{toFa(t.mt.open)}</span>
+                  <span className="text-[10.5px] font-bold text-cmuted">باز</span>
+                </span>
+                <span className="flex items-baseline gap-1">
+                  <span
+                    className={
+                      "num text-[19px] font-extrabold leading-none " +
+                      (t.mt.late > 0 ? "text-cdanger" : "text-cmuted/60")
+                    }
+                  >
+                    {toFa(t.mt.late)}
+                  </span>
+                  <span className="text-[10.5px] font-bold text-cmuted">تأخیر</span>
+                </span>
+              </span>
+              <span className="num mt-1.5 block text-[10.5px] text-cmuted">
+                خاتمه‌یافته: {toFa(t.mt.completed)}
+              </span>
+            </button>
+          ))}
         </div>
       </section>
     </div>
