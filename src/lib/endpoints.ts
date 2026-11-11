@@ -7,6 +7,7 @@
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "./api";
 import type {
   Assignment,
+  AssignmentEvent,
   Contact,
   ExtRequest,
   Meeting,
@@ -614,6 +615,24 @@ export async function fetchAssignments(filter?: AssignmentListFilter): Promise<A
     Object.keys(query).length ? { query } : undefined,
   );
   return data.assignments;
+}
+
+/** نتیجهٔ GET /api/assignments/:id — تکلیف + تاریخچهٔ رویدادها (audit trail) */
+export interface AssignmentDetailResult {
+  assignment: Assignment;
+  events: AssignmentEvent[];
+}
+
+/**
+ * جزئیات تکلیف همراه تاریخچهٔ رویدادها.
+ * سرور رویدادهای مجاز هر نقش را خودش فیلتر می‌کند (غیردبیرخانه‌ای‌ها زیرمجموعه می‌بینند)؛
+ * اگر پاسخ فیلد events را نداشت (رفتار قدیمی)، به‌جای خطا آرایهٔ خالی برمی‌گردد.
+ */
+export async function fetchAssignmentDetail(id: string): Promise<AssignmentDetailResult> {
+  const data = await apiGet<{ assignment: Assignment; events?: AssignmentEvent[] }>(
+    `/api/assignments/${encodeURIComponent(id)}`,
+  );
+  return { assignment: data.assignment, events: Array.isArray(data.events) ? data.events : [] };
 }
 
 export async function createAssignment(input: NewAssignmentInput): Promise<Assignment> {
