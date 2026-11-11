@@ -359,11 +359,14 @@ export function TimePickerSheet({
   onClose,
   value,
   onChange,
+  /** ردیف «پریست‌های پرکاربرد» پایین برگه — در فرم رویداد پنهان می‌شود */
+  showPresets = true,
 }: {
   open: boolean;
   onClose: () => void;
   value: number; // دقیقه از نیمه‌شب
   onChange: (min: number) => void;
+  showPresets?: boolean;
 }) {
   const [temp, setTemp] = useState(value);
   // مقدار موقت هر بار که شیت باز می‌شود از value تازه می‌شود؛ فقط «تایید ساعت» کامیت می‌کند
@@ -437,27 +440,29 @@ export function TimePickerSheet({
         <Wheel items={minItems} index={minIdx} onIndexChange={setMinuteIdx} label="دقیقه" ariaLabel="ستون دقیقه" />
       </div>
 
-      {/* پریست‌های پرکاربرد */}
-      <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
-        {presets.map((p) => {
-          const active = p === temp;
-          return (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setTemp(p)}
-              className={
-                "num shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors " +
-                (active
-                  ? "border-cprimary bg-cprimary-soft text-cprimary"
-                  : "border-cborder bg-ccard2 text-csoft")
-              }
-            >
-              {toFa(minToClock(p))}
-            </button>
-          );
-        })}
-      </div>
+      {/* پریست‌های پرکاربرد — قابل پنهان‌کردن (فرم رویداد بدون این ردیف است) */}
+      {showPresets && (
+        <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
+          {presets.map((p) => {
+            const active = p === temp;
+            return (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setTemp(p)}
+                className={
+                  "num shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors " +
+                  (active
+                    ? "border-cprimary bg-cprimary-soft text-cprimary"
+                    : "border-cborder bg-ccard2 text-csoft")
+                }
+              >
+                {toFa(minToClock(p))}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* تایید — تنها نقطهٔ کامیت مقدار */}
       <button
