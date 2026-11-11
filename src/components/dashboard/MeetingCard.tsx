@@ -71,20 +71,20 @@ export function MeetingCard({
       aria-label={`${m.title}، ${fmtTime(m.start)} تا ${fmtTime(m.end)}`}
     >
       {/* نوار رنگ نوع رویداد — لبهٔ راست (آغاز در RTL) */}
-      <span className="absolute inset-y-0 right-0 w-1" style={{ background: accent }} aria-hidden />
+      <span className="absolute inset-y-0 right-0 w-[3px]" style={{ background: accent }} aria-hidden />
 
-      <div className="py-2.5 pe-3 ps-4">
+      <div className="py-2 pe-2.5 ps-3.5">
         {/* ردیف ۱: آیکن نوع + بازهٔ ساعت + چیپ وضعیت */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <span
-            className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg"
+            className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg"
             style={{ background: tone.soft, color: tone.color }}
             aria-hidden
           >
-            <TypeIcon size={15} strokeWidth={2} />
+            <TypeIcon size={13.5} strokeWidth={2} />
           </span>
           {/* بازهٔ ساعت — فشرده و بدون «تا»ی اضافه؛ ltr برای ترتیب تضمینی اعداد */}
-          <span dir="ltr" className="num whitespace-nowrap text-[13.5px] font-extrabold leading-[18px] text-ctext">
+          <span dir="ltr" className="num whitespace-nowrap text-[12.5px] font-extrabold leading-[17px] text-ctext">
             {fmtTime(m.start)}–{fmtTime(m.end)}
           </span>
           <span className="flex-1" />
@@ -98,20 +98,20 @@ export function MeetingCard({
         </div>
 
         {/* ردیف ۲: عنوان + نشان «با رئیس» */}
-        <div className="mt-1.5 flex items-center gap-1.5">
-          {isPrayer && <PrayerMark size={13} />}
-          <div className="min-w-0 flex-1 truncate text-[15.5px] font-extrabold leading-6 text-ctext">
+        <div className="mt-1 flex items-center gap-1.5">
+          {isPrayer && <PrayerMark size={12} />}
+          <div className="min-w-0 flex-1 truncate text-[14.5px] font-extrabold leading-5 text-ctext">
             <span className={isCancelled ? "line-through decoration-cdanger/60" : ""}>{m.title}</span>
           </div>
           {m.owners.includes("boss") && (
-            <span className="shrink-0 rounded-full border border-cdanger/20 bg-cdanger/10 px-2 py-0.5 text-[11px] font-bold text-cdanger">
+            <span className="shrink-0 rounded-full border border-cdanger/20 bg-cdanger/10 px-1.5 py-0.5 text-[10.5px] font-bold text-cdanger">
               با رئیس
             </span>
           )}
         </div>
 
         {/* ردیف ۳: اعضا + مکان + مدت + ویرایش سریع — متن ثانویه روی تینتِ tone پس‌زمینه با csoft خواناتر است */}
-        <div className="mt-2 flex items-center gap-2 text-[12px] font-semibold text-csoft">
+        <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-csoft">
           {m.participants.length > 0 && (
             <button
               onClick={(e) => {
@@ -124,15 +124,15 @@ export function MeetingCard({
               {m.participants.slice(0, 4).map((p, i) => {
                 const person = personById(p.personId);
                 return (
-                  <span key={p.personId} className="relative" style={{ marginInlineStart: i === 0 ? 0 : -8, zIndex: 10 - i }}>
-                    <Avatar name={person.name} color={person.color} src={person.photo} size={24} ring={bg} />
+                  <span key={p.personId} className="relative" style={{ marginInlineStart: i === 0 ? 0 : -7, zIndex: 10 - i }}>
+                    <Avatar name={person.name} color={person.color} src={person.photo} size={21} ring={bg} />
                   </span>
                 );
               })}
               {m.participants.length > 4 && (
                 <span
-                  className="num relative flex h-[24px] items-center justify-center rounded-full border-2 px-1 text-[11px] font-extrabold leading-none"
-                  style={{ marginInlineStart: -8, borderColor: bg, background: tone.soft, color: tone.color, minWidth: 24, zIndex: 0 }}
+                  className="num relative flex h-[21px] items-center justify-center rounded-full border-2 px-1 text-[10px] font-extrabold leading-none"
+                  style={{ marginInlineStart: -7, borderColor: bg, background: tone.soft, color: tone.color, minWidth: 21, zIndex: 0 }}
                 >
                   +{toFa(m.participants.length - 4)}
                 </span>
@@ -141,7 +141,7 @@ export function MeetingCard({
           )}
           {m.location ? (
             <span className="flex min-w-0 flex-1 items-center gap-1">
-              <MapPin size={11} className="shrink-0" />
+              <MapPin size={10.5} className="shrink-0" />
               <span className="truncate">{m.location}</span>
             </span>
           ) : (
@@ -149,7 +149,7 @@ export function MeetingCard({
           )}
           {/* مدت — برای رویداد در جریان، زمان باقی‌مانده خواناتر و کاربردی‌تر است */}
           <span className="num flex shrink-0 items-center gap-1">
-            <Clock size={11} />
+            <Clock size={10.5} />
             {ongoing ? `${fmtDuration(m.end - nowMin)} مانده` : fmtDuration(m.end - m.start)}
           </span>
           {onEdit && (
@@ -158,10 +158,10 @@ export function MeetingCard({
                 e.stopPropagation();
                 onEdit(m);
               }}
-              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-cmuted transition-colors hover:bg-ccard2 hover:text-cprimary active:scale-90"
+              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-cmuted transition-colors hover:bg-ccard2 hover:text-cprimary active:scale-90"
               aria-label={"ویرایش سریع " + m.title}
             >
-              <Pencil size={13.5} />
+              <Pencil size={12.5} />
             </button>
           )}
         </div>
@@ -169,7 +169,7 @@ export function MeetingCard({
         {/* نوار پیشرفت زندهٔ رویداد در جریان */}
         {ongoing && (
           <div
-            className="mt-2.5 h-1 overflow-hidden rounded-full"
+            className="mt-2 h-[3px] overflow-hidden rounded-full"
             style={{ background: tone.line }}
             role="progressbar"
             aria-valuenow={Math.round(progress)}
@@ -206,7 +206,7 @@ function StatusChip({
 }) {
   // چیپ در عرض تنگ (۳۶۰px) باید بتواند جمع شود — وگرنه از لبهٔ کارت بیرون می‌زند و بریده می‌شود
   const cls =
-    "min-w-0 max-w-full truncate rounded-md px-1.5 py-[3px] text-[11.5px] font-extrabold leading-none text-white";
+    "min-w-0 max-w-full truncate rounded-md px-1.5 py-[2.5px] text-[11px] font-extrabold leading-none text-white";
   // وضعیت چرخهٔ عمر اولویت دارد — نتیجهٔ رویداد مهم‌تر از نوع آن است
   if (lifeStatus === "done") {
     return (
