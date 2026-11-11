@@ -1,10 +1,11 @@
 "use client";
 
 // مودال «تکلیف جدید» — بازطراحی‌شده با اسکیل UI UX Pro Max (فرم/مودال، گروه‌بندی، دسترس‌پذیری):
-// - شمارهٔ نامه و تاریخ وصول کنار هم (سهم عرض شماره کمتر) با قالب کامل «روز هفته + روز + ماه + سال»
-// - مجری فقط مدیرکل‌های فعال با «عنوان سمت» و تصویر مدیرکل — معاون پژوهش قابل انتخاب نیست (کنترل سروری هم دارد)
-// - رونوشت با تصویر مدیرکل + گزینهٔ واقعی «دفتر»
-// - گزینه‌های سریع موعد پیگیری بر مبنای «امروز» + انتخاب تاریخ دلخواه
+// - «مجری و رونوشت» در یک بخش مشترک: برای هر اداره کل (و دفتر) نقش «مجری» یا «رونوشت» انتخاب می‌شود
+//   • چندمجری مجاز است (حتی همهٔ ادارات کل) و «دفتر» هم می‌تواند مجری باشد — کنترل سروری هم دارد
+// - مهلت اقدام و موعد پیگیری یک باکس کاری‌اند: گزینه‌های سریع (بر مبنای امروز) بالای تاریخ و
+//   با انتخاب هر گزینه، تاریخ مهلت خودکار جابه‌جا می‌شود؛ موعد پیگیری همان تاریخ مهلت است
+// - شمارهٔ نامه و تاریخ وصول کنار هم با قالب کامل «روز هفته + روز + ماه + سال»
 // - شرح اقدام چندخطی (textarea) و خطاهای درون‌خطی زیر هر فیلد (role=alert + aria-describedby)
 // قواعد طراحی مطابق AGENTS.md: تخت، بدون گرادیان/سایه، رنگ فقط از توکن‌ها، RTL، وزیرمتن
 
@@ -36,40 +37,65 @@ function toMinutes(t: string): number {
   return h * 60 + m;
 }
 
-/** چیپ انتخاب تخت با تصویر و «عنوان سمت» — برای مجری (تک‌انتخاب) و رونوشت (چندانتخاب) */
-function ExecutorChip({
-  label,
-  avatarName,
-  photo,
-  color,
-  selected,
-  onClick,
-}: {
-  /** عنوان نمایشی — سمت سازمانی، نه نام شخص */
+/** یک نامزد مجری/رونوشت — نمایش با «عنوان سمت» و تصویر */
+interface Candidate {
+  id: string;
+  /** عنوان نمایشی — سمت سازمانی (یا «دفتر»)، نه نام شخص */
   label: string;
   /** نام واقعی برای حروف اولِ آواتار در نبود تصویر */
   avatarName: string;
   photo: string | null;
   color: string;
-  selected: boolean;
-  onClick: () => void;
+}
+
+/**
+ * ردیف «مجری و رونوشت» — هر نامزد دقیقاً یک نقش دارد: مجری، رونوشت یا هیچ‌کدام.
+ * الگوی اصل/رونوشتِ ایمیل: انتخاب مجری، رونوشتِ همان نفر را باطل می‌کند و برعکس.
+ */
+function PersonRoleRow({
+  label,
+  avatarName,
+  photo,
+  color,
+  isExecutor,
+  isCc,
+  onExecutor,
+  onCc,
+}: Candidate & {
+  isExecutor: boolean;
+  isCc: boolean;
+  onExecutor: () => void;
+  onCc: () => void;
 }) {
+  const chip = (on: boolean) =>
+    "min-h-[34px] rounded-full border px-3 py-1 text-[12.5px] font-bold transition-colors " +
+    (on
+      ? "border-cprimary bg-cprimary-soft text-cprimary"
+      : "border-cborder bg-ccard2 text-cmuted hover:border-cprimary/40 hover:text-csoft");
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={selected}
+    <div
       className={
-        "flex items-center gap-2 rounded-full border py-1 pl-3 pr-1.5 text-[13px] font-bold transition-colors " +
-        (selected
-          ? "border-cprimary bg-cprimary-soft text-cprimary"
-          : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
+        "flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 transition-colors " +
+        (isExecutor
+          ? "border-cprimary/50 bg-cprimary-soft/50"
+          : isCc
+            ? "border-cborder bg-ccard2"
+            : "border-cborder bg-ccard2")
       }
     >
-      <Avatar name={avatarName} color={color} src={photo ?? undefined} size={24} />
-      <span className="max-w-[240px] truncate leading-4">{label}</span>
-      {selected && <span className="text-[11px] font-extrabold">انتخاب</span>}
-    </button>
+      <span className="flex min-w-0 items-center gap-2">
+        <Avatar name={avatarName} color={color} src={photo ?? undefined} size={28} />
+        <span className="truncate text-[13.5px] font-bold">{label}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5" role="group" aria-label={`نقش ${label}`}>
+        <button type="button" aria-pressed={isExecutor} onClick={onExecutor} className={chip(isExecutor)}>
+          {isExecutor ? "✓ مجری" : "مجری"}
+        </button>
+        <button type="button" aria-pressed={isCc} onClick={onCc} className={chip(isCc)}>
+          {isCc ? "✓ رونوشت" : "رونوشت"}
+        </button>
+      </span>
+    </div>
   );
 }
 
@@ -90,53 +116,69 @@ export function CreateAssignmentDialog({
   const [orderTime, setOrderTime] = useState("10:00");
   const [regDate, setRegDate] = useState(todayKey);
   const [title, setTitle] = useState("");
-  // انتخاب مجری تصمیم آگاهانه است — پیش‌فرضی از فهرست برداشته نمی‌شود
-  const [mainDgId, setMainDgId] = useState("");
+  // انتخاب مجریان تصمیم آگاهانه است — پیش‌فرضی از فهرست برداشته نمی‌شود؛ چندمجری مجاز است
+  const [mainDgIds, setMainDgIds] = useState<string[]>([]);
   const [ccDgIds, setCcDgIds] = useState<string[]>([]);
   const [importance, setImportance] = useState<Importance>("normal");
   const [deadlineDate, setDeadlineDate] = useState(todayKey);
   const [deadlineTime, setDeadlineTime] = useState("12:00");
-  const [followUpDate, setFollowUpDate] = useState("");
   const [expectedAction, setExpectedAction] = useState("");
   const [busy, setBusy] = useState(false);
   const [pickRegDate, setPickRegDate] = useState(false);
   const [pickDeadlineDate, setPickDeadlineDate] = useState(false);
-  const [pickFollowUpDate, setPickFollowUpDate] = useState(false);
   // خطاهای درون‌خطی زیر همان فیلد — به‌جای toast
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const clearError = (key: string) =>
     setErrors((prev) => {
-      if (!(key in prev)) return prev;
+      if (!(key in prev)) {
+        return prev;
+      }
       const { [key]: _drop, ...rest } = prev;
       return rest;
     });
 
-  // مجری فقط مدیرکل‌های فعال — «معاون پژوهش» و سایر نقش‌ها از فهرست حذف شده‌اند (کنترل سروری هم دارد)
+  // مجریان فقط مدیرکل‌های فعال + دفتر — «معاون پژوهش» و سایر نقش‌ها از فهرست حذف شده‌اند (کنترل سروری هم دارد)
   const directors = users.filter((u) => u.userRole === "director" && !u.deleted);
-  // گزینهٔ «دفتر» به موجودیت واقعی متصل است: کاربر مسئول دفتر معاونت (رونوشت به کارتابل دفتر می‌رود)
+  // گزینهٔ «دفتر» به موجودیت واقعی متصل است: کاربر مسئول دفتر معاونت — مجری یا رونوشت
   const office = users.find((u) => u.userRole === "secretary" && !u.deleted);
-  const ccCandidates = directors.filter((d) => d.id !== mainDgId);
+  // یک بخش مشترک «مجری و رونوشت» — به‌جای نوشتن دوبارهٔ ادارات کل در دو فهرست
+  const candidates: Candidate[] = [
+    ...directors.map((d) => ({ id: d.id, label: d.roleTitle, avatarName: d.name, photo: d.photo, color: d.color })),
+    ...(office ? [{ id: office.id, label: "دفتر", avatarName: office.name, photo: office.photo, color: office.color }] : []),
+  ];
 
   const field = DOC_FIELD[docType];
 
-  // گزینه‌های سریع موعد پیگیری — مبنای محاسبه «امروز» است و در رابط نشان داده می‌شود
-  const followUpQuick = [
+  // گزینه‌های سریع موعد/مهلت — مبنای محاسبه «امروز» است و در رابط نشان داده می‌شود
+  const deadlineQuick = [
     { label: "۱ روز دیگر", key: addDaysKey(todayKey, 1) },
     { label: "۳ روز دیگر", key: addDaysKey(todayKey, 3) },
     { label: "۱ هفته دیگر", key: addDaysKey(todayKey, 7) },
     // یک ماهِ تقویمی شمسی — نه ۳۰ روز ثابت؛ روزِ مازاد بر طول ماه مقصد به پایان ماه گیر می‌افتد
     { label: "۱ ماه دیگر", key: addMonthsKey(todayKey, 1) },
   ];
-  const activeQuick = followUpQuick.find((o) => o.key === followUpDate);
 
-  const toggleCc = (id: string) =>
+  /** انتخاب نقش: یک نفر در هر لحظه یا مجری است یا رونوشت یا هیچ‌کدام */
+  const toggleExecutor = (id: string) => {
+    setMainDgIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+    setCcDgIds((ids) => ids.filter((x) => x !== id));
+    clearError("mainDgIds");
+  };
+  const toggleCc = (id: string) => {
     setCcDgIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+    setMainDgIds((ids) => ids.filter((x) => x !== id));
+  };
+
+  /** گزینهٔ سریع — تاریخ مهلت و موعد پیگیری با هم جابه‌جا می‌شوند (یک باکس کاری) */
+  const applyQuickDeadline = (key: string) => {
+    setDeadlineDate((cur) => (cur === key ? todayKey : key));
+  };
 
   const submit = async () => {
     const next: Record<string, string> = {};
-    if (!title.trim()) next.title = "موضوع تکلیف را وارد کنید";
-    if (!mainDgId) next.mainDgId = "مدیرکل مجری را انتخاب کنید";
+    if (!title.trim()) next.title = "موضوع را وارد کنید";
+    if (mainDgIds.length === 0) next.mainDgIds = "حداقل یک مجری انتخاب کنید";
     if (!expectedAction.trim()) next.expectedAction = "شرح اقدام مورد انتظار را وارد کنید";
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -147,7 +189,7 @@ export function CreateAssignmentDialog({
         letterNo: (field.hasNum ? letterNo.trim() : "") || "—",
         regDate,
         title: title.trim(),
-        mainDgId,
+        mainDgIds,
         importance,
         deadlineDate,
         deadlineMin: toMinutes(deadlineTime),
@@ -155,7 +197,9 @@ export function CreateAssignmentDialog({
         cc: ccDgIds,
         ...(docContext.trim() ? { docContext: docContext.trim() } : {}),
         ...(docType === "verbal" ? { orderMin: toMinutes(orderTime) } : {}),
-        ...(followUpDate ? { followUpDate, followUpLabel: `پاسخ تا ${fmtJDate(followUpDate)}` } : {}),
+        // موعد پیگیری همان تاریخ مهلت است — هر دو یک کار را در یک باکس انجام می‌دهند
+        followUpDate: deadlineDate,
+        followUpLabel: `پاسخ تا ${fmtJDate(deadlineDate)}`,
       });
       toast.success("تکلیف ثبت شد");
       onDone();
@@ -217,7 +261,7 @@ export function CreateAssignmentDialog({
         {/* موضوع */}
         <div>
           <label htmlFor="f-title" className="mb-1.5 block text-[13px] font-bold text-csoft">
-            موضوع تکلیف <span className="text-cdanger" aria-hidden>*</span>
+            موضوع <span className="text-cdanger" aria-hidden>*</span>
           </label>
           <AdminInput
             id="f-title"
@@ -290,148 +334,100 @@ export function CreateAssignmentDialog({
           </Field>
         )}
 
-        {/* مدیرکل مجری اصلی — نمایش با «عنوان سمت» و تصویر مدیرکل */}
+        {/* مجری و رونوشت — یک بخش مشترک: برای هر اداره کل نقش «مجری» یا «رونوشت» انتخاب می‌شود */}
         <div>
-          <span className="mb-1.5 block text-[13px] font-bold text-csoft">
-            مدیرکل مجری اصلی (پاسخگو) <span className="text-cdanger" aria-hidden>*</span>
-          </span>
-          {directors.length === 0 ? (
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="text-[13px] font-bold text-csoft">
+              مجری و رونوشت <span className="text-cdanger" aria-hidden>*</span>
+            </span>
+            <span className="num text-[12px] font-bold text-cmuted">
+              مجری: {toFa(mainDgIds.length)} · رونوشت: {toFa(ccDgIds.length)}
+            </span>
+          </div>
+          <p className="mb-2 text-[12px] leading-5 text-cmuted">
+            می‌توانید چند اداره کل را هم‌زمان مجری کنید و «دفتر» هم می‌تواند مجری باشد؛ هر نفر در هر لحظه یا مجری است
+            یا رونوشت.
+          </p>
+          {candidates.length === 0 ? (
             <p className="rounded-xl border border-dashed border-cborder px-4 py-3 text-center text-[13px] font-bold text-cmuted">
               مدیرکل فعالی ثبت نشده است — از بخش کاربران اضافه کنید
             </p>
           ) : (
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="مدیرکل مجری اصلی">
-              {directors.map((d) => (
-                <ExecutorChip
-                  key={d.id}
-                  label={d.roleTitle}
-                  avatarName={d.name}
-                  photo={d.photo}
-                  color={d.color}
-                  selected={mainDgId === d.id}
-                  onClick={() => {
-                    setMainDgId(d.id);
-                    setCcDgIds((ids) => ids.filter((x) => x !== d.id));
-                    clearError("mainDgId");
-                  }}
+            <div className="space-y-1.5">
+              {candidates.map((c) => (
+                <PersonRoleRow
+                  key={c.id}
+                  id={c.id}
+                  label={c.label}
+                  avatarName={c.avatarName}
+                  photo={c.photo}
+                  color={c.color}
+                  isExecutor={mainDgIds.includes(c.id)}
+                  isCc={ccDgIds.includes(c.id)}
+                  onExecutor={() => toggleExecutor(c.id)}
+                  onCc={() => toggleCc(c.id)}
                 />
               ))}
             </div>
           )}
-          {errors.mainDgId && (
+          {errors.mainDgIds && (
             <p role="alert" className="mt-1.5 text-[12px] font-bold text-cdanger">
-              {errors.mainDgId}
+              {errors.mainDgIds}
             </p>
           )}
         </div>
 
-        {/* رونوشت — ادارات کل همکار با تصویر مدیرکل + گزینهٔ «دفتر» */}
-        <Field
-          label="رونوشت — ادارات کل همکار (اختیاری)"
-          hint={ccDgIds.length > 0 ? `${toFa(ccDgIds.length)} مورد انتخاب شده` : undefined}
-        >
-          {ccCandidates.length === 0 && !office ? (
-            <p className="rounded-xl border border-dashed border-cborder px-4 py-3 text-center text-[13px] font-bold text-cmuted">
-              مدیرکل دیگری برای رونوشت وجود ندارد
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {ccCandidates.map((d) => (
-                <ExecutorChip
-                  key={d.id}
-                  label={d.roleTitle}
-                  avatarName={d.name}
-                  photo={d.photo}
-                  color={d.color}
-                  selected={ccDgIds.includes(d.id)}
-                  onClick={() => toggleCc(d.id)}
-                />
-              ))}
-              {office && (
-                <ExecutorChip
-                  label="دفتر"
-                  avatarName={office.name}
-                  photo={office.photo}
-                  color={office.color}
-                  selected={ccDgIds.includes(office.id)}
-                  onClick={() => toggleCc(office.id)}
-                />
-              )}
-            </div>
-          )}
-        </Field>
-
-        {/* مهلت اقدام — تاریخ با همان قالب کامل تاریخ وصول */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {/* مهلت اقدام و موعد پیگیری — یک باکس کاری: گزینه‌های سریع بالا، تاریخ/ساعت پایین */}
+        <div className="space-y-3 rounded-2xl border border-cborder bg-ccard px-3.5 py-3.5">
           <div>
-            <span className="mb-1.5 block text-[13px] font-bold text-csoft">مهلت اقدام (تاریخ)</span>
-            <button
-              type="button"
-              onClick={() => setPickDeadlineDate(true)}
-              className={dateButtonClass}
-              aria-haspopup="dialog"
-            >
-              <span className="text-cmuted">
-                <CalendarDays size={14} className="text-cprimary" />
-              </span>
-              <span className="num font-bold">{fmtJFull(deadlineDate)}</span>
-            </button>
+            <span className="mb-1.5 block text-[13px] font-bold text-csoft">موعد پیگیری (گزینه‌های سریع)</span>
+            <div className="flex flex-wrap items-center gap-2">
+              {deadlineQuick.map((o) => {
+                const on = deadlineDate === o.key;
+                return (
+                  <button
+                    key={o.label}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => applyQuickDeadline(o.key)}
+                    className={
+                      "rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors " +
+                      (on
+                        ? "border-cprimary bg-cprimary-soft text-cprimary"
+                        : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
+                    }
+                  >
+                    {o.label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="mt-1 block text-[12px] text-cmuted">
+              گزینه‌ها بر مبنای «امروز» ({fmtJFull(todayKey)}) محاسبه می‌شوند؛ با انتخاب هر گزینه، تاریخ مهلت اقدام
+              نیز خودکار به همان روز می‌رود.
+            </span>
           </div>
-          <Field label="مهلت اقدام (ساعت)">
-            <TimeField value={deadlineTime} onChange={setDeadlineTime} ariaLabel="ساعت مهلت" />
-          </Field>
-        </div>
-
-        {/* موعد پیگیری — گزینه‌های سریع بر مبنای امروز + تاریخ دلخواه */}
-        <div>
-          <span className="mb-1.5 block text-[13px] font-bold text-csoft">موعد پیگیری (اختیاری)</span>
-          <div className="flex flex-wrap items-center gap-2">
-            {followUpQuick.map((o) => {
-              const on = followUpDate === o.key;
-              return (
-                <button
-                  key={o.label}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setFollowUpDate(on ? "" : o.key)}
-                  className={
-                    "rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors " +
-                    (on
-                      ? "border-cprimary bg-cprimary-soft text-cprimary"
-                      : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
-                  }
-                >
-                  {o.label}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => setPickFollowUpDate(true)}
-              aria-haspopup="dialog"
-              aria-pressed={Boolean(followUpDate) && !activeQuick}
-              className={
-                "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors " +
-                (followUpDate && !activeQuick
-                  ? "border-cprimary bg-cprimary-soft text-cprimary"
-                  : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
-              }
-            >
-              <CalendarDays size={13} className="text-cprimary" />
-              {followUpDate && !activeQuick ? `دلخواه: ${fmtJFull(followUpDate)}` : "تاریخ دلخواه"}
-            </button>
-            {followUpDate && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <span className="mb-1.5 block text-[13px] font-bold text-csoft">مهلت اقدام (تاریخ)</span>
               <button
                 type="button"
-                onClick={() => setFollowUpDate("")}
-                className="rounded-full border border-cborder px-3 py-1.5 text-[12.5px] font-bold text-cmuted transition-colors hover:text-cdanger"
+                onClick={() => setPickDeadlineDate(true)}
+                className={dateButtonClass}
+                aria-haspopup="dialog"
               >
-                حذف
+                <span className="text-cmuted">
+                  <CalendarDays size={14} className="text-cprimary" />
+                </span>
+                <span className="num font-bold">{fmtJFull(deadlineDate)}</span>
               </button>
-            )}
+            </div>
+            <Field label="مهلت اقدام (ساعت)">
+              <TimeField value={deadlineTime} onChange={setDeadlineTime} ariaLabel="ساعت مهلت" />
+            </Field>
           </div>
-          <span className="mt-1 block text-[12px] text-cmuted">
-            گزینه‌های آماده بر مبنای «امروز» ({fmtJFull(todayKey)}) محاسبه می‌شوند؛ انتخاب تاریخ دلخواه هم باقی است.
+          <span className="block text-[12px] text-cmuted">
+            موعد پیگیری همان تاریخ مهلت ثبت می‌شود — انتخاب تاریخ دلخواه هم از همین دکمه انجام می‌شود.
           </span>
         </div>
 
@@ -475,17 +471,9 @@ export function CreateAssignmentDialog({
         onClose={() => setPickDeadlineDate(false)}
         value={deadlineDate}
         onChange={(k) => {
+          // تاریخ دلخواه مهلت — موعد پیگیری هم با آن همگام می‌شود (یک باکس کاری)
           setDeadlineDate(k);
           setPickDeadlineDate(false);
-        }}
-      />
-      <JalaliDatePicker
-        open={pickFollowUpDate}
-        onClose={() => setPickFollowUpDate(false)}
-        value={followUpDate || todayKey}
-        onChange={(k) => {
-          setFollowUpDate(k);
-          setPickFollowUpDate(false);
         }}
       />
     </AdminDialog>

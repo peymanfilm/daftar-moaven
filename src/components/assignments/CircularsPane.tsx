@@ -113,9 +113,10 @@ export function CircularsPane({
         if (lateOnly && !isCircularLate(a)) return false;
         if (!inPeriod(a, period, todayKey)) return false;
         if (statusFilter !== "all" && circularStatusOf(a, now) !== statusFilter) return false;
-        if (dg && a.mainDgId !== dg) return false;
+        if (dg && !(a.mainDgIds ?? [a.mainDgId]).includes(dg)) return false;
         if (myFilter === "mine") {
-          if (a.mainDgId !== myPersonId) return false;
+          // کارتابل من — هر یک از مجریان چندگانه
+          if (!(a.mainDgIds ?? [a.mainDgId]).includes(myPersonId)) return false;
         } else if (myFilter === "received") {
           if (!a.circular.recipients.some((r) => r.personId === myPersonId)) return false;
           // حالت drill-down «نیازمند رؤیت من»
@@ -290,6 +291,7 @@ export function CircularsPane({
           meta: `ارسال: ${personById(a.mainDgId).name} · ابلاغ: ${fmtJDate(circular.publishDateKey ?? a.regDateKey)}`,
           badge: a.letterNo !== "—" ? a.letterNo : circular.source ?? undefined,
           dg: personById(a.mainDgId),
+          execCount: a.mainDgIds?.length ?? 1,
           ccCount: 0,
           statusLabel: CIRCULAR_STATUS_LABEL[st],
           statusTone: st === "completed" ? "success" : st === "in_progress" ? "primary" : "warn",
@@ -363,7 +365,7 @@ export function CircularsPane({
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-2">
         <KpiChip
           label="ابلاغیه‌های من (ارسال‌کننده)"
-          count={list.filter((a) => a.mainDgId === myPersonId).length}
+          count={list.filter((a) => (a.mainDgIds ?? [a.mainDgId]).includes(myPersonId)).length}
           tone="primary"
           selected={myFilter === "mine"}
           onClick={() => setMyFilter((p) => (p === "mine" ? "all" : "mine"))}

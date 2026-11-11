@@ -92,11 +92,13 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
   const sendReminder = useApp((s) => s.sendReminder);
 
   const imp = IMPORTANCE_STYLE[a.importance];
-  const mainPerson = personById(a.mainDgId);
-  // اگر مدیرکلِ زمان ثبت دیگر در فهرست فعال نباشد (جابه‌جایی/بایگانی)، نام ثبت‌شده در تکلیف
-  // نمایش داده می‌شود — سابقهٔ ارجاع به همان شخص حفظ می‌ماند
-  const main =
-    mainPerson.name === a.mainDgId && a.mainDgName ? { ...mainPerson, name: a.mainDgName } : mainPerson;
+  // مجریان چندگانه — نام زمان ثبت برای مجری حذف‌شده هم حفظ می‌شود
+  const executorIds = a.mainDgIds?.length ? a.mainDgIds : [a.mainDgId];
+  const executors = executorIds.map((id, i) => {
+    const p = personById(id);
+    const stored = a.mainDgNames?.[i] ?? (i === 0 ? a.mainDgName : null);
+    return p.name === id && stored ? { ...p, name: stored } : p;
+  });
   const dl = deadlineInfo(a, now);
 
   // نقش واقعی کاربر — منبع تصمیم برای نمایش اکشن‌ها (هم‌خوان با سرور)
@@ -104,8 +106,8 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
   const isDecisionMaker = me?.userRole === "boss" || me?.userRole === "secretary";
   // تصمیم تمدید فقط با معاون است (مسئول دفتر حق تأیید/رد ندارد)
   const isExtensionDecider = me?.userRole === "boss";
-  // «مجری اصلی» حق ثبت پاسخ دارد؛ رونوشت فقط مشاهده می‌کند (هم‌خوان با سرور)
-  const isMainActor = !!me && a.mainDgId === me.id;
+  // «مجری» حق ثبت پاسخ دارد؛ رونوشت فقط مشاهده می‌کند (هم‌خوان با سرور) — هر یک از مجریان چندگانه
+  const isMainActor = !!me && executorIds.includes(me.id);
   const isActor = isMainActor;
   // نمای «مدیریت دفتر» برای رئیس/مسئول دفتر، نمای «مدیر اجرایی» برای مجری اصلی.
   // رونوشت و ناظر هیچ بخش اقدامی نمی‌بینند — مطابق کنترل دسترسی سرور.
@@ -308,10 +310,14 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
               {fmtJDate(dateToKey(new Date(a.createdAt)))} — {fmtTime(new Date(a.createdAt).getHours() * 60 + new Date(a.createdAt).getMinutes())}
             </span>
           </MetaRow>
-          <MetaRow label="مجری اصلی (پاسخگو)">
-            <span className="flex items-center gap-1.5">
-              <Avatar name={main.name} color={main.color} src={main.photo} size={22} />
-              {main.name}
+          <MetaRow label={executors.length > 1 ? "مجریان (پاسخگو)" : "مجری (پاسخگو)"}>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              {executors.map((p) => (
+                <span key={p.id} className="flex items-center gap-1.5">
+                  <Avatar name={p.name} color={p.color} src={p.photo} size={22} />
+                  {p.name}
+                </span>
+              ))}
             </span>
           </MetaRow>
           <MetaRow label="ادارات کل همکار">
@@ -536,7 +542,7 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
             </p>
                   <div className="mt-2 space-y-1 text-[13px] text-csoft">
                     <p>
-                      درخواست‌کننده: <span className="font-semibold">{main.name}</span>
+                      درخواست‌کننده: <span className="font-semibold">{executors[0]?.name ?? "—"}</span>
                     </p>
                     <p className="num">
                       مهلت فعلی: {jD(a.deadlineDateKey)}

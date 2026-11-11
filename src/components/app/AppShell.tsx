@@ -182,7 +182,8 @@ function MainApp({
       push({
         kind: "reminder",
         title: remainMin >= 0 ? "تکلیف امروز به موعد می‌رسد" : "تکلیف دارای تاخیر",
-        body: `«${a.title}» — ${personById(a.mainDgId).name}`,
+        // نام همهٔ مجریان — برای تکلیف چندمجری همه نمایش داده می‌شوند
+        body: `«${a.title}» — ${(a.mainDgNames ?? []).filter(Boolean).join("، ") || personById(a.mainDgId).name}`,
       });
     }
   };

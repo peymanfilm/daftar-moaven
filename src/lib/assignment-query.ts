@@ -91,7 +91,7 @@ export function queryAssignments(list: Assignment[], q0: AssignmentQuery, now: D
   return list.filter((a) => {
     if (!q0.includeArchived && a.status === "archived") return false;
     if (q0.docType && a.docType !== q0.docType) return false;
-    if (q0.mainDgId && a.mainDgId !== q0.mainDgId) return false;
+    if (q0.mainDgId && !(a.mainDgIds ?? [a.mainDgId]).includes(q0.mainDgId)) return false;
     if (q0.status && !q0.status.includes(a.status)) return false;
     if (q0.importance && !q0.importance.includes(a.importance)) return false;
     if (q0.deadlineFrom && diffDaysKeys(a.deadlineDateKey, q0.deadlineFrom) < 0) return false;
@@ -100,8 +100,11 @@ export function queryAssignments(list: Assignment[], q0: AssignmentQuery, now: D
     if (q0.late && st !== "late") return false;
     if (q0.soonWithinMin != null && st !== "soon") return false;
     if (nq) {
+      // جست‌وجو در نام همهٔ مجریان — نام زمان ثبت برای مجری حذف‌شده هم پوشش داده می‌شود
+      const dgSearch =
+        (a.mainDgNames ?? []).filter(Boolean).join(" ") || personById(a.mainDgId).name;
       const hay = norm(
-        `${a.title} ${a.letterNo} ${a.expectedAction} ${personById(a.mainDgId).name} ${
+        `${a.title} ${a.letterNo} ${a.expectedAction} ${dgSearch} ${
           a.corr ? `${a.corr.sender} ${a.corr.receiver}` : ""
         } ${a.council?.text ?? ""} ${a.council?.authority ?? ""} ${a.council?.obstacles ?? ""} ${
           a.circular ? `${a.circular.description} ${a.circular.source}` : ""

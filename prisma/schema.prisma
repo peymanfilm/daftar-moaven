@@ -67,6 +67,7 @@ model User {
   createdAttachments AssignmentAttachment[] @relation("AttachmentCreator")
   createdFollowUps   AssignmentFollowUp[]   @relation("FollowUpCreator")
   ccAssignments      AssignmentCc[]
+  executorAssignments AssignmentExecutor[] @relation("AssignmentExecutorUser")
   createdNotifs      Notif[]                @relation("NotifAuthor")
   notifReads         NotifRead[]
   assignmentEvents   AssignmentEvent[]
@@ -735,6 +736,8 @@ model Assignment {
   updatedAt DateTime @updatedAt
 
   cc          AssignmentCc[]
+  /// مجریان تکلیف — چندنفره (مدیرکل‌ها + دفتر)؛ mainDgId همچنان «مجری نخست» برای سازگاری است
+  executors   AssignmentExecutor[]
   extRequest  ExtRequest?
   events      AssignmentEvent[]
   attachments AssignmentAttachment[]
@@ -882,6 +885,22 @@ model AssignmentCc {
 
   @@unique([assignmentId, userId])
   @@map("assignment_cc")
+}
+
+/// مجریان تکلیف — چندنفره؛ ترتیب با order حفظ می‌شود (نخستین = پاسخگوی اصلی برای سازگاری)
+/// نام زمان ثبت از رابطهٔ user خوانده می‌شود تا سابقهٔ مدیرکل حتی پس از حذف نرم حفظ بماند
+model AssignmentExecutor {
+  id           String     @id @default(cuid())
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  assignmentId String
+  user         User       @relation("AssignmentExecutorUser", fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  /// ترتیب انتخاب — مجری نخست order=0 و در mainDgId هم ثبت می‌شود
+  order        Int        @default(0)
+
+  @@unique([assignmentId, userId])
+  @@index([userId])
+  @@map("assignment_executors")
 }
 
 enum AssignmentAction {

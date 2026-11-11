@@ -73,6 +73,7 @@ export async function getAdminStats(viewer?: Viewer): Promise<AdminStats> {
         importance: true,
         deadlineDate: true,
         mainDgId: true,
+        executors: { select: { userId: true } },
         delayDays: true,
       },
     }),
@@ -152,18 +153,22 @@ export async function getAdminStats(viewer?: Viewer): Promise<AdminStats> {
     .map(([type, count]) => ({ type, count }))
     .sort((x, y) => y.count - x.count);
 
-  // بار کاری هر کاربر بر پایهٔ تکالیفِ «مجری اصلی»
+  // بار کاری هر کاربر بر پایهٔ تکالیفِ «مجری» — تکلیف چندمجری به‌ازای هر مجری شمرده می‌شود
   const byUser = new Map<string, UserLoad>();
   for (const u of users) {
     byUser.set(u.id, { userId: u.id, name: u.name, roleTitle: u.roleTitle, active: 0, overdue: 0, archived: 0 });
   }
   for (const item of assignments) {
-    const row = byUser.get(item.mainDgId);
-    if (!row) continue;
-    if (item.status === "archived") row.archived += 1;
-    else {
-      row.active += 1;
-      if (item.deadlineDate < todayDate) row.overdue += 1;
+    // fallback ستون قدیمی mainDgId — برای ردیف‌هایی که هنوز مجری رابطه‌ای ندارند
+    const executorIds = item.executors.length > 0 ? item.executors.map((e) => e.userId) : [item.mainDgId];
+    for (const eid of new Set(executorIds)) {
+      const row = byUser.get(eid);
+      if (!row) continue;
+      if (item.status === "archived") row.archived += 1;
+      else {
+        row.active += 1;
+        if (item.deadlineDate < todayDate) row.overdue += 1;
+      }
     }
   }
 

@@ -213,6 +213,7 @@ export function CouncilsPane({
               : `تصویب: ${fmtJDate(a.council?.adoptedDateKey ?? a.regDateKey)}`,
           badge: a.council?.authority ?? undefined,
           dg: personById(a.mainDgId),
+          execCount: a.mainDgIds?.length ?? 1,
           ccCount: a.ccDgIds.length,
           statusLabel: st === "done" ? "تکمیل‌شده" : st === "late" ? "دارای تأخیر" : "باز / در حال اجرا",
           statusTone: st === "done" ? "success" : st === "late" ? "late" : "primary",

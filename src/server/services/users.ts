@@ -122,9 +122,10 @@ export async function updateUser(
 
 /** شمارش ارجاع‌های سازمانی کاربر — مبنای تصمیم حذف کامل یا نرم */
 async function countReferences(id: string): Promise<number> {
-  const [main, cc, owners, participants, required, events, notifs, reads, attachments, followUps, created] =
+  const [main, executor, cc, owners, participants, required, events, notifs, reads, attachments, followUps, created] =
     await Promise.all([
       prisma.assignment.count({ where: { mainDgId: id } }),
+      prisma.assignmentExecutor.count({ where: { userId: id } }),
       prisma.assignmentCc.count({ where: { userId: id } }),
       prisma.meetingOwner.count({ where: { userId: id } }),
       prisma.participant.count({ where: { userId: id } }),
@@ -136,7 +137,9 @@ async function countReferences(id: string): Promise<number> {
       prisma.assignmentFollowUp.count({ where: { createdById: id } }),
       prisma.assignment.count({ where: { createdById: id } }),
     ]);
-  return main + cc + owners + participants + required + events + notifs + reads + attachments + followUps + created;
+  return (
+    main + executor + cc + owners + participants + required + events + notifs + reads + attachments + followUps + created
+  );
 }
 
 /**

@@ -215,6 +215,7 @@ export function VerbalCommandsPane({
           meta: `صدور: ${fmtJDate(a.verbal?.issueDateKey ?? a.regDateKey)} ساعت ${fmtTime(a.verbal?.issueTime ?? 0)}`,
           badge: a.verbal?.issuerLabel ?? undefined,
           dg: personById(a.mainDgId),
+          execCount: a.mainDgIds?.length ?? 1,
           ccCount: a.ccDgIds.length,
           statusLabel: stateLabel,
           statusTone: tone,

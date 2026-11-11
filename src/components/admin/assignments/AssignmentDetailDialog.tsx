@@ -49,6 +49,11 @@ export function AssignmentDetailDialog({
   const field = DOC_FIELD[a.docType];
   const imp = IMPORTANCE_STYLE[a.importance];
   const cc = a.ccDgIds.map((id, i) => byId[id] ?? a.ccDgNames?.[i] ?? id);
+  // مجریان چندگانه — نام زمان ثبت برای مجری حذف‌شده هم حفظ می‌شود
+  const executors = (a.mainDgIds?.length ? a.mainDgIds : [a.mainDgId]).map((id, i) => {
+    const stored = a.mainDgNames?.[i];
+    return byId[id] ?? stored ?? (i === 0 ? (a.mainDgName ?? a.mainDgId) : (id as string));
+  });
 
   return (
     <AdminDialog open wide onClose={onClose} title="شناسنامهٔ تکلیف" subtitle={a.title}>
@@ -71,9 +76,9 @@ export function AssignmentDetailDialog({
       <div className="mt-3 grid gap-2 rounded-2xl border border-cborder bg-ccard2 p-4 sm:grid-cols-2">
         <MetaRow label={field.dateLabel} value={fmtJDate(a.regDateKey)} />
         <MetaRow
-          label="مجری اصلی (پاسخگو)"
-          value={byId[a.mainDgId] ?? a.mainDgName ?? a.mainDgId}
-          hint={a.mainDgRole ?? undefined}
+          label={executors.length > 1 ? "مجریان (پاسخگو)" : "مجری (پاسخگو)"}
+          value={executors.join("، ")}
+          hint={executors.length === 1 ? (a.mainDgRole ?? undefined) : undefined}
         />
         <MetaRow
           label="ثبت‌کننده"

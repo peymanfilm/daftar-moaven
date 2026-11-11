@@ -251,10 +251,14 @@ export function OverviewScreen({
   );
   const maxType = Math.max(1, ...byType.map((x) => x.count));
 
-  // ===== بار کاری مسئولان (۵ نفر اول) =====
+  // ===== بار کاری مجریان (۵ نفر اول) — تکلیف چندمجری به‌ازای هر مجری شمرده می‌شود =====
   const byOwner = useMemo(() => {
     const map = new Map<string, number>();
-    for (const a of live) map.set(a.mainDgId, (map.get(a.mainDgId) ?? 0) + 1);
+    for (const a of live) {
+      for (const id of new Set(a.mainDgIds?.length ? a.mainDgIds : [a.mainDgId])) {
+        map.set(id, (map.get(id) ?? 0) + 1);
+      }
+    }
     return [...map.entries()]
       .map(([id, count]) => {
         const p = people.find((x) => x.id === id);
