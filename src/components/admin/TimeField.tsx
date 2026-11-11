@@ -19,12 +19,14 @@ export function TimeField({
   ariaLabel,
   placeholder = "انتخاب ساعت",
   allowEmpty = false,
+  showPresets = true,
 }: {
   value: string; // «HH:MM» یا رشتهٔ خالی
   onChange: (clock: string) => void;
   ariaLabel?: string;
   placeholder?: string;
   allowEmpty?: boolean; // اجازهٔ پاک‌کردن (برای فیلدهای اختیاری)
+  showPresets?: boolean; // ردیف پریست‌های پایین برگهٔ ساعت
 }) {
   const [open, setOpen] = useState(false);
 
@@ -64,6 +66,7 @@ export function TimeField({
         onClose={() => setOpen(false)}
         value={minutes}
         onChange={(m) => onChange(minToClock(m))}
+        showPresets={showPresets}
       />
     </div>
   );

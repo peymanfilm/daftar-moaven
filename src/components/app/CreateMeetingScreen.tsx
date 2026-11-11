@@ -380,12 +380,14 @@ export function CreateMeetingScreen({
         onClose={() => c.setPickStart(false)}
         value={c.start}
         onChange={c.setStart}
+        showPresets={false}
       />
       <TimePickerSheet
         open={c.pickEnd}
         onClose={() => c.setPickEnd(false)}
         value={c.end}
         onChange={c.setEnd}
+        showPresets={false}
       />
       <JalaliDatePicker
         open={c.pickRecurEnd}
