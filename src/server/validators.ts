@@ -507,8 +507,10 @@ const assignmentShape = {
   docType: docTypeEnum,
   letterNo: z.string(),
   regDate: dateKey,
-  title: z.string().min(2, "موضوع تکلیف را وارد کنید"),
-  mainDgId: id,
+  title: z.string().min(2, "موضوع را وارد کنید"),
+  /** مجریان — چندنفره (مدیرکل‌ها + دفتر)؛ برای سازگاری با APK قدیم، mainDgId تکی هم پذیرفته می‌شود */
+  mainDgId: id.nullish(),
+  mainDgIds: z.array(id).max(20, "حداکثر ۲۰ مجری قابل انتخاب است").optional(),
   cc: ids,
   importance: importanceEnum,
   deadlineDate: dateKey,
@@ -529,12 +531,20 @@ const assignmentShape = {
   verbal: verbalInfoSchema.nullish(),
 };
 
-export const createAssignmentSchema = z.object({
-  ...assignmentShape,
-  letterNo: assignmentShape.letterNo.default("—"),
-  cc: assignmentShape.cc.default([]),
-  importance: assignmentShape.importance.default("normal"),
-});
+export const createAssignmentSchema = z
+  .object({
+    ...assignmentShape,
+    letterNo: assignmentShape.letterNo.default("—"),
+    cc: assignmentShape.cc.default([]),
+    importance: assignmentShape.importance.default("normal"),
+  })
+  .superRefine((val, ctx) => {
+    // حداقل یک مجری — از mainDgIds چندنفره یا mainDgId تکی (APK قدیم)
+    const ids = val.mainDgIds ?? (val.mainDgId ? [val.mainDgId] : []);
+    if (ids.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["mainDgIds"], message: "حداقل یک مجری انتخاب کنید" });
+    }
+  });
 
 /** ثبت اقدام یک مخاطب ابلاغیه — مستقل از رؤیت */
 export const recipientActionSchema = z.object({

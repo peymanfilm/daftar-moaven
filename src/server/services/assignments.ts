@@ -14,13 +14,18 @@ import type { AuthUser } from "../auth";
 export const assignmentInclude = {
   // نام رونوشت‌خوان زمان ثبت — برای حفظ سابقه حتی پس از حذف نرمِ کاربر
   cc: { include: { user: { select: { name: true, roleTitle: true } } } },
+  // مجریان چندگانه با نام/سمت زمان ثبت — ترتیب انتخاب با order حفظ می‌شود
+  executors: {
+    orderBy: { order: "asc" as const },
+    include: { user: { select: { id: true, name: true, roleTitle: true } } },
+  },
   extRequest: true,
   noteDoc: true,
   verbalDoc: true,
   councilDoc: true,
   memoDoc: { include: { recipients: true } },
   createdBy: { select: { id: true, name: true, roleTitle: true } },
-  // مجری زمان ثبت/ارجاع — مرجع پایدار با «شخص»، نه با «مدیرِ فعلیِ اداره کل»
+  // مجری نخست زمان ثبت/ارجاع — مرجع پایدار با «شخص»، نه با «مدیرِ فعلیِ اداره کل»
   mainDg: { select: { id: true, name: true, roleTitle: true } },
 } satisfies Prisma.AssignmentInclude;
 
@@ -47,14 +52,14 @@ function isDecisionMaker(user: AuthUser): boolean {
 }
 
 /**
- * پاسخ (پیشرفت/اعلام پایان) فقط برای مجری اصلی یا دفتر است.
+ * پاسخ (پیشرفت/اعلام پایان) برای هر یک از مجریان یا دفتر است.
  * رونوشت‌ها فقط مشاهده می‌کنند؛ در تکلیف مشترک، فیلد پاسخ مشترک است و
- * اجازهٔ نوشتن برای رونوشت باعث بازنویسی پاسخ مدیرکل دیگر می‌شد.
+ * اجازهٔ نوشتن برای رونوشت باعث بازنویسی پاسخ مجریان می‌شد.
  */
 function assertCanAct(a: AssignmentWithRelations, user: AuthUser): void {
   if (isDecisionMaker(user)) return;
-  if (a.mainDgId !== user.id) {
-    throw ApiError.forbidden("فقط مجری اصلی این تکلیف می‌تواند پاسخ ثبت کند");
+  if (a.mainDgId !== user.id && !a.executors.some((e) => e.userId === user.id)) {
+    throw ApiError.forbidden("فقط مجریِ این تکلیف می‌تواند پاسخ ثبت کند");
   }
 }
 
@@ -88,13 +93,28 @@ export async function listAssignments(
   const where: Prisma.AssignmentWhereInput = {
     ...(viewer ? assignmentVisibility(viewer) : {}),
     ...(filter.status ? { status: filter.status } : {}),
-    ...(filter.mainDgId ? { mainDgId: filter.mainDgId } : {}),
+    // فیلتر مجری — هر یک از مجریان چندگانه (یا ستون قدیمی mainDgId)
+    ...(filter.mainDgId
+      ? { OR: [{ mainDgId: filter.mainDgId }, { executors: { some: { userId: filter.mainDgId } } }] }
+      : {}),
     ...(filter.missionId ? { missionId: filter.missionId } : {}),
     ...(filter.docType ? { docType: filter.docType } : {}),
     ...(filter.importance ? { importance: filter.importance } : {}),
     ...(filter.includeArchived === false ? { NOT: { status: "archived" } } : {}),
-    // واحد سازمانی = عنوان سازمانی مسئول اصلی (مدل واحد جدا در پروژه وجود ندارد)
-    ...(filter.unit ? { mainDg: { roleTitle: filter.unit } } : {}),
+    // واحد سازمانی = عنوان سازمانی مجری — می‌تواند هر یک از مجریان چندگانه باشد
+    // (زیر AND گذاشته می‌شود تا با OR فیلتر مجری کلید تکراری نسازد)
+    ...(filter.unit
+      ? {
+          AND: [
+            {
+              OR: [
+                { mainDg: { roleTitle: filter.unit } },
+                { executors: { some: { user: { roleTitle: filter.unit } } } },
+              ],
+            },
+          ],
+        }
+      : {}),
     ...((filter.fromKey || filter.toKey) && {
       deadlineDate: {
         ...(filter.fromKey ? { gte: keyToDateUTC(filter.fromKey) } : {}),
@@ -271,29 +291,47 @@ function corrDocData(c?: CorrInfoInput | null, context?: string | null) {
   };
 }
 /**
- * مجری تکلیف فقط مدیرکل فعال است — کنترل سمت سرور تا «معاون پژوهش» و سایر نقش‌ها
- * از هیچ مسیری (اپ موبایل، پنل مدیریت یا API) به‌عنوان مجری پذیرفته نشوند.
- * کاربر یافت‌شده برگردانده می‌شود تا در رویداد «تغییر مجری» نام واقعی ثبت شود.
+ * مجریانِ مجاز تکلیف: مدیرکل فعال یا مسئول دفتر (گزینهٔ «دفتر») — کنترل سمت سرور تا
+ * «معاون پژوهش» و سایر نقش‌ها از هیچ مسیری (اپ موبایل، پنل مدیریت یا API) به‌عنوان
+ * مجری پذیرفته نشوند. کاربر یافت‌شده برگردانده می‌شود تا در رویداد «تغییر مجری»
+ * نام واقعی ثبت شود.
  */
-async function assertDirectorExecutor(mainDgId: string) {
+async function assertExecutorUser(userId: string) {
   const u = await prisma.user.findFirst({
-    where: { id: mainDgId, deletedAt: null, isActive: true },
+    where: { id: userId, deletedAt: null, isActive: true },
     select: { id: true, name: true, roleTitle: true, userRole: true },
   });
   if (!u) throw ApiError.badRequest("مجری انتخاب‌شده در سامانه یافت نشد");
-  if (u.userRole !== "director") {
-    throw ApiError.badRequest("مجری تکلیف باید مدیرکل باشد — انتخاب معاون یا سایر نقش‌ها مجاز نیست");
+  if (u.userRole !== "director" && u.userRole !== "secretary") {
+    throw ApiError.badRequest("مجری تکلیف باید مدیرکل یا دفتر باشد — انتخاب معاون یا سایر نقش‌ها مجاز نیست");
   }
   return u;
 }
 
+/** عادی‌سازی فهرست مجریان: بار قدیمی mainDgId تکی را هم می‌پذیرد، تکرار را حذف می‌کند */
+function normalizeExecutorIds(
+  input: Pick<CreateAssignmentInput, "mainDgIds" | "mainDgId">,
+): string[] {
+  const raw = input.mainDgIds?.length ? input.mainDgIds : input.mainDgId ? [input.mainDgId] : [];
+  return Array.from(new Set(raw));
+}
+
+/** اعتبارسنجی همهٔ مجریان — به‌موازات؛ نام/سمت هر مجری برای رویدادها برمی‌گردد */
+async function assertExecutors(ids: string[]) {
+  return Promise.all(ids.map((id) => assertExecutorUser(id)));
+}
+
 /** ثبت تکلیف جدید + رویداد «created» */
 export async function createAssignment(input: CreateAssignmentInput, actorId: string) {
-  const { cc, followUpDate, missionId, orderMin, docContext, followUpLabel, mainDgId, circular, verbal, corr, council, ...rest } = input;
+  const { cc, followUpDate, missionId, orderMin, docContext, followUpLabel, mainDgId, mainDgIds, circular, verbal, corr, council, ...rest } = input;
   const memoRecipients = circular ? await resolveRecipientsCreate(circular.recipients) : undefined;
 
-  // مجری فقط مدیرکل فعال است — کنترل سمت سرور مستقل از رابط کاربری
-  await assertDirectorExecutor(mainDgId);
+  // مجریان فقط مدیرکل/دفترِ فعال‌اند — کنترل سمت سرور مستقل از رابط کاربری
+  const executorIds = normalizeExecutorIds(input);
+  if (executorIds.length === 0) throw ApiError.badRequest("حداقل یک مجری انتخاب کنید");
+  const executorUsers = await assertExecutors(executorIds);
+  // mainDgId همچنان «مجری نخست» می‌ماند — سازگاری با ستون قدیمی و جست‌وجوها
+  const leadId = executorIds[0];
 
   return prisma.assignment.create({
     data: {
@@ -301,7 +339,8 @@ export async function createAssignment(input: CreateAssignmentInput, actorId: st
       regDate: keyToDateUTC(rest.regDate),
       deadlineDate: keyToDateUTC(rest.deadlineDate),
       followUpDate: followUpDate ? keyToDateUTC(followUpDate) : null,
-      mainDg: { connect: { id: mainDgId } },
+      mainDg: { connect: { id: leadId } },
+      executors: { create: executorIds.map((userId, order) => ({ userId, order })) },
       ...(missionId ? { mission: { connect: { id: missionId } } } : {}),
       followUpLabel: followUpLabel ?? null,
       ...(rest.docType === "note"
@@ -315,14 +354,15 @@ export async function createAssignment(input: CreateAssignmentInput, actorId: st
               : {}),
       // اگر مصوبه مرحله دارد، پیشرفت از نسبت مراحل انجام‌شده شروع می‌شود
       progress: councilProgress(council) ?? 0,
-      lastAction: "ثبت و ابلاغ دستور به کارتابل مدیرکل",
+      lastAction: `ثبت و ابلاغ دستور به کارتابل ${executorUsers.map((u) => u.roleTitle).join("، ")}`,
       status: "active",
       createdBy: { connect: { id: actorId } },
-      cc: { create: cc.map((userId) => ({ userId })) },
+      // مجری در فهرست رونوشت معنا ندارد — هم‌پوشانی حذف می‌شود
+      cc: { create: cc.filter((userId) => !executorIds.includes(userId)).map((userId) => ({ userId })) },
       events: {
         create: {
           action: "created",
-          detail: "ثبت و ابلاغ دستور به کارتابل مدیرکل",
+          detail: `ثبت و ابلاغ دستور به کارتابل ${executorUsers.map((u) => `${u.name} (${u.roleTitle})`).join("، ")}`,
           actorId,
         },
       },
@@ -338,18 +378,35 @@ export async function updateAssignment(
   actorId?: string,
 ) {
   const a = await getAssignment(id);
-  const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, circular, verbal, corr, council, ...rest } = patch;
+  const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, mainDgIds, circular, verbal, corr, council, ...rest } = patch;
   const memoRecipientsUpdate = circular ? await resolveRecipientsCreate(circular.recipients) : null;
 
-  // تغییر مجری فقط به مدیرکل فعال — سوابق قدیمی با مجری ثابت‌شده بدون اعتبارسنجی مجدد قابل ویرایش می‌مانند
-  const newDirector =
-    mainDgId !== undefined && mainDgId !== a.mainDgId ? await assertDirectorExecutor(mainDgId) : null;
+  // تغییر مجریان — سوابق قدیمی (حتی مجریِ حذف‌شده) بدون اعتبارسنجی مجدد حفظ می‌شوند؛
+  // فقط اعضای تازه از نظر نقش (مدیرکل/دفتر) کنترل می‌شوند. تغییر به‌عنوان رویداد ثبت می‌شود.
+  const currentExecutorIds = a.executors.map((e) => e.userId);
+  const newExecutorIds =
+    mainDgIds !== undefined ? normalizeExecutorIds({ mainDgIds, mainDgId }) : undefined;
+  if (newExecutorIds !== undefined && newExecutorIds.length === 0) {
+    throw ApiError.badRequest("حداقل یک مجری انتخاب کنید");
+  }
+  const executorsChanged =
+    newExecutorIds !== undefined &&
+    (newExecutorIds.length !== currentExecutorIds.length ||
+      newExecutorIds.some((id, i) => id !== currentExecutorIds[i]));
+  const freshExecutorUsers =
+    executorsChanged && newExecutorIds
+      ? await assertExecutors(newExecutorIds.filter((id) => !currentExecutorIds.includes(id)))
+      : [];
+  const executorNameOf = (id: string) =>
+    a.executors.find((e) => e.userId === id)?.user?.name ??
+    freshExecutorUsers.find((u) => u.id === id)?.name ??
+    id;
   // ارجاع مجدد به‌عنوان تغییرِ قابل پیگیری در تاریخچه ثبت می‌شود؛ انتساب پیشین بازنویسی نمی‌شود
   const reassignEvent =
-    newDirector && actorId
+    executorsChanged && actorId
       ? {
           action: "reassign" as const,
-          detail: `تغییر مجری از «${a.mainDg?.name ?? a.mainDgId}» به «${newDirector.name} (${newDirector.roleTitle})» — سوابق پیشین حفظ شده است`,
+          detail: `تغییر مجری از «${currentExecutorIds.map(executorNameOf).join("، ")}» به «${newExecutorIds!.map(executorNameOf).join("، ")}» — سوابق پیشین حفظ شده است`,
           actorId,
         }
       : null;
@@ -376,11 +433,30 @@ export async function updateAssignment(
       ...(followUpDate !== undefined
         ? { followUpDate: followUpDate ? keyToDateUTC(followUpDate) : null }
         : {}),
-      ...(mainDgId !== undefined ? { mainDg: { connect: { id: mainDgId } } } : {}),
+      // مجریان چندگانه — مجری نخست هم‌زمان در mainDgId برای سازگاری نوشته می‌شود
+      ...(newExecutorIds !== undefined
+        ? {
+            mainDg: { connect: { id: newExecutorIds[0] } },
+            executors: {
+              deleteMany: {},
+              create: newExecutorIds.map((userId, order) => ({ userId, order })),
+            },
+          }
+        : {}),
       ...(missionId !== undefined
         ? { mission: missionId ? { connect: { id: missionId } } : { disconnect: true } }
         : {}),
-      ...(cc ? { cc: { deleteMany: {}, create: cc.map((userId) => ({ userId })) } } : {}),
+      // مجری در فهرست رونوشت معنا ندارد — هم‌پوشانی با مجریانِ نهایی حذف می‌شود
+      ...(cc
+        ? {
+            cc: {
+              deleteMany: {},
+              create: cc
+                .filter((userId) => !(newExecutorIds ?? currentExecutorIds).includes(userId))
+                .map((userId) => ({ userId })),
+            },
+          }
+        : {}),
       // اطلاعات اختصاصی مصوبه — با ارسال بار جدید سند و پیشرفت هر دو هم‌گام می‌شوند
       ...(council
         ? {
@@ -482,8 +558,8 @@ export async function requestExtension(
   user: AuthUser,
 ) {
   const current = await getAssignment(id);
-  // درخواست تمدید فقط برای تکلیفی که به خودِ درخواست‌دهنده اختصاص یافته است
-  if (!isDecisionMaker(user) && current.mainDgId !== user.id) {
+  // درخواست تمدید فقط برای تکلیفی که به خودِ درخواست‌دهنده اختصاص یافته است (هر یک از مجریان)
+  if (!isDecisionMaker(user) && current.mainDgId !== user.id && !current.executors.some((e) => e.userId === user.id)) {
     throw ApiError.forbidden("درخواست تمدید فقط برای تکلیف اختصاص‌یافته به خودتان مجاز است");
   }
   if (current.status === "archived") {
@@ -808,7 +884,12 @@ export async function ackCircular(
 
 /** ذی‌نفع تکلیف — مبنای دسترسی به مستندات و پیگیری‌ها */
 export function isStakeholder(a: AssignmentWithRelations, user: AuthUser): boolean {
-  return isDecisionMaker(user) || a.mainDgId === user.id || a.cc.some((c) => c.userId === user.id);
+  return (
+    isDecisionMaker(user) ||
+    a.mainDgId === user.id ||
+    a.executors.some((e) => e.userId === user.id) ||
+    a.cc.some((c) => c.userId === user.id)
+  );
 }
 
 function assertStakeholder(a: AssignmentWithRelations, user: AuthUser): void {
@@ -818,8 +899,8 @@ function assertStakeholder(a: AssignmentWithRelations, user: AuthUser): void {
 }
 
 function assertCanEditDocs(a: AssignmentWithRelations, user: AuthUser): void {
-  if (isDecisionMaker(user) || a.mainDgId === user.id) return;
-  throw ApiError.forbidden("افزودن یا حذف مستند فقط برای دبیرخانه و مجری اصلی مجاز است");
+  if (isDecisionMaker(user) || a.mainDgId === user.id || a.executors.some((e) => e.userId === user.id)) return;
+  throw ApiError.forbidden("افزودن یا حذف مستند فقط برای دبیرخانه و مجری مجاز است");
 }
 
 /** انتخاب فیلدهای سازندهٔ پیوست/پیگیری (بدون دادهٔ حساس) */

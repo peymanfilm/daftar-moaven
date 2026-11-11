@@ -113,6 +113,7 @@ export function ActivePane({
           meta: DOC_TYPE_LABEL[a.docType],
           badge: a.letterNo !== "—" ? a.letterNo : undefined,
           dg: personById(a.mainDgId),
+          execCount: a.mainDgIds?.length ?? 1,
           ccCount: a.ccDgIds.length,
           statusLabel: a.status === "active" ? imp.label : ASSIGNMENT_STATUS_LABEL[a.status],
           statusTone: a.status === "awaiting_ext" ? "warn" : a.status === "awaiting_closure" ? "primary" : a.importance === "critical" ? "danger" : a.importance === "urgent" ? "warn" : "muted",

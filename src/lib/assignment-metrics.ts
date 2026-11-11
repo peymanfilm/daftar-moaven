@@ -129,15 +129,18 @@ export interface DgResponsiveness {
   latePct: number | null;
 }
 
-/** وضعیت پاسخ‌گویی به تفکیک مدیرکل — بر اساس تکالیفِ ارجاع‌شدهٔ واقعی */
+/** وضعیت پاسخ‌گویی به تفکیک مجری — بر اساس تکالیفِ ارجاع‌شدهٔ واقعی؛ تکلیف چندمجری به‌ازای هر مجری شمرده می‌شود */
 export function dgResponsiveness(list: Assignment[], now: Date): DgResponsiveness[] {
   const map = new Map<string, { total: number; open: number; late: number }>();
   for (const a of list) {
-    const cur = map.get(a.mainDgId) ?? { total: 0, open: 0, late: 0 };
-    cur.total += 1;
-    if (isOpen(a, now)) cur.open += 1;
-    if (isLate(a, now)) cur.late += 1;
-    map.set(a.mainDgId, cur);
+    const ids = a.mainDgIds?.length ? a.mainDgIds : [a.mainDgId];
+    for (const id of new Set(ids)) {
+      const cur = map.get(id) ?? { total: 0, open: 0, late: 0 };
+      cur.total += 1;
+      if (isOpen(a, now)) cur.open += 1;
+      if (isLate(a, now)) cur.late += 1;
+      map.set(id, cur);
+    }
   }
   return [...map.entries()]
     .map(([id, v]) => ({

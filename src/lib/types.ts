@@ -386,10 +386,15 @@ export interface Assignment {
   letterNo: string; // شماره نامه / اندیکاتور
   regDateKey: string; // تاریخ ثبت
   title: string; // موضوع کوتاه
-  mainDgId: string; // مدیرکل مجری اصلی (پاسخگو) — مرجع پایدار با «شخص»، نه مدیرِ فعلی اداره کل
-  /** نام و سمت مدیرکل زمان ثبت/ارجاع — از مرجع پایدار شخص؛ با جابه‌جایی مدیرکل عوض نمی‌شود */
+  /** مجری نخست — سازگاری با داده و جست‌وجو؛ فهرست کامل مجریان در mainDgIds */
+  mainDgId: string;
+  /** مجریان چندگانه (مدیرکل‌ها + دفتر) — برای دادهٔ قدیمی خالی است و از mainDgId استفاده می‌شود */
+  mainDgIds?: string[];
+  /** نام و سمت مجری نخست زمان ثبت/ارجاع — از مرجع پایدار شخص؛ با جابه‌جایی مدیرکل عوض نمی‌شود */
   mainDgName?: string | null;
   mainDgRole?: string | null;
+  /** نام مجریان زمان ثبت — هم‌تراز با mainDgIds؛ برای مجری حذف‌شده هم حفظ می‌شود */
+  mainDgNames?: (string | null)[];
   ccDgIds: string[]; // ادارات کل همکار / رونوشت
   /** نام رونوشت‌خوان‌ها زمان ثبت — هم‌تراز با ccDgIds؛ برای مخاطب حذف‌شده هم حفظ می‌شود */
   ccDgNames?: (string | null)[];
@@ -436,7 +441,8 @@ export interface NewAssignmentInput {
   letterNo: string;
   regDateKey: string;
   title: string;
-  mainDgId: string;
+  /** مجریان — چندنفره؛ نخستین مورد «مجری نخست» (mainDgId) می‌شود */
+  mainDgIds: string[];
   ccDgIds: string[];
   importance: Importance;
   deadlineDateKey: string;

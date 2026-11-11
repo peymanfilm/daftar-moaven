@@ -524,7 +524,9 @@ export const useApp = create<AppState>()(
           letterNo: input.letterNo,
           regDateKey: input.regDateKey,
           title: input.title,
-          mainDgId: input.mainDgId,
+          // مجریان چندگانه — mainDgId همچنان «مجری نخست» برای سازگاری ردیف‌ها
+          mainDgId: input.mainDgIds[0] ?? "",
+          mainDgIds: input.mainDgIds,
           ccDgIds: input.ccDgIds,
           importance: input.importance,
           deadlineDateKey: input.deadlineDateKey,

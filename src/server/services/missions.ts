@@ -132,7 +132,14 @@ export async function getMissionLinks(id: string, viewer?: Viewer) {
     }),
     prisma.assignment.findMany({
       where: { missionId: id, ...scopedAssignments },
-      select: { id: true, title: true, status: true, progress: true, mainDgId: true },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        progress: true,
+        mainDgId: true,
+        executors: { select: { userId: true } },
+      },
       orderBy: { createdAt: "desc" },
     }),
   ]);
@@ -146,12 +153,16 @@ export async function getMissionLinks(id: string, viewer?: Viewer) {
       status: m.status,
     })),
     // اشتراک در ماموریت، مجوز دیدن پاسخ (پیشرفت) مجری دیگر نیست
-    assignments: assignments.map((a) => ({
-      id: a.id,
-      title: a.title,
-      status: a.status,
-      progress: viewer && !isOffice(viewer.userRole) && a.mainDgId !== viewer.id ? 0 : a.progress,
-    })),
+    assignments: assignments.map((a) => {
+      const isViewerExecutor =
+        a.mainDgId === viewer?.id || Boolean(a.executors.some((e) => e.userId === viewer?.id));
+      return {
+        id: a.id,
+        title: a.title,
+        status: a.status,
+        progress: viewer && !isOffice(viewer.userRole) && !isViewerExecutor ? 0 : a.progress,
+      };
+    }),
   };
 }
 

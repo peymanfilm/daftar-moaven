@@ -7,8 +7,6 @@ import { useState, useMemo, useRef } from "react";
 import {
   CalendarClock,
   CalendarDays,
-  Check,
-  ChevronDown,
   ChevronRight,
   Clock,
   FileText,
@@ -17,7 +15,6 @@ import {
   Mic,
   Send,
   StickyNote,
-  UserPlus,
   UserCheck,
   MessageCircle,
   ShieldCheck,
@@ -94,13 +91,16 @@ export function NewAssignmentOverlay({
   const [title, setTitle] = useState(editing?.title ?? "");
   const [letterNo, setLetterNo] = useState(editing && editing.letterNo !== "—" ? editing.letterNo : "");
   const [regDateKey, setRegDateKey] = useState(editing?.regDateKey ?? todayKey);
-  const [mainDgId, setMainDgId] = useState(editing?.mainDgId ?? "");
+  // مجریان چندگانه (مدیرکل‌ها + دفتر) — دادهٔ قدیمی تک‌مجری به‌صورت فهرست یک‌عضوی بارگذاری می‌شود
+  const [mainDgIds, setMainDgIds] = useState<string[]>(
+    editing?.mainDgIds?.length ? editing.mainDgIds : editing ? [editing.mainDgId] : [],
+  );
   const [ccDgIds, setCcDgIds] = useState<string[]>(editing?.ccDgIds ?? []);
   const [importance, setImportance] = useState<Importance>(editing?.importance ?? "normal");
   const [deadlineDateKey, setDeadlineDateKey] = useState(editing?.deadlineDateKey ?? addDaysKey(todayKey, 7));
   const [deadlineMin, setDeadlineMin] = useState(editing?.deadlineMin ?? 12 * 60);
-  // موعد پیگیری بدون انتخاب کاربر ثبت نمی‌شود — گزینه‌های سریع بر مبنای «امروز» در رابط نشان داده می‌شوند
-  const [followUpDateKey, setFollowUpDateKey] = useState(editing?.followUpDateKey ?? "");
+  // موعد پیگیری همان تاریخ مهلت است (یک باکس کاری) — دادهٔ قدیمی با موعد متفاوت تا تغییر بعدی حفظ می‌شود
+  const [followUpDateKey, setFollowUpDateKey] = useState(editing?.followUpDateKey ?? addDaysKey(todayKey, 7));
   const [expectedAction, setExpectedAction] = useState(editing?.expectedAction ?? "");
   const [docContext, setDocContext] = useState(editing?.docContext ?? ""); // زمینهٔ اختصاصی نوع سند انتخاب‌شده
   const [orderMin, setOrderMin] = useState(editing?.orderMin ?? 10 * 60); // ساعت دستور شفاهی (فقط verbal)
@@ -128,9 +128,7 @@ export function NewAssignmentOverlay({
   const [pickRegDate, setPickRegDate] = useState(false);
   const [pickDeadlineDate, setPickDeadlineDate] = useState(false);
   const [pickDeadlineTime, setPickDeadlineTime] = useState(false);
-  const [pickFollowUpDate, setPickFollowUpDate] = useState(false);
   const [pickOrderTime, setPickOrderTime] = useState(false);
-  const [pickMainDg, setPickMainDg] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
 
   // خطاهای درون‌خطی هر فیلد (نمایش زیر همان فیلد به‌جای toast) + محافظ ثبت دوگانه
@@ -147,30 +145,52 @@ export function NewAssignmentOverlay({
       return next;
     });
 
-  const mainDg = directors.find((p) => p.id === mainDgId);
-  const ccCandidates = directors.filter((p) => p.id !== mainDgId);
-  // گزینهٔ «دفتر» به موجودیت واقعی متصل است: کاربر مسئول دفتر معاونت (رونوشت به کارتابل دفتر می‌رود)
+  // مجری نخست (سازگاری: برچسب‌های قدیمی و دستور شفاهی)
+  const leadExecutor = people.find((p) => p.id === mainDgIds[0]);
+  // گزینهٔ «دفتر» به موجودیت واقعی متصل است: کاربر مسئول دفتر معاونت — مجری یا رونوشت
   const office = people.find((p) => p.kind === "secretary");
-  // گزینه‌های سریع موعد پیگیری — مبنای محاسبه «امروز» است و در رابط نشان داده می‌شود
-  const followUpQuick = [
+  // نامندهای بخش مشترک «مجری و رونوشت» — مدیرکل‌های فعال + دفتر
+  const candidates = [
+    ...directors.map((p) => ({ id: p.id, label: p.role, avatarName: p.name, photo: p.photo, color: p.color })),
+    ...(office ? [{ id: office.id, label: "دفتر", avatarName: office.name, photo: office.photo, color: office.color }] : []),
+  ];
+  // گزینه‌های سریع موعد/مهلت — مبنای محاسبه «امروز» است و در رابط نشان داده می‌شود
+  const deadlineQuick = [
     { label: "۱ روز دیگر", key: addDaysKey(todayKey, 1) },
     { label: "۳ روز دیگر", key: addDaysKey(todayKey, 3) },
     { label: "۱ هفته دیگر", key: addDaysKey(todayKey, 7) },
     // یک ماهِ تقویمی شمسی — نه ۳۰ روز ثابت؛ روزِ مازاد بر طول ماه مقصد به پایان ماه گیر می‌افتد
     { label: "۱ ماه دیگر", key: addMonthsKey(todayKey, 1) },
   ];
-  const activeFollowUpQuick = followUpQuick.find((o) => o.key === followUpDateKey);
   const field = DOC_FIELD[docType];
   const TypeIcon = DOC_TYPES.find((d) => d.key === docType)?.icon ?? FileText;
 
-  const toggleCc = (id: string) =>
+  /** انتخاب نقش: یک نفر در هر لحظه یا مجری است یا رونوشت یا هیچ‌کدام */
+  const toggleExecutor = (id: string) => {
+    setMainDgIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+    setCcDgIds((ids) => ids.filter((x) => x !== id));
+    clearError("mainDgIds");
+  };
+  const toggleCcRole = (id: string) => {
     setCcDgIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+    setMainDgIds((ids) => ids.filter((x) => x !== id));
+  };
+
+  /** گزینهٔ سریع — تاریخ مهلت و موعد پیگیری با هم جابه‌جا می‌شوند (یک باکس کاری) */
+  const applyQuickDeadline = (key: string) => {
+    setDeadlineDateKey((cur) => {
+      const next = cur === key ? todayKey : key;
+      setFollowUpDateKey(next);
+      return next;
+    });
+    clearError("deadlineDateKey");
+  };
 
   const submit = () => {
     // اعتبارسنجی درون‌خطی — پیام خطا زیر همان فیلد نمایش داده می‌شود
     const next: Record<string, string> = {};
     if (!title.trim()) next.title = "موضوع را وارد کنید";
-    if (!mainDgId) next.mainDgId = "مدیرکل مجری را انتخاب کنید";
+    if (mainDgIds.length === 0) next.mainDgIds = "حداقل یک مجری انتخاب کنید";
     if (!expectedAction.trim()) next.expectedAction = "شرح اقدام مورد انتظار را وارد کنید";
     if (!deadlineDateKey) next.deadlineDateKey = "مهلت اقدام را انتخاب کنید";
     setErrors(next);
@@ -178,7 +198,7 @@ export function NewAssignmentOverlay({
     setSummaryOpen(true);
   };
 
-  const canSubmit = Boolean(title.trim() && mainDgId && expectedAction.trim());
+  const canSubmit = Boolean(title.trim() && mainDgIds.length > 0 && expectedAction.trim());
 
   const sendNow = async () => {
     const input: NewAssignmentInput = {
@@ -186,7 +206,7 @@ export function NewAssignmentOverlay({
       letterNo: DOC_FIELD[docType].hasNum ? letterNo.trim() || "—" : "—",
       regDateKey,
       title: title.trim(),
-      mainDgId,
+      mainDgIds,
       ccDgIds,
       importance,
       deadlineDateKey,
@@ -199,8 +219,10 @@ export function NewAssignmentOverlay({
             verbal: {
               issuerLabel: boss?.name ?? "رئیس سازمان",
               issuerPersonId: boss?.id,
-              receiverLabel: mainDg?.name ?? "—",
-              receiverPersonId: mainDg?.id,
+              receiverLabel: mainDgIds
+                .map((id) => people.find((p) => p.id === id)?.name ?? "—")
+                .join("، "),
+              receiverPersonId: mainDgIds[0],
               registrantPersonId: me?.id,
               issueDateKey: regDateKey,
               issueTime: orderMin,
@@ -269,7 +291,7 @@ export function NewAssignmentOverlay({
       toast.success("تغییرات دستور ذخیره شد", { description: title.trim() });
     } else {
       toast.success("دستور به کارتابل مدیرکل ابلاغ شد", { description: title.trim() });
-      if (mainDg) {
+      if (mainDgIds.length > 0) {
         pushNotif({
           kind: "info",
           title: "دستور جدید ابلاغ شد",
@@ -346,11 +368,11 @@ export function NewAssignmentOverlay({
           </div>
         </section>
 
-        {/* موضوع تکلیف */}
+        {/* موضوع */}
         <section className="glass-card px-4 py-3.5">
           <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
             <FileText size={15} className="text-cprimary" />
-            موضوع تکلیف
+            موضوع
             <span className="text-cdanger" aria-hidden>*</span>
             <span className="text-[11.5px] font-bold text-cdanger">ضروری</span>
           </label>
@@ -710,87 +732,62 @@ export function NewAssignmentOverlay({
             />
           </section>
         )}
-        {/* مدیرکل مجری اصلی */}
+        {/* مجری و رونوشت — یک بخش مشترک: برای هر اداره کل نقش «مجری» یا «رونوشت» انتخاب می‌شود */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
-            <UserCheck size={15} className="text-cprimary" />
-            مدیرکل مجری اصلی (پاسخگو)
-            <span className="text-cdanger" aria-hidden>*</span>
-            <span className="text-[11.5px] font-bold text-cdanger">ضروری</span>
-          </label>
-          <button
-            onClick={() => setPickMainDg(true)}
-            className={
-              "flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 transition-colors " +
-              (mainDg
-                ? "border-cprimary/50 bg-cprimary-soft"
-                : errors.mainDgId
-                  ? "border-cdanger/60 bg-ccard2 hover:border-cdanger/50"
-                  : "border-cborder bg-ccard2 hover:border-cprimary/50")
-            }
-          >
-            {mainDg ? (
-              <span className="flex min-w-0 items-center gap-2.5">
-                <Avatar name={mainDg.name} color={mainDg.color} src={mainDg.photo} size={32} />
-                <span className="min-w-0 text-right">
-                  {/* در انتخابگر و مقدار انتخاب‌شده فقط «عنوان سمت» نمایش داده می‌شود؛ نام شخص در جزئیات تکلیف دیده می‌شود */}
-                  <span className="block truncate text-[14.5px] font-bold">{mainDg.role}</span>
-                </span>
-              </span>
-            ) : (
-              <span className="text-[14.5px] text-cmuted">انتخاب مدیرکل مجری...</span>
-            )}
-            <ChevronDown size={16} className="text-cmuted" />
-          </button>
-          {errors.mainDgId && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.mainDgId}</p>}
-        </section>
-
-        {/* ادارات کل همکار / رونوشت */}
-        <section className="glass-card px-4 py-3.5">
-          <label className="mb-2.5 flex items-center gap-2 text-[14.5px] font-bold">
-            <UserPlus size={15} className="text-cprimary" />
-            ادارات کل همکار / رونوشت
-            {ccDgIds.length > 0 && (
-              <span className="num rounded-full bg-cprimary-soft px-1.5 py-0.5 text-[11.5px] font-bold text-cprimary">
-                {toFa(ccDgIds.length)} همکار
-              </span>
-            )}
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {ccCandidates.map((p) => {
-              const sel = ccDgIds.includes(p.id);
+          <div className="mb-2.5 flex items-center justify-between">
+            <label className="flex items-center gap-2 text-[14.5px] font-bold">
+              <UserCheck size={15} className="text-cprimary" />
+              مجری و رونوشت
+              <span className="text-cdanger" aria-hidden>*</span>
+              <span className="text-[11.5px] font-bold text-cdanger">ضروری</span>
+            </label>
+            <span className="num text-[11.5px] font-bold text-cmuted">
+              مجری: {toFa(mainDgIds.length)} · رونوشت: {toFa(ccDgIds.length)}
+            </span>
+          </div>
+          <p className="mb-2 text-[11.5px] leading-4 text-cmuted">
+            چند اداره کل می‌توانند هم‌زمان مجری باشند و «دفتر» هم می‌تواند مجری شود؛ هر نفر در هر لحظه یا مجری است یا
+            رونوشت.
+          </p>
+          <div className="space-y-1.5">
+            {candidates.map((c) => {
+              const isExec = mainDgIds.includes(c.id);
+              const isCc = ccDgIds.includes(c.id);
+              const chip = (on: boolean) =>
+                "min-h-[38px] rounded-full border px-3 py-1.5 text-[12.5px] font-bold transition-all active:scale-95 " +
+                (on
+                  ? "border-cprimary bg-cprimary-soft text-cprimary"
+                  : "border-cborder bg-ccard2 text-cmuted");
               return (
-                <button
-                  key={p.id}
-                  onClick={() => toggleCc(p.id)}
-                  aria-pressed={sel}
+                <div
+                  key={c.id}
                   className={
-                    "flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1.5 text-[13px] font-bold transition-all active:scale-95 " +
-                    (sel ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
+                    "flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 transition-colors " +
+                    (isExec ? "border-cprimary/50 bg-cprimary-soft/50" : "border-cborder bg-ccard2")
                   }
                 >
-                  <Avatar name={p.name} color={p.color} src={p.photo} size={22} />
-                  {/* در گزینه‌ها عنوان سمت نمایش داده می‌شود؛ نام شخص لازم نیست */}
-                  {p.role}
-                </button>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Avatar name={c.avatarName} color={c.color} src={c.photo} size={28} />
+                    {/* در گزینه‌ها «عنوان سمت» نمایش داده می‌شود؛ نام شخص در جزئیات تکلیف دیده می‌شود */}
+                    <span className="truncate text-[13.5px] font-bold">{c.label}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5" role="group" aria-label={`نقش ${c.label}`}>
+                    <button
+                      onClick={() => toggleExecutor(c.id)}
+                      aria-pressed={isExec}
+                      className={chip(isExec)}
+                    >
+                      {isExec ? "✓ مجری" : "مجری"}
+                    </button>
+                    <button onClick={() => toggleCcRole(c.id)} aria-pressed={isCc} className={chip(isCc)}>
+                      {isCc ? "✓ رونوشت" : "رونوشت"}
+                    </button>
+                  </span>
+                </div>
               );
             })}
-            {office && (
-              <button
-                onClick={() => toggleCc(office.id)}
-                aria-pressed={ccDgIds.includes(office.id)}
-                className={
-                  "flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1.5 text-[13px] font-bold transition-all active:scale-95 " +
-                  (ccDgIds.includes(office.id)
-                    ? "border-cprimary bg-cprimary-soft text-cprimary"
-                    : "border-cborder bg-ccard2 text-csoft")
-                }
-              >
-                <Avatar name={office.name} color={office.color} src={office.photo} size={22} />
-                دفتر
-              </button>
-            )}
           </div>
+          {errors.mainDgIds && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.mainDgIds}</p>}
         </section>
 
         {/* درجه اهمیت */}
@@ -817,51 +814,19 @@ export function NewAssignmentOverlay({
           </div>
         </section>
 
-        {/* مهلت اقدام */}
+        {/* مهلت اقدام و موعد پیگیری — یک باکس کاری: گزینه‌های سریع بالا، تاریخ/ساعت پایین */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2.5 flex items-center gap-2 text-[14.5px] font-bold">
-            <CalendarClock size={15} className="text-cprimary" />
-            مهلت اقدام:
-            <span className="text-cdanger" aria-hidden>*</span>
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setPickDeadlineDate(true)}
-              className={
-                "num flex items-center gap-1.5 rounded-full border bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:text-cprimary " +
-                (errors.deadlineDateKey
-                  ? "border-cdanger/60 hover:border-cdanger/50"
-                  : "border-cborder hover:border-cprimary/50")
-              }
-            >
-              <CalendarClock size={14} className="text-cprimary" />
-              {fmtJFull(deadlineDateKey)}
-            </button>
-            <button
-              onClick={() => setPickDeadlineTime(true)}
-              className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
-            >
-              <Clock size={14} className="text-cprimary" />
-              ساعت {fmtTime(deadlineMin)}
-            </button>
-          </div>
-          {errors.deadlineDateKey && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.deadlineDateKey}</p>}
-        </section>
-
-        {/* موعد پیگیری — گزینه‌های سریع بر مبنای امروز + تاریخ دلخواه */}
-        <section className="glass-card px-4 py-3.5">
-          <label className="mb-2.5 flex items-center gap-2 text-[14.5px] font-bold">
+          <div className="mb-2.5 flex items-center gap-2 text-[14.5px] font-bold">
             <CalendarDays size={15} className="text-cprimary" />
-            موعد پیگیری:
-            <span className="mr-auto text-[11.5px] font-bold text-cmuted">اختیاری</span>
-          </label>
+            موعد پیگیری (گزینه‌های سریع)
+          </div>
           <div className="flex flex-wrap gap-2">
-            {followUpQuick.map((o) => {
-              const sel = followUpDateKey === o.key;
+            {deadlineQuick.map((o) => {
+              const sel = deadlineDateKey === o.key;
               return (
                 <button
                   key={o.label}
-                  onClick={() => setFollowUpDateKey(sel ? "" : o.key)}
+                  onClick={() => applyQuickDeadline(o.key)}
                   aria-pressed={sel}
                   className={
                     "rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
@@ -872,31 +837,44 @@ export function NewAssignmentOverlay({
                 </button>
               );
             })}
-            <button
-              onClick={() => setPickFollowUpDate(true)}
-              aria-pressed={Boolean(followUpDateKey) && !activeFollowUpQuick}
-              className={
-                "num flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-colors " +
-                (followUpDateKey && !activeFollowUpQuick
-                  ? "border-cprimary bg-cprimary-soft text-cprimary"
-                  : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/50 hover:text-cprimary")
-              }
-            >
-              <CalendarDays size={14} className="shrink-0 text-cprimary" />
-              {followUpDateKey && !activeFollowUpQuick ? `دلخواه: ${fmtJFull(followUpDateKey)}` : "تاریخ دلخواه"}
-            </button>
-            {followUpDateKey && (
-              <button
-                onClick={() => setFollowUpDateKey("")}
-                className="rounded-full border border-cborder px-3 py-2 text-[13px] font-bold text-cmuted transition-colors hover:text-cdanger"
-              >
-                حذف
-              </button>
-            )}
           </div>
-          <p className="mt-1.5 text-[11.5px] text-cmuted">
-            گزینه‌های آماده بر مبنای «امروز» ({fmtJFull(todayKey)}) محاسبه می‌شوند؛ انتخاب تاریخ دلخواه هم باقی است.
+          <p className="mt-1.5 text-[11.5px] leading-4 text-cmuted">
+            گزینه‌ها بر مبنای «امروز» ({fmtJFull(todayKey)}) محاسبه می‌شوند؛ با انتخاب هر گزینه، تاریخ مهلت اقدام نیز
+            خودکار به همان روز می‌رود.
           </p>
+
+          <div className="mt-3 border-t border-cborder/60 pt-3">
+            <label className="mb-2.5 flex items-center gap-2 text-[14.5px] font-bold">
+              <CalendarClock size={15} className="text-cprimary" />
+              مهلت اقدام:
+              <span className="text-cdanger" aria-hidden>*</span>
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setPickDeadlineDate(true)}
+                className={
+                  "num flex items-center gap-1.5 rounded-full border bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:text-cprimary " +
+                  (errors.deadlineDateKey
+                    ? "border-cdanger/60 hover:border-cdanger/50"
+                    : "border-cborder hover:border-cprimary/50")
+                }
+              >
+                <CalendarClock size={14} className="text-cprimary" />
+                {fmtJFull(deadlineDateKey)}
+              </button>
+              <button
+                onClick={() => setPickDeadlineTime(true)}
+                className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              >
+                <Clock size={14} className="text-cprimary" />
+                ساعت {fmtTime(deadlineMin)}
+              </button>
+            </div>
+            {errors.deadlineDateKey && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.deadlineDateKey}</p>}
+            <p className="mt-1.5 text-[11.5px] leading-4 text-cmuted">
+              موعد پیگیری همان تاریخ مهلت ثبت می‌شود — انتخاب تاریخ دلخواه هم از همین دکمه انجام می‌شود.
+            </p>
+          </div>
         </section>
 
         {/* شرح اقدام مورد انتظار */}
@@ -953,7 +931,9 @@ export function NewAssignmentOverlay({
         onClose={() => setPickDeadlineDate(false)}
         value={deadlineDateKey}
         onChange={(k) => {
+          // تاریخ دلخواه مهلت — موعد پیگیری هم با آن همگام می‌شود (یک باکس کاری)
           setDeadlineDateKey(k);
+          setFollowUpDateKey(k);
           clearError("deadlineDateKey");
         }}
       />
@@ -963,58 +943,12 @@ export function NewAssignmentOverlay({
         value={deadlineMin}
         onChange={setDeadlineMin}
       />
-      <JalaliDatePicker
-        open={pickFollowUpDate}
-        onClose={() => setPickFollowUpDate(false)}
-        value={followUpDateKey}
-        onChange={setFollowUpDateKey}
-      />
       <TimePickerSheet
         open={pickOrderTime}
         onClose={() => setPickOrderTime(false)}
         value={orderMin}
         onChange={setOrderMin}
       />
-
-      {/* انتخاب مدیرکل مجری اصلی */}
-      <Sheet open={pickMainDg} onClose={() => setPickMainDg(false)} title="مدیرکل مجری اصلی (پاسخگو)">
-        <div className="slim-scroll max-h-[52dvh] space-y-2 overflow-y-auto pb-2">
-          {directors.map((p) => {
-            const sel = p.id === mainDgId;
-            return (
-              <button
-                key={p.id}
-                onClick={() => {
-                  setMainDgId(p.id);
-                  setCcDgIds((ids) => ids.filter((x) => x !== p.id));
-                  clearError("mainDgId");
-                  setPickMainDg(false);
-                }}
-                className={
-                  "flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 transition-colors " +
-                  (sel ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard2 hover:border-cprimary/40")
-                }
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <Avatar name={p.name} color={p.color} src={p.photo} size={36} />
-                  <span className="min-w-0 text-right">
-                    {/* در فهرست انتخاب فقط «عنوان سمت» نمایش داده می‌شود */}
-                    <span className="block truncate text-[14.5px] font-bold">{p.role}</span>
-                  </span>
-                </span>
-                <span
-                  className={
-                    "flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors " +
-                    (sel ? "border-cprimary bg-cprimary text-white" : "border-cmuted/50 text-transparent")
-                  }
-                >
-                  <Check size={13} />
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </Sheet>
 
       {/* برگه پیش‌نمایش پیش از ارسال */}
       <Sheet
@@ -1070,19 +1004,24 @@ export function NewAssignmentOverlay({
             </div>
           </div>
 
-          {/* گیرنده اصلی و رونوشت */}
+          {/* مجریان و رونوشت */}
           <div className="rounded-2xl border border-cborder bg-ccard2 p-4">
             <div className="mb-2 flex items-center gap-2 text-[13.5px] font-extrabold">
               <UserCheck size={14} className="text-cprimary" />
-              گیرنده اصلی
+              مجریان
             </div>
-            {mainDg ? (
-              <div className="flex items-center gap-3">
-                <Avatar name={mainDg.name} color={mainDg.color} src={mainDg.photo} size={36} />
-                <div className="min-w-0">
-                  {/* پیش‌نمایش هم با «عنوان سمت» — نام شخص در جزئیات تکلیف دیده می‌شود */}
-                  <div className="truncate text-[14.5px] font-bold">{mainDg.role}</div>
-                </div>
+            {mainDgIds.length > 0 ? (
+              <div className="space-y-1.5">
+                {mainDgIds.map((id) => {
+                  const p = people.find((x) => x.id === id);
+                  return (
+                    <div key={id} className="flex items-center gap-3">
+                      <Avatar name={p?.name ?? id} color={p?.color ?? "var(--cmuted)"} src={p?.photo} size={28} />
+                      {/* پیش‌نمایش هم با «عنوان سمت» — نام شخص در جزئیات تکلیف دیده می‌شود */}
+                      <div className="truncate text-[13.5px] font-bold">{p?.role ?? id}</div>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <div className="text-[13.5px] text-cmuted">انتخاب نشده</div>

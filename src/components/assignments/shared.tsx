@@ -205,6 +205,8 @@ export interface AssignmentRowSpec {
   /** برچسب کوتاه کنار عنوان (شماره نامه/اندیکاتور) */
   badge?: string;
   dg: Person;
+  /** تعداد کل مجریان — بیش از یکی یعنی تکلیف چندمجری و چیپ «+N مجری» نمایش داده می‌شود */
+  execCount?: number;
   ccCount: number;
   /** وضعیت اصلی نوع‌محور */
   statusLabel: string;
@@ -263,6 +265,11 @@ function RowCard({ row, onOpenDetail }: { row: AssignmentRowSpec; onOpenDetail: 
         <div className="mt-2 flex items-center gap-1.5">
           <Avatar name={row.dg.name} color={row.dg.color} src={row.dg.photo} size={20} />
           <span className="min-w-0 flex-1 truncate text-[12.5px] text-cmuted">{row.dg.name}</span>
+          {row.execCount !== undefined && row.execCount > 1 && (
+            <span className="num shrink-0 rounded-full bg-cprimary-soft px-2 py-0.5 text-[11px] font-bold text-cprimary">
+              +{toFa(row.execCount - 1)} مجری
+            </span>
+          )}
           {row.ccCount > 0 && <span className="num shrink-0 text-[11.5px] text-cmuted">+{toFa(row.ccCount)}</span>}
         </div>
 

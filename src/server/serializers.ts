@@ -292,6 +292,8 @@ export function serializeMission(m: Prisma.MissionGetPayload<{ include: { compan
 
 type AssignmentWithRelations = Assignment & {
   cc: (AssignmentCc & { user?: { name: string; roleTitle: string } | null })[];
+  /** مجریان چندگانه — با نام/سمت زمان ثبت برای حفظ سابقه حتی پس از حذف نرم کاربر */
+  executors: { userId: string; order: number; user?: { id: string; name: string; roleTitle: string } | null }[];
   extRequest: ExtRequest | null;
   noteDoc: NoteDoc | null;
   verbalDoc: VerbalDoc | null;
@@ -309,10 +311,17 @@ export function serializeAssignment(a: AssignmentWithRelations) {
     regDateKey: dateUTCToKey(a.regDate),
     title: a.title,
     mainDgId: a.mainDgId,
-    /* نام و سمت مدیرکل زمان ثبت/ارجاع — خوانده‌شده از مرجع پایدار «شخص»؛
+    /* نام و سمت مجری نخست زمان ثبت/ارجاع — خوانده‌شده از مرجع پایدار «شخص»؛
        با جابه‌جایی مدیرکل عوض نمی‌شود و برای داده‌های قدیمی هم قابل جست‌وجوست */
     mainDgName: a.mainDg?.name ?? null,
     mainDgRole: a.mainDg?.roleTitle ?? null,
+    /* مجریان چندگانه (مدیرکل‌ها + دفتر) — mainDgId/mainDgName همچنان «مجری نخست» برای سازگاری */
+    mainDgIds: a.executors.length > 0 ? a.executors.map((e) => e.userId) : [a.mainDgId],
+    /* نام مجریان زمان ثبت — هم‌تراز با mainDgIds؛ برای مجری حذف‌شده هم نام اصلی حفظ می‌شود */
+    mainDgNames:
+      a.executors.length > 0
+        ? a.executors.map((e) => e.user?.name ?? null)
+        : [a.mainDg?.name ?? null],
     ccDgIds: a.cc.map((c) => c.userId),
     /* نام رونوشت‌خوان زمان ثبت — برای مخاطب حذف‌شده هم نام اصلی حفظ می‌شود */
     ccDgNames: a.cc.map((c) => c.user?.name ?? null),

@@ -89,8 +89,10 @@ export function assignmentVisibility(user: Viewer): Prisma.AssignmentWhereInput 
   if (isOffice(user.userRole)) return {};
   return {
     OR: [
-      // مجری اصلی
+      // مجری نخست (سازگاری با ستون قدیمی)
       { mainDgId: user.id },
+      // هر یک از مجریان چندگانه
+      { executors: { some: { userId: user.id } } },
       // رونوشت (تکلیف مشترک)
       { cc: { some: { userId: user.id } } },
       // مخاطب ابلاغیهٔ داخلی
@@ -99,29 +101,37 @@ export function assignmentVisibility(user: Viewer): Prisma.AssignmentWhereInput 
   };
 }
 
-/** آیا کاربر می‌تواند پیشرفت/پایان این تکلیف را ثبت کند؟ (مجری اصلی یا دفتر) */
-export function canActOnAssignment(
-  assignment: { mainDgId: string },
+/** آیا این کاربر جزو مجریانِ تکلیف است؟ (مجری نخست + مجریان چندگانه) */
+export function isExecutorOf(
+  assignment: { mainDgId: string; executors?: { userId: string }[] },
   user: Viewer,
 ): boolean {
-  return isOffice(user.userRole) || assignment.mainDgId === user.id;
+  return assignment.mainDgId === user.id || Boolean(assignment.executors?.some((e) => e.userId === user.id));
+}
+
+/** آیا کاربر می‌تواند پیشرفت/پایان این تکلیف را ثبت کند؟ (هر یک از مجریان یا دفتر) */
+export function canActOnAssignment(
+  assignment: { mainDgId: string; executors?: { userId: string }[] },
+  user: Viewer,
+): boolean {
+  return isOffice(user.userRole) || isExecutorOf(assignment, user);
 }
 
 export function assertCanActOnAssignment(
-  assignment: { mainDgId: string },
+  assignment: { mainDgId: string; executors?: { userId: string }[] },
   user: Viewer,
 ): void {
   if (!canActOnAssignment(assignment, user)) {
-    throw ApiError.forbidden("فقط مجری اصلی این تکلیف می‌تواند پاسخ ثبت کند");
+    throw ApiError.forbidden("فقط مجریِ این تکلیف می‌تواند پاسخ ثبت کند");
   }
 }
 
-/** درخواست تمدید فقط توسط مجری اصلیِ همان تکلیف */
+/** درخواست تمدید فقط توسط یکی از مجریانِ همان تکلیف */
 export function assertExtensionRequester(
-  assignment: { mainDgId: string },
+  assignment: { mainDgId: string; executors?: { userId: string }[] },
   user: Viewer,
 ): void {
-  if (assignment.mainDgId !== user.id) {
+  if (!isExecutorOf(assignment, user)) {
     throw ApiError.forbidden("درخواست تمدید فقط برای تکلیف اختصاص‌یافته به خودتان مجاز است");
   }
 }
@@ -151,15 +161,21 @@ export async function assertAssignmentVisible(id: string, user: Viewer): Promise
 }
 
 /**
- * ماسک پاسخ مجری اصلی برای غیر-دفتری‌هایی که خودِ مجری نیستند (رونوشت/مخاطب ابلاغیه):
+ * ماسک پاسخ برای غیر-دفتری‌هایی که خود جزو مجریان نیستند (رونوشت/مخاطب ابلاغیه):
  * اشتراک در تکلیف یا جلسه، مجوز مشاهدهٔ پاسخ دیگران نیست. پاسخ مستقل به‌ازای هر
- * مدیرکل در مدل فعلی وجود ندارد (محدودیت ساختاری ثبت شده) — حداقلِ کاری که باید
- * انجام شود این است که مقدار پاسخِ مجری اصلی به دیگران نمایش داده نشود.
+ * مجری در مدل فعلی وجود ندارد (محدودیت ساختاری ثبت شده) — حداقلِ کاری که باید
+ * انجام شود این است که مقدار پاسخِ مجریان به دیگران نمایش داده نشود.
  */
-export function maskResponseForViewer<T extends { progress: number; lastAction: string; mainDgId: string }>(
-  dto: T,
-  viewer?: Viewer | null,
-): T {
-  if (!viewer || isOffice(viewer.userRole) || dto.mainDgId === viewer.id) return dto;
+export function maskResponseForViewer<
+  T extends { progress: number; lastAction: string; mainDgId: string; mainDgIds?: string[] },
+>(dto: T, viewer?: Viewer | null): T {
+  if (
+    !viewer ||
+    isOffice(viewer.userRole) ||
+    dto.mainDgId === viewer.id ||
+    Boolean(dto.mainDgIds?.includes(viewer.id))
+  ) {
+    return dto;
+  }
   return { ...dto, progress: 0, lastAction: "" };
 }
