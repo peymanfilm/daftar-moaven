@@ -40,7 +40,7 @@ import {
   type CouncilStep,
 } from "@/lib/types";
 import { DOC_FIELD, IMPORTANCE_STYLE } from "@/lib/constants";
-import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
+import { addDaysKey, addMonthsKey, dateToKey, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { JalaliDatePicker, Sheet, TimePickerSheet } from "@/components/app/Pickers";
 import { Avatar } from "@/components/app/Avatar";
@@ -83,7 +83,6 @@ export function NewAssignmentOverlay({
   const me = useMe();
 
   const todayKey = dateToKey(new Date());
-  const defaultFollowUp = addDaysKey(todayKey, 3);
 
   // منبع ویرایش — وقتی editId داده شده، فرم از همان تکلیف مقداردهی اولیه می‌شود
   const editing = useMemo(
@@ -100,9 +99,8 @@ export function NewAssignmentOverlay({
   const [importance, setImportance] = useState<Importance>(editing?.importance ?? "normal");
   const [deadlineDateKey, setDeadlineDateKey] = useState(editing?.deadlineDateKey ?? addDaysKey(todayKey, 7));
   const [deadlineMin, setDeadlineMin] = useState(editing?.deadlineMin ?? 12 * 60);
-  const [followUpDateKey, setFollowUpDateKey] = useState(
-    editing ? editing.followUpDateKey ?? "" : defaultFollowUp,
-  );
+  // موعد پیگیری بدون انتخاب کاربر ثبت نمی‌شود — گزینه‌های سریع بر مبنای «امروز» در رابط نشان داده می‌شوند
+  const [followUpDateKey, setFollowUpDateKey] = useState(editing?.followUpDateKey ?? "");
   const [expectedAction, setExpectedAction] = useState(editing?.expectedAction ?? "");
   const [docContext, setDocContext] = useState(editing?.docContext ?? ""); // زمینهٔ اختصاصی نوع سند انتخاب‌شده
   const [orderMin, setOrderMin] = useState(editing?.orderMin ?? 10 * 60); // ساعت دستور شفاهی (فقط verbal)
@@ -151,6 +149,17 @@ export function NewAssignmentOverlay({
 
   const mainDg = directors.find((p) => p.id === mainDgId);
   const ccCandidates = directors.filter((p) => p.id !== mainDgId);
+  // گزینهٔ «دفتر» به موجودیت واقعی متصل است: کاربر مسئول دفتر معاونت (رونوشت به کارتابل دفتر می‌رود)
+  const office = people.find((p) => p.kind === "secretary");
+  // گزینه‌های سریع موعد پیگیری — مبنای محاسبه «امروز» است و در رابط نشان داده می‌شود
+  const followUpQuick = [
+    { label: "۱ روز دیگر", key: addDaysKey(todayKey, 1) },
+    { label: "۳ روز دیگر", key: addDaysKey(todayKey, 3) },
+    { label: "۱ هفته دیگر", key: addDaysKey(todayKey, 7) },
+    // یک ماهِ تقویمی شمسی — نه ۳۰ روز ثابت؛ روزِ مازاد بر طول ماه مقصد به پایان ماه گیر می‌افتد
+    { label: "۱ ماه دیگر", key: addMonthsKey(todayKey, 1) },
+  ];
+  const activeFollowUpQuick = followUpQuick.find((o) => o.key === followUpDateKey);
   const field = DOC_FIELD[docType];
   const TypeIcon = DOC_TYPES.find((d) => d.key === docType)?.icon ?? FileText;
 
@@ -367,31 +376,33 @@ export function NewAssignmentOverlay({
             مشخصات {DOC_TYPE_LABEL[docType]}
           </label>
           {field.hasNum ? (
-            <div className="flex items-center overflow-hidden rounded-xl border border-cborder bg-ccard2">
+            <div className="flex items-stretch overflow-hidden rounded-xl border border-cborder bg-ccard2">
               <input
                 value={letterNo}
                 onChange={(e) => setLetterNo(e.target.value)}
-                className="num min-w-0 flex-1 bg-transparent px-3.5 py-3 text-[15px] font-semibold outline-none placeholder:text-cmuted"
+                aria-label={field.numLabel}
+                className="num min-w-0 flex-[1] bg-transparent px-3 py-3 text-[15px] font-semibold outline-none placeholder:text-cmuted"
                 placeholder={field.numPlaceholder}
               />
-              <span className="h-7 w-px bg-cborder" aria-hidden />
+              <span className="h-7 w-px shrink-0 bg-cborder" aria-hidden />
               <button
                 onClick={() => setPickRegDate(true)}
-                className="flex shrink-0 items-center gap-1.5 px-3 py-3 text-[13.5px] font-bold text-csoft transition-colors hover:text-cprimary"
-                aria-label="انتخاب تاریخ"
+                className="flex min-w-0 flex-[2] items-center justify-center gap-1.5 px-2 py-3 text-[13px] font-bold text-csoft transition-colors hover:text-cprimary"
+                aria-label={field.dateLabel}
               >
-                <CalendarDays size={14} className="text-cprimary" />
-                <span className="num">{fmtJDate(regDateKey)}</span>
+                <CalendarDays size={14} className="shrink-0 text-cprimary" />
+                <span className="num whitespace-nowrap">{fmtJFull(regDateKey)}</span>
               </button>
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => setPickRegDate(true)}
-                className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+                className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[13px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+                aria-label={field.dateLabel}
               >
                 <CalendarDays size={14} className="text-cprimary" />
-                {fmtJDate(regDateKey)}
+                {fmtJFull(regDateKey)}
               </button>
               <button
                 onClick={() => setPickOrderTime(true)}
@@ -719,11 +730,11 @@ export function NewAssignmentOverlay({
             }
           >
             {mainDg ? (
-              <span className="flex items-center gap-2.5">
+              <span className="flex min-w-0 items-center gap-2.5">
                 <Avatar name={mainDg.name} color={mainDg.color} src={mainDg.photo} size={32} />
-                <span className="text-right">
-                  <span className="block text-[14.5px] font-bold">{mainDg.name}</span>
-                  <span className="block text-[12px] text-cmuted">{mainDg.role}</span>
+                <span className="min-w-0 text-right">
+                  {/* در انتخابگر و مقدار انتخاب‌شده فقط «عنوان سمت» نمایش داده می‌شود؛ نام شخص در جزئیات تکلیف دیده می‌شود */}
+                  <span className="block truncate text-[14.5px] font-bold">{mainDg.role}</span>
                 </span>
               </span>
             ) : (
@@ -752,16 +763,33 @@ export function NewAssignmentOverlay({
                 <button
                   key={p.id}
                   onClick={() => toggleCc(p.id)}
+                  aria-pressed={sel}
                   className={
                     "flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1.5 text-[13px] font-bold transition-all active:scale-95 " +
                     (sel ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
                   }
                 >
                   <Avatar name={p.name} color={p.color} src={p.photo} size={22} />
-                  {p.name}
+                  {/* در گزینه‌ها عنوان سمت نمایش داده می‌شود؛ نام شخص لازم نیست */}
+                  {p.role}
                 </button>
               );
             })}
+            {office && (
+              <button
+                onClick={() => toggleCc(office.id)}
+                aria-pressed={ccDgIds.includes(office.id)}
+                className={
+                  "flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1.5 text-[13px] font-bold transition-all active:scale-95 " +
+                  (ccDgIds.includes(office.id)
+                    ? "border-cprimary bg-cprimary-soft text-cprimary"
+                    : "border-cborder bg-ccard2 text-csoft")
+                }
+              >
+                <Avatar name={office.name} color={office.color} src={office.photo} size={22} />
+                دفتر
+              </button>
+            )}
           </div>
         </section>
 
@@ -807,7 +835,7 @@ export function NewAssignmentOverlay({
               }
             >
               <CalendarClock size={14} className="text-cprimary" />
-              {fmtJDate(deadlineDateKey)}
+              {fmtJFull(deadlineDateKey)}
             </button>
             <button
               onClick={() => setPickDeadlineTime(true)}
@@ -820,20 +848,42 @@ export function NewAssignmentOverlay({
           {errors.deadlineDateKey && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.deadlineDateKey}</p>}
         </section>
 
-        {/* تاریخ پیگیری خاص */}
+        {/* موعد پیگیری — گزینه‌های سریع بر مبنای امروز + تاریخ دلخواه */}
         <section className="glass-card px-4 py-3.5">
           <label className="mb-2.5 flex items-center gap-2 text-[14.5px] font-bold">
             <CalendarDays size={15} className="text-cprimary" />
-            تاریخ پیگیری خاص:
-            <span className="mr-auto text-[11.5px] font-bold text-cmuted">برای اقدام فوری</span>
+            موعد پیگیری:
+            <span className="mr-auto text-[11.5px] font-bold text-cmuted">اختیاری</span>
           </label>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap gap-2">
+            {followUpQuick.map((o) => {
+              const sel = followUpDateKey === o.key;
+              return (
+                <button
+                  key={o.label}
+                  onClick={() => setFollowUpDateKey(sel ? "" : o.key)}
+                  aria-pressed={sel}
+                  className={
+                    "rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
+                    (sel ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
+                  }
+                >
+                  {o.label}
+                </button>
+              );
+            })}
             <button
               onClick={() => setPickFollowUpDate(true)}
-              className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              aria-pressed={Boolean(followUpDateKey) && !activeFollowUpQuick}
+              className={
+                "num flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-colors " +
+                (followUpDateKey && !activeFollowUpQuick
+                  ? "border-cprimary bg-cprimary-soft text-cprimary"
+                  : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/50 hover:text-cprimary")
+              }
             >
-              <CalendarDays size={14} className="text-cprimary" />
-              {fmtJDate(followUpDateKey)}
+              <CalendarDays size={14} className="shrink-0 text-cprimary" />
+              {followUpDateKey && !activeFollowUpQuick ? `دلخواه: ${fmtJFull(followUpDateKey)}` : "تاریخ دلخواه"}
             </button>
             {followUpDateKey && (
               <button
@@ -844,6 +894,9 @@ export function NewAssignmentOverlay({
               </button>
             )}
           </div>
+          <p className="mt-1.5 text-[11.5px] text-cmuted">
+            گزینه‌های آماده بر مبنای «امروز» ({fmtJFull(todayKey)}) محاسبه می‌شوند؛ انتخاب تاریخ دلخواه هم باقی است.
+          </p>
         </section>
 
         {/* شرح اقدام مورد انتظار */}
@@ -942,11 +995,11 @@ export function NewAssignmentOverlay({
                   (sel ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard2 hover:border-cprimary/40")
                 }
               >
-                <span className="flex items-center gap-3">
+                <span className="flex min-w-0 items-center gap-3">
                   <Avatar name={p.name} color={p.color} src={p.photo} size={36} />
-                  <span className="text-right">
-                    <span className="block text-[14.5px] font-bold">{p.name}</span>
-                    <span className="block text-[12px] text-cmuted">{p.role}</span>
+                  <span className="min-w-0 text-right">
+                    {/* در فهرست انتخاب فقط «عنوان سمت» نمایش داده می‌شود */}
+                    <span className="block truncate text-[14.5px] font-bold">{p.role}</span>
                   </span>
                 </span>
                 <span
@@ -990,7 +1043,7 @@ export function NewAssignmentOverlay({
               )}
               <div className="rounded-xl bg-cbg px-3 py-2">
                 <div className="text-cmuted">{field.dateLabel}</div>
-                <div className="num font-bold">{fmtJDate(regDateKey)}</div>
+                <div className="num font-bold leading-5">{fmtJFull(regDateKey)}</div>
               </div>
               {docType === "verbal" && (
                 <div className="rounded-xl bg-cbg px-3 py-2">
@@ -1000,7 +1053,7 @@ export function NewAssignmentOverlay({
               )}
               <div className="rounded-xl bg-cbg px-3 py-2">
                 <div className="text-cmuted">مهلت پاسخ</div>
-                <div className="num font-bold">{fmtJDate(deadlineDateKey)} — ساعت {fmtTime(deadlineMin)}</div>
+                <div className="num font-bold leading-5">{fmtJFull(deadlineDateKey)} — ساعت {fmtTime(deadlineMin)}</div>
               </div>
               {docContext.trim() && (
                 <div className="rounded-xl bg-cbg px-3 py-2">
@@ -1011,7 +1064,7 @@ export function NewAssignmentOverlay({
               {followUpDateKey && (
                 <div className="rounded-xl bg-cbg px-3 py-2">
                   <div className="text-cmuted">پیگیری</div>
-                  <div className="num font-bold">{fmtJDate(followUpDateKey)}</div>
+                  <div className="num font-bold leading-5">{fmtJFull(followUpDateKey)}</div>
                 </div>
               )}
             </div>
@@ -1026,9 +1079,9 @@ export function NewAssignmentOverlay({
             {mainDg ? (
               <div className="flex items-center gap-3">
                 <Avatar name={mainDg.name} color={mainDg.color} src={mainDg.photo} size={36} />
-                <div>
-                  <div className="text-[14.5px] font-bold">{mainDg.name}</div>
-                  <div className="text-[12px] text-cmuted">{mainDg.role}</div>
+                <div className="min-w-0">
+                  {/* پیش‌نمایش هم با «عنوان سمت» — نام شخص در جزئیات تکلیف دیده می‌شود */}
+                  <div className="truncate text-[14.5px] font-bold">{mainDg.role}</div>
                 </div>
               </div>
             ) : (
@@ -1036,7 +1089,11 @@ export function NewAssignmentOverlay({
             )}
             {ccDgIds.length > 0 && (
               <div className="mt-2 border-t border-cborder pt-2 text-[12.5px] text-cmuted">
-                رونوشت: {ccDgIds.map((id) => people.find((p) => p.id === id)?.name).filter(Boolean).join("، ")}
+                رونوشت:{" "}
+                {ccDgIds
+                  .map((id) => people.find((p) => p.id === id)?.role)
+                  .filter(Boolean)
+                  .join("، ")}
               </div>
             )}
           </div>
