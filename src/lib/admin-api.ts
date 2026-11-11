@@ -387,8 +387,10 @@ export async function createOrgUnit(name: string): Promise<OrgUnit> {
 
 // ---------------- الگوهای رویداد پرتکرار (ثبت سریع با تاریخ نامنظم) ----------------
 
-export async function fetchMeetingTemplates(): Promise<MeetingTemplate[]> {
-  const data = await apiGet<{ templates: MeetingTemplate[] }>("/api/meetings/templates");
+export async function fetchMeetingTemplates(q?: string): Promise<MeetingTemplate[]> {
+  const data = await apiGet<{ templates: MeetingTemplate[] }>(
+    "/api/meetings/templates" + (q && q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""),
+  );
   return data.templates;
 }
 
@@ -405,8 +407,22 @@ export async function createMeetingTemplate(input: MeetingTemplateInput): Promis
   return data.template;
 }
 
+export async function updateMeetingTemplate(id: string, input: MeetingTemplateInput): Promise<MeetingTemplate> {
+  const data = await apiPatch<{ template: MeetingTemplate }>(`/api/meetings/templates/${id}`, input);
+  return data.template;
+}
+
 export async function deleteMeetingTemplate(id: string): Promise<void> {
   await apiDelete(`/api/meetings/templates/${id}`);
+}
+
+/** ثبت استفاده از الگو — برای مرتب‌سازی فهرست بر اساس کاربرد واقعی (بی‌صدا) */
+export async function touchMeetingTemplate(id: string): Promise<void> {
+  try {
+    await apiPost(`/api/meetings/templates/${id}/touch`, {});
+  } catch {
+    /* ثبت استفاده بحرانی نیست */
+  }
 }
 
 // ---------------- انواع مشترک فرم رویداد ----------------
@@ -573,6 +589,8 @@ export interface AdminSettings {
   reminderLead: number;
   morningDigest: boolean;
   digestMin: number;
+  autoSmsReminder: boolean;
+  autoSmsReminderLead: number;
 }
 
 export async function fetchSettings(): Promise<AdminSettings> {
@@ -616,6 +634,12 @@ export interface AdminStats {
     overdue: number;
     archived: number;
   }[];
+  /** فقط نقش‌های دفتر — برای سایر کاربران null */
+  reminders: {
+    pending: number;
+    sentToday: number;
+    failed: number;
+  } | null;
   generatedAt: number;
   todayKey: string;
 }

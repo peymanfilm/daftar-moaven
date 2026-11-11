@@ -656,6 +656,9 @@ export const updateSettingsSchema = z.object({
   reminderLead: minute.optional(),
   morningDigest: z.boolean().optional(),
   digestMin: minute.optional(),
+  // یادآور پیامکی خودکار پیش از رویداد — فقط دفتر می‌تواند تغییر دهد
+  autoSmsReminder: z.boolean().optional(),
+  autoSmsReminderLead: z.number().int().min(5, "حداقل ۵ دقیقه قبل از رویداد").max(10080, "حداکثر ۷ روز قبل از رویداد").optional(),
 });
 
 // ---------------- انواع استخراج‌شده ----------------

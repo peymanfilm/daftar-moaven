@@ -1,11 +1,12 @@
 "use client";
 
-// تب تنظیمات دفتر — ساعات کاری، روزهای کاری، هشدار صوتی و همگام‌سازی
+// تب تنظیمات — گروه‌بندی منطقی: تقویم و ساعات کاری / نمایش و ترجیحات /
+// اعلان‌ها و یادآوری‌ها (شامل یادآور پیامکی خودکار) / اتصال‌ها و پیامک (فقط دفتر)
 //
 // تنظیمات «سینگلتون سطح سازمان» است و بین همهٔ کاربران مشترک می‌باشد.
 
 import { useEffect, useState } from "react";
-import { Clock, Bell, RefreshCw, Save, Moon, Sun, CalendarDays, BellRing, Sunrise } from "lucide-react";
+import { Clock, Bell, RefreshCw, Save, Moon, Sun, CalendarDays, BellRing, Sunrise, MessageSquareText } from "lucide-react";
 import { toast } from "sonner";
 import { fetchSettings, updateSettings, type AdminSettings } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
@@ -67,10 +68,12 @@ export function SettingsTab() {
         reminderLead: settings.reminderLead,
         morningDigest: settings.morningDigest,
         digestMin: settings.digestMin,
+        autoSmsReminder: settings.autoSmsReminder,
+        autoSmsReminderLead: settings.autoSmsReminderLead,
       });
       setSettings(updated);
       setDirty(false);
-      toast.success("تنظیمات دفتر ذخیره شد");
+      toast.success("تنظیمات ذخیره شد");
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -98,11 +101,8 @@ export function SettingsTab() {
 
   return (
     <div className="space-y-4">
-      {/* پیامک سامانه — مقداردهی اولیهٔ دعوت‌نامه/یادآوری/لغو رویدادها */}
-      <SmsSettingsCard />
-
       <AdminCard>
-        <CardHeader title="روزهای کاری" subtitle="روزهایی که دفتر فعال است و هشدارها ارسال می‌شود" />
+        <CardHeader title="تقویم و ساعات کاری" subtitle="مبنای نمایش خط زمانی و بازه‌های آزاد" />
         <div className="flex flex-wrap gap-2 px-4 py-4">
           {J_WEEKDAYS.map((label, day) => {
             const active = settings.workDays.includes(day);
@@ -138,7 +138,7 @@ export function SettingsTab() {
       </AdminCard>
 
       <AdminCard>
-        <CardHeader title="ساعات کاری" subtitle="بازهٔ رسمی فعالیت دفتر معاونت" />
+        <CardHeader title="ساعات کاری دفتر" subtitle="بازهٔ رسمی فعالیت دفتر معاونت" />
         <div className="grid gap-3 px-4 py-4 sm:grid-cols-2">
           <TimeField
             label="ساعت شروع"
@@ -154,7 +154,7 @@ export function SettingsTab() {
       </AdminCard>
 
       <AdminCard>
-        <CardHeader title="ترجیحات سامانه" />
+        <CardHeader title="نمایش و ترجیحات" />
         <ul className="divide-y divide-cborder/60">
           <ToggleRow
             icon={<Bell size={17} />}
@@ -253,7 +253,7 @@ export function SettingsTab() {
               />
             </div>
 
-            {settings.morningDigest && (
+        {settings.morningDigest && (
               <TimeField
                 label="ساعت ارسال خلاصه"
                 value={settings.digestMin}
@@ -262,7 +262,49 @@ export function SettingsTab() {
             )}
           </div>
         )}
+
+        {/* یادآور پیامکی خودکار — پیش از شروع رویداد، بدون اقدام دستی؛
+            ارسال با زیرساخت فعال (دستگاه/پنل) انجام می‌شود و در حالت «هیچ‌کدام» ساختگی ساخته نمی‌شود */}
+        <div className="border-t border-cborder px-4 py-4">
+          <ToggleRow
+            icon={<MessageSquareText size={17} />}
+            title="یادآور پیامکی خودکار پیش از رویداد"
+            hint="هنگام ثبت رویداد، یادآور پیش‌فرض برای همهٔ دعوت‌شدگان دارای شماره ساخته می‌شود"
+            checked={settings.autoSmsReminder}
+            onChange={(v) => patch({ autoSmsReminder: v })}
+          />
+          {settings.autoSmsReminder && (
+            <div className="mt-3">
+              <p className="mb-2 text-[13px] font-bold text-csoft">فاصلهٔ یادآور قبل از شروع رویداد</p>
+              <div className="grid grid-cols-5 gap-2">
+                {[15, 30, 60, 120, 1440].map((mm) => (
+                  <button
+                    key={mm}
+                    type="button"
+                    onClick={() => patch({ autoSmsReminderLead: mm })}
+                    className={
+                      "num flex flex-col items-center justify-center rounded-xl border py-2 text-[14px] font-extrabold transition-colors " +
+                      (settings.autoSmsReminderLead === mm
+                        ? "border-cprimary bg-cprimary-soft text-cprimary"
+                        : "border-cborder bg-ccard2 text-cmuted hover:text-csoft")
+                    }
+                  >
+                    {mm === 1440 ? "۲۴" : toFa(mm)}
+                    <span className="text-[10.5px] font-bold">{mm === 1440 ? "ساعت" : "دقیقه"}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-[11.5px] leading-5 text-cmuted">
+                با تغییر ساعت رویداد، یادآور بازمحاسبه و با لغو رویداد متوقف می‌شود. ارسال واقعی به زیرساخت فعال پیامک
+                (دستگاه یا پنل) وابسته است.
+              </p>
+            </div>
+          )}
+        </div>
       </AdminCard>
+
+      {/* اتصال‌ها و پیامک — تنظیمات حساس؛ کارت خودش مجوز دفتر را کنترل می‌کند */}
+      <SmsSettingsCard />
 
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-cborder bg-ccard px-4 py-3">
         <p className="text-[13.5px] text-cmuted">

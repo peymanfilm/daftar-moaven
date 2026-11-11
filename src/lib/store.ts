@@ -82,6 +82,8 @@ export const DEFAULT_SETTINGS: Settings = {
   reminderLead: 10,
   morningDigest: true,
   digestMin: 8 * 60,
+  autoSmsReminder: false,
+  autoSmsReminderLead: 60,
 };
 
 export interface AppState {

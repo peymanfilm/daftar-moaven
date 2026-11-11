@@ -26,6 +26,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Bookmark,
   Users,
   X,
   XCircle,
@@ -44,6 +45,7 @@ import { errorMessage } from "@/lib/api";
 import {
   meetingBadgeLabel,
   MEETING_STATUS_META,
+  type MeetingTemplate,
   type Meeting,
   type MeetingScope,
   type MeetingStatus,
@@ -75,6 +77,7 @@ import {
   inputClass,
 } from "../ui";
 import { MeetingFormDialog } from "../meetings/MeetingFormDialog";
+import { TemplatesManager } from "../meetings/TemplatesManager";
 import { MeetingDetailDialog } from "../meetings/MeetingDetailDialog";
 import { CancelMeetingDialog } from "../meetings/CancelMeetingDialog";
 
@@ -119,6 +122,8 @@ export function MeetingStatusBadge({
 }
 
 export function MeetingsTab() {
+  // زیرزبانهٔ صفحه: «رویدادها» یا مدیریت «الگوها» — هر دو در همان مسیر قابل کشف
+  const [view, setView] = useState<"events" | "templates">("events");
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -137,6 +142,8 @@ export function MeetingsTab() {
   const [editTarget, setEditTarget] = useState<Meeting | null>(null);
   /** مبدأ «ثبت دوباره» — فرم با دادهٔ قابل استفادهٔ مجدد پیش‌پر می‌شود */
   const [duplicateTarget, setDuplicateTarget] = useState<Meeting | null>(null);
+  /** الگوی انتخابی از مدیریت الگوها — فرم ثبت با آن پیش‌پر می‌شود */
+  const [templateToUse, setTemplateToUse] = useState<MeetingTemplate | null>(null);
   const [detail, setDetail] = useState<Meeting | null>(null);
   const [users, setUsers] = useState<ServerUser[]>([]);
   const [locations, setLocations] = useState<AdminLocation[]>([]);
@@ -224,8 +231,17 @@ export function MeetingsTab() {
       if (advFrom && m.dateKey < advFrom) return false;
       if (advTo && m.dateKey > advTo) return false;
       if (!nq) return true;
+      // دستور جلسه، مهمانان و واحد برگزارکننده هم جست‌وجو می‌شوند
       const hay = norm(
-        [m.title, m.location, meetingBadgeLabel(m.type), ...m.participants.map((p) => nameById[p.personId] ?? "")].join(" · "),
+        [
+          m.title,
+          m.agenda ?? "",
+          m.location,
+          meetingBadgeLabel(m.type),
+          ...m.participants.map((p) => nameById[p.personId] ?? ""),
+          ...(m.guests ?? []).map((g) => g.name),
+          m.organizerUnitName ?? "",
+        ].join(" · "),
       );
       return hay.includes(nq);
     };
@@ -294,9 +310,41 @@ export function MeetingsTab() {
       <AdminCard>
         <CardHeader
           title="رویدادها"
-          subtitle={`${toFa(stats.total)} رویداد — ${toFa(stats.scheduled)} تنظیم‌شده، ${toFa(stats.done)} انجام‌شده، ${toFa(stats.cancelled)} لغوشده`}
+          subtitle={
+            view === "events"
+              ? `${toFa(stats.total)} رویداد — ${toFa(stats.scheduled)} تنظیم‌شده، ${toFa(stats.done)} انجام‌شده، ${toFa(stats.cancelled)} لغوشده`
+              : "کتابخانهٔ الگوهای رویدادهای پرتکرار با تاریخ نامنظم"
+          }
           action={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* زیرزبانه: رویدادها | الگوها — محل واضح و قابل کشف برای مدیریت الگوها */}
+              <div
+                role="tablist"
+                aria-label="بخش رویدادها"
+                className="inline-flex items-center gap-1 rounded-xl border border-cborder bg-ccard2 p-1"
+              >
+                {(
+                  [
+                    { key: "events" as const, label: "رویدادها", icon: CalendarDays },
+                    { key: "templates" as const, label: "الگوها", icon: Bookmark },
+                  ]
+                ).map((v) => (
+                  <button
+                    key={v.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={view === v.key}
+                    onClick={() => setView(v.key)}
+                    className={
+                      "flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-[13px] font-bold transition-colors " +
+                      (view === v.key ? "bg-cprimary text-white" : "text-csoft hover:bg-ccard hover:text-ctext")
+                    }
+                  >
+                    <v.icon size={13.5} aria-hidden />
+                    {v.label}
+                  </button>
+                ))}
+              </div>
               <AdminButton tone="primary" onClick={() => setFormOpen(true)}>
                 <Plus size={13} />
                 رویداد جدید
@@ -305,7 +353,8 @@ export function MeetingsTab() {
           }
         />
 
-        {/* ---------- نوار ابزار: جست‌وجو، بازه و فیلتر پیشرفته ---------- */}
+        {/* ---------- نوار ابزار: جست‌وجو، بازه و فیلتر پیشرفته (فقط نمای رویدادها) ---------- */}
+        {view === "events" && (
         <div className="space-y-3 border-b border-cborder px-4 py-3.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors focus-within:border-cprimary/60">
@@ -313,7 +362,7 @@ export function MeetingsTab() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="جست‌وجوی عنوان، مکان، نوع یا نام اعضا..."
+                placeholder="جست‌وجو در عنوان، دستور جلسه، مکان، نوع و نام اعضا…"
                 aria-label="جست‌وجوی رویدادها"
                 className="w-full bg-transparent text-[14px] font-semibold text-ctext outline-none placeholder:text-cmuted/70"
               />
@@ -474,16 +523,47 @@ export function MeetingsTab() {
           )}
         </div>
 
-        {loading ? (
+        )}
+
+        {view === "templates" && (
+          <div className="p-4">
+            <TemplatesManager
+              users={users}
+              onUse={(t) => {
+                setTemplateToUse(t);
+                setFormOpen(true);
+              }}
+            />
+          </div>
+        )}
+
+        {view === "events" && (loading ? (
           <EmptyState icon={<CalendarDays size={20} />} title="در حال بارگذاری رویدادها..." />
         ) : filtered.length === 0 ? (
-          <EmptyState
-            icon={<CalendarDays size={20} />}
-            title="رویدادی با این فیلترها پیدا نشد"
-            hint="بازهٔ زمانی یا فیلترها را تغییر دهید"
-          />
+          <div>
+            <EmptyState
+              icon={<Search size={20} />}
+              title={query.trim() ? "نتیجه‌ای برای این جست‌وجو پیدا نشد" : "رویدادی با این فیلترها پیدا نشد"}
+              hint={
+                query.trim()
+                  ? "جست‌وجو در عنوان، دستور جلسه، مکان، نوع و نام اعضا/مهمانان انجام می‌شود"
+                  : "بازهٔ زمانی یا فیلترها را تغییر دهید"
+              }
+            />
+            <div className="flex justify-center pb-4">
+              <AdminButton onClick={resetFilters}>
+                <X size={13} />
+                پاک‌کردن جست‌وجو و فیلترها
+              </AdminButton>
+            </div>
+          </div>
         ) : (
           <>
+            {query.trim() && (
+              <p className="px-4 pt-3 text-[12.5px] font-bold text-cmuted">
+                <span className="num">{toFa(filtered.length)}</span> نتیجه برای «{query.trim()}»
+              </p>
+            )}
             <div className="space-y-2.5 px-3 py-3 sm:px-4">
               {pageGroups.map((g) => {
                 const open = !closedDays[g.key];
@@ -806,13 +886,14 @@ export function MeetingsTab() {
             </div>
             <Pagination page={page} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />
           </>
-        )}
+        ))}
       </AdminCard>
 
       {(formOpen || editTarget) && (
         <MeetingFormDialog
           meeting={editTarget}
           fromMeeting={duplicateTarget}
+          initialTemplate={templateToUse}
           users={users}
           locations={locations}
           missions={missions}
@@ -821,12 +902,14 @@ export function MeetingsTab() {
             setFormOpen(false);
             setEditTarget(null);
             setDuplicateTarget(null);
+            setTemplateToUse(null);
           }}
           onDone={(created) => {
             // ویرایش یا ثبت — هر دو فهرست را بلافاصله تازه می‌کنند
             setFormOpen(false);
             setEditTarget(null);
             setDuplicateTarget(null);
+            setTemplateToUse(null);
             void load();
             if (!editTarget && created && !matchesFilters(created)) {
               toast.info("رویداد با فیلترهای فعلی نمایش داده نمی‌شود", {

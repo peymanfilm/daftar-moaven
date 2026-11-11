@@ -50,7 +50,7 @@ import { Avatar } from "@/components/app/Avatar";
 const ROLES: ServerRole[] = ["boss", "director", "expert", "secretary"];
 
 /** رنگ‌های پیشنهادی آواتار — تخت و سازمانی (هم‌راستا با دادهٔ موجود) */
-const COLORS = ["#2f7df6", "#0f766e", "#7c3aed", "#be185d", "#dc2626", "#4f46e5", "#d97706"];
+const COLORS = ["#0f766e", "#0f766e", "#7c3aed", "#be185d", "#dc2626", "#4f46e5", "#d97706"];
 
 export function UsersTab({ me }: { me: ServerUser }) {
   const [users, setUsers] = useState<ServerUser[]>([]);

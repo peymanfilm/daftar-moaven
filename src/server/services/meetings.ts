@@ -24,6 +24,7 @@ import { addDaysKey, diffDaysKeys, jalaliDow, jalaliMonthLength, keyToDate, pars
 import type { CreateMeetingInput } from "../validators";
 import { resolveLocationId } from "./locations";
 import { normalizeMobile } from "../sms";
+import { maybeAutoScheduleReminder } from "./meeting-sms";
 
 /**
  * محدودیت دعوت برای غیر-دفتری‌ها: مدیرکل فقط برای خودش رویداد ثبت می‌کند، پس
@@ -288,7 +289,7 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
   // بسط رویداد تکراری — تاریخ‌های نمونه‌های آینده (ریشه خودش نمونهٔ اول است)
   const instanceKeys = recurrence ? recurrenceInstanceDateKeys(date, recurrence) : [];
 
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const created = await tx.meeting.create({
       data: {
         ...rest,
@@ -353,6 +354,19 @@ export async function createMeeting(input: CreateMeetingInput, actor: { id: stri
 
     return created;
   });
+
+  // یادآور پیامکی خودکار پیش از رویداد (در صورت فعال‌بودن تنظیم دفتر) —
+  // خارج از تراکنش اصلی؛ خطای آن هرگز ثبت رویداد را شکست نمی‌دهد.
+  void maybeAutoScheduleReminder(created.id);
+  for (const k of instanceKeys) {
+    const inst = await prisma.meeting.findFirst({
+      where: { recurrenceOfId: created.id, date: keyToDateUTC(k) },
+      select: { id: true },
+    });
+    if (inst) void maybeAutoScheduleReminder(inst.id);
+  }
+
+  return created;
 }
 
 /** ویرایش رویداد — مجموعه‌های وابسته در صورت ارسال جایگزین می‌شوند */

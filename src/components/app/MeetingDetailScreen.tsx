@@ -53,6 +53,27 @@ const STATUS_META: Record<ParticipantStatus, { label: string; color: string; ico
   declined: { label: "عذرخواهی کرده", color: "var(--danger)", icon: XCircle, bg: "color-mix(in srgb, var(--danger) 10%, transparent)" },
 };
 
+/** نشان وضعیت چرخهٔ عمر رویداد — جمع‌وجور، همیشه آیکون + متن (بدون وابستگی صرف به رنگ) */
+function LifecycleBadge({ status }: { status: "scheduled" | "done" | "cancelled" }) {
+  const meta =
+    status === "done"
+      ? { label: MEETING_STATUS_META.done.short, color: "var(--success)", icon: CheckCircle2 }
+      : status === "cancelled"
+        ? { label: MEETING_STATUS_META.cancelled.short, color: "var(--danger)", icon: XCircle }
+        : { label: MEETING_STATUS_META.scheduled.short, color: "var(--muted)", icon: Clock3 };
+  const Icon = meta.icon;
+  return (
+    <span
+      className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold"
+      style={{ color: meta.color, background: `color-mix(in srgb, ${meta.color} 10%, transparent)` }}
+      role="status"
+    >
+      <Icon size={12} aria-hidden />
+      {meta.label}
+    </span>
+  );
+}
+
 export function MeetingDetailScreen({
   meetingId,
   onDone,
@@ -93,6 +114,13 @@ export function MeetingDetailScreen({
   const [templateName, setTemplateName] = useState("");
   const [savingTpl, setSavingTpl] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
+
+  // نمایش تدریجی برای محتوای طولانی — دستور جلسه و فهرست اعضا
+  const [agendaOpen, setAgendaOpen] = useState(false);
+  const [showAllByGroup, setShowAllByGroup] = useState<Record<string, boolean>>({});
+  const [guestsOpen, setGuestsOpen] = useState(false);
+  /** حداکثر ردیف‌های نمایان هر گروه اعضا پیش از «نمایش همه» */
+  const PREVIEW_ROWS = 4;
 
   // پیش‌نمایش پیامک لغو — همان قالبی که سرور ارسال می‌کند
   const cancelSmsPreview = useMemo(
@@ -206,16 +234,18 @@ export function MeetingDetailScreen({
       </header>
 
       <div className="slim-scroll flex-1 space-y-3 overflow-y-auto px-4 pb-8 pt-3">
-        {/* شناسنامه رویداد — سلسله‌مراتب: عنوان و وضعیت → زمان → مکان → شرح */}
+        {/* شناسنامه رویداد — سلسله‌مراتب: عنوان + وضعیت → زمان → مکان → شرح */}
         <section className="glass-card px-4 py-4">
           <div className="flex items-start gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary-soft text-cprimary">
               <CalendarDays size={20} aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <h2 className="text-[17px] font-extrabold leading-6 text-ctext">{meeting.title}</h2>
-                <span className="shrink-0 rounded-full bg-cprimary-soft px-2 py-0.5 text-[11px] font-extrabold text-cprimary">
+              <h2 className="text-[17px] font-extrabold leading-6 text-ctext">{meeting.title}</h2>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {/* وضعیت در نگاه اول — کنار عنوان، جمع‌وجور و همیشه با آیکون + متن */}
+                <LifecycleBadge status={lifeStatus} />
+                <span className="shrink-0 rounded-full bg-ccard2 px-2 py-0.5 text-[11px] font-extrabold text-csoft">
                   {meetingBadgeLabel(meeting.type)}
                 </span>
               </div>
@@ -255,15 +285,31 @@ export function MeetingDetailScreen({
             </div>
           </div>
 
-          {/* شرح / دستور جلسه */}
+          {/* شرح / دستور جلسه — متن طولانی با گسترش، بدون به‌هم‌ریختگی */}
           {meeting.agenda && (
-            <p className="mt-3 flex items-start gap-1.5 rounded-xl border border-cborder bg-ccard px-3 py-2.5 text-[13px] font-semibold leading-5 text-csoft">
-              <ScrollText size={14} className="mt-0.5 shrink-0 text-cmuted" aria-hidden />
-              <span>
-                <span className="font-extrabold text-ctext">دستور جلسه: </span>
-                {meeting.agenda}
-              </span>
-            </p>
+            <div className="mt-3 rounded-xl border border-cborder bg-ccard px-3 py-2.5">
+              <p
+                className={
+                  "flex items-start gap-1.5 text-[13px] font-semibold leading-5 text-csoft " +
+                  (meeting.agenda.length > 180 && !agendaOpen ? "line-clamp-3" : "")
+                }
+              >
+                <ScrollText size={14} className="mt-0.5 shrink-0 text-cmuted" aria-hidden />
+                <span>
+                  <span className="font-extrabold text-ctext">دستور جلسه: </span>
+                  {meeting.agenda}
+                </span>
+              </p>
+              {meeting.agenda.length > 180 && (
+                <button
+                  onClick={() => setAgendaOpen((v) => !v)}
+                  className="mt-1 cursor-pointer text-[12px] font-extrabold text-cprimary"
+                  aria-expanded={agendaOpen}
+                >
+                  {agendaOpen ? "نمایش کمتر" : "ادامهٔ متن"}
+                </button>
+              )}
+            </div>
           )}
 
           {/* واحدهای سازمانی */}
@@ -298,30 +344,27 @@ export function MeetingDetailScreen({
           )}
         </section>
 
-        {/* بنر وضعیت چرخهٔ عمر — انجام شد / انجام نشد (هماهنگ با وب) */}
+        {/* نوار وضعیت چرخهٔ عمر — جمع‌وجور به‌جای بنر بزرگ؛ برای رویداد آینده فقط شمارشگر ظریف */}
         {isDone && (
           <section
-            className="glass-card flex items-center gap-3 border-csuccess/40 px-4 py-3.5"
-            style={{ background: "color-mix(in srgb, var(--success) 10%, var(--card))" }}
+            className="glass-card flex flex-wrap items-center gap-2 px-4 py-3"
+            style={{ background: "color-mix(in srgb, var(--success) 8%, var(--card))", borderColor: "color-mix(in srgb, var(--success) 30%, transparent)" }}
             role="status"
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-csuccess/15 text-csuccess">
-              <CheckCircle2 size={20} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-extrabold text-csuccess">این رویداد انجام شده است</p>
-              <p className="mt-0.5 text-[12.5px] font-bold text-cmuted">برگزار و تمام شده — در آمار «انجام شد» شمرده می‌شود</p>
-            </div>
+            <CheckCircle2 size={16} className="shrink-0 text-csuccess" aria-hidden />
+            <p className="min-w-0 flex-1 text-[13px] font-extrabold text-csuccess">
+              این رویداد برگزار و تمام شده است
+            </p>
             {canManage && (
               <button
                 onClick={() => {
                   restoreMeeting(meeting.id);
                   toast.success("به حالت «تنظیم‌شده» بازگشت");
                 }}
-                className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-3 text-[13px] font-extrabold text-csoft transition-colors active:scale-95"
+                className="flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-cborder bg-ccard px-3 text-[12.5px] font-extrabold text-csoft transition-colors active:scale-95"
                 aria-label="بازگردانی به تنظیم‌شده"
               >
-                <RotateCcw size={14} />
+                <RotateCcw size={13} aria-hidden />
                 بازگردانی
               </button>
             )}
@@ -329,89 +372,65 @@ export function MeetingDetailScreen({
         )}
         {isCancelled && (
           <section
-            className="glass-card border-cdanger/40 px-4 py-3.5"
-            style={{ background: "color-mix(in srgb, var(--danger) 8%, var(--card))" }}
+            className="glass-card flex flex-wrap items-center gap-2 px-4 py-3"
+            style={{ background: "color-mix(in srgb, var(--danger) 7%, var(--card))", borderColor: "color-mix(in srgb, var(--danger) 30%, transparent)" }}
             role="status"
           >
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cdanger/15 text-cdanger">
-                <XCircle size={20} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-extrabold text-cdanger">این رویداد انجام نشد</p>
-                <p className="mt-0.5 text-[12.5px] font-bold text-cmuted">
-                  {meeting.cancelReason ? `دلیل: ${meeting.cancelReason}` : MEETING_STATUS_META.cancelled.hint}
-                </p>
-              </div>
-              {canManage && (
-                <button
-                  onClick={() => {
-                    restoreMeeting(meeting.id);
-                    toast.success("رویداد احیا شد");
-                  }}
-                  className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-3 text-[13px] font-extrabold text-csoft transition-colors active:scale-95"
-                  aria-label="احیای رویداد"
-                >
-                  <RotateCcw size={14} />
-                  احیا
-                </button>
+            <XCircle size={16} className="shrink-0 text-cdanger" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-extrabold text-cdanger">این رویداد انجام نشد</p>
+              {meeting.cancelReason && (
+                <p className="mt-0.5 text-[12px] font-bold text-cmuted">دلیل: {meeting.cancelReason}</p>
               )}
             </div>
+            {canManage && (
+              <button
+                onClick={() => {
+                  restoreMeeting(meeting.id);
+                  toast.success("رویداد احیا شد");
+                }}
+                className="flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-cborder bg-ccard px-3 text-[12.5px] font-extrabold text-csoft transition-colors active:scale-95"
+                aria-label="احیای رویداد"
+              >
+                <RotateCcw size={13} aria-hidden />
+                احیا
+              </button>
+            )}
           </section>
         )}
 
-        {/* شمارشگر معکوس زنده — سطح خنثی؛ رنگ فقط برای وضعیت معنایی */}
-        <section className="glass-card px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-[14px] font-bold text-csoft">
-                {isDone
-                  ? "نتیجهٔ رویداد"
-                  : isCancelled
-                    ? "نتیجهٔ رویداد"
-                    : ended
-                      ? "این رویداد زمانش گذشته است"
-                      : started
-                        ? "رویداد در حال برگزاری است"
-                        : "زمان مانده تا شروع رویداد"}
-              </div>
-              <div
-                dir="auto"
-                className="num mt-1 text-[36px] font-extrabold leading-none tracking-wide"
-                style={{
-                  color: isDone
-                    ? "var(--success)"
-                    : isCancelled
-                      ? "var(--danger)"
-                      : started && !ended
-                        ? "var(--success)"
-                        : "var(--primary)",
-                }}
-              >
-                {isDone ? "انجام شد" : isCancelled ? "انجام نشد" : ended ? "۰۰:۰۰:۰۰" : started ? "در جریان" : fmtCountdownLong(remaining)}
-              </div>
-              <div className="mt-1.5 text-[12px] text-cmuted">
-                {isDone
-                  ? "این رویداد برگزار و تمام شده است."
-                  : isCancelled
-                    ? "با وجود تنظیم وقت، این رویداد برگزار نشد."
-                    : ended
-                      ? "برای ثبت نتیجه از دکمهٔ «انجام شد» استفاده کنید."
-                      : started
-                        ? "حضار در محل رویداد در حال جمع شدن هستند."
-                        : isTodayMeeting
-                          ? "شمارشگر به‌صورت زنده به‌روزرسانی می‌شود."
-                          : "شمارشگر روز و ساعت باقی‌مانده را زنده نشان می‌دهد."}
-              </div>
-            </div>
+        {/* شمارشگر فشرده — فقط برای رویداد تنظیم‌شده؛ رنگ فقط برای وضعیت معنایی */}
+        {lifeStatus === "scheduled" && (
+          <section className="glass-card flex items-center gap-3 px-4 py-3" aria-live="polite">
             <span
-              className={"flex h-14 w-14 items-center justify-center rounded-full border-2 " + (!started ? "ring-pulse" : "")}
-              style={{ borderColor: "var(--primary)", background: "color-mix(in srgb, var(--primary) 12%, transparent)" }}
+              className={"flex h-9 w-9 shrink-0 items-center justify-center rounded-full border " + (!started ? "ring-pulse" : "")}
+              style={{
+                borderColor: started && !ended ? "var(--success)" : "var(--card-border)",
+                background: started && !ended ? "color-mix(in srgb, var(--success) 10%, transparent)" : "var(--card-2)",
+              }}
+              aria-hidden
             >
-              <Clock size={26} className="text-cprimary" />
+              <Clock size={16} className={started && !ended ? "text-csuccess" : "text-cmuted"} />
             </span>
-          </div>
-        </section>
+            <div className="min-w-0 flex-1">
+              <p className="text-[12.5px] font-bold text-cmuted">
+                {ended
+                  ? "زمان این رویداد گذشته است — نتیجه ثبت نشده"
+                  : started
+                    ? "رویداد در حال برگزاری است"
+                    : isTodayMeeting
+                      ? "شروع امروز — زمان باقی‌مانده"
+                      : "شروع تا"}
+              </p>
+              <p
+                className="num mt-0.5 text-[15px] font-extrabold leading-5"
+                style={{ color: ended ? "var(--warn)" : started && !ended ? "var(--success)" : "var(--text)" }}
+              >
+                {ended ? "— — : — —" : started ? "در جریان" : fmtCountdownLong(remaining)}
+              </p>
+            </div>
+          </section>
+        )}
 
         {/* تایید حضور عضو — هر شرکت‌کننده باید حضورش را اعلام کند (تا پایان رویداد)
             استثنا: معاون پژوهش (نقش boss) نیازی به تأیید ندارد — حضورش همیشه تأیید است
@@ -550,63 +569,79 @@ export function MeetingDetailScreen({
           </section>
         )}
 
-        {/* شرکت‌کنندگان */}
+        {/* شرکت‌کنندگان — گروه‌بندی‌شده با نمایش تدریجی برای فهرست‌های طولانی */}
         <section className="glass-card px-4 py-4">
           <h3 className="mb-3 flex items-center gap-2 text-[15px] font-extrabold">
             <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-cprimary-soft text-cprimary">
-              <CheckCircle2 size={13} />
+              <Users size={13} aria-hidden />
             </span>
             شرکت‌کنندگان
+            <span className="num mr-auto rounded-full bg-ccard2 px-2 py-0.5 text-[12px] font-bold text-cmuted">
+              {toFa(meeting.participants.length)} نفر
+            </span>
           </h3>
           <div className="space-y-2.5">
             {(["accepted", "pending", "declined"] as ParticipantStatus[]).map((st) => {
               if (groups[st].length === 0) return null;
               const meta = STATUS_META[st];
               const Icon = meta.icon;
+              const all = groups[st];
+              const showAll = showAllByGroup[st] === true;
+              const visible = showAll ? all : all.slice(0, PREVIEW_ROWS);
+              const hidden = all.length - visible.length;
               return (
                 <div key={st} className="rounded-2xl border px-3 py-2.5" style={{ borderColor: "var(--card-border)", background: meta.bg }}>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="flex items-center gap-1.5 text-[14px] font-extrabold" style={{ color: meta.color }}>
-                      <Icon size={14} />
+                      <Icon size={14} aria-hidden />
                       {meta.label}
                     </span>
                     <span className="num rounded-full px-2 py-0.5 text-[12px] font-bold" style={{ color: meta.color, background: "color-mix(in srgb, currentColor 12%, transparent)" }}>
-                      {toFa(groups[st].length)} نفر
+                      {toFa(all.length)} نفر
                     </span>
                   </div>
                   <div className="space-y-2">
-                    {groups[st].map((p) => {
+                    {visible.map((p) => {
                       const person = personById(p.personId);
                       return (
                         <div key={p.personId} className="flex items-center gap-2.5">
                           <Avatar name={person.name} color={person.color} src={person.photo} size={34} />
-                          <div className="flex-1">
+                          <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5 text-[14px] font-bold">
-                              {person.name}
+                              <span className="truncate">{person.name}</span>
                               {p.role && p.role !== "member" && (
-                                <span className="rounded-full bg-cprimary-soft px-2 py-0.5 text-[10.5px] font-extrabold text-cprimary">
+                                <span className="shrink-0 rounded-full bg-cprimary-soft px-2 py-0.5 text-[10.5px] font-extrabold text-cprimary">
                                   {PARTICIPANT_ROLE_LABEL[p.role]}
                                 </span>
                               )}
                             </div>
-                            <div className="text-[12px] text-cmuted">{person.role}</div>
+                            <div className="truncate text-[12px] text-cmuted">{person.role}</div>
                           </div>
                         </div>
                       );
                     })}
                   </div>
+                  {hidden > 0 && (
+                    <button
+                      onClick={() => setShowAllByGroup((prev) => ({ ...prev, [st]: true }))}
+                      className="mt-2 flex min-h-[36px] w-full cursor-pointer items-center justify-center gap-1 rounded-xl border border-cborder bg-ccard text-[12.5px] font-extrabold text-csoft transition-colors active:scale-[0.98]"
+                      aria-label={`نمایش همهٔ ${toFa(all.length)} نفر گروه ${meta.label}`}
+                    >
+                      نمایش {toFa(hidden)} نفر دیگر…
+                    </button>
+                  )}
                 </div>
               );
             })}
           </div>
         </section>
 
-        {/* مهمانان بیرونی */}
+        {/* مهمانان بیرونی — سقف نمایش + گسترش برای فهرست‌های طولانی */}
         {(meeting.guests?.length ?? 0) > 0 && (
           <section className="glass-card px-4 py-4">
             <h3 className="mb-3 flex items-center gap-2 text-[15px] font-extrabold">
               <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-cprimary-soft text-cprimary">
-                <Users size={13} />
+                <Users size={13} aria-hidden />
               </span>
               مهمانان بیرونی
               <span className="num mr-auto rounded-full bg-ccard2 px-2 py-0.5 text-[12px] font-bold text-cmuted">
@@ -614,7 +649,7 @@ export function MeetingDetailScreen({
               </span>
             </h3>
             <div className="space-y-2">
-              {(meeting.guests ?? []).map((g) => (
+              {(guestsOpen ? meeting.guests ?? [] : (meeting.guests ?? []).slice(0, PREVIEW_ROWS)).map((g) => (
                 <div key={g.id} className="rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
                   <div className="flex flex-wrap items-center gap-1.5 text-[14px] font-bold">
                     {g.name}
@@ -631,6 +666,15 @@ export function MeetingDetailScreen({
                   </p>
                 </div>
               ))}
+              {(meeting.guests?.length ?? 0) > PREVIEW_ROWS && !guestsOpen && (
+                <button
+                  onClick={() => setGuestsOpen(true)}
+                  className="flex min-h-[36px] w-full cursor-pointer items-center justify-center gap-1 rounded-xl border border-cborder bg-ccard text-[12.5px] font-extrabold text-csoft transition-colors active:scale-[0.98]"
+                  aria-label="نمایش همهٔ مهمانان"
+                >
+                  نمایش {toFa((meeting.guests?.length ?? 0) - PREVIEW_ROWS)} مهمان دیگر…
+                </button>
+              )}
             </div>
           </section>
         )}

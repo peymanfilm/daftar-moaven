@@ -10,9 +10,10 @@ import { serializeTemplate } from "@/server/serializers";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export const GET = handler(async () => {
+export const GET = handler(async (req: Request) => {
   const user = await requireUser();
-  const templates = await listTemplates();
+  const q = new URL(req.url).searchParams.get("q") ?? undefined;
+  const templates = await listTemplates(q);
   return ok({ templates: templates.map((t) => serializeTemplate(t)) });
 });
 

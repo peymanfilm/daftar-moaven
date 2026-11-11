@@ -15,6 +15,7 @@
 import type { MealType, MeetingType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "../http";
+import { norm } from "@/lib/persian";
 
 const templateInclude = {
   createdBy: { select: { id: true, name: true } },
@@ -22,12 +23,19 @@ const templateInclude = {
 
 export type TemplateRecord = Prisma.MeetingTemplateGetPayload<{ include: typeof templateInclude }>;
 
-export async function listTemplates() {
-  return prisma.meetingTemplate.findMany({
+export async function listTemplates(q?: string) {
+  const templates = await prisma.meetingTemplate.findMany({
     include: templateInclude,
     orderBy: [{ lastUsedAt: "desc" }, { updatedAt: "desc" }],
-    take: 100,
+    take: 200,
   });
+  // جست‌وجوی فارسی نرمال‌شده (ی/ي، ک/ك، اعراب، فاصله) روی نام/عنوان/مکان/دستور جلسه
+  const needle = (q ?? "").trim();
+  if (!needle) return templates;
+  const n = norm(needle);
+  return templates.filter((t) =>
+    [t.name, t.title, t.location, t.agenda ?? ""].some((field) => norm(field).includes(n)),
+  );
 }
 
 export async function getTemplate(id: string) {
@@ -83,6 +91,67 @@ export async function createTemplate(
       hostUnitId: input.hostUnitId ?? null,
       relatedUnitIds: (input.relatedUnitIds ?? []) as Prisma.InputJsonValue,
       createdById: actor.id,
+    },
+    include: templateInclude,
+  });
+}
+
+/** ویرایش الگو — سازندهٔ الگو یا دفتر (رئیس/مسئول دفتر) مجاز است.
+ *  الگو فقط دادهٔ قابل استفادهٔ مجدد را نگه می‌دارد؛ رویدادهای ساخته‌شده از آن
+ *  snapshot مستقل دارند و با این ویرایش هیچ تغییری نمی‌کنند. */
+export async function updateTemplate(
+  id: string,
+  input: {
+    name: string;
+    title: string;
+    type: MeetingType;
+    start: number;
+    end: number;
+    location: string;
+    locationAddress?: string | null;
+    locationNotes?: string | null;
+    agenda?: string | null;
+    mealEnabled?: boolean;
+    mealType?: MealType | null;
+    mealNotes?: string | null;
+    term?: string | null;
+    courseName?: string | null;
+    participants?: { userId: string; role?: string }[];
+    guests?: unknown[];
+    organizerUnitId?: string | null;
+    hostUnitId?: string | null;
+    relatedUnitIds?: string[];
+  },
+  actor: { id: string; userRole: string },
+) {
+  if (input.end <= input.start) throw ApiError.badRequest("ساعت پایان باید بعد از شروع باشد");
+  const t = await getTemplate(id);
+  const isOffice = actor.userRole === "boss" || actor.userRole === "secretary";
+  if (!isOffice && t.createdById !== actor.id) {
+    throw ApiError.forbidden("فقط سازندهٔ الگو یا دفتر می‌تواند ویرایش کند");
+  }
+  return prisma.meetingTemplate.update({
+    where: { id },
+    data: {
+      name: input.name,
+      title: input.title,
+      type: input.type,
+      start: input.start,
+      end: input.end,
+      location: input.location,
+      locationAddress: input.locationAddress ?? null,
+      locationNotes: input.locationNotes ?? null,
+      agenda: input.agenda ?? null,
+      mealEnabled: input.mealEnabled ?? false,
+      mealType: input.mealType ?? null,
+      mealNotes: input.mealNotes ?? null,
+      term: input.term ?? null,
+      courseName: input.courseName ?? null,
+      participants: (input.participants ?? []) as Prisma.InputJsonValue,
+      guests: (input.guests ?? []) as Prisma.InputJsonValue,
+      organizerUnitId: input.organizerUnitId ?? null,
+      hostUnitId: input.hostUnitId ?? null,
+      relatedUnitIds: (input.relatedUnitIds ?? []) as Prisma.InputJsonValue,
     },
     include: templateInclude,
   });

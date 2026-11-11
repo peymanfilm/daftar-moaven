@@ -474,6 +474,8 @@ export function serializeSettings(s: AppSetting) {
     reminderLead: s.reminderLead,
     morningDigest: s.morningDigest,
     digestMin: s.digestMin,
+    autoSmsReminder: s.autoSmsReminder,
+    autoSmsReminderLead: s.autoSmsReminderLead,
   };
 }
 

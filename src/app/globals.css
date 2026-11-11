@@ -147,46 +147,50 @@
 }
 
 
-/* ---------- توکن‌های تم (تیره = پیش‌فرض سازمانی) ---------- */
+/* ---------- توکن‌های تم (تیره = پیش‌فرض سازمانی) ----------
+   زبان بصری بازطراحی‌شده: سطوح خنثی (بدون ته‌رنگ آبی)، رنگ تأکیدی آرام و
+   کنترل‌شده فقط برای اقدام اصلی، رنگ‌های وضعیت معنایی و ثابت. */
 :root {
-  --bg: #eef2f9;
-  --bg-deep: #e3e9f4;
+  --bg: #f5f5f4;
+  --bg-deep: #ececea;
   --card: #ffffff;
-  --card-2: #f2f6fd;
+  --card-2: #f4f4f3;
   --card-solid: #ffffff;
-  --card-border: rgba(23, 62, 129, 0.12);
-  --text: #0c1c33;
-  --text-soft: #43597a;
-  --muted: #7c90ad;
-  --primary: #2f7df6;
-  --primary-soft: rgba(47, 125, 246, 0.12);
-  --accent-line: rgba(23, 62, 129, 0.08);
-  --danger: #e5484d;
-  --success: #12b76a;
-  --warn: #f59e0b;
+  --card-border: rgba(28, 25, 23, 0.12);
+  --text: #1c1917;
+  --text-soft: #57534e;
+  --muted: #a29d98;
+  --primary: #0f766e;
+  --primary-soft: rgba(15, 118, 110, 0.1);
+  --accent-line: rgba(28, 25, 23, 0.08);
+  --danger: #dc2626;
+  --success: #16a34a;
+  --warn: #d97706;
   /* بازه‌های آزاد (گپ) — سبزِ پرکنتراست در تم روشن */
   --free: #15803d;
   --free-soft: rgba(21, 128, 61, 0.08);
   --free-border: rgba(21, 128, 61, 0.45);
-  /* رنگ‌های تأکیدی ثابت (دسته‌بندی اعلان‌ها/آواتارها) — یکسان در هر دو تم */
-  --indigo: #4f6ef7;
+  /* رنگ‌های تأکیدی ثابت (دسته‌بندی اعلان‌ها/آواتارها) — یکسان در هر دو تم
+     --indigo حالا بنفش آرام است تا آبی یکنواخت حاکم بر رابط کم شود */
+  --violet: #8b5cf6;
+  --indigo: #8b5cf6;
   --cyan: #06b6d4;
 }
 
 .dark {
-  --bg: #040d1d;
-  --bg-deep: #02070f;
-  --card: rgba(15, 34, 60, 0.72);
-  --card-2: rgba(23, 48, 84, 0.55);
-  --card-solid: #0f223c;
-  --card-border: rgba(110, 168, 254, 0.14);
-  --text: #eaf1fb;
-  --text-soft: #b7c7de;
-  --muted: #7e94b4;
-  --primary: #3b82f6;
-  --primary-soft: rgba(59, 130, 246, 0.16);
-  --accent-line: rgba(110, 168, 254, 0.1);
-  --danger: #f04747;
+  --bg: #101213;
+  --bg-deep: #0a0b0c;
+  --card: rgba(30, 33, 36, 0.72);
+  --card-2: rgba(41, 45, 48, 0.55);
+  --card-solid: #1e2124;
+  --card-border: rgba(148, 163, 184, 0.14);
+  --text: #e8e6e3;
+  --text-soft: #b5b0aa;
+  --muted: #857f79;
+  --primary: #2dd4bf;
+  --primary-soft: rgba(45, 212, 191, 0.14);
+  --accent-line: rgba(148, 163, 184, 0.1);
+  --danger: #f05252;
   --success: #22c55e;
   --warn: #f5a524;
   /* بازه‌های آزاد (گپ) — سبزِ روشن و خوانا در تم تیره */
@@ -194,8 +198,9 @@
   --free-soft: rgba(74, 222, 128, 0.09);
   --free-border: rgba(74, 222, 128, 0.4);
   /* رنگ‌های تأکیدی ثابت (دسته‌بندی اعلان‌ها/آواتارها) — یکسان در هر دو تم */
-  --indigo: #4f6ef7;
-  --cyan: #06b6d4;
+  --violet: #a78bfa;
+  --indigo: #a78bfa;
+  --cyan: #22d3ee;
 }
 
 @theme inline {
@@ -339,6 +344,21 @@ h1, h2, h3, h4, h5, h6 {
 }
 .slide-in {
   animation: slide-in-rtl 0.26s ease-out both;
+}
+
+/* احترام به تنظیم کاهش حرکت کاربر — انیمیشن‌های تزئینی خاموش می‌شوند */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .pulse-dot,
+  .ring-pulse::after {
+    animation: none !important;
+  }
 }
 
 @keyframes pulse-dot {

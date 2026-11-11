@@ -230,6 +230,8 @@ export interface Settings {
   reminderLead: number; // چند دقیقه قبل از رویداد اعلان بیاید (۵/۱۰/۱۵/۳۰)
   morningDigest: boolean; // خلاصه برنامه امروز، صبح هر روز کاری
   digestMin: number; // ساعت ارسال خلاصه صبح (دقیقه از نیمه‌شب)
+  autoSmsReminder: boolean; // یادآور پیامکی خودکار پیش از رویداد (تنظیم دفتر)
+  autoSmsReminderLead: number; // چند دقیقه قبل از شروع (۵..۱۰۰۸۰)
 }
 
 // ---------------- ماموریت‌ها (سفرهای استانی و خارج از شهر) ----------------

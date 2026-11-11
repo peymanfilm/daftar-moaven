@@ -39,10 +39,19 @@ export interface UserLoad {
   archived: number;
 }
 
+/** وضعیت واقعی یادآوری‌های پیامکی — فقط برای نقش‌های دفتر (رئیس/مسئول دفتر) */
+export interface ReminderStats {
+  pending: number;
+  sentToday: number;
+  failed: number;
+}
+
 export interface AdminStats {
   assignments: AssignmentStats;
   meetings: MeetingStats;
   workload: UserLoad[];
+  /** فقط دفتر — برای سایر نقش‌ها null است (دادهٔ خارج از مجوز افشا نمی‌شود) */
+  reminders: ReminderStats | null;
   generatedAt: number;
   todayKey: string;
 }
@@ -162,10 +171,22 @@ export async function getAdminStats(viewer?: Viewer): Promise<AdminStats> {
     .filter((r) => r.active > 0 || r.archived > 0)
     .sort((x, y) => y.active - x.active || y.overdue - x.overdue);
 
+  // وضعیت یادآوری‌های پیامکی — فقط دفتر (رئیس/مسئول دفتر)؛ برای بقیه null
+  let reminders: ReminderStats | null = null;
+  if (viewer && (viewer.userRole === "boss" || viewer.userRole === "secretary")) {
+    const [pending, sentToday, failed] = await Promise.all([
+      prisma.smsReminder.count({ where: { status: "pending" } }),
+      prisma.smsReminder.count({ where: { status: "sent", sentAt: { gte: todayDate } } }),
+      prisma.smsReminder.count({ where: { status: "failed" } }),
+    ]);
+    reminders = { pending, sentToday, failed };
+  }
+
   return {
     assignments: a,
     meetings: m,
     workload,
+    reminders,
     generatedAt: Date.now(),
     todayKey: today,
   };

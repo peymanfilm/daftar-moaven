@@ -15,6 +15,7 @@ import {
   CalendarClock,
   CheckCircle2,
   ChevronLeft,
+  BellRing,
   ClipboardList,
   Gavel,
   Hourglass,
@@ -116,10 +117,20 @@ export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => v
       out.push({
         label: "نزدیک مهلت",
         value: stats.assignments.dueSoon,
-        hint: "در ۴۸ ساعت آینده",
+        hint: "در ۳ روز آینده",
         tab: "assignments",
         icon: CalendarClock,
         tone: "var(--success)",
+      });
+    // یادآوری‌های پیامکی — فقط نقش‌های دفتر (سرور برای بقیه null برمی‌گرداند)
+    if (stats.reminders && stats.reminders.pending + stats.reminders.failed > 0)
+      out.push({
+        label: stats.reminders.failed > 0 ? "یادآوری ناموفق" : "یادآوری در صف ارسال",
+        value: stats.reminders.failed > 0 ? stats.reminders.failed : stats.reminders.pending,
+        hint: stats.reminders.failed > 0 ? "نیازمند بررسی" : "پیش از رویداد ارسال می‌شود",
+        tab: "meetings",
+        icon: BellRing,
+        tone: stats.reminders.failed > 0 ? "var(--danger)" : "var(--cyan)",
       });
     return out;
   }, [stats]);
