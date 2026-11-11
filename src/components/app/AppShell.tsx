@@ -46,7 +46,7 @@ type Overlay =
   | null
   | { kind: "create"; editId?: string; missionId?: string; fromId?: string }
   | { kind: "detail"; meetingId: string }
-  | { kind: "assignment-new"; editId?: string; docType?: string }
+  | { kind: "assignment-new"; editId?: string }
   | { kind: "assignment-detail"; assignmentId: string }
   | { kind: "trip"; missionId?: string };
 
@@ -278,10 +278,7 @@ function MainApp({
     (id: string) => setOverlay({ kind: "assignment-detail", assignmentId: id }),
     [setOverlay],
   );
-  const openNewAssignment = useCallback(
-    (docType?: string) => setOverlay({ kind: "assignment-new", docType }),
-    [setOverlay],
-  );
+  const openNewAssignment = useCallback(() => setOverlay({ kind: "assignment-new" }), [setOverlay]);
 
   /** ورود مستقیم به یک دستهٔ تکالیف از داشبورد */
   const openCat = useCallback(
@@ -333,7 +330,7 @@ function MainApp({
           />
         )}
         {tab === "assignments" && (
-          <AssignmentsScreen onNew={() => openNewAssignment()} onNewDoc={openNewAssignment} onOpenDetail={openAssignment} />
+          <AssignmentsScreen onNew={openNewAssignment} onOpenDetail={openAssignment} />
         )}
         {tab === "missions" && (
           <MissionsScreen
@@ -380,7 +377,7 @@ function MainApp({
       )}
       {overlay?.kind === "assignment-new" && (
         <div className="absolute inset-0 z-40 bg-cbg">
-          <NewAssignmentOverlay editId={overlay.editId} initialDocType={overlay.docType as DocType | undefined} onDone={() => setOverlay(null)} />
+          <NewAssignmentOverlay editId={overlay.editId} onDone={() => setOverlay(null)} />
         </div>
       )}
       {overlay?.kind === "assignment-detail" && (
