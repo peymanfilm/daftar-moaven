@@ -897,6 +897,7 @@ enum AssignmentAction {
   reopen // بازگشایی
   reminder // تذکر
   mission_link // تغییر پیوند ماموریت
+  reassign // تغییر مجری (ارجاع مجدد) — سابقهٔ قبلی بازنویسی نمی‌شود
 }
 
 /// تاریخچهٔ کامل چرخهٔ تکلیف (audit trail)

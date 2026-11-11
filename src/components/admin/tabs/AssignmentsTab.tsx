@@ -108,11 +108,12 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
     }
   };
 
-  // کاربران و ماموریت‌ها فقط یک‌بار بارگذاری می‌شوند
+  // کاربران و ماموریت‌ها فقط یک‌بار بارگذاری می‌شوند — کاربران بایگانی‌شده هم برای
+  // فیلتر مسئول و جست‌وجوی نام مدیرکلِ زمان ثبت لازم‌اند (سابقهٔ تکالیف قدیمی)
   useEffect(() => {
     void (async () => {
       try {
-        const [us, ms] = await Promise.all([fetchAllUsers(), fetchAllMissions()]);
+        const [us, ms] = await Promise.all([fetchAllUsers(true), fetchAllMissions()]);
         setUsers(us);
         setMissions(ms);
       } catch (error) {
@@ -165,7 +166,9 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
       return (
         a.title.toLowerCase().includes(q) ||
         a.letterNo.toLowerCase().includes(q) ||
-        (a.docContext ?? "").toLowerCase().includes(q)
+        (a.docContext ?? "").toLowerCase().includes(q) ||
+        /* جست‌وجو با نام مدیرکل زمان ثبت — حتی پس از جابه‌جایی/بایگانی مدیرکل */
+        (a.mainDgName ?? "").toLowerCase().includes(q)
       );
     });
   }, [rows, query, status, importance, docType]);
@@ -289,6 +292,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
             {users.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name}
+                {u.deleted ? " (بایگانی‌شده)" : ""}
               </option>
             ))}
           </AdminSelect>
@@ -467,7 +471,6 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
       {createOpen && (
         <CreateAssignmentDialog
           users={users}
-          missions={missions}
           onClose={() => setCreateOpen(false)}
           onDone={() => {
             setCreateOpen(false);

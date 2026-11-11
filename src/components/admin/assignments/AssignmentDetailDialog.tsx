@@ -48,7 +48,7 @@ export function AssignmentDetailDialog({
 
   const field = DOC_FIELD[a.docType];
   const imp = IMPORTANCE_STYLE[a.importance];
-  const cc = a.ccDgIds.map((id) => byId[id] ?? id);
+  const cc = a.ccDgIds.map((id, i) => byId[id] ?? a.ccDgNames?.[i] ?? id);
 
   return (
     <AdminDialog open wide onClose={onClose} title="شناسنامهٔ تکلیف" subtitle={a.title}>
@@ -70,7 +70,11 @@ export function AssignmentDetailDialog({
 
       <div className="mt-3 grid gap-2 rounded-2xl border border-cborder bg-ccard2 p-4 sm:grid-cols-2">
         <MetaRow label={field.dateLabel} value={fmtJDate(a.regDateKey)} />
-        <MetaRow label="مجری اصلی (پاسخگو)" value={byId[a.mainDgId] ?? a.mainDgId} />
+        <MetaRow
+          label="مجری اصلی (پاسخگو)"
+          value={byId[a.mainDgId] ?? a.mainDgName ?? a.mainDgId}
+          hint={a.mainDgRole ?? undefined}
+        />
         <MetaRow
           label="ثبت‌کننده"
           value={a.createdByName ? `${a.createdByName}${a.createdByRole ? ` · ${a.createdByRole}` : ""}` : "—"}
@@ -142,7 +146,7 @@ export function AssignmentDetailDialog({
         <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-ccard">
           <div className="h-full rounded-full bg-cprimary" style={{ width: `${Math.min(100, Math.max(0, a.progress))}%` }} />
         </div>
-        <p className="mt-2.5 text-[13.5px] leading-6 text-csoft">
+        <p className="mt-2.5 whitespace-pre-line text-[13.5px] leading-6 text-csoft">
           <span className="font-bold text-cmuted">شرح اقدام مورد انتظار: </span>
           {a.expectedAction || "—"}
         </p>
@@ -176,10 +180,13 @@ export function AssignmentDetailDialog({
   );
 }
 
-function MetaRow({ label, value }: { label: string; value: string }) {
+function MetaRow({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-cborder/60 pb-1.5 last:border-0">
-      <span className="shrink-0 text-[13px] font-bold text-cmuted">{label}</span>
+      <span className="shrink-0 text-[13px] font-bold text-cmuted">
+        {label}
+        {hint && <span className="block text-[11.5px] font-medium text-cmuted/80">{hint}</span>}
+      </span>
       <span className="num text-left text-[13.5px] font-bold text-csoft">{value}</span>
     </div>
   );

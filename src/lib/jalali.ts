@@ -172,6 +172,19 @@ export function addDaysKey(key: string, days: number): string {
 }
 
 /**
+ * افزودن n ماه تقویمی شمسی به یک dateKey — نه ۳۰ روز ثابت.
+ * روزِ خارج از طول ماه مقصد (مثل ۳۱ مرداد → شهریور) به پایان همان ماه گیر می‌افتد.
+ */
+export function addMonthsKey(key: string, months: number): string {
+  const d = parseJKey(key);
+  const total = d.jy * 12 + (d.jm - 1) + months;
+  const jy = Math.floor(total / 12);
+  const jm = (((total % 12) + 12) % 12) + 1;
+  const jd = Math.min(d.jd, jalaliMonthLength(jy, jm));
+  return jKey({ jy, jm, jd });
+}
+
+/**
  * timestamp شروع یک رویداد به وقت محلی — مرجع واحد گیت‌های زمانی UI
  * (مثل دکمهٔ «انجام شد» که فقط بعد از فرا رسیدن وقت شروع ظاهر می‌شود)
  */
