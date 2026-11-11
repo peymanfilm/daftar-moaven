@@ -32,6 +32,12 @@ export async function updateSettings(patch: {
   specialAlert?: boolean;
   theme?: ThemeName;
   autoSync?: boolean;
+  sysReminders?: boolean;
+  reminderLead?: number;
+  morningDigest?: boolean;
+  digestMin?: number;
+  autoSmsReminder?: boolean;
+  autoSmsReminderLead?: number;
 }): Promise<AppSetting> {
   await getSettings();
   return prisma.appSetting.update({ where: { id: SETTINGS_ID }, data: patch });

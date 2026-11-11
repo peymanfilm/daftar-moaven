@@ -31,7 +31,7 @@ export type Tab =
 const ITEMS: { key: Tab; label: string; icon: React.ElementType }[] = [
   { key: "home", label: "خانه", icon: LayoutGrid },
   { key: "overview", label: "داشبورد", icon: BarChart3 },
-  { key: "dashboard", label: "تقویم", icon: CalendarClock },
+  { key: "dashboard", label: "رویدادها", icon: CalendarClock },
   { key: "assignments", label: "تکالیف", icon: CheckSquare },
   { key: "followups", label: "پیگیری‌ها", icon: ListChecks },
   { key: "settings", label: "تنظیمات", icon: Settings },

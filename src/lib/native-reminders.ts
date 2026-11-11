@@ -30,7 +30,7 @@ export const CHANNEL_DIGEST = "karsaz-digest";
 /** کانال اعلان «رویداد جدید ثبت شد» — مهم‌ترین کانال، بلندترین اهمیت */
 export const CHANNEL_NEW_EVENT = "karsaz-new-events";
 /** رنگ برند — هم‌رنگ توکن cprimary در globals.css */
-export const BRAND_COLOR = "#2f7df6";
+export const BRAND_COLOR = "#0f766e";
 
 /** آیکون تک‌رنگ نوار وضعیت — با scripts/android-notification-icon.mjs ساخته می‌شود */
 const SMALL_ICON = "ic_stat_karsaz";

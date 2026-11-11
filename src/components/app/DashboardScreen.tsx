@@ -1,12 +1,12 @@
 "use client";
 
 // صفحهٔ رویدادها (تقویم) — بازطراحی مدرن اپ موبایل کارساز
-//  - هدر سرتیتر + جستجو و فیلتر | نوار هفتهٔ چسبان با نقطه‌های رویداد + پرش با تقویم شمسی
-//  - کارت‌های رنگ‌بندی‌شدهٔ رویداد در خط زمانی با ورود پله‌ای | کشیدن انگشت = تعویض روز
+//  - هدر سرتیتر سبک | کنترل‌های جست‌وجو/فیلتر در خوشهٔ شناور کنار دکمهٔ ثبت (نه بالای صفحه)
+//  - نوار هفتهٔ چسبان با نقطه‌های رویداد + پرش با تقویم شمسی + کشیدن افقی = تعویض هفته
+//  - کارت‌های رنگ‌بندی‌شدهٔ رویداد در خط زمانی | کشیدن انگشت: راست = روز بعد، چپ = روز قبل (RTL)
 //  - FAB فشردهٔ «رویداد جدید» — واضح و در دسترس، بدون مزاحمت برای محتوا و نوار پایین
 //  - فیلترها در Bottom Sheet حرفه‌ای با دکمه‌های همیشه‌در‌دسترس (components/app/events/FilterSheet)
-//  - بخش «مدیران کل» به خانهٔ برنامه و مسیر URL `?page=directors` منتقل شد — صفحهٔ
-//    رویدادها فقط روی مشاهده/جست‌وجو/مدیریت رویداد متمرکز است
+//  - بخش «مدیران کل» به خانهٔ برنامه و مسیر URL `?page=directors` منتقل شد
 //  - فقط اپ موبایل؛ کامپوننت‌های مشترک وب/ادمین دست‌نخورده مانده‌اند
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -57,9 +57,10 @@ export function DashboardScreen({
     setFilter({ type: "", domain: "", status: "" });
   }, []);
 
-  // Swipe state
+  // Swipe state — راست = روز بعد، چپ = روز قبل (هم‌راستا با چیدمان RTL روزها)
   const [dragOffset, setDragOffset] = useState(0);
   const [previewDate, setPreviewDate] = useState<string | null>(null);
+  const [previewOffset, setPreviewOffset] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
 
   const dragOffsetRef = useRef(0);
@@ -154,16 +155,23 @@ export function DashboardScreen({
   );
 
   const navigate = useCallback(
-    (dir: "next" | "prev") => {
+    (dir: "next" | "prev", fromOffset = 0) => {
       if (isAnimating) return;
       const target = addDaysKey(selectedDateRef.current, dir === "next" ? 1 : -1);
       const w = contentRef.current?.offsetWidth ?? 360;
 
+      // لایهٔ جدید از همان سمتِ حرکت انگشت وارد می‌شود:
+      //  راست (بعد) → روز بعد از لبهٔ چپ می‌آید؛ چپ (قبل) → روز قبل از لبهٔ راست
       setIsAnimating(true);
       setPreviewDate(target);
+      setPreviewOffset(dir === "next" ? fromOffset - w : fromOffset + w);
 
+      // دو فریم صبر — تا موقعیت اولیهٔ پیش‌نمایش paint شود و انیمیشن لغزش دیده شود
       requestAnimationFrame(() => {
-        setDragOffset(dir === "next" ? -w : w);
+        requestAnimationFrame(() => {
+          setDragOffset(dir === "next" ? w : -w);
+          setPreviewOffset(0);
+        });
       });
 
       window.setTimeout(() => {
@@ -171,6 +179,7 @@ export function DashboardScreen({
         setEnterFx(false);
         setSelectedDate(target);
         setPreviewDate(null);
+        setPreviewOffset(0);
         setDragOffset(0);
         setIsAnimating(false);
       }, ANIM_DURATION);
@@ -229,7 +238,9 @@ export function DashboardScreen({
       return;
     }
 
-    navigate(dx < 0 ? "next" : "prev");
+    // جهت RTL: کشیدن به راست = روز بعد، کشیدن به چپ = روز قبل
+    // (روزهای بعدی در چیدمان شمسی سمت چپ‌اند؛ هم‌راستا با نوار هفته)
+    navigate(dx > 0 ? "next" : "prev", dx);
   }, [navigate]);
 
   const handlePointerCancel = useCallback(() => {
@@ -237,54 +248,28 @@ export function DashboardScreen({
     setDragOffset(0);
   }, []);
 
-  const previewTransform = previewDate ? (dragOffset < 0 ? -contentW + dragOffset : contentW + dragOffset) : 0;
-
   return (
     <div className="flex h-full flex-col bg-cbg">
       <div className="slim-scroll min-h-0 flex-1 overflow-y-auto pb-28">
-        {/* سرتیتر صفحه + جستجو + فیلتر پیشرفته */}
-        <div className="flex items-center gap-2 px-4 pt-4">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[22px] font-black leading-7 text-ctext">رویدادها</h1>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="num text-[12.5px] font-bold text-cmuted">
-                {fmtJDate(selectedDate, { withWeekday: true, withYear: false })}
-                {isToday ? " · امروز" : ""}
-              </span>
-              {/* ساعت زندهٔ تهران — مرجع «الان» همیشه در دید، حتی در روز خالی */}
-              {isToday && (
-                <span
-                  className="num flex items-center gap-1.5 rounded-full bg-cdanger/10 px-2 py-[3px] text-[11px] font-black text-cdanger"
-                  aria-label={`ساعت فعلی ${fmtTime(nowMin)}`}
-                >
-                  <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-cdanger" aria-hidden />
-                  الان {fmtTime(nowMin)}
-                </span>
-              )}
-            </div>
-          </div>
-          <button
-            onClick={() => setSearchOpen(true)}
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-cborder bg-ccard text-csoft transition-colors active:bg-cprimary-soft active:text-cprimary min-h-[44px] min-w-[44px]"
-            aria-label="جستجوی رویدادها"
-          >
-            <Search size={18} aria-hidden />
-          </button>
-          <button
-            onClick={() => setFilterOpen(true)}
-            className={
-              "relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-all active:scale-95 min-h-[44px] min-w-[44px] " +
-              (filterCount > 0 ? "border-cprimary/60 bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard text-csoft")
-            }
-            aria-label={"فیلتر پیشرفته" + (filterCount > 0 ? ` — ${filterCount} فیلتر فعال` : "")}
-          >
-            <SlidersHorizontal size={18} aria-hidden />
-            {filterCount > 0 && (
-              <span className="num absolute -top-1.5 -left-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-cprimary px-1 text-[11px] font-black text-white">
-                {filterCount}
+        {/* سرتیتر سبک — کنترل‌های جست‌وجو/فیلتر به خوشهٔ شناور پایین منتقل شدند */}
+        <div className="px-4 pt-4">
+          <h1 className="text-[22px] font-black leading-7 text-ctext">رویدادها</h1>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="num text-[12.5px] font-bold text-cmuted">
+              {fmtJDate(selectedDate, { withWeekday: true, withYear: false })}
+              {isToday ? " · امروز" : ""}
+            </span>
+            {/* ساعت زندهٔ تهران — مرجع «الان» همیشه در دید، حتی در روز خالی */}
+            {isToday && (
+              <span
+                className="num flex items-center gap-1.5 rounded-full bg-cdanger/10 px-2 py-[3px] text-[11px] font-black text-cdanger"
+                aria-label={`ساعت فعلی ${fmtTime(nowMin)}`}
+              >
+                <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-cdanger" aria-hidden />
+                الان {fmtTime(nowMin)}
               </span>
             )}
-          </button>
+          </div>
         </div>
 
         {/* چیپ‌های فیلتر فعال — حذف سریع بدون بازکردن پنل */}
@@ -324,7 +309,7 @@ export function DashboardScreen({
           />
         </div>
 
-        {/* محتوای روز — قابل کشیدن انگشت برای تعویض روز */}
+        {/* محتوای روز — قابل کشیدن انگشت برای تعویض روز (راست = بعد، چپ = قبل) */}
         <div
           ref={contentRef}
           className="relative mt-4 overflow-hidden"
@@ -334,12 +319,12 @@ export function DashboardScreen({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
         >
-          {/* لایهٔ پیش‌نمایش (روز قبل/بعد) */}
+          {/* لایهٔ پیش‌نمایش (روز قبل/بعد) — از سمت حرکت انگشت وارد می‌شود */}
           {previewDate && (
             <div
               className="absolute inset-0"
               style={{
-                transform: `translateX(${previewTransform}px)`,
+                transform: `translateX(${previewOffset}px)`,
                 transition: `transform ${ANIM_DURATION}ms ${ANIM_EASING}`,
                 pointerEvents: "none",
               }}
@@ -362,15 +347,47 @@ export function DashboardScreen({
         </div>
       </div>
 
-      {/* FAB فشرده — ثبت رویداد جدید: واضح و در دسترس، بدون اشغال فضای محتوا */}
-      <button
-        onClick={onCreate}
-        className="absolute bottom-[calc(env(safe-area-inset-bottom)+68px)] left-4 z-30 flex h-13 w-13 cursor-pointer items-center justify-center rounded-2xl bg-cprimary text-white transition-all active:scale-95 min-h-[52px] min-w-[52px]"
-        aria-label="ثبت رویداد جدید"
-        title="ثبت رویداد جدید"
+      {/* خوشهٔ شناور کنش‌ها — جست‌وجو و فیلتر دیگر در بالای صفحه نیستند؛
+          فشرده، بدون تداخل با FAB اصلی/منوی پایین/کیبورد/ناحیهٔ امن */}
+      <div
+        className="absolute bottom-[calc(env(safe-area-inset-bottom)+68px)] left-4 z-30 flex flex-col items-center gap-2"
+        role="group"
+        aria-label="جست‌وجو و فیلتر رویدادها"
       >
-        <Plus size={24} strokeWidth={2.5} aria-hidden />
-      </button>
+        <button
+          onClick={() => setFilterOpen(true)}
+          className={
+            "relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border transition-all active:scale-95 min-h-[44px] min-w-[44px] " +
+            (filterCount > 0
+              ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
+              : "border-cborder bg-ccard text-csoft")
+          }
+          aria-label={"فیلتر پیشرفته" + (filterCount > 0 ? ` — ${filterCount} فیلتر فعال` : "")}
+        >
+          <SlidersHorizontal size={17} aria-hidden />
+          {filterCount > 0 && (
+            <span className="num absolute -top-1 -left-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-cprimary px-1 text-[11px] font-black text-white">
+              {filterCount}
+            </span>
+          )}
+        </button>
+        <button
+          onClick={() => setSearchOpen(true)}
+          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-cborder bg-ccard text-csoft transition-all active:scale-95 min-h-[44px] min-w-[44px]"
+          aria-label="جستجوی رویدادها"
+        >
+          <Search size={17} aria-hidden />
+        </button>
+        {/* FAB فشرده — ثبت رویداد جدید: واضح و در دسترس، بدون اشغال فضای محتوا */}
+        <button
+          onClick={onCreate}
+          className="flex h-13 w-13 cursor-pointer items-center justify-center rounded-2xl bg-cprimary text-white transition-all active:scale-95 min-h-[52px] min-w-[52px]"
+          aria-label="ثبت رویداد جدید"
+          title="ثبت رویداد جدید"
+        >
+          <Plus size={24} strokeWidth={2.5} aria-hidden />
+        </button>
+      </div>
 
       {/* جستجوی سراسری رویدادها */}
       <SearchScreen

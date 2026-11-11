@@ -79,12 +79,15 @@ export function SearchScreen({
     const nq = norm(q);
     if (nq) {
       list = list.filter((m) => {
+        // دستور جلسه و مهمانان بیرونی هم جست‌وجو می‌شوند
         const hay = norm(
           [
             m.title,
+            m.agenda ?? "",
             m.location,
             MEETING_TYPE_LABEL[m.type],
             ...m.participants.map((p) => personById(p.personId)?.name ?? ""),
+            ...(m.guests ?? []).map((g) => g.name),
           ].join(" · "),
         );
         return hay.includes(nq);
@@ -127,7 +130,7 @@ export function SearchScreen({
               onKeyDown={(e) => {
                 if (e.key === "Escape") onClose();
               }}
-              placeholder="عنوان، مکان یا نام اعضا…"
+              placeholder="عنوان، دستور جلسه، مکان یا نام اعضا…"
               className="h-10 w-full rounded-xl border border-cborder bg-ccard2 pe-3 ps-9 text-[15px] font-bold text-ctext outline-none transition-colors placeholder:font-semibold placeholder:text-cmuted focus:border-cprimary"
             />
           </div>
@@ -161,9 +164,17 @@ export function SearchScreen({
             <div className="mt-1 text-[16px] font-extrabold text-ctext">چیزی پیدا نشد</div>
             <p className="max-w-[260px] text-[13px] leading-5 text-cmuted">
               {q.trim()
-                ? `برای «${q.trim()}» در بازهٔ انتخابی رویداد‌ای نیست. عبارت دیگری را امتحان کنید یا بازه را روی «همه» بگذارید.`
-                : "در این بازه رویداد‌ای ثبت نشده است. بازهٔ دیگری را انتخاب کنید."}
+                ? `برای «${q.trim()}» در بازهٔ «${SCOPES.find((s) => s.key === scope)?.label}» رویدادی نیست. جست‌وجو در همهٔ بازه‌ها را هم امتحان کنید.`
+                : "در این بازه رویدادی ثبت نشده است. بازهٔ دیگری را انتخاب کنید."}
             </p>
+            {q.trim() && scope !== "all" && (
+              <button
+                onClick={() => setScope("all")}
+                className="mt-1 flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-4 text-[13px] font-extrabold text-csoft transition-all active:scale-95"
+              >
+                جست‌وجو در همهٔ رویدادها
+              </button>
+            )}
           </div>
         ) : (
           <>

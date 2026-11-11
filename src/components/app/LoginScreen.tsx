@@ -27,9 +27,9 @@ function Logo({ size = 84 }: { size?: number }) {
   // لوگوی تخت — بدون گرادیان (رنگ‌های تخت سازمانی)
   return (
     <svg width={size} height={size} viewBox="0 0 128 128" aria-hidden>
-      <rect x="8" y="8" width="112" height="112" rx="28" fill="#2f7df6" opacity="0.14" />
+      <rect x="8" y="8" width="112" height="112" rx="28" fill="#0f766e" opacity="0.14" />
       <rect x="38" y="66" width="12" height="26" rx="3" fill="#5ea2ff" />
-      <rect x="56" y="54" width="12" height="38" rx="3" fill="#2f7df6" />
+      <rect x="56" y="54" width="12" height="38" rx="3" fill="#0f766e" />
       <rect x="74" y="42" width="12" height="50" rx="3" fill="#5ea2ff" />
       <path
         d="M60 62 L76 80 L100 50"

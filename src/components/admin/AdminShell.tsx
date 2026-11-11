@@ -88,7 +88,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "سامانه",
     items: [
       { key: "notifications", label: "اعلان‌ها", icon: Bell },
-      { key: "settings", label: "تنظیمات دفتر", icon: Settings2 },
+      { key: "settings", label: "تنظیمات", icon: Settings2 },
     ],
   },
 ];
@@ -102,12 +102,46 @@ export const ROLE_LABEL: Record<string, string> = {
   secretary: "مسئول دفتر",
 };
 
+const TAB_KEYS = new Set<string>(NAV.flatMap((n) => [n.key]));
+
+function readTabFromUrl(): AdminTabKey {
+  try {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t && TAB_KEYS.has(t)) return t as AdminTabKey;
+  } catch {
+    /* SSR/محیط بدون window */
+  }
+  return "home";
+}
+
 export function AdminShell() {
   const [me, setMe] = useState<ServerUser | null>(null);
   const [checking, setChecking] = useState(true);
-  const [tab, setTab] = useState<AdminTabKey>("home");
+  // تب فعال با URL همگام است — لینک مستقیم (?tab=meetings) و دکمهٔ بازگشت کار می‌کنند
+  const [tab, setTabState] = useState<AdminTabKey>(() => readTabFromUrl());
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+
+  const setTab = useCallback((next: AdminTabKey) => {
+    setTabState(next);
+    try {
+      const url = next === "home" ? "/admin" : `/admin?tab=${next}`;
+      window.history.pushState({ tab: next }, "", url);
+    } catch {
+      /* محیط بدون history */
+    }
+  }, []);
+
+  // دکمهٔ بازگشت مرورگر/اندروید — تب قبلی بازیابی شود
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const t = readTabFromUrl();
+      setTabState(t);
+      void e;
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   // ---- بازیابی نشست موجود (ورود اپ موبایل معتبر است) ----
   useEffect(() => {
@@ -134,7 +168,7 @@ export function AdminShell() {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#040d1d" : "#eef2f9");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#0a0b0c" : "#f5f5f4");
   }, [theme]);
 
   const logout = useCallback(async () => {

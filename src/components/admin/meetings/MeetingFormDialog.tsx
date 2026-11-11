@@ -43,6 +43,7 @@ import {
   createOrgUnit,
   fetchMeetingTemplates,
   fetchOrgUnits,
+  touchMeetingTemplate,
   updateMeeting,
   type AdminLocation,
   type MeetingTemplate,
@@ -127,6 +128,7 @@ const ROLES: ParticipantRole[] = ["member", "chair", "secretary", "guest"];
 export function MeetingFormDialog({
   meeting,
   fromMeeting,
+  initialTemplate,
   users,
   locations,
   missions,
@@ -138,6 +140,8 @@ export function MeetingFormDialog({
   meeting?: Meeting | null;
   /** ثبت دوباره از روی رویداد قبلی — فقط دادهٔ قابل استفادهٔ مجدد پیش‌پر می‌شود */
   fromMeeting?: Meeting | null;
+  /** ثبت از روی الگو (از مدیریت الگوها) — همان پیش‌پرکردن + ثبت استفاده */
+  initialTemplate?: MeetingTemplate | null;
   users: ServerUser[];
   locations: AdminLocation[];
   missions: Mission[];
@@ -148,6 +152,8 @@ export function MeetingFormDialog({
   onDone: (created?: Meeting) => void;
 }) {
   const isEdit = Boolean(meeting);
+  // الگوی منبع برای ثبت سریع — پس از ساخت موفق رویداد، lastUsedAt به‌روز می‌شود
+  const [sourceTemplateId, setSourceTemplateId] = useState<string | null>(null);
   // مبدأ «ثبت دوباره» — وضعیت برگزاری/پاسخ حاضرین/یادداشت محرمانه کپی نمی‌شود
   const base = meeting ?? fromMeeting ?? null;
   const activeUsers = useMemo(() => users.filter((u) => u.isActive !== false), [users]);
@@ -353,6 +359,15 @@ export function MeetingFormDialog({
   };
 
   /** اعمال الگو روی فرم — دادهٔ قابل استفادهٔ مجدد پیش‌پر می‌شود؛ تاریخ/ساعت جدید با کاربر است */
+  // الگوی انتخاب‌شده از مدیریت الگوها — یک‌بار هنگام باز شدن فرم اعمال می‌شود
+  const [appliedInitialTemplate, setAppliedInitialTemplate] = useState(false);
+  useEffect(() => {
+    if (initialTemplate && !appliedInitialTemplate && !isEdit) {
+      applyTemplateToForm(initialTemplate);
+      setAppliedInitialTemplate(true);
+    }
+  }, [initialTemplate, appliedInitialTemplate, isEdit]);
+
   const applyTemplateToForm = (t: MeetingTemplate) => {
     setTitle(t.title);
     setAgenda(t.agenda ?? "");
@@ -385,6 +400,7 @@ export function MeetingFormDialog({
     setTerm(t.term ?? "");
     setCourseName(t.courseName ?? "");
     setMissionId("");
+    setSourceTemplateId(t.id);
     setShowErrors(false);
     toast.success(`الگوی «${t.name}» اعمال شد`, { description: "تاریخ اجرای جدید را در مرحلهٔ زمان تعیین کنید" });
   };
@@ -570,6 +586,7 @@ export function MeetingFormDialog({
         onDone(updated);
       } else {
         const created = await createMeeting(payload);
+        if (sourceTemplateId) void touchMeetingTemplate(sourceTemplateId);
         toast.success("رویداد ثبت شد", { description: "فهرست بدون رفرش به‌روز می‌شود" });
         onDone(created);
       }

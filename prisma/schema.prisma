@@ -995,6 +995,10 @@ model AppSetting {
   reminderLead  Int       @default(10)
   morningDigest Boolean   @default(true)
   digestMin     Int       @default(480)
+  /// یادآور پیامکی خودکار پیش از رویداد — در صورت فعال‌بودن، هنگام ثبت رویداد یادآور پیش‌فرض ساخته می‌شود
+  autoSmsReminder     Boolean @default(false)
+  /// فاصلهٔ یادآور خودکار قبل از شروع رویداد (دقیقه) — ۵ تا ۱۰۰۸۰
+  autoSmsReminderLead Int     @default(60)
   /// توکن اتصال اختیاری به مخاطبین گوگل (OAuth refresh token) — فقط با رضایت صریح کاربر
   googleContactsToken Json?
   /// پل دستگاه پیامک — توکن دستگاه (گوشی شخصی به‌عنوان درگاه ارسال بدون پنل)؛ null یعنی غیرفعال

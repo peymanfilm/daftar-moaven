@@ -415,8 +415,10 @@ export async function createOrgUnit(name: string): Promise<OrgUnit> {
 
 // ---------------- الگوهای رویداد پرتکرار (ثبت سریع با تاریخ نامنظم) ----------------
 
-export async function fetchMeetingTemplates(): Promise<MeetingTemplate[]> {
-  const data = await apiGet<{ templates: MeetingTemplate[] }>("/api/meetings/templates");
+export async function fetchMeetingTemplates(q?: string): Promise<MeetingTemplate[]> {
+  const data = await apiGet<{ templates: MeetingTemplate[] }>(
+    "/api/meetings/templates" + (q && q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""),
+  );
   return data.templates;
 }
 
@@ -432,6 +434,31 @@ export type MeetingTemplateInput = Omit<
 
 export async function createMeetingTemplate(input: MeetingTemplateInput): Promise<MeetingTemplate> {
   const data = await apiPost<{ template: MeetingTemplate }>("/api/meetings/templates", {
+    name: input.name,
+    title: input.title,
+    type: input.type,
+    start: input.start,
+    end: input.end,
+    location: input.location,
+    locationAddress: input.locationAddress ?? null,
+    locationNotes: input.locationNotes ?? null,
+    agenda: input.agenda ?? null,
+    mealEnabled: input.mealEnabled ?? false,
+    mealType: input.mealType ?? null,
+    mealNotes: input.mealNotes ?? null,
+    term: input.term ?? null,
+    courseName: input.courseName ?? null,
+    participants: input.participants ?? [],
+    guests: input.guests ?? [],
+    organizerUnitId: input.organizerUnitId ?? null,
+    hostUnitId: input.hostUnitId ?? null,
+    relatedUnitIds: input.relatedUnitIds ?? [],
+  });
+  return data.template;
+}
+
+export async function updateMeetingTemplate(id: string, input: MeetingTemplateInput): Promise<MeetingTemplate> {
+  const data = await apiPatch<{ template: MeetingTemplate }>(`/api/meetings/templates/${id}`, {
     name: input.name,
     title: input.title,
     type: input.type,

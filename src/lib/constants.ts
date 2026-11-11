@@ -146,7 +146,7 @@ export const DOC_FIELD: Record<
 
 // رنگ تختِ هر درجه اهمیت — soft با همان الگوی color-mix بقیهٔ فایل (٪۱۴ آلفا، بدون گرادیان)
 export const IMPORTANCE_STYLE: Record<Importance, { label: string; color: string; soft: string }> = {
-  normal: { label: "عادی", color: "#2563eb", soft: "color-mix(in srgb, #2563eb 14%, transparent)" },
+  normal: { label: "عادی", color: "#64748b", soft: "color-mix(in srgb, #64748b 14%, transparent)" },
   urgent: { label: "فوری", color: "#d97706", soft: "color-mix(in srgb, #d97706 14%, transparent)" },
   critical: { label: "آنی و حائز اهمیت", color: "#dc2626", soft: "color-mix(in srgb, #dc2626 14%, transparent)" },
 };
