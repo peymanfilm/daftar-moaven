@@ -260,16 +260,6 @@ export function DashboardScreen({
                 {fmtJDate(selectedDate, { withWeekday: true, withYear: false })}
                 {isToday ? " · امروز" : ""}
               </span>
-              {/* ساعت زندهٔ تهران — مرجع «الان» همیشه در دید، حتی در روز خالی */}
-              {isToday && (
-                <span
-                  className="num flex items-center gap-1.5 rounded-full bg-cdanger/10 px-2 py-[3px] text-[11px] font-black text-cdanger"
-                  aria-label={`ساعت فعلی ${fmtTime(nowMin)}`}
-                >
-                  <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-cdanger" aria-hidden />
-                  الان {fmtTime(nowMin)}
-                </span>
-              )}
             </div>
           </div>
           {/* جست‌وجو + فیلتر — آیکن‌های جمع‌وجور در لبهٔ هدر، بدون اشغال ارتفاع محتوا */}
