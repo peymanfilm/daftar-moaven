@@ -673,7 +673,6 @@ export function CalendarTab() {
                   </span>
                 </div>
 
-                {/* خط «اکنون» پیش از نخستین رویدادِ پیش‌رو */}
                 {dayMeetings.map((m) => {
                   const t = meetingTone(m.type);
                   const Icon = MEETING_TYPE_ICONS[m.type];
