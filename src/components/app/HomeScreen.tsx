@@ -43,7 +43,7 @@ import { useLiveDate } from "@/hooks/use-live-date";
 import { PrayerMark } from "@/components/dashboard/PrayerMark";
 import { useGreeting } from "@/hooks/use-greeting";
 import { useMissionBanner } from "@/hooks/use-mission-banner";
-import { MEETING_TYPE_LABEL } from "@/lib/types";
+import { MEETING_TYPE_LABEL, isPrayerMeeting } from "@/lib/types";
 import type { Assignment, Meeting } from "@/lib/types";
 import type { Tab } from "./BottomNav";
 
@@ -159,11 +159,12 @@ export function HomeScreen({
   const nowMin = minutesInDay(now);
   const greeting = useGreeting();
 
-  // رویدادهای اداری امروز (نماز جداگانه و در چیپ خودش نمایش داده می‌شود)
+  // رویدادهای اداری امروز — فقط «نماز/اذان» (دادهٔ قدیمی) جدا می‌شود؛
+  // بازدید درون‌سازمانی رویداد واقعی است و در همین فهرست می‌ماند
   const todayMeetings = useMemo(
     () =>
       meetings
-        .filter((m) => m.dateKey === todayKey && m.type !== "internal_training")
+        .filter((m) => m.dateKey === todayKey && !isPrayerMeeting(m))
         .sort((a, b) => a.start - b.start),
     [meetings, todayKey],
   );
@@ -172,12 +173,12 @@ export function HomeScreen({
   const nextOngoing = !!nextMeeting && nextMeeting.start <= nowMin;
   const nextTone = nextMeeting ? meetingTone(nextMeeting.type) : undefined;
 
-  // نماز و اذان (کلید قدیمی internal_training)
+  // نماز و اذان — فقط عناوین نماز/اذان (کلید قدیمی internal_training با «بازدید» مشترک است)
   const todayPrayers = useMemo(
     () =>
       meetings
-        .filter((m: Meeting) => m.dateKey === todayKey && m.type === "internal_training")
-        .sort((a, b) => a.start - b.start),
+        .filter((m: Meeting) => m.dateKey === todayKey && isPrayerMeeting(m))
+        .sort((a: Meeting, b: Meeting) => a.start - b.start),
     [meetings, todayKey],
   );
   const prayer = todayPrayers.find((m) => m.end > nowMin) ?? todayPrayers[todayPrayers.length - 1];

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { dateToKey } from "@/lib/jalali";
 import { toFaDigits } from "@/lib/digits";
+import { isPrayerMeeting } from "@/lib/types";
 
 const PRE_MINUTES = 15;
 const CHECK_MS = 20_000;
@@ -36,7 +37,8 @@ export function useMeetingReminders(playChime: () => void): void {
       const todayKey = dateToKey(now);
       const nowMs = now.getTime();
       for (const m of meetings) {
-        if (m.dateKey !== todayKey || m.type === "internal_training") continue;
+        // فقط «نماز/اذان» (دادهٔ قدیمی) یادآور ندارد؛ بازدید و بقیهٔ رویدادهای واقعی یادآور دارند
+        if (m.dateKey !== todayKey || isPrayerMeeting(m)) continue;
         const startMs = startOfMeetingMs(now, m.start);
         const preKey = `pre15-${m.id}-${m.dateKey}`;
         const startKey = `start-${m.id}-${m.dateKey}`;

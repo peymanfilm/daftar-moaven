@@ -27,6 +27,7 @@ import { useMe } from "@/hooks/use-people";
 import {
   ASSIGNMENT_STATUS_LABEL,
   MISSION_STATUS,
+  isPrayerMeeting,
   type Assignment,
   type Mission,
   type MissionStatusKey,
@@ -300,7 +301,7 @@ export function MissionsScreen({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
-                      {m.type === "internal_training" && <PrayerMark size={11} />}
+                      {isPrayerMeeting(m) && <PrayerMark size={11} />}
                       <span className="min-w-0 truncate text-[14.5px] font-extrabold text-ctext">{m.title}</span>
                     </span>
                     <span className="mt-0.5 block truncate text-[12px] font-bold text-cmuted">

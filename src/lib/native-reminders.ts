@@ -21,7 +21,7 @@ import { useApp } from "./store";
 import { addDaysKey, dateToKey, keyToDate } from "./jalali";
 import { fmtTime, toFa } from "./format";
 import { TYPE_STYLE } from "./constants";
-import type { Assignment, Meeting } from "./types";
+import { isPrayerMeeting, type Assignment, type Meeting } from "./types";
 
 /** کانال اعلان رویدادها (یادآور شروع) */
 export const CHANNEL_EVENTS = "karsaz-events";
@@ -144,12 +144,12 @@ export async function cancelNativeReminders(): Promise<void> {
   }
 }
 
-/** رویدادهای روزهای پیش‌رو (تا ۷ روز بعد) که ارزش یادآور دارند */
+/** رویدادهای روزهای پیش‌رو (تا ۷ روز بعد) که ارزش یادآور دارند — نماز/اذان (دادهٔ قدیمی) حذف، بازدید لحاظ می‌شود */
 function upcomingMeetings(meetings: Meeting[], todayKey: string): Meeting[] {
   const horizon = addDaysKey(todayKey, 7);
   return meetings.filter(
     (m) =>
-      m.type !== "internal_training" &&
+      !isPrayerMeeting(m) &&
       m.dateKey >= todayKey &&
       m.dateKey <= horizon,
   );
@@ -209,12 +209,12 @@ export async function notifyNewMeetings(): Promise<number> {
   const firstRun = seen.size === 0;
 
   const todayKey = dateToKey(new Date());
-  // رویدادهای تازهٔ آینده — همان معیار ارزش یادآور (نوع‌های واقعی، نه آموزش داخلی)
+  // رویدادهای تازهٔ آینده — همان معیار ارزش یادآور (نماز/اذان قدیمی حذف، بازدید لحاظ می‌شود)
   const fresh = meetings.filter(
     (m) =>
       (m.status ?? "scheduled") === "scheduled" &&
       m.dateKey >= todayKey &&
-      m.type !== "internal_training" &&
+      !isPrayerMeeting(m) &&
       !seen.has(m.id),
   );
 
@@ -328,7 +328,7 @@ export async function scheduleNativeReminders(): Promise<number> {
   // ۲) خلاصهٔ برنامهٔ صبح: هر روز در ساعت تنظیم‌شده
   if (st.morningDigest) {
     const todayMeetings = meetings.filter(
-      (m) => m.dateKey === todayKey && m.type !== "internal_training",
+      (m) => m.dateKey === todayKey && !isPrayerMeeting(m),
     );
     const dueAssignments = assignments.filter(
       (a) => a.status === "active" && a.deadlineDateKey === todayKey,
@@ -414,7 +414,7 @@ export async function sendTestNotification(): Promise<boolean> {
   await ensureChannels();
   const { meetings, settings: st } = useApp.getState();
   const todayKey = dateToKey(new Date());
-  const sample = meetings.find((m) => m.dateKey >= todayKey && m.type !== "internal_training");
+  const sample = meetings.find((m) => m.dateKey >= todayKey && !isPrayerMeeting(m));
 
   await LocalNotifications.schedule({
     notifications: [
