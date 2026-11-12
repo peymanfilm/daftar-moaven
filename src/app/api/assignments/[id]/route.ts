@@ -6,7 +6,7 @@ import { handler, ok, parseBody } from "@/server/http";
 import { deleteAssignment, getAssignmentDetail, updateAssignment } from "@/server/services/assignments";
 import { updateAssignmentSchema } from "@/server/validators";
 import { requireUser } from "@/server/auth";
-import { assertPermission } from "@/server/access";
+import { assertPermission, computeAssignmentActions } from "@/server/access";
 import { assertAssignmentVisible, maskResponseForViewer } from "@/server/scope";
 import { serializeAssignment, serializeAssignmentEvent } from "@/server/serializers";
 
@@ -33,7 +33,10 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
           (e.actor ? ["boss", "secretary"].includes(e.actor.userRole) : false),
       );
   return ok({
-    assignment: maskResponseForViewer(serializeAssignment(rest), user),
+    assignment: {
+      ...maskResponseForViewer(serializeAssignment(rest), user),
+      actions: await computeAssignmentActions(user, rest),
+    },
     events: visibleEvents.map(serializeAssignmentEvent),
   });
 });

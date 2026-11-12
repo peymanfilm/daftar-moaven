@@ -45,7 +45,18 @@ import { LocationsTab } from "./tabs/LocationsTab";
 import { ContactsTab } from "./tabs/ContactsTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 import { ReportsTab } from "./tabs/ReportsTab";
-import { AccessTab } from "./tabs/AccessTab";
+import { AccessTab, EffectiveDialog } from "./tabs/AccessTab";
+import { AdminCard } from "./ui";
+import {
+  MENU_GROUP_LABEL,
+  MENU_ITEMS,
+  canEnterAdminPanel,
+  hasAnyPerm,
+  menuItemAllowed,
+  menuItemById,
+  visibleMenuItems,
+  type MenuItemDef,
+} from "@/lib/menu-registry";
 
 export type AdminTabKey =
   | "home"
@@ -63,42 +74,39 @@ export type AdminTabKey =
   | "reports"
   | "access";
 
-type NavItem = { key: AdminTabKey; label: string; icon: React.ElementType };
-type NavGroup = { title: string; items: NavItem[] };
+/** نگاشت کلید آیکون رجیستری به آیکون‌های lucide — ناوبری از رجیستری می‌آید */
+const MENU_ICON: Record<string, React.ElementType> = {
+  house: House,
+  dashboard: LayoutDashboard,
+  meetings: CalendarDays,
+  calendar: CalendarRange,
+  assignments: ClipboardList,
+  followups: ListChecks,
+  missions: Plane,
+  reports: BarChart3,
+  users: Users,
+  contacts: BookUser,
+  locations: MapPin,
+  notifications: Bell,
+  settings: Settings2,
+  access: ShieldCheck,
+  "my-access": ShieldCheck,
+};
 
-const NAV_GROUPS: NavGroup[] = [
-  {
-    title: "عملیات",
-    items: [
-      { key: "home", label: "صفحه اصلی", icon: House },
-      { key: "dashboard", label: "داشبورد", icon: LayoutDashboard },
-      { key: "meetings", label: "رویدادها", icon: CalendarDays },
-      { key: "calendar", label: "تقویم", icon: CalendarRange },
-      { key: "assignments", label: "تکالیف", icon: ClipboardList },
-      { key: "followups", label: "پیگیری‌ها", icon: ListChecks },
-      { key: "missions", label: "ماموریت‌ها", icon: Plane },
-    ],
-  },
-  {
-    title: "سازمان",
-    items: [
-      { key: "users", label: "کاربران", icon: Users },
-      { key: "contacts", label: "مخاطبین", icon: BookUser },
-      { key: "locations", label: "مکان‌ها و اتاق‌ها", icon: MapPin },
-    ],
-  },
-  {
-    title: "سامانه",
-    items: [
-      { key: "notifications", label: "اعلان‌ها", icon: Bell },
-      { key: "settings", label: "تنظیمات", icon: Settings2 },
-      // فقط برای معاون رندر می‌شود (فیلتر در NavList) — منوی داینامیک کامل در مرحلهٔ بعد
-      { key: "access", label: "کنترل دسترسی", icon: ShieldCheck },
-    ],
-  },
-];
+/** فقط تب‌های معتبر رجیستری در URL پذیرفته می‌شوند */
+const WEB_TAB_IDS = new Set<string>(
+  MENU_ITEMS.filter((i) => i.web?.tab).map((i) => i.web!.tab as string),
+);
 
-const NAV: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
+function readTabFromUrl(): AdminTabKey {
+  try {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t && WEB_TAB_IDS.has(t)) return t as AdminTabKey;
+  } catch {
+    /* SSR/محیط بدون window */
+  }
+  return "home";
+}
 
 export const ROLE_LABEL: Record<string, string> = {
   boss: "رئیس",
@@ -107,18 +115,6 @@ export const ROLE_LABEL: Record<string, string> = {
   secretary: "مسئول دفتر",
 };
 
-const TAB_KEYS = new Set<string>(NAV.flatMap((n) => [n.key]));
-
-function readTabFromUrl(): AdminTabKey {
-  try {
-    const t = new URLSearchParams(window.location.search).get("tab");
-    if (t && TAB_KEYS.has(t)) return t as AdminTabKey;
-  } catch {
-    /* SSR/محیط بدون window */
-  }
-  return "home";
-}
-
 export function AdminShell() {
   const [me, setMe] = useState<ServerUser | null>(null);
   const [checking, setChecking] = useState(true);
@@ -126,16 +122,7 @@ export function AdminShell() {
   const [tab, setTabState] = useState<AdminTabKey>(() => readTabFromUrl());
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-
-  const setTab = useCallback((next: AdminTabKey) => {
-    setTabState(next);
-    try {
-      const url = next === "home" ? "/admin" : `/admin?tab=${next}`;
-      window.history.pushState({ tab: next }, "", url);
-    } catch {
-      /* محیط بدون history */
-    }
-  }, []);
+  const [myAccessOpen, setMyAccessOpen] = useState(false);
 
   // دکمهٔ بازگشت مرورگر/اندروید — تب قبلی بازیابی شود
   useEffect(() => {
@@ -149,13 +136,15 @@ export function AdminShell() {
   }, []);
 
   // ---- بازیابی نشست موجود (ورود اپ موبایل معتبر است) ----
+  // شرط ورود: حداقل یک مجوز منو — مجوزمحور، نه نقش‌محور. fail-closed: بدون
+  // مجوز، پنل کامل نشان داده نمی‌شود.
   useEffect(() => {
     let alive = true;
     void (async () => {
       try {
         const user = await fetchMe();
         if (!alive) return;
-        if (user && (user.userRole === "boss" || user.userRole === "secretary")) {
+        if (user && canEnterAdminPanel(user.permissions)) {
           setMe(user);
         }
       } catch {
@@ -168,6 +157,42 @@ export function AdminShell() {
       alive = false;
     };
   }, []);
+
+  // ---- نوسازی مجوزها در نشست باز (فاز ۳) ----
+  // پس از تغییر نقش/مجوز توسط معاون یا بازگشت به برنامه، مجوزهای کلاینت تازه
+  // می‌شود؛ تب بدون مجوز → پانل «دسترسی ندارید» و دادهٔ حساس با unmount پاک
+  // می‌شود. خطای دریافت مجوز → وضعیت فعلی حفظ ولی هیچ مجوزی اضافه نمی‌شود.
+  const refreshMe = useCallback(async () => {
+    try {
+      const user = await fetchMe();
+      if (user && canEnterAdminPanel(user.permissions)) setMe(user);
+      else setMe(null); // نشست باطل یا مجوزها صفر شده — به ورود/عدم دسترسی امن می‌رود
+    } catch {
+      /* خطای شبکه: وضعیت فعلی (بسته) حفظ می‌شود — fail-closed */
+    }
+  }, []);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshMe();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [refreshMe]);
+
+  const setTab = useCallback(
+    (next: AdminTabKey) => {
+      setTabState(next);
+      void refreshMe();
+      try {
+        const url = next === "home" ? "/admin" : `/admin?tab=${next}`;
+        window.history.pushState({ tab: next }, "", url);
+      } catch {
+        /* محیط بدون history */
+      }
+    },
+    [refreshMe],
+  );
 
   // ---- اعمال تم روی ریشهٔ سند (پنل هم RTL و هم‌تم اپ است) ----
   useEffect(() => {
@@ -199,11 +224,38 @@ export function AdminShell() {
 
   if (!me) return <AdminLogin onLoggedIn={setMe} />;
 
+  // کاربر واردشده اما بدون هیچ مجوز منو — بسته و امن، بدون حلقهٔ هدایت
+  if (!canEnterAdminPanel(me.permissions)) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-cbg-deep px-4" dir="rtl">
+        <div className="max-w-md rounded-2xl border border-cborder bg-ccard p-8 text-center">
+          <ShieldCheck size={30} className="mx-auto text-cmuted" />
+          <p className="mt-3 text-[16px] font-extrabold text-ctext">دسترسی ندارید</p>
+          <p className="mt-2 text-[13px] font-semibold leading-6 text-cmuted">
+            حساب شما فعال است اما هیچ مجوز سازمانی فعالی برای نقش شما ثبت نشده است.
+            برای تعیین نقش با معاون تماس بگیرید.
+          </p>
+          <button
+            onClick={() => void logout()}
+            className="mt-4 rounded-xl border border-cdanger/40 bg-cdanger/10 px-4 py-2 text-[13.5px] font-bold text-cdanger"
+          >
+            خروج از حساب
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-dvh bg-cbg-deep" dir="rtl">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-l border-cborder bg-ccard lg:flex">
         <BrandBlock />
-        <NavList tab={tab} onSelect={setTab} isBoss={me.userRole === "boss"} />
+        <NavList
+          tab={tab}
+          onSelect={setTab}
+          permissions={me.permissions ?? []}
+          onOpenMyAccess={() => setMyAccessOpen(true)}
+        />
         <UserFooter
           me={me}
           theme={theme}
@@ -228,7 +280,8 @@ export function AdminShell() {
             </div>
             <NavList
               tab={tab}
-              isBoss={me.userRole === "boss"}
+              permissions={me.permissions ?? []}
+              onOpenMyAccess={() => setMyAccessOpen(true)}
               onSelect={(t) => {
                 setTab(t);
                 setNavOpen(false);
@@ -250,6 +303,9 @@ export function AdminShell() {
           <TabBody tab={tab} me={me} onNavigate={setTab} />
         </main>
       </div>
+
+      {/* «دسترسی‌های من» — خروجی مستقیم policy engine سرور */}
+      {myAccessOpen && <EffectiveDialog name={me.name} onClose={() => setMyAccessOpen(false)} />}
     </div>
   );
 }
@@ -263,6 +319,25 @@ function TabBody({
   me: ServerUser;
   onNavigate: (t: AdminTabKey) => void;
 }) {
+  // محافظت مسیر سمت کلاینت — تایپ مستقیم URL محدودیت منو را دور نمی‌زند؛
+  // کنترل اصلی و مستقل در API باقی می‌ماند و این فقط تجربهٔ کاربری است.
+  const item = menuItemById(tab);
+  if (item && item.web?.tab && !menuItemAllowed(item, me.permissions, "web")) {
+    return (
+      <AdminCard>
+        <div className="p-8 text-center">
+          <ShieldCheck size={28} className="mx-auto text-cmuted" />
+          <p className="mt-2 text-[15px] font-extrabold text-ctext">دسترسی ندارید</p>
+          <p className="mt-1.5 text-[13px] font-semibold leading-6 text-cmuted">
+            بخش «{item.title}» برای نقش شما فعال نیست یا مجوز آن توسط معاون محدود شده است.
+          </p>
+          <p className="num mt-1 text-[12px] font-semibold text-cmuted">
+            آخرین نوسازی مجوزها هنگام بازگشت به برنامه انجام می‌شود.
+          </p>
+        </div>
+      </AdminCard>
+    );
+  }
   switch (tab) {
     case "home":
       return <HomeTab onNavigate={onNavigate} />;
@@ -273,7 +348,7 @@ function TabBody({
     case "contacts":
       return <ContactsTab />;
     case "meetings":
-      return <MeetingsTab />;
+      return <MeetingsTab me={me} />;
     case "calendar":
       return <CalendarTab />;
     case "assignments":
@@ -306,7 +381,7 @@ function AdminTopBar({
   me: ServerUser;
   onOpenNav: () => void;
 }) {
-  const title = NAV.find((n) => n.key === tab)?.label ?? "";
+  const title = menuItemById(tab)?.title ?? "";
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-cborder bg-ccard/95 px-4 py-3 backdrop-blur">
       <div className="flex items-center gap-2.5">
@@ -358,41 +433,59 @@ function BrandBlock() {
 function NavList({
   tab,
   onSelect,
-  isBoss,
+  permissions,
+  onOpenMyAccess,
 }: {
   tab: AdminTabKey;
   onSelect: (t: AdminTabKey) => void;
-  isBoss: boolean;
+  permissions: string[];
+  onOpenMyAccess: () => void;
 }) {
-  // تب «کنترل دسترسی» فقط برای معاون — منوی داینامیک کامل بر اساس مجوزها در مرحلهٔ بعد
-  const groups = isBoss ? NAV_GROUPS : NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.key !== "access") }));
+  // منوی داینامیک — فقط آیتم‌های «مجاز و پیاده‌سازی‌شده» از رجیستری مرکزی؛
+  // گروه خالی (بدون فرزند مجاز) مخفی می‌شود و ترتیب ثابت رجیستری حفظ است.
+  const items = visibleMenuItems(permissions, "web");
+  const groups = ["ops", "org", "sys"] as const;
   return (
     <nav className="slim-scroll min-h-0 flex-1 overflow-y-auto px-3 py-3" aria-label="ناوبری پنل">
-      {groups.map((group) => (
-        <div key={group.title} className="mb-3 last:mb-0">
-          <p className="mb-1 px-2 text-[11.5px] font-bold tracking-wide text-cmuted">{group.title}</p>
-          <div className="space-y-0.5">
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.key;
-              return (
-                <button
-                  key={item.key}
-                  onClick={() => onSelect(item.key)}
-                  aria-current={active ? "page" : undefined}
-                  className={`relative flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-bold transition-colors ${
-                    active ? "bg-cprimary-soft text-cprimary" : "text-csoft hover:bg-ccard2 hover:text-ctext"
-                  }`}
-                >
-                  {active && <span className="absolute inset-y-1 right-0 w-[2px] rounded-full bg-cprimary" aria-hidden />}
-                  <Icon size={16} strokeWidth={active ? 2.2 : 1.8} aria-hidden />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
+      {groups.map((g) => {
+        const groupItems = items.filter((i) => i.group === g && i.web?.tab);
+        if (groupItems.length === 0) return null;
+        return (
+          <div key={g} className="mb-3 last:mb-0">
+            <p className="mb-1 px-2 text-[11.5px] font-bold tracking-wide text-cmuted">{MENU_GROUP_LABEL[g]}</p>
+            <div className="space-y-0.5">
+              {groupItems.map((item) => {
+                const Icon = MENU_ICON[item.icon] ?? House;
+                const active = tab === item.web?.tab;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => onSelect(item.web!.tab as AdminTabKey)}
+                    aria-current={active ? "page" : undefined}
+                    className={`relative flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-bold transition-colors ${
+                      active ? "bg-cprimary-soft text-cprimary" : "text-csoft hover:bg-ccard2 hover:text-ctext"
+                    }`}
+                  >
+                    {active && <span className="absolute inset-y-1 right-0 w-[2px] rounded-full bg-cprimary" aria-hidden />}
+                    <Icon size={16} strokeWidth={active ? 2.2 : 1.8} aria-hidden />
+                    <span className="truncate">{item.title}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
+      {/* «دسترسی‌های من» — صفحهٔ پایهٔ همهٔ کاربران احرازشده */}
+      <div className="mt-2 border-t border-cborder pt-2">
+        <button
+          onClick={onOpenMyAccess}
+          className="flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-bold text-csoft transition-colors hover:bg-ccard2 hover:text-ctext"
+        >
+          <ShieldCheck size={16} strokeWidth={1.8} aria-hidden />
+          <span className="truncate">دسترسی‌های من</span>
+        </button>
+      </div>
     </nav>
   );
 }

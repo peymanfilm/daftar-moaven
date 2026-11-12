@@ -5,7 +5,7 @@ import { handler, ok, parseBody, parseQuery } from "@/server/http";
 import { assignmentListQuerySchema, createAssignmentSchema } from "@/server/validators";
 import { createAssignment, listAssignments } from "@/server/services/assignments";
 import { requireUser } from "@/server/auth";
-import { assertPermission } from "@/server/access";
+import { assertPermission, computeAssignmentActions } from "@/server/access";
 import { maskResponseForViewer } from "@/server/scope";
 import { serializeAssignment } from "@/server/serializers";
 
@@ -32,7 +32,14 @@ export const GET = handler(async (req: Request) => {
     sort: q.sort,
   }, user);
   // پاسخ مجری اصلی برای غیر-دفتری‌های غیرمجری ماسک می‌شود (پاسخ دیگران محرمانه است)
-  return ok({ assignments: assignments.map((a) => maskResponseForViewer(serializeAssignment(a), user)) });
+  // allowed_actions فقط برای UI — سرور هنگام اجرای عمل مجدداً بررسی می‌کند
+  const items = await Promise.all(
+    assignments.map(async (a) => ({
+      ...maskResponseForViewer(serializeAssignment(a), user),
+      actions: await computeAssignmentActions(user, a),
+    })),
+  );
+  return ok({ assignments: items });
 });
 
 export const POST = handler(async (req: Request) => {

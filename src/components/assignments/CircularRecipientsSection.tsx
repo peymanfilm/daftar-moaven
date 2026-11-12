@@ -41,7 +41,8 @@ export function CircularRecipientsSection({ a }: { a: Assignment }) {
     );
   }
 
-  const isOffice = me?.userRole === "boss" || me?.userRole === "secretary";
+  // اقدام برای ردیف «دیگران» = مدیریت دفتر (allowed_actions سرور)؛ اقدام روی ردیف خود مستقل از آن
+  const isOffice = a.actions?.canUpdate ?? false;
   const nameOf = (personId: string, stored?: string) =>
     stored || people.find((p) => p.id === personId)?.name || personId;
 

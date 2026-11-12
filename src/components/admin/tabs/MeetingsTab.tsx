@@ -53,6 +53,7 @@ import {
 } from "@/lib/types";
 import { MEAL_TYPE_LABEL } from "@/lib/sms-templates";
 import type { ServerUser } from "@/lib/endpoints";
+import { hasPerm } from "@/lib/menu-registry";
 import { TYPE_STYLE, meetingTone } from "@/lib/constants";
 import { norm } from "@/lib/persian";
 import {
@@ -121,7 +122,7 @@ export function MeetingStatusBadge({
   );
 }
 
-export function MeetingsTab() {
+export function MeetingsTab({ me }: { me: ServerUser }) {
   // زیرزبانهٔ صفحه: «رویدادها» یا مدیریت «الگوها» — هر دو در همان مسیر قابل کشف
   const [view, setView] = useState<"events" | "templates">("events");
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -345,10 +346,13 @@ export function MeetingsTab() {
                   </button>
                 ))}
               </div>
-              <AdminButton tone="primary" onClick={() => setFormOpen(true)}>
-                <Plus size={13} />
-                رویداد جدید
-              </AdminButton>
+              {/* دکمهٔ ثبت رویداد — فقط با مجوز meetings.create (مدیرکل: فقط برای خودش) */}
+              {hasPerm(me.permissions, "meetings.create") && (
+                <AdminButton tone="primary" onClick={() => setFormOpen(true)}>
+                  <Plus size={13} />
+                  رویداد جدید
+                </AdminButton>
+              )}
             </div>
           }
         />
@@ -840,7 +844,8 @@ export function MeetingsTab() {
                                 onClick={(e) => e.stopPropagation()}
                                 onKeyDown={(e) => e.stopPropagation()}
                               >
-                                {st === "scheduled" && startReached(m.dateKey, m.start, nowMs) && (
+                                {/* اقدام‌های رکوردی — فقط از allowed_actions سرور (fail-closed) */}
+                                {m.actions?.canUpdate && st === "scheduled" && startReached(m.dateKey, m.start, nowMs) && (
                                   <RowAction
                                     label="ثبت انجام شد"
                                     tone="success"
@@ -849,30 +854,35 @@ export function MeetingsTab() {
                                     <CheckCircle2 size={15} aria-hidden />
                                   </RowAction>
                                 )}
-                                <RowAction label="ویرایش رویداد" onClick={() => setEditTarget(m)}>
-                                  <Pencil size={15} aria-hidden />
-                                </RowAction>
-                                <RowAction
-                                  label="ثبت دوباره از این رویداد"
-                                  onClick={() => {
-                                    setDuplicateTarget(m);
-                                    setFormOpen(true);
-                                  }}
-                                >
-                                  <Copy size={15} aria-hidden />
-                                </RowAction>
+                                {m.actions?.canUpdate && (
+                                  <RowAction label="ویرایش رویداد" onClick={() => setEditTarget(m)}>
+                                    <Pencil size={15} aria-hidden />
+                                  </RowAction>
+                                )}
+                                {hasPerm(me.permissions, "meetings.create") && (
+                                  <RowAction
+                                    label="ثبت دوباره از این رویداد"
+                                    onClick={() => {
+                                      setDuplicateTarget(m);
+                                      setFormOpen(true);
+                                    }}
+                                  >
+                                    <Copy size={15} aria-hidden />
+                                  </RowAction>
+                                )}
                                 <RowAction label="مشاهدهٔ جزئیات" onClick={() => setDetail(m)}>
                                   <Eye size={15} aria-hidden />
                                 </RowAction>
-                                {st !== "scheduled" ? (
-                                  <RowAction label="احیا" onClick={() => void restore(m)}>
-                                    <RotateCcw size={15} aria-hidden />
-                                  </RowAction>
-                                ) : (
-                                  <RowAction label="لغو رویداد" tone="danger" onClick={() => setCancelTarget(m)}>
-                                    <Ban size={15} aria-hidden />
-                                  </RowAction>
-                                )}
+                                {m.actions?.canUpdate &&
+                                  (st !== "scheduled" ? (
+                                    <RowAction label="احیا" onClick={() => void restore(m)}>
+                                      <RotateCcw size={15} aria-hidden />
+                                    </RowAction>
+                                  ) : (
+                                    <RowAction label="لغو رویداد" tone="danger" onClick={() => setCancelTarget(m)}>
+                                      <Ban size={15} aria-hidden />
+                                    </RowAction>
+                                  ))}
                               </div>
                             </div>
                           );

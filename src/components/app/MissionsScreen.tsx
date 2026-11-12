@@ -22,7 +22,8 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useApp, isAdminRole } from "@/lib/store";
+import { useApp } from "@/lib/store";
+import { hasAnyPerm } from "@/lib/menu-registry";
 import { useMe } from "@/hooks/use-people";
 import {
   ASSIGNMENT_STATUS_LABEL,
@@ -85,7 +86,7 @@ export function MissionsScreen({
   const setAssignmentMission = useApp((s) => s.setAssignmentMission);
   // ثبت/حذف ماموریت مخصوص دفتر است — بقیه فقط مشاهده و ورود به جزئیات
   const me = useMe();
-  const isOffice = isAdminRole(me);
+  const isOffice = hasAnyPerm(me?.permissions, ["missions.write"]); // نوشتن ماموریت — مجوزمحور
 
   const todayKey = dateToKey(new Date());
   const [selectedId, setSelectedId] = useState<string | null>(null);

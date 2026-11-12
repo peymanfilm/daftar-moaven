@@ -7,6 +7,7 @@ import { ApiError, handler, ok, parseBody } from "@/server/http";
 import { loginSchema } from "@/server/validators";
 import { loginWithPassword } from "@/server/services/auth";
 import { createSession } from "@/server/auth";
+import { effectivePermissionIds } from "@/server/access";
 import { serializeUser } from "@/server/serializers";
 import { normalizeUsername } from "@/server/crypto";
 import { prisma } from "@/lib/db";
@@ -35,16 +36,24 @@ export const POST = handler(async (req: Request) => {
   await createSession(userId, req);
   resetRateLimit(`login:user:${userKey}`);
 
-  return ok({ user: serializeUser({
-    id: user.id,
-    name: user.name ?? "",
-    roleTitle: user.roleTitle ?? "",
-    userRole: (user.userRole ?? "secretary") as any,
-    username: user.username ?? "",
-    phone: user.phone ?? "",
-    color: user.color ?? "#000",
-    photo: user.photo ?? null,
-    outOfOffice: user.outOfOffice ?? false,
-    isActive: user.isActive ?? true,
-  }) });
+  return ok({
+    user: serializeUser({
+      id: user.id,
+      name: user.name ?? "",
+      roleTitle: user.roleTitle ?? "",
+      userRole: (user.userRole ?? "secretary") as any,
+      username: user.username ?? "",
+      phone: user.phone ?? "",
+      color: user.color ?? "#000",
+      photo: user.photo ?? null,
+      outOfOffice: user.outOfOffice ?? false,
+      isActive: user.isActive ?? true,
+    }),
+    // مجوزهای مؤثر بلافاصله پس از ورود — مبنای منو و guard کلاینت (فاز ۳)
+    permissions: await effectivePermissionIds({
+      id: user.id,
+      userRole: user.userRole ?? "expert",
+      isActive: user.isActive ?? true,
+    }),
+  });
 });

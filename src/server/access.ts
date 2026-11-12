@@ -23,6 +23,7 @@ import {
   type BaseRole,
   type PermissionDef,
 } from "./permissions";
+import { canManageMeetingRecord, isMeetingInvitee, isExecutorOf, isOffice } from "./scope";
 
 interface Snapshot {
   version: number;
@@ -140,6 +141,93 @@ export async function effectivePermissionIds(user: ViewerLike): Promise<string[]
     if (await canRole(user.userRole, def.id)) out.push(def.id);
   }
   return out;
+}
+
+// ─────────────────────── allowed_actions رکوردی (فقط برای UI) ───────────────────────
+//
+// این خروجی صرفاً نمایش دکمه‌ها/اقدام‌های مجاز هر رکورد را برای کلاینت ساده می‌کند؛
+// منبع حقیقت نیست — سرور هنگام اجرای هر عمل مجدداً assertPermission + قواعد
+// مالکیت/رابطهٔ scope.ts را بررسی می‌کند و به allowed_actions ارسالی از مرورگر
+// هیچ اعتمادی نیست.
+
+export interface MeetingActions {
+  /** ویرایش/لغو/احیا/یادآوری — دفتر یا سازنده + مجوز meetings.update */
+  canUpdate: boolean;
+  /** حذف نرم/کامل — دفتر یا سازنده + مجوز meetings.delete */
+  canDelete: boolean;
+  /** پاسخ به دعوت خود کاربر — دعوت‌شده‌بودن کافی است (خودِ پاسخ، مجوز نقشی نمی‌خواهد) */
+  canRespond: boolean;
+}
+
+export async function computeMeetingActions(
+  user: ViewerLike,
+  meeting: {
+    createdById?: string | null;
+    owners: { userId: string }[];
+    participants: { userId: string }[];
+    required: { userId: string }[];
+  },
+): Promise<MeetingActions> {
+  const canManage = canManageMeetingRecord(meeting, user);
+  const [canUpdate, canDelete] = await Promise.all([
+    canManage ? canRole(user.userRole, "meetings.update") : Promise.resolve(false),
+    canManage ? canRole(user.userRole, "meetings.delete") : Promise.resolve(false),
+  ]);
+  return {
+    canUpdate,
+    canDelete,
+    canRespond: isMeetingInvitee(meeting, user),
+  };
+}
+
+export interface AssignmentActions {
+  /** ثبت/ویرایش پاسخ و پیشرفت — مجری یا دفتر + مجوز responses.create */
+  canRespond: boolean;
+  /** ویرایش اصل تکلیف و اقدام‌های دبیرخانه — فقط دفتر + مجوز assignments.update */
+  canUpdate: boolean;
+  /** حذف تکلیف — فقط دفتر + مجوز assignments.delete */
+  canDelete: boolean;
+  /** درخواست تمدید — مجری یا دفتر + مجوز extensions.request */
+  canRequestExtension: boolean;
+  /** تصمیم تمدید — فقط معاون + مجوز extensions.approve */
+  canDecideExtension: boolean;
+  /** تأیید دریافت ابلاغیه — مخاطب ابلاغیهٔ داخلی */
+  canAck: boolean;
+}
+
+export interface AssignmentRelationRow {
+  id: string;
+  mainDgId: string | null;
+  createdById?: string | null;
+  executors?: { userId: string }[];
+  cc?: { userId: string }[];
+  memoDoc?: { recipients: { personId: string; isInternal: boolean }[] } | null;
+}
+
+export async function computeAssignmentActions(
+  user: ViewerLike,
+  a: AssignmentRelationRow,
+): Promise<AssignmentActions> {
+  // mainDgId در داده‌های قدیمی می‌تواند null باشد؛ isExecutorOf فقط مقایسه است
+  const asExec = isExecutorOf(a as { mainDgId: string; executors?: { userId: string }[] }, user);
+  const asOffice = isOffice(user.userRole);
+  const [canRespond, canUpdate, canDelete, canRequestExtension, canDecideExtension] = await Promise.all([
+    (asExec || asOffice) && (await canRole(user.userRole, "responses.create")),
+    asOffice && (await canRole(user.userRole, "assignments.update")),
+    asOffice && (await canRole(user.userRole, "assignments.delete")),
+    (asExec || asOffice) && (await canRole(user.userRole, "extensions.request")),
+    (await canRole(user.userRole, "extensions.approve")) && user.userRole === "boss",
+  ]);
+  return {
+    canRespond,
+    canUpdate,
+    canDelete,
+    canRequestExtension,
+    canDecideExtension,
+    canAck: Boolean(
+      a.memoDoc?.recipients.some((r) => r.personId === user.id && r.isInternal),
+    ),
+  };
 }
 
 export type { AccessDomain, BaseRole, PermissionDef };

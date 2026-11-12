@@ -92,9 +92,8 @@ export function LoginScreen() {
     setError(null);
     try {
       await login(input);
-      // مدیران در مرورگر دسکتاپ مستقیم وارد پنل مدیریت می‌شوند
-      const role = useApp.getState().me?.userRole;
-      if (shouldEnterAdminPanel(role)) {
+      // دارندهٔ مجوز منو در مرورگر دسکتاپ مستقیم وارد پنل مدیریت می‌شود
+      if (shouldEnterAdminPanel(useApp.getState().me)) {
         window.location.replace("/admin");
         return;
       }

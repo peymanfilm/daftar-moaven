@@ -97,9 +97,10 @@ export function MeetingDetailScreen({
   const personById = usePersonLookup();
   // مجوز مدیریت رویداد: دفتر (رئیس/مسئول دفتر) یا سازندهٔ همان رویداد.
   // گرداننده/شرکت‌کننده بودن به‌تنهایی مجوز ویرایش یا لغو نیست.
+  // اقدام‌های رکوردی از سرور (allowed_actions) — دفتر یا سازنده + مجوز meetings.update
   const me = useMe();
-  const canManage = isAdminRole(me) || (!!me && meeting?.createdById === me.id);
-  // یادداشت محرمانه مخصوص دفتر است — سازندهٔ مدیرکل هم به آن دسترسی ندارد
+  const canManage = !!meeting?.actions?.canUpdate;
+  // یادداشت محرمانه مخصوص دفتر است — آینهٔ قاعدهٔ MEETING_NOTE_ROLES سرور (تصمیم مجوز نیست)
   const isOffice = isAdminRole(me);
 
   const now = useNow();

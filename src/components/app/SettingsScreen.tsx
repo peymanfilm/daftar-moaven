@@ -26,7 +26,8 @@ import {
   Volume2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useApp, isAdminRole } from "@/lib/store";
+import { useApp } from "@/lib/store";
+import { hasAnyPerm } from "@/lib/menu-registry";
 import { useMe } from "@/hooks/use-people";
 import { J_WEEKDAYS } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
@@ -134,7 +135,7 @@ export function SettingsScreen() {
   const logout = useApp((s) => s.logout);
   // تنظیمات دفتر فقط برای معاون/مسئول دفتر قابل تغییر است (سرور هم PATCH را ۴۰۳ می‌کند)
   const me = useMe();
-  const isOffice = isAdminRole(me);
+  const isOffice = hasAnyPerm(me?.permissions, ["settings.manage"]); // بخش‌های سازمانی تنظیمات — مجوزمحور
 
   // ---- دسترسی‌های من (همهٔ کاربران — فقط اطلاعات خودشان) ----
   const [accessOpen, setAccessOpen] = useState(false);

@@ -7,7 +7,8 @@
 import { useState } from "react";
 import { ArrowLeft, CalendarClock, CalendarDays, CheckCircle2, Info, User } from "lucide-react";
 import { toast } from "sonner";
-import { useApp, isAdminRole } from "@/lib/store";
+import { useApp } from "@/lib/store";
+import { hasAnyPerm } from "@/lib/menu-registry";
 import { useMe, usePersonLookup } from "@/hooks/use-people";
 import { jD } from "@/lib/persian";
 import { toFa } from "@/lib/format";
@@ -23,8 +24,8 @@ export function ApprovalsPane() {
 
   // کارتابل تاییدات مخصوص دفتر است؛ تصمیم تمدید فقط با معاون (هم‌خوان با سرور)
   const me = useMe();
-  const isOffice = isAdminRole(me);
-  const isBoss = me?.userRole === "boss";
+  const isOffice = hasAnyPerm(me?.permissions, ["extensions.read"]); // مشاهدهٔ تاییدها — مجوزمحور
+  const isBoss = hasAnyPerm(me?.permissions, ["extensions.approve"]); // تصمیم تمدید فقط با مجوز معاون
 
   const [seg, setSeg] = useState<Seg>("ext");
   const [defectFor, setDefectFor] = useState<string | null>(null);

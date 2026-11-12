@@ -41,6 +41,8 @@ import {
   readPage,
   type PageKey,
 } from "@/lib/url-route";
+import { menuItemAllowed, menuItemById } from "@/lib/menu-registry";
+import { NoAccessScreen } from "./NoAccessScreen";
 
 type Overlay =
   | null
@@ -91,13 +93,13 @@ export function AppShell() {
     seed();
   }, [seed]);
 
-  // مدیر (رئیس/مسئول دفتر) در مرورگر دسکتاپ → پنل مدیریت.
+  // مدیر (دارندهٔ مجوز منو) در مرورگر دسکتاپ → پنل مدیریت.
   // در اپ اندروید و عرض‌های موبایل، همان پوستهٔ موبایل میزبان می‌ماند.
   useEffect(() => {
-    if (loggedIn && shouldEnterAdminPanel(me?.userRole)) {
+    if (loggedIn && shouldEnterAdminPanel(me)) {
       window.location.replace("/admin");
     }
-  }, [loggedIn, me?.userRole]);
+  }, [loggedIn, me]);
 
   if (!hydrated) {
     return (
@@ -124,6 +126,35 @@ export function AppShell() {
   return <MainApp tab={tab} setTab={setTab} overlay={overlay} setOverlay={setOverlay} />;
 }
 
+/** نگاشت تب پوسته به آیتم رجیستری منو — تصمیم نمایش از مجوزهای مؤثر کاربر (فاز ۳) */
+const TAB_MENU_ID: Record<Tab, string> = {
+  home: "home",
+  overview: "dashboard",
+  dashboard: "meetings",
+  assignments: "assignments",
+  followups: "followups",
+  missions: "missions",
+  notifications: "notifications",
+  settings: "profile",
+};
+
+/** guard صفحه — فقط تجربهٔ کاربری؛ کنترل اصلی در API است. fail-closed بدون مجوز. */
+function ScreenGuard({
+  tab,
+  permissions,
+  children,
+}: {
+  tab: Tab;
+  permissions?: string[];
+  children: React.ReactNode;
+}) {
+  const item = menuItemById(TAB_MENU_ID[tab]);
+  if (item && !menuItemAllowed(item, permissions, "mobile")) {
+    return <NoAccessScreen title={item.title} />;
+  }
+  return <>{children}</>;
+}
+
 function MainApp({
   tab,
   setTab,
@@ -136,6 +167,16 @@ function MainApp({
   setOverlay: (o: Overlay) => void;
 }) {
   const personById = usePersonLookup();
+  // مجوزهای مؤثر — مبنای guard صفحه‌ها (فاز ۳)
+  const me = useApp((s) => s.me);
+  // نوسازی نشست و مجوزها هنگام بازگشت به برنامه — بدون نیاز به خروج/ورود
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void useApp.getState().refreshSession();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
   // صفحهٔ مدیران کل — لایهٔ روی پوسته با مسیر مستقل `?page=directors` (کشف‌پذیر از خانه)
   const [directorsOpen, setDirectorsOpen] = useState(() => readPage() === "directors");
 
@@ -316,37 +357,37 @@ function MainApp({
   return (
     <PhoneFrame>
       <div key={tab} className="screen-in min-h-0 flex-1 overflow-hidden">
-        {tab === "home" && (
-          <HomeScreen
-            onOpen={go}
-            onOpenTrip={() => setOverlay({ kind: "trip" })}
-            onOpenDirectors={openDirectors}
-          />
-        )}
-        {tab === "overview" && (
-          <OverviewScreen onOpen={go} onOpenCat={openCat} />
-        )}
-        {tab === "dashboard" && (
-          <DashboardScreen
-            onOpenMeeting={openMeeting}
-            onCreate={openCreate}
-            onEditMeeting={(id) => setOverlay({ kind: "create", editId: id })}
-          />
-        )}
-        {tab === "assignments" && (
-          <AssignmentsScreen onNew={() => openNewAssignment()} onNewDoc={openNewAssignment} onOpenDetail={openAssignment} />
-        )}
-        {tab === "missions" && (
-          <MissionsScreen
-            onOpenMeeting={openMeeting}
-            onOpenAssignment={openAssignment}
-            onCreateInMission={(missionId) => setOverlay({ kind: "create", missionId })}
-            onOpenTrip={(missionId) => setOverlay({ kind: "trip", missionId })}
-          />
-        )}
-        {tab === "followups" && <FollowUpsScreen onOpenDetail={openAssignment} />}
-        {tab === "notifications" && <NotificationsScreen />}
-        {tab === "settings" && <SettingsScreen />}
+        <ScreenGuard tab={tab} permissions={me?.permissions}>
+          {tab === "home" && (
+            <HomeScreen
+              onOpen={go}
+              onOpenTrip={() => setOverlay({ kind: "trip" })}
+              onOpenDirectors={openDirectors}
+            />
+          )}
+          {tab === "overview" && <OverviewScreen onOpen={go} onOpenCat={openCat} />}
+          {tab === "dashboard" && (
+            <DashboardScreen
+              onOpenMeeting={openMeeting}
+              onCreate={openCreate}
+              onEditMeeting={(id) => setOverlay({ kind: "create", editId: id })}
+            />
+          )}
+          {tab === "assignments" && (
+            <AssignmentsScreen onNew={() => openNewAssignment()} onNewDoc={openNewAssignment} onOpenDetail={openAssignment} />
+          )}
+          {tab === "missions" && (
+            <MissionsScreen
+              onOpenMeeting={openMeeting}
+              onOpenAssignment={openAssignment}
+              onCreateInMission={(missionId) => setOverlay({ kind: "create", missionId })}
+              onOpenTrip={(missionId) => setOverlay({ kind: "trip", missionId })}
+            />
+          )}
+          {tab === "followups" && <FollowUpsScreen onOpenDetail={openAssignment} />}
+          {tab === "notifications" && <NotificationsScreen />}
+          {tab === "settings" && <SettingsScreen />}
+        </ScreenGuard>
       </div>
 
       <BottomNav active={tab} onChange={go} />

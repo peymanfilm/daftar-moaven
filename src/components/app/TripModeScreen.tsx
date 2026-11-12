@@ -24,7 +24,8 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useApp, newId, isAdminRole } from "@/lib/store";
+import { useApp, newId } from "@/lib/store";
+import { hasAnyPerm } from "@/lib/menu-registry";
 import {
   TRIP_STOP_LABEL,
   type Meeting,
@@ -107,9 +108,11 @@ function TripContent({ mission }: { mission: Mission }) {
   const removeTripStop = useApp((s) => s.removeTripStop);
   const addTripStop = useApp((s) => s.addTripStop);
   const personById = usePersonLookup();
-  // مدیریت ماموریت: دفتر یا همسفرِ همان ماموریت — بقیه فقط مشاهده می‌کنند
+  // نوشتن ماموریت: مجوز missions.write + قاعدهٔ دامنهٔ رکورد (دفتر یا همسفرِ همان ماموریت — آینهٔ scope.ts)
   const me = useMe();
-  const canManageMission = isAdminRole(me) || (mission.companions ?? []).includes(me?.id ?? "");
+  const canManageMission =
+    hasAnyPerm(me?.permissions, ["missions.write"]) &&
+    (["boss", "secretary"].includes(me?.userRole ?? "") || (mission.companions ?? []).includes(me?.id ?? ""));
 
   const todayKey = dateToKey(new Date());
   const isOngoing = !mission.closed && mission.startDateKey <= todayKey;

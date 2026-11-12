@@ -154,10 +154,41 @@ export interface Person {
   outOfOffice?: boolean;
 }
 
+/** allowed_actions رکوردی از سرور — فقط برای نمایش دکمه‌ها؛ منبع حقیقت سرور است */
+export interface MeetingActions {
+  /** ویرایش/لغو/احیا/ثبت انجام‌شدن — دفتر یا سازنده + مجوز meetings.update */
+  canUpdate: boolean;
+  /** حذف/لغو — دفتر یا سازنده + مجوز meetings.delete */
+  canDelete: boolean;
+  /** پاسخ به دعوت خود کاربر */
+  canRespond: boolean;
+}
+
+/** allowed_actions تکلیف از سرور — فقط برای نمایش دکمه‌ها؛ منبع حقیقت سرور است */
+export interface AssignmentActions {
+  /** ثبت/ویرایش پاسخ و پیشرفت — مجری یا دفتر + مجوز responses.create */
+  canRespond: boolean;
+  /** ویرایش اصل تکلیف و اقدام‌های دبیرخانه — فقط دفتر + assignments.update */
+  canUpdate: boolean;
+  /** حذف تکلیف — فقط دفتر + assignments.delete */
+  canDelete: boolean;
+  /** درخواست تمدید — مجری یا دفتر + extensions.request */
+  canRequestExtension: boolean;
+  /** تصمیم تمدید — فقط معاون + extensions.approve */
+  canDecideExtension: boolean;
+  /** تأیید دریافت ابلاغیه — مخاطب ابلاغیهٔ داخلی */
+  canAck: boolean;
+}
+
 export interface Meeting {
   id: string;
   /** سازندهٔ رویداد — مبنای مجوز ویرایش/حذف برای مدیرکل */
   createdById?: string | null;
+  /**
+   * allowed_actions رکوردی از سرور — فقط برای نمایش دکمه‌ها؛ منبع حقیقت سرور است
+   * و هنگام اجرای هر عمل مجدداً بررسی می‌شود.
+   */
+  actions?: MeetingActions;
   title: string;
   dateKey: string; // 1404-07-23
   start: number; // دقیقه از نیمه‌شب
@@ -386,6 +417,11 @@ export interface Assignment {
   letterNo: string; // شماره نامه / اندیکاتور
   regDateKey: string; // تاریخ ثبت
   title: string; // موضوع کوتاه
+  /**
+   * allowed_actions رکوردی از سرور — فقط برای نمایش دکمه‌ها؛ منبع حقیقت سرور است
+   * و هنگام اجرای هر عمل مجدداً بررسی می‌شود.
+   */
+  actions?: AssignmentActions;
   /** مجری نخست — سازگاری با داده و جست‌وجو؛ فهرست کامل مجریان در mainDgIds */
   mainDgId: string;
   /** مجریان چندگانه (مدیرکل‌ها + دفتر) — برای دادهٔ قدیمی خالی است و از mainDgId استفاده می‌شود */

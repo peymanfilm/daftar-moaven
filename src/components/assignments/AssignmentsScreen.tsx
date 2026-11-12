@@ -25,7 +25,8 @@ import {
   MessageSquareQuote,
   Plus,
 } from "lucide-react";
-import { useApp, isAdminRole } from "@/lib/store";
+import { useApp } from "@/lib/store";
+import { hasAnyPerm } from "@/lib/menu-registry";
 import { useMe, usePersonLookup } from "@/hooks/use-people";
 import { needsDecision } from "@/lib/deadlines";
 import { toFa } from "@/lib/format";
@@ -91,7 +92,7 @@ export function AssignmentsScreen({
   }));
 
   const me = useMe();
-  const isOffice = isAdminRole(me);
+  const isOffice = hasAnyPerm(me?.permissions, ["assignments.create"]); // پان‌ها و FAB دبیرخانه — مجوزمحور
   const meId = me?.id ?? null;
   // اگر از URL به «تاییدات» برسیم ولی دفتر نباشیم، به کارتابل فعال برمی‌گردیم
   const activeView: Pane | null = view === "approvals" && !isOffice ? "active" : view;

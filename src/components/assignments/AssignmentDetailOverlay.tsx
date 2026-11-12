@@ -101,15 +101,17 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
   });
   const dl = deadlineInfo(a, now);
 
-  // نقش واقعی کاربر — منبع تصمیم برای نمایش اکشن‌ها (هم‌خوان با سرور)
+  // تصمیم نمایش اکشن‌ها فقط از allowed_actions سرور (فاز ۳) — رشتهٔ نقش منبع نیست
   const me = useMe();
-  const isDecisionMaker = me?.userRole === "boss" || me?.userRole === "secretary";
-  // تصمیم تمدید فقط با معاون است (مسئول دفتر حق تأیید/رد ندارد)
-  const isExtensionDecider = me?.userRole === "boss";
-  // «مجری» حق ثبت پاسخ دارد؛ رونوشت فقط مشاهده می‌کند (هم‌خوان با سرور) — هر یک از مجریان چندگانه
+  const actions = a.actions;
+  // نمای مدیریت دفتر = مجوز ویرایش اصل تکلیف (assignments.update) — مدیرکل همیشه false
+  const isDecisionMaker = actions?.canUpdate ?? false;
+  // تصمیم تمدید فقط با مجوز extensions.approve (معاون)
+  const isExtensionDecider = actions?.canDecideExtension ?? false;
+  // «مجری» حق ثبت پاسخ دارد؛ رونوشت فقط مشاهده می‌کند — مجوز responses.create هم شرط است
   const isMainActor = !!me && executorIds.includes(me.id);
-  const isActor = isMainActor;
-  // نمای «مدیریت دفتر» برای رئیس/مسئول دفتر، نمای «مدیر اجرایی» برای مجری اصلی.
+  const isActor = (actions?.canRespond ?? false) && isMainActor;
+  // نمای «مدیریت دفتر» برای دارندهٔ مجوز ویرایش، نمای «مدیر اجرایی» برای مجری مجاز.
   // رونوشت و ناظر هیچ بخش اقدامی نمی‌بینند — مطابق کنترل دسترسی سرور.
   const role: "office" | "dg" | null = isDecisionMaker ? "office" : isActor ? "dg" : null;
 
@@ -421,8 +423,9 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
         {/* مستندات و پیگیری‌ها — فقط برای ذی‌نفعان تکلیف (سرور هم همین را اعمال می‌کند) */}
         {role !== null && (
           <>
-            <AttachmentsSection assignmentId={a.id} canEdit={role === "office" || a.mainDgId === me?.id} />
-            <FollowUpsSection assignmentId={a.id} canWrite />
+            {/* ویرایش مستندات = مجوز assignments.update (گیت سرور پیوست‌ها) */}
+            <AttachmentsSection assignmentId={a.id} canEdit={actions?.canUpdate ?? false} />
+            <FollowUpsSection assignmentId={a.id} canWrite={actions?.canUpdate ?? false} />
           </>
         )}
 
@@ -483,15 +486,17 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
                 </div>
               )}
 
-              {/* درخواست تمدید مهلت */}
-              <button
-                onClick={openExtSheet}
-                disabled={a.status === "awaiting_ext" || a.status === "archived"}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-cwarn py-3 text-[15px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
-              >
-                <CalendarClock size={16} aria-hidden />
-                درخواست تمدید مهلت
-              </button>
+              {/* درخواست تمدید مهلت — مجوز extensions.request (مجری یا دفتر) */}
+              {(actions?.canRequestExtension ?? false) && (
+                <button
+                  onClick={openExtSheet}
+                  disabled={a.status === "awaiting_ext" || a.status === "archived"}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-cwarn py-3 text-[15px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
+                >
+                  <CalendarClock size={16} aria-hidden />
+                  درخواست تمدید مهلت
+                </button>
+              )}
 
               {/* اعلام پایان و ارسال جهت تایید اختتام */}
               <button

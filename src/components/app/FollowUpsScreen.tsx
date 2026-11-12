@@ -13,7 +13,8 @@ import {
   Send,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useApp, isAdminRole } from "@/lib/store";
+import { useApp } from "@/lib/store";
+import { hasAnyPerm } from "@/lib/menu-registry";
 import type { Assignment } from "@/lib/types";
 import { ASSIGNMENT_STATUS_LABEL } from "@/lib/types";
 import { IMPORTANCE_STYLE, REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
@@ -84,7 +85,7 @@ function FollowUpCard({
   const personById = usePersonLookup();
   // تذکر فوری ابزار دفتر است — سایر نقش‌ها فقط تاریخ‌ها را می‌بینند
   const me = useMe();
-  const isOffice = isAdminRole(me);
+  const isOffice = hasAnyPerm(me?.permissions, ["assignments.update"]); // تذکر = اقدام دبیرخانه — مجوزمحور
   const imp = IMPORTANCE_STYLE[a.importance];
   const dl = deadlineInfo(a, now);
   const main = personById(a.mainDgId);
