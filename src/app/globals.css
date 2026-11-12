@@ -175,6 +175,8 @@
   --violet: #8b5cf6;
   --indigo: #8b5cf6;
   --cyan: #06b6d4;
+  /* خاکستری-آبی خنثی — رنگ نوع «ریاست»؛ قرمز فقط برای هشدار است نه کارت */
+  --slate: #64748b;
 }
 
 .dark {
@@ -201,6 +203,7 @@
   --violet: #a78bfa;
   --indigo: #a78bfa;
   --cyan: #22d3ee;
+  --slate: #94a3b8;
 }
 
 @theme inline {

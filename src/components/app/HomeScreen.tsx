@@ -302,7 +302,9 @@ export function HomeScreen({
               <span className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-1.5">
                   <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: nextTone.color }} aria-hidden />
-                  <span className="text-[11.5px] font-bold text-cmuted">رویداد بعدی</span>
+                  <span className="text-[11.5px] font-bold text-cmuted">
+                    {nextOngoing ? "در حال انجام" : "رویداد بعدی"}
+                  </span>
                 </span>
                 <span
                   className="shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold"
@@ -321,7 +323,7 @@ export function HomeScreen({
                 {nextOngoing ? (
                   <span className="num flex items-center gap-1.5 text-[12px] font-bold text-csuccess">
                     <span className="h-1.5 w-1.5 rounded-full pulse-dot" style={{ background: "var(--success)" }} aria-hidden />
-                    {fmtDuration(nextMeeting.end - nowMin)} مانده
+                    {fmtDuration(nextMeeting.end - nowMin)} تا پایان
                   </span>
                 ) : (
                   <span className="num text-[12px] font-bold text-cmuted">
