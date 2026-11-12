@@ -237,9 +237,16 @@ function StatusChip({
     );
   }
   if (ongoing) {
+    // رویداد در جریان — تنها چیپ سبز با نقطهٔ چشمک‌زن؛ نشانهٔ زنده بودن روی کارت
     return (
-      <span className={"flex items-center gap-1 " + cls} style={{ background: soft, color }}>
-        <span className="pulse-dot h-1 w-1 rounded-full" style={{ background: color }} />
+      <span
+        className={"flex items-center gap-1 " + cls}
+        style={{
+          background: "color-mix(in srgb, var(--success) 14%, transparent)",
+          color: "var(--success)",
+        }}
+      >
+        <span className="pulse-dot h-1 w-1 rounded-full" style={{ background: "var(--success)" }} />
         در جریان
       </span>
     );

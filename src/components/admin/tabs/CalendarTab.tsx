@@ -679,9 +679,6 @@ export function CalendarTab() {
                   const Icon = MEETING_TYPE_ICONS[m.type];
                   const ongoing = isToday && m.start <= nowMin && nowMin < m.end;
                   const past = isToday && m.end <= nowMin;
-                  const showNow = isToday && m.start > nowMin && !dayMeetings.some(
-                    (x) => x.end > nowMin && x.start <= nowMin,
-                  ) && m === dayMeetings.find((x) => x.start > nowMin);
 
                   const people = m.participants
                     .map((p) => users.find((u) => u.id === p.personId))
@@ -690,14 +687,6 @@ export function CalendarTab() {
 
                   return (
                     <div key={m.id}>
-                      {showNow && (
-                        <div className="mb-2 flex items-center gap-2">
-                          <span className="num rounded-full bg-cdanger px-2 py-0.5 text-[10.5px] font-black text-white">
-                            اکنون {fmtTime(nowMin)}
-                          </span>
-                          <span className="h-px flex-1 bg-cdanger/40" />
-                        </div>
-                      )}
                       <button
                         type="button"
                         onClick={() => openMeeting(m.id)}
@@ -742,10 +731,13 @@ export function CalendarTab() {
                             </span>
                             {ongoing && (
                               <span
-                                className="flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-black text-white"
-                                style={{ background: t.color }}
+                                className="flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-black"
+                                style={{
+                                  background: "color-mix(in srgb, var(--success) 14%, transparent)",
+                                  color: "var(--success)",
+                                }}
                               >
-                                <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                                <span className="pulse-dot h-1.5 w-1.5 rounded-full" style={{ background: "var(--success)" }} />
                                 در حال برگزاری
                               </span>
                             )}
