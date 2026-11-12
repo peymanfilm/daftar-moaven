@@ -36,7 +36,7 @@ import type { AdminTabKey } from "../AdminShell";
 import { toFa } from "@/lib/format";
 import { fmtJDateLong, dateToKey } from "@/lib/jalali";
 import { fmtTime } from "@/lib/format";
-import { TYPE_STYLE } from "@/lib/constants";
+import { meetingTone } from "@/lib/constants";
 import { meetingBadgeLabel, type Meeting } from "@/lib/types";
 
 export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => void }) {
@@ -294,28 +294,44 @@ export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => v
             ) : (
               <ul className="slim-scroll max-h-64 space-y-2 overflow-y-auto" aria-label="برنامهٔ امروز">
                 {todayMeetings.slice(0, 8).map((m) => {
-                  const st = TYPE_STYLE[m.type] ?? TYPE_STYLE.internal_deputy;
+                  // رنگ نوع از منبع یگانهٔ tone — چیپ ملایم (بدون زمینهٔ توپر متن‌سفید)
+                  const t = meetingTone(m.type);
                   const ongoing = m.status === "scheduled" && m.start <= nowMin && nowMin < m.end;
                   const done = m.status === "done";
+                  const progress =
+                    ongoing && m.end > m.start ? Math.min(100, Math.max(0, ((nowMin - m.start) / (m.end - m.start)) * 100)) : 0;
                   return (
                     <li key={m.id}>
                       <button
                         type="button"
                         onClick={() => onNavigate("meetings")}
                         className={
-                          "flex w-full items-center gap-3 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-right transition-colors hover:border-cprimary/40 " +
+                          "relative flex w-full items-center gap-3 overflow-hidden rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-right transition-colors hover:border-cprimary/40 " +
                           (done ? "opacity-70" : "")
                         }
                       >
                         <span className={"num ltr w-11 shrink-0 text-[13.5px] font-extrabold text-ctext"}>
                           {fmtTime(m.start)}
                         </span>
-                        <span className={"h-9 w-1.5 shrink-0 rounded-full " + st.bg} aria-hidden />
+                        <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: t.color }} aria-hidden />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">
                             <span className="truncate text-[14px] font-bold text-ctext">{m.title}</span>
                             {ongoing && (
-                              <span className="pulse-dot h-2 w-2 shrink-0 rounded-full bg-csuccess" aria-hidden />
+                              <span
+                                className="flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-black"
+                                style={{
+                                  background: "color-mix(in srgb, var(--success) 14%, transparent)",
+                                  color: "var(--success)",
+                                }}
+                              >
+                                <span
+                                  className="pulse-dot h-1.5 w-1.5 shrink-0 rounded-full"
+                                  style={{ background: "var(--success)" }}
+                                  aria-hidden
+                                />
+                                در جریان
+                              </span>
                             )}
                             {done && <CheckCircle2 size={13} className="shrink-0 text-csuccess" aria-hidden />}
                           </span>
@@ -327,10 +343,29 @@ export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => v
                           )}
                         </span>
                         <span
-                          className={"shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold text-white " + st.bg}
+                          className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                          style={{ background: t.soft, color: t.color }}
                         >
                           {meetingBadgeLabel(m.type)}
                         </span>
+
+                        {/* نوار پیشرفت زندهٔ رویداد در جریان — هم‌راستا با موبایل */}
+                        {ongoing && (
+                          <div
+                            className="absolute inset-x-0 bottom-0 h-[2px]"
+                            style={{ background: t.soft }}
+                            role="progressbar"
+                            aria-valuenow={Math.round(progress)}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label="پیشرفت رویداد"
+                          >
+                            <div
+                              className="h-full transition-[width] duration-1000"
+                              style={{ width: `${progress}%`, background: t.color }}
+                            />
+                          </div>
+                        )}
                       </button>
                     </li>
                   );

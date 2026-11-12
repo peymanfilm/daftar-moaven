@@ -678,6 +678,9 @@ export function CalendarTab() {
                   const Icon = MEETING_TYPE_ICONS[m.type];
                   const ongoing = isToday && m.start <= nowMin && nowMin < m.end;
                   const past = isToday && m.end <= nowMin;
+                  // درصد گذشتهٔ رویداد در جریان — نوار پیشرفت زنده، هم‌راستا با موبایل
+                  const progress =
+                    ongoing && m.end > m.start ? Math.min(100, Math.max(0, ((nowMin - m.start) / (m.end - m.start)) * 100)) : 0;
 
                   const people = m.participants
                     .map((p) => users.find((u) => u.id === p.personId))
@@ -694,8 +697,10 @@ export function CalendarTab() {
                           (ongoing ? "" : "hover:border-cprimary/40")
                         }
                         style={{
-                          borderColor: ongoing ? t.line : "var(--card-border)",
-                          background: ongoing ? t.soft : "var(--card-2)",
+                          // کارت همیشه زمینهٔ خنثی — رنگ نوع فقط در نوار لبه؛
+                          // حاشیهٔ رنگی فقط برای رویداد در جریان (هم‌راستا با موبایل)
+                          borderColor: ongoing ? t.color : "var(--card-border)",
+                          background: "var(--card-2)",
                           opacity: past && !ongoing ? 0.62 : 1,
                         }}
                       >
@@ -774,7 +779,7 @@ export function CalendarTab() {
                             )}
                             <span className="num flex items-center gap-1">
                               <Timer size={11} />
-                              {fmtDuration(m.end - m.start)}
+                              {ongoing ? `${fmtDuration(m.end - nowMin)} تا پایان` : fmtDuration(m.end - m.start)}
                             </span>
                             {people.length > 0 && (
                               <span className="num flex items-center gap-1">
@@ -814,6 +819,24 @@ export function CalendarTab() {
                           size={16}
                           className="shrink-0 self-center text-cmuted transition-transform group-hover:-translate-x-0.5"
                         />
+
+                        {/* نوار پیشرفت زندهٔ رویداد در جریان — هم‌راستا با موبایل */}
+                        {ongoing && (
+                          <div
+                            className="absolute inset-x-0 bottom-0 h-[3px]"
+                            style={{ background: t.line }}
+                            role="progressbar"
+                            aria-valuenow={Math.round(progress)}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label="پیشرفت رویداد"
+                          >
+                            <div
+                              className="h-full transition-[width] duration-1000"
+                              style={{ width: `${progress}%`, background: t.color }}
+                            />
+                          </div>
+                        )}
                       </button>
                     </div>
                   );

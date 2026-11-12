@@ -8,7 +8,7 @@
 // • آمار بالای فهرست تعاملی است: با کلیک، همان وضعیت فیلتر می‌شود.
 // • اگر فیلتر فعال مانع نمایش رویداد تازه ثبت‌شده شود، کاربر با امکان «نمایش» مطلع می‌شود.
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Ban,
   CalendarDays,
@@ -696,11 +696,10 @@ export function MeetingsTab() {
                               }}
                               aria-label={`جزئیات رویداد ${m.title}`}
                               className={
-                                "group flex cursor-pointer flex-wrap items-start gap-x-3 gap-y-2 bg-[var(--row-tint)] px-3 py-3.5 transition-colors hover:bg-ccard2/70 focus-visible:bg-ccard2/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary sm:flex-nowrap sm:px-4 " +
+                                "group flex cursor-pointer flex-wrap items-start gap-x-3 gap-y-2 bg-ccard2 px-3 py-3.5 transition-colors hover:bg-ccard2/70 focus-visible:bg-ccard2/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary sm:flex-nowrap sm:px-4 " +
                                 (isLast ? "rounded-b-2xl " : "border-b border-cborder/70 ") +
                                 (st === "cancelled" ? "opacity-75 " : "")
                               }
-                              style={{ "--row-tint": meetingTone(m.type).softer } as CSSProperties}
                             >
                               {/* نوار رنگ نوع رویداد — نشانهٔ بصری در لبهٔ ردیف */}
                               <span
