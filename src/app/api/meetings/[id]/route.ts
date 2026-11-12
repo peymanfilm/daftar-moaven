@@ -6,6 +6,7 @@ import { handler, ok, parseBody } from "@/server/http";
 import { cancelMeetingSchema, updateMeetingSchema } from "@/server/validators";
 import { cancelMeeting, getMeeting, updateMeeting } from "@/server/services/meetings";
 import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { assertMeetingAccess } from "@/server/scope";
 import { serializeMeeting } from "@/server/serializers";
 
@@ -16,6 +17,7 @@ type Params = { params: Promise<{ id: string }> };
 
 export const GET = handler(async (_req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "meetings.read");
   const { id } = await params;
   const meeting = await getMeeting(id);
   assertMeetingAccess(meeting, user, "view");
@@ -24,6 +26,7 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
 
 export const PATCH = handler(async (req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "meetings.update");
   const { id } = await params;
   const existing = await getMeeting(id);
   assertMeetingAccess(existing, user, "manage");
@@ -37,6 +40,7 @@ export const PATCH = handler(async (req: Request, { params }: Params) => {
 
 export const DELETE = handler(async (req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "meetings.delete");
   const { id } = await params;
   const existing = await getMeeting(id);
   assertMeetingAccess(existing, user, "manage");

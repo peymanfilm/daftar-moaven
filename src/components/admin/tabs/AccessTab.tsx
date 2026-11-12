@@ -1,0 +1,809 @@
+"use client";
+
+// ============================================================================
+// تب «کنترل دسترسی» — مدیریت داینامیک نقش کاربران و مجوزهای نقش‌ها (فقط معاون)
+//
+// سه پانل: کاربران و نقش‌ها | نقش‌ها و مجوزها | تاریخچهٔ تغییرات
+// منبع حقیقت: policy engine سرور (/api/access/*) — این رابط فقط نمایش و ارسال است؛
+// هیچ تغییری بدون تأیید صریح و ثبت «دلیل» ذخیره نمی‌شود و مجوزهای قفل‌شده
+// در UI هم غیرفعال با دلیل فارسی نمایش داده می‌شوند (سقف اختیارات قابل افزایش نیست).
+// ============================================================================
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { ShieldCheck, Users, KeyRound, History, Search } from "lucide-react";
+import type { ServerUser } from "@/lib/endpoints";
+import { errorMessage } from "@/lib/api";
+import { fmtStamp } from "@/lib/format";
+import { toFaDigits as toFa } from "@/lib/digits";
+import {
+  fetchAccessOverview,
+  fetchAccessUsers,
+  fetchAccessAudit,
+  fetchEffective,
+  patchRolePermissions,
+  assignUserRole,
+  type AccessOverview,
+  type AccessUserRow,
+  type AccessAuditRow,
+  type EffectiveAccess,
+} from "@/lib/admin-api";
+import { AdminButton, AdminCard, AdminDialog, AdminInput, AdminSelect, AdminTextarea, Badge } from "../ui";
+
+type PaneKey = "users" | "roles" | "audit";
+
+const ROLE_EFFECT_HINT: Record<string, string> = {
+  boss: "دید سازمانی کامل؛ ثبت و مدیریت رویداد/تکلیف برای همه؛ تصمیم تمدید؛ مدیریت دسترسی.",
+  secretary: "دید سازمانی کامل؛ ثبت و مدیریت رویداد/تکلیف برای همه؛ بدون اختیار تأیید/رد تمدید.",
+  director: "فقط کار خودش: رویدادهای مرتبط با خود، تکالیف اختصاص‌یافته به خود و پاسخ خودش.",
+};
+
+function StateBadge({ kind, reason }: { kind: string; reason?: string }) {
+  if (kind === "on") return <Badge tone="success">فعال</Badge>;
+  if (kind === "off") return <Badge tone="neutral">غیرفعال</Badge>;
+  if (kind === "locked_on") return <Badge tone="primary">همیشه فعال</Badge>;
+  return <Badge tone="danger">غیرمجاز{reason ? ` — ${reason}` : ""}</Badge>;
+}
+
+/** کلید سوییچ Flat — فقط برای مجوزهای غیرقفل فعال می‌شود */
+function Switch({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onChange}
+      aria-pressed={on}
+      aria-label={on ? "فعال" : "غیرفعال"}
+      className={
+        "relative h-5 w-9 shrink-0 rounded-full border transition-colors " +
+        (on ? "border-cprimary/40 bg-cprimary-soft" : "border-cborder bg-cmuted/15") +
+        (disabled ? " opacity-40 cursor-not-allowed" : " cursor-pointer")
+      }
+    >
+      <span
+        className={
+          "absolute top-0.5 h-3.5 w-3.5 rounded-full transition-all " +
+          (on ? "right-0.5 bg-cprimary" : "right-[18px] bg-cmuted")
+        }
+      />
+    </button>
+  );
+}
+
+// ─────────────────────────── دسترسی مؤثر (مشترک) ───────────────────────────
+
+function EffectiveView({ data }: { data: EffectiveAccess }) {
+  const groups = useMemo(() => {
+    const m = new Map<string, typeof data.permissions>();
+    for (const p of data.permissions) {
+      if (!m.has(p.group)) m.set(p.group, []);
+      m.get(p.group)!.push(p);
+    }
+    return [...m.entries()];
+  }, [data]);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
+        <span className="text-[13px] font-bold text-csoft">نقش فعال:</span>
+        {data.roleLabel ? (
+          <Badge tone="primary">{data.roleLabel}</Badge>
+        ) : (
+          <Badge tone="warn">بدون نقش فعال</Badge>
+        )}
+        <span className="text-[12px] font-semibold text-cmuted">({data.user.roleTitle})</span>
+      </div>
+
+      {data.permissions.length === 0 ? (
+        <p className="rounded-xl border border-cborder bg-ccard2 px-3 py-4 text-center text-[13px] font-semibold text-cmuted">
+          این کاربر مجوز سازمانی فعالی ندارد.
+        </p>
+      ) : (
+        groups.map(([group, perms]) => (
+          <div key={group} className="rounded-xl border border-cborder bg-ccard2 p-3">
+            <p className="mb-2 text-[12.5px] font-black text-csoft">{group}</p>
+            <ul className="space-y-1.5">
+              {perms.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
+                  <span className="font-bold text-ctext">{p.title}</span>
+                  <span className="font-semibold text-cmuted">— دامنه: {p.domainLabel}</span>
+                  {p.lockedOn && <Badge tone="primary">حفاظت‌شده</Badge>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      )}
+
+      {data.constraints.length > 0 && (
+        <div className="rounded-xl border border-cwarn/30 bg-cwarn/8 p-3">
+          <p className="mb-1.5 text-[12.5px] font-black text-cwarn">محدودیت‌های مهم</p>
+          <ul className="list-inside list-disc space-y-1 text-[12px] font-semibold leading-5 text-csoft">
+            {data.constraints.map((c, i) => (
+              <li key={i}>{c}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="rounded-xl border border-cborder bg-ccard2 p-3">
+        <p className="mb-1.5 text-[12.5px] font-black text-cmuted">قابلیت‌های هنوز پیاده‌سازی‌نشده</p>
+        <ul className="list-inside list-disc space-y-1 text-[11.5px] font-semibold leading-5 text-cmuted">
+          {data.pending.map((c, i) => (
+            <li key={i}>{c}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function EffectiveDialog({ userId, name, onClose }: { userId?: string; name: string; onClose: () => void }) {
+  const [data, setData] = useState<EffectiveAccess | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const d = await fetchEffective(userId);
+        if (alive) setData(d);
+      } catch (e) {
+        if (alive) setError(errorMessage(e));
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  return (
+    <AdminDialog open onClose={onClose} title={`دسترسی مؤثر — ${name}`} subtitle="خروجی مستقیم policy engine سرور" wide>
+      {error ? (
+        <p className="rounded-xl border border-cdanger/30 bg-cdanger/10 px-3 py-4 text-center text-[13px] font-bold text-cdanger">
+          {error}
+        </p>
+      ) : data ? (
+        <EffectiveView data={data} />
+      ) : (
+        <p className="py-8 text-center text-[13px] font-bold text-cmuted">در حال بارگذاری…</p>
+      )}
+    </AdminDialog>
+  );
+}
+
+// ─────────────────────────── پانل کاربران و نقش‌ها ───────────────────────────
+
+function RoleChangeDialog({
+  user,
+  version,
+  onClose,
+  onDone,
+}: {
+  user: AccessUserRow;
+  version: number;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [role, setRole] = useState(user.role);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const changed = role !== user.role;
+
+  const submit = async () => {
+    if (!changed) return toast.error("نقش جدید را انتخاب کنید");
+    if (reason.trim().length < 3) return toast.error("دلیل تغییر را بنویسید");
+    setBusy(true);
+    try {
+      const r = await assignUserRole(user.id, role, reason.trim());
+      toast.success(
+        `نقش «${user.name}» از «${r.before}» به «${r.after}» تغییر کرد` +
+          (r.sessionsRevoked > 0 ? ` — ${toFa(r.sessionsRevoked)} نشست فعال او باطل شد` : ""),
+      );
+      onDone();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AdminDialog
+      open
+      onClose={onClose}
+      title={`تغییر نقش — ${user.name}`}
+      subtitle={`شناسه: ${user.id}`}
+      footer={
+        <div className="flex w-full gap-2">
+          <AdminButton tone="ghost" onClick={onClose} className="flex-1">
+            انصراف
+          </AdminButton>
+          <AdminButton tone="primary" busy={busy} disabled={!changed} onClick={submit} className="flex-[2]">
+            تأیید و ثبت تغییر
+          </AdminButton>
+        </div>
+      }
+    >
+      <div className="space-y-3">
+        {/* سه نقش با وضعیت دارد/ندارد */}
+        <div className="rounded-xl border border-cborder bg-ccard2 p-3">
+          <p className="mb-2 text-[12.5px] font-black text-csoft">وضعیت نقش‌ها</p>
+          <div className="space-y-1.5">
+            {(["boss", "secretary", "director"] as const).map((r) => {
+              const labels = { boss: "معاون (رئیس)", secretary: "مسئول دفتر", director: "مدیرکل" };
+              return (
+                <label
+                  key={r}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-cborder bg-ccard px-3 py-2 text-[13px] font-bold text-ctext has-[:checked]:border-cprimary/50"
+                >
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name={`role-${user.id}`}
+                      checked={role === r}
+                      onChange={() => setRole(r)}
+                      className="h-3.5 w-3.5 accent-[var(--primary)]"
+                    />
+                    {labels[r]}
+                  </span>
+                  {user.role === r ? (
+                    <Badge tone="primary">نقش فعلی — دارد</Badge>
+                  ) : (
+                    <span className="text-[11.5px] font-semibold text-cmuted">ندارد</span>
+                  )}
+                </label>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[11px] font-semibold text-cmuted">
+            نقش کارشناس فعلاً فعال نیست و قابل تخصیص نیست.
+          </p>
+        </div>
+
+        {/* خلاصه اثر تغییر — پیش از ذخیره */}
+        <div className="rounded-xl border border-cborder bg-ccard2 p-3 text-[12.5px]">
+          <p className="font-black text-csoft">خلاصهٔ اثر تغییر</p>
+          <p className="mt-1 font-bold text-ctext">
+            نقش قبلی: <span className="text-cmuted">{user.role}</span> ← نقش جدید:{" "}
+            <span className="text-cprimary">{role}</span>
+          </p>
+          <p className="mt-1 font-semibold leading-5 text-cmuted">
+            {changed ? `اثر: ${ROLE_EFFECT_HINT[role]}` : "برای دیدن اثر، نقش جدید را انتخاب کنید."}
+          </p>
+          {user.role === "boss" && changed && (
+            <p className="mt-1.5 font-bold text-cwarn">
+              توجه: اگر این کاربر تنها معاون فعال سامانه باشد، سرور این تغییر را رد می‌کند.
+            </p>
+          )}
+          <p className="mt-1.5 font-semibold text-cmuted">
+            پس از تأیید، همهٔ نشست‌های باز این کاربر باطل و از دفعهٔ بعد با نقش تازه وارد می‌شود.
+          </p>
+        </div>
+
+        <div>
+          <p className="mb-1 text-[12.5px] font-bold text-csoft">دلیل تغییر (الزامی — در تاریخچه ثبت می‌شود)</p>
+          <AdminTextarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={2}
+            placeholder="مثال: انتقال مسئولیت دبیرخانه به همکار جدید"
+          />
+        </div>
+      </div>
+    </AdminDialog>
+  );
+}
+
+function UsersPane({ version }: { version: number }) {
+  const [rows, setRows] = useState<AccessUserRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [activeFilter, setActiveFilter] = useState("");
+  const [changeTarget, setChangeTarget] = useState<AccessUserRow | null>(null);
+  const [effectiveTarget, setEffectiveTarget] = useState<AccessUserRow | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const d = await fetchAccessUsers({
+        q: q || undefined,
+        userRole: roleFilter || undefined,
+        active: activeFilter ? activeFilter === "true" : undefined,
+      });
+      setError(null);
+      setRows(d.users);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [q, roleFilter, activeFilter]);
+
+  // بارگذاری خارج از چرخهٔ رندر effect (قاعدهٔ set-state-in-effect) + فیلتر بی‌لرش
+  useEffect(() => {
+    const t = setTimeout(() => void load(), 0);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[200px] flex-1">
+          <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-cmuted" />
+          <AdminInput
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="جست‌وجو در نام، نام کاربری یا عنوان سازمانی…"
+            className="pr-9"
+          />
+        </div>
+        <AdminSelect value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="w-40">
+          <option value="">همهٔ نقش‌ها</option>
+          <option value="boss">معاون (رئیس)</option>
+          <option value="secretary">مسئول دفتر</option>
+          <option value="director">مدیرکل</option>
+        </AdminSelect>
+        <AdminSelect value={activeFilter} onChange={(e) => setActiveFilter(e.target.value)} className="w-36">
+          <option value="">همهٔ وضعیت‌ها</option>
+          <option value="true">فعال</option>
+          <option value="false">غیرفعال</option>
+        </AdminSelect>
+        <AdminButton tone="ghost" onClick={() => void load()}>
+          اعمال فیلتر
+        </AdminButton>
+      </div>
+
+      {error ? (
+        <p className="rounded-xl border border-cdanger/30 bg-cdanger/10 px-3 py-4 text-center text-[13px] font-bold text-cdanger">
+          {error}
+        </p>
+      ) : rows === null ? (
+        <p className="py-8 text-center text-[13px] font-bold text-cmuted">در حال بارگذاری…</p>
+      ) : rows.length === 0 ? (
+        <p className="py-8 text-center text-[13px] font-bold text-cmuted">کاربری با این فیلترها یافت نشد.</p>
+      ) : (
+        <ul className="space-y-2">
+          {rows.map((u) => (
+            <li key={u.id} className="rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-[14px] font-extrabold text-ctext">{u.name}</span>
+                {u.username && <span className="num text-[11.5px] font-semibold text-cmuted ltr">({u.username})</span>}
+                <Badge tone="primary">{u.role}</Badge>
+                <Badge tone={u.isActive ? "success" : "warn"}>{u.isActive ? "فعال" : "غیرفعال"}</Badge>
+                {u.deleted && <Badge tone="danger">بایگانی</Badge>}
+                <span className="text-[12px] font-semibold text-cmuted">· {u.roleTitle}</span>
+              </div>
+              <p className="num mt-1 text-[11.5px] font-semibold text-cmuted">
+                {u.lastRoleChange
+                  ? `آخرین تغییر نقش: ${fmtStamp(u.lastRoleChange.at)} توسط ${u.lastRoleChange.actorName ?? "—"}`
+                  : "سابقهٔ تغییر نقش ثبت نشده است"}
+              </p>
+              <div className="mt-2 flex gap-2">
+                <AdminButton tone="primary" onClick={() => setChangeTarget(u)}>
+                  تغییر نقش
+                </AdminButton>
+                <AdminButton tone="ghost" onClick={() => setEffectiveTarget(u)}>
+                  دسترسی مؤثر
+                </AdminButton>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {changeTarget && (
+        <RoleChangeDialog
+          user={changeTarget}
+          version={version}
+          onClose={() => setChangeTarget(null)}
+          onDone={() => {
+            setChangeTarget(null);
+            void load();
+          }}
+        />
+      )}
+      {effectiveTarget && (
+        <EffectiveDialog userId={effectiveTarget.id} name={effectiveTarget.name} onClose={() => setEffectiveTarget(null)} />
+      )}
+    </div>
+  );
+}
+
+// ─────────────────────────── پانل نقش‌ها و مجوزها ───────────────────────────
+
+function SavePermissionsDialog({
+  role,
+  changes,
+  overview,
+  onClose,
+  onDone,
+}: {
+  role: string;
+  changes: { permissionId: string; enabled: boolean; title: string; before: boolean }[];
+  overview: AccessOverview;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const affected = overview.affectedCounts[role] ?? 0;
+
+  const submit = async () => {
+    if (reason.trim().length < 3) return toast.error("دلیل تغییر را بنویسید");
+    setBusy(true);
+    try {
+      const r = await patchRolePermissions(
+        role,
+        changes.map((c) => ({ permissionId: c.permissionId, enabled: c.enabled })),
+        overview.version,
+        reason.trim(),
+      );
+      toast.success(
+        `${toFa(r.applied)} تغییر مجوز برای ${overview.roles.find((x) => x.role === role)?.label} ذخیره شد` +
+          ` — ${toFa(affected)} کاربر تحت تأثیر`,
+      );
+      onDone();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AdminDialog
+      open
+      onClose={onClose}
+      title="ذخیرهٔ تغییر مجوزها"
+      subtitle={overview.roles.find((x) => x.role === role)?.label}
+      footer={
+        <div className="flex w-full gap-2">
+          <AdminButton tone="ghost" onClick={onClose} className="flex-1">
+            انصراف
+          </AdminButton>
+          <AdminButton tone="primary" busy={busy} onClick={submit} className="flex-[2]">
+            تأیید و ذخیره
+          </AdminButton>
+        </div>
+      }
+    >
+      <div className="space-y-3">
+        <div className="rounded-xl border border-cborder bg-ccard2 p-3">
+          <p className="mb-2 text-[12.5px] font-black text-csoft">تفاوت تنظیمات قبلی و جدید</p>
+          <ul className="space-y-1.5 text-[12.5px] font-bold text-ctext">
+            {changes.map((c) => (
+              <li key={c.permissionId}>
+                {c.title}: <span className="text-cmuted">{c.before ? "فعال" : "غیرفعال"}</span> ←{" "}
+                <span className={c.enabled ? "text-csuccess" : "text-cdanger"}>{c.enabled ? "فعال" : "غیرفعال"}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="num mt-2 font-semibold text-cmuted">
+            تعداد کاربران تحت تأثیر: {toFa(affected)} کاربر فعال با نقش «{overview.roles.find((x) => x.role === role)?.label}»
+          </p>
+        </div>
+        <div>
+          <p className="mb-1 text-[12.5px] font-bold text-csoft">دلیل تغییر (الزامی — در تاریخچه ثبت می‌شود)</p>
+          <AdminTextarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={2}
+            placeholder="مثال: محدودسازی موقت ویرایش رویداد تا پایان ممیزی"
+          />
+        </div>
+      </div>
+    </AdminDialog>
+  );
+}
+
+function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChanged: () => void }) {
+  const [role, setRole] = useState(overview.roles[0]?.role ?? "boss");
+  const [staged, setStaged] = useState<Map<string, boolean>>(new Map());
+  const [saveOpen, setSaveOpen] = useState(false);
+
+  const roleDefs = overview.roles.find((x) => x.role === role);
+  const grouped = useMemo(() => {
+    const m = new Map<string, typeof overview.permissions>();
+    for (const p of overview.permissions) {
+      if (!m.has(p.group)) m.set(p.group, []);
+      m.get(p.group)!.push(p);
+    }
+    return [...m.entries()];
+  }, [overview.permissions]);
+
+  const stateOf = useCallback(
+    (permissionId: string) => {
+      const base = overview.matrix[role]?.[permissionId];
+      if (!base) return null;
+      if (staged.has(permissionId)) {
+        return { ...base, effective: staged.get(permissionId)! };
+      }
+      return base;
+    },
+    [overview, role, staged],
+  );
+
+  const toggle = (permissionId: string, current: boolean) => {
+    const next = new Map(staged);
+    const base = overview.matrix[role]?.[permissionId];
+    // بازگشت به وضعیت ذخیره‌شده = حذف از تغییرهای در انتظار
+    if (base && base.effective === !current) next.delete(permissionId);
+    else next.set(permissionId, !current);
+    setStaged(next);
+  };
+
+  const changeList = [...staged.entries()].map(([permissionId, enabled]) => ({
+    permissionId,
+    enabled,
+    title: overview.permissions.find((p) => p.id === permissionId)?.title ?? permissionId,
+    before: overview.matrix[role]?.[permissionId]?.effective ?? false,
+  }));
+
+  return (
+    <div className="space-y-3">
+      {/* انتخاب نقش + شمار کاربران */}
+      <div className="flex flex-wrap gap-2">
+        {overview.roles.map((r) => (
+          <button
+            key={r.role}
+            type="button"
+            onClick={() => {
+              setRole(r.role);
+              setStaged(new Map());
+            }}
+            className={
+              "rounded-xl border px-3 py-2 text-[13px] font-bold transition-colors " +
+              (role === r.role ? "border-cprimary/50 bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
+            }
+          >
+            {r.label}
+            <span className="num mr-1.5 text-[11.5px] font-semibold text-cmuted">({toFa(r.userCount)} کاربر)</span>
+          </button>
+        ))}
+      </div>
+
+      {changeList.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cwarn/40 bg-cwarn/8 px-3 py-2.5">
+          <span className="num text-[12.5px] font-bold text-cwarn">
+            {toFa(changeList.length)} تغییر ذخیره‌نشده برای «{roleDefs?.label}»
+          </span>
+          <div className="flex gap-2">
+            <AdminButton tone="ghost" onClick={() => setStaged(new Map())}>
+              بازگرداندن تغییرها
+            </AdminButton>
+            <AdminButton tone="primary" onClick={() => setSaveOpen(true)}>
+              ذخیرهٔ تغییرها…
+            </AdminButton>
+          </div>
+        </div>
+      )}
+
+      {/* مجوزهای گروه‌بندی‌شده */}
+      {grouped.map(([group, perms]) => (
+        <div key={group} className="rounded-2xl border border-cborder bg-ccard p-3">
+          <p className="mb-2 text-[13px] font-black text-csoft">{group}</p>
+          <ul className="divide-y divide-cborder/60">
+            {perms.map((p) => {
+              const st = stateOf(p.id);
+              if (!st) return null;
+              const editable = st.kind === "on" || st.kind === "off";
+              const stagedNow = staged.has(p.id);
+              return (
+                <li key={p.id} className="flex items-start gap-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-[13.5px] font-extrabold text-ctext">{p.title}</span>
+                      <StateBadge kind={st.kind} reason={st.reason} />
+                      {stagedNow && <Badge tone="warn">در انتظار ذخیره</Badge>}
+                    </div>
+                    <p className="mt-0.5 text-[11.5px] font-semibold leading-5 text-cmuted">{p.description}</p>
+                    <p className="num mt-0.5 text-[11.5px] font-semibold text-csoft">
+                      دامنه: {st.domainLabel ?? "—"}
+                      {st.domainLockedReason && <span className="text-cmuted"> — ثابت: {st.domainLockedReason}</span>}
+                    </p>
+                    {st.kind === "locked_off" && st.reason && (
+                      <p className="mt-0.5 text-[11.5px] font-bold text-cdanger">
+                        قفل‌شده طبق سیاست سامانه: {st.reason}
+                      </p>
+                    )}
+                    {st.kind === "locked_on" && st.reason && (
+                      <p className="mt-0.5 text-[11.5px] font-bold text-cprimary">{st.reason}</p>
+                    )}
+                  </div>
+                  <Switch on={st.effective} disabled={!editable} onChange={() => toggle(p.id, st.effective)} />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+
+      <p className="text-[11.5px] font-semibold leading-5 text-cmuted">
+        شناسهٔ فنی نقش‌ها و مجوزها از این صفحه قابل تغییر نیست و امکان ساخت نقش یا مجوز جدید وجود ندارد —
+        پنل فقط می‌تواند مجوزهای غیرقفل را محدود یا دوباره فعال کند؛ سقف اختیارات مصوب هر نقش قابل افزایش نیست.
+      </p>
+
+      {saveOpen && (
+        <SavePermissionsDialog
+          role={role}
+          changes={changeList}
+          overview={overview}
+          onClose={() => setSaveOpen(false)}
+          onDone={() => {
+            setSaveOpen(false);
+            setStaged(new Map());
+            onChanged();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ─────────────────────────── پانل تاریخچه ───────────────────────────
+
+function AuditPane() {
+  const [rows, setRows] = useState<AccessAuditRow[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [skip, setSkip] = useState(0);
+
+  const load = useCallback(async (s: number) => {
+    try {
+      const d = await fetchAccessAudit(30, s);
+      setError(null);
+      setRows((prev) => (s === 0 ? d.rows : [...(prev ?? []), ...d.rows]));
+      setTotal(d.total);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => void load(0), 0);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  const actionLabel = (a: string) => (a === "role_changed" ? "تغییر نقش" : "تغییر مجوز");
+
+  return (
+    <div className="space-y-2">
+      {error ? (
+        <p className="rounded-xl border border-cdanger/30 bg-cdanger/10 px-3 py-4 text-center text-[13px] font-bold text-cdanger">
+          {error}
+        </p>
+      ) : rows === null ? (
+        <p className="py-8 text-center text-[13px] font-bold text-cmuted">در حال بارگذاری…</p>
+      ) : rows.length === 0 ? (
+        <p className="py-8 text-center text-[13px] font-bold text-cmuted">هنوز تغییری ثبت نشده است.</p>
+      ) : (
+        <>
+          <p className="num text-[11.5px] font-semibold text-cmuted">{toFa(total)} رکورد ثبت‌شده — فقط‌خواندنی</p>
+          <ul className="space-y-2">
+            {rows.map((r) => (
+              <li key={r.id} className="rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[12.5px]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <Badge tone={r.action === "role_changed" ? "primary" : "neutral"}>{actionLabel(r.action)}</Badge>
+                  <span className="num font-bold text-ctext">{fmtStamp(r.at)}</span>
+                  <span className="font-semibold text-csoft">
+                    توسط {r.actorName ?? "—"}
+                    {r.actorRole ? ` (${r.actorRole})` : ""}
+                  </span>
+                </div>
+                <p className="mt-1 font-semibold text-cmuted">
+                  {r.action === "role_changed"
+                    ? `کاربر: ${r.targetUserName ?? "—"} — نقش: ${r.before?.role ?? "—"} ← ${r.after?.role ?? r.targetRole ?? "—"}`
+                    : `نقش: ${r.targetRole ?? "—"} — مجوز: ${r.permissionTitle ?? r.permissionId ?? "—"} — ${
+                        r.before?.enabled ? "فعال" : "غیرفعال"
+                      } ← ${r.after?.enabled ? "فعال" : "غیرفعال"}`}
+                </p>
+                {r.reason && (
+                  <p className="mt-1 text-[11.5px] font-semibold text-csoft">
+                    دلیل: <span className="text-cmuted">{r.reason}</span>
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+          {rows.length < total && (
+            <div className="pt-1 text-center">
+              <AdminButton tone="ghost" onClick={() => {
+                const next = skip + 30;
+                setSkip(next);
+                void load(next);
+              }}>
+                نمایش بیشتر
+              </AdminButton>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─────────────────────────── تب اصلی ───────────────────────────
+
+export function AccessTab({ me }: { me: ServerUser }) {
+  const [pane, setPane] = useState<PaneKey>("users");
+  const [overview, setOverview] = useState<AccessOverview | null>(null);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [myAccessOpen, setMyAccessOpen] = useState(false);
+
+  const loadOverview = useCallback(async () => {
+    try {
+      const d = await fetchAccessOverview();
+      setOverviewError(null);
+      setOverview(d);
+    } catch (e) {
+      setOverviewError(errorMessage(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => void loadOverview(), 0);
+    return () => clearTimeout(t);
+  }, [loadOverview]);
+
+  if (me.userRole !== "boss") {
+    return (
+      <AdminCard>
+        <div className="p-8 text-center">
+          <ShieldCheck size={28} className="mx-auto text-cmuted" />
+          <p className="mt-2 text-[14px] font-extrabold text-ctext">دسترسی ندارید</p>
+          <p className="mt-1 text-[12.5px] font-semibold text-cmuted">
+            مدیریت نقش‌ها و مجوزها فقط برای معاون (رئیس) مجاز است.
+          </p>
+        </div>
+      </AdminCard>
+    );
+  }
+
+  const panes: { key: PaneKey; label: string; icon: React.ElementType }[] = [
+    { key: "users", label: "کاربران و نقش‌ها", icon: Users },
+    { key: "roles", label: "نقش‌ها و مجوزها", icon: KeyRound },
+    { key: "audit", label: "تاریخچهٔ تغییرات", icon: History },
+  ];
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5 rounded-2xl border border-cborder bg-ccard p-1">
+          {panes.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              onClick={() => setPane(p.key)}
+              className={
+                "flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-bold transition-colors " +
+                (pane === p.key ? "bg-cprimary-soft text-cprimary" : "text-csoft hover:bg-ccard2")
+              }
+            >
+              <p.icon size={15} />
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <AdminButton tone="ghost" onClick={() => setMyAccessOpen(true)}>
+          دسترسی‌های من
+        </AdminButton>
+      </div>
+
+      {pane === "users" && <UsersPane version={overview?.version ?? 1} />}
+
+      {pane === "roles" &&
+        (overviewError ? (
+          <p className="rounded-xl border border-cdanger/30 bg-cdanger/10 px-3 py-4 text-center text-[13px] font-bold text-cdanger">
+            {overviewError}
+          </p>
+        ) : overview ? (
+          <RolesPane overview={overview} onChanged={() => void loadOverview()} />
+        ) : (
+          <p className="py-8 text-center text-[13px] font-bold text-cmuted">در حال بارگذاری…</p>
+        ))}
+
+      {pane === "audit" && <AuditPane />}
+
+      {myAccessOpen && <EffectiveDialog name={me.name} onClose={() => setMyAccessOpen(false)} />}
+    </div>
+  );
+}

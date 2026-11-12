@@ -499,7 +499,6 @@ export function UserFormDialog({
         const patch: Partial<UserInput> = {
           name: name.trim(),
           roleTitle: roleTitle.trim(),
-          userRole,
           username: username.trim().toLowerCase(),
           phone: phone.trim(),
           color,
@@ -563,15 +562,22 @@ export function UserFormDialog({
             placeholder="مثال: مدیرکل برنامه‌ریزی"
           />
         </Field>
-        <Field label="نقش سامانه">
-          <AdminSelect value={userRole} onChange={(e) => setUserRole(e.target.value as ServerRole)}>
-            {ROLES.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABEL[r]}
-              </option>
-            ))}
-          </AdminSelect>
-        </Field>
+        {isEdit ? (
+          // تغییر نقش از فرم عمومی ممنوع است — فقط از بخش «کنترل دسترسی» با ثبت دلیل
+          <Field label="نقش سامانه" hint="تغییر نقش فقط از بخش «کنترل دسترسی» انجام می‌شود">
+            <AdminInput value={ROLE_LABEL[userRole]} readOnly />
+          </Field>
+        ) : (
+          <Field label="نقش سامانه">
+            <AdminSelect value={userRole} onChange={(e) => setUserRole(e.target.value as ServerRole)}>
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABEL[r]}
+                </option>
+              ))}
+            </AdminSelect>
+          </Field>
+        )}
         <Field label="نام کاربری" hint="لاتین/رقم، ۳ تا ۳۲ نویسه">
           <AdminInput
             dir="ltr"

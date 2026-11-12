@@ -7,7 +7,8 @@
 
 import { handler, ok, parseBody } from "@/server/http";
 import { smsPanelSettingsSchema } from "@/server/validators";
-import { requireRole } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { getSmsPanelConfig, getSmsMode, updateSmsPanelConfig } from "@/server/sms";
 import { getSmsDeviceStatus } from "@/server/services/meeting-sms";
 import { prisma } from "@/lib/db";
@@ -33,7 +34,7 @@ function panelView(panel: Awaited<ReturnType<typeof getSmsPanelConfig>>) {
 }
 
 export const GET = handler(async () => {
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "settings.manage");
 
   const mode = await getSmsMode();
   const panel = await getSmsPanelConfig();
@@ -58,7 +59,7 @@ export const GET = handler(async () => {
 });
 
 export const PUT = handler(async (req: Request) => {
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "settings.manage");
   const patch = await parseBody(req, smsPanelSettingsSchema);
   await updateSmsPanelConfig(patch);
 

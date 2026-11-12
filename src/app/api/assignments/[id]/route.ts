@@ -5,7 +5,8 @@
 import { handler, ok, parseBody } from "@/server/http";
 import { deleteAssignment, getAssignmentDetail, updateAssignment } from "@/server/services/assignments";
 import { updateAssignmentSchema } from "@/server/validators";
-import { requireRole, requireUser } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { assertAssignmentVisible, maskResponseForViewer } from "@/server/scope";
 import { serializeAssignment, serializeAssignmentEvent } from "@/server/serializers";
 
@@ -16,6 +17,7 @@ type Params = { params: Promise<{ id: string }> };
 
 export const GET = handler(async (_req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "assignments.read");
   const { id } = await params;
   await assertAssignmentVisible(id, user);
   const assignment = await getAssignmentDetail(id);
@@ -39,7 +41,8 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
 export const PATCH = handler(async (req: Request, { params }: Params) => {
   // ویرایش فیلدهای تکلیف (موضوع، مجری، مهلت و …) اقدام دبیرخانه است.
   // پیش‌تر هر کاربر واردشده می‌توانست هر تکلیفی را ویرایش کند (نقص کنترل دسترسی).
-  const user = await requireRole("boss", "secretary");
+  const user = await requireUser();
+  await assertPermission(user, "assignments.update");
   const { id } = await params;
   const patch = await parseBody(req, updateAssignmentSchema);
   const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, ...rest } = patch;
@@ -49,7 +52,7 @@ export const PATCH = handler(async (req: Request, { params }: Params) => {
 
 export const DELETE = handler(async (_req: Request, { params }: Params) => {
   // حذف تکلیف فقط برای معاون و مسئول دفتر؛ مدیرکل حق حذف ندارد
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "assignments.delete");
   const { id } = await params;
   await deleteAssignment(id);
   return ok({ deleted: true });

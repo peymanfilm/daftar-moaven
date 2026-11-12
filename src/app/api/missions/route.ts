@@ -5,6 +5,7 @@ import { handler, ok, parseBody, parseQuery } from "@/server/http";
 import { createMissionSchema, missionListQuerySchema } from "@/server/validators";
 import { createMission, listMissions } from "@/server/services/missions";
 import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { serializeMission } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -19,6 +20,7 @@ export const GET = handler(async (req: Request) => {
 
 export const POST = handler(async (req: Request) => {
   const user = await requireUser();
+  await assertPermission(user, "missions.write");
   const input = await parseBody(req, createMissionSchema);
   // غیر-دفتری فقط ماموریت خودش را ثبت می‌کند (همسفران سمت سرویس محدود می‌شود)
   return ok({ mission: serializeMission(await createMission(input, user)) }, 201);

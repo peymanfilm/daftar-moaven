@@ -3,6 +3,7 @@ import { handler, ok, parseBody, parseQuery } from "@/server/http";
 import { stopInput } from "@/server/validators";
 import { addTripStops, assertMissionManage, getMission, removeTripStop } from "@/server/services/missions";
 import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { serializeMission } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -13,6 +14,7 @@ type Params = { params: Promise<{ id: string }> };
 export const POST = handler(async (req: Request, { params }: Params) => {
   const user = await requireUser();
   const { id } = await params;
+  await assertPermission(user, "missions.write");
   // ثبت برنامهٔ سفر فقط برای دفتر یا همسفر همان ماموریت
   await assertMissionManage(id, user);
   const stop = await parseBody(req, stopInput);
@@ -23,6 +25,7 @@ export const POST = handler(async (req: Request, { params }: Params) => {
 
 export const DELETE = handler(async (req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "missions.write");
   const { id } = await params;
   await assertMissionManage(id, user);
   const { stopId } = parseQuery(req, z.object({ stopId: z.string() }));

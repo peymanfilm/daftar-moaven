@@ -4,6 +4,7 @@
 import { handler, ok, parseBody } from "@/server/http";
 import { remindersSchema } from "@/server/validators";
 import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { getMeeting } from "@/server/services/meetings";
 import { assertMeetingAccess } from "@/server/scope";
 import { listMeetingReminders, setMeetingReminders } from "@/server/services/meeting-sms";
@@ -16,6 +17,7 @@ type Params = { params: Promise<{ id: string }> };
 
 export const GET = handler(async (_req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "meetings.read");
   const { id } = await params;
   const meeting = await getMeeting(id);
   assertMeetingAccess(meeting, user, "view");
@@ -25,6 +27,7 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
 
 export const PUT = handler(async (req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "meetings.update");
   const { id } = await params;
   const meeting = await getMeeting(id);
   assertMeetingAccess(meeting, user, "manage");

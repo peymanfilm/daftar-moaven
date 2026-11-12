@@ -5,6 +5,7 @@ import { handler, ok, parseBody } from "@/server/http";
 import { circularAckSchema } from "@/server/validators";
 import { ackCircular } from "@/server/services/assignments";
 import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { serializeAssignment } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 
 export const POST = handler(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const user = await requireUser();
+  await assertPermission(user, "responses.create");
   const { id } = await params;
   const input = await parseBody(req, circularAckSchema);
   const assignment = await ackCircular(id, input, user);

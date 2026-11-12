@@ -6,6 +6,7 @@
 import { handler, ok, parseBody } from "@/server/http";
 import { purgeMeetingSchema } from "@/server/validators";
 import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { getMeeting, purgeMeeting } from "@/server/services/meetings";
 import { assertMeetingAccess, assertOfficeDecision } from "@/server/scope";
 
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 
 export const POST = handler(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const user = await requireUser();
+  await assertPermission(user, "meetings.delete");
   const { id } = await params;
   // مجوز: دفتر؛ سازنده‌بودن برای حذف فیزیکی کافی نیست (تاریخچهٔ سازمانی حساس است)
   assertOfficeDecision(user);

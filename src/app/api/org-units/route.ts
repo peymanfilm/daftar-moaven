@@ -3,7 +3,8 @@
 
 import { handler, ok, parseBody } from "@/server/http";
 import { orgUnitCreateSchema } from "@/server/validators";
-import { requireUser, requireRole } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { prisma } from "@/lib/db";
 import { serializeOrgUnit } from "@/server/serializers";
 
@@ -20,7 +21,7 @@ export const GET = handler(async () => {
 });
 
 export const POST = handler(async (req: Request) => {
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "settings.manage");
   const { name } = await parseBody(req, orgUnitCreateSchema);
   // ثبت مجدد نام موجود → همان واحد (idempotent)
   const unit = await prisma.orgUnit.upsert({

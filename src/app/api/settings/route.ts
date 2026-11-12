@@ -4,7 +4,8 @@
 import { handler, ok, parseBody } from "@/server/http";
 import { updateSettingsSchema } from "@/server/validators";
 import { getSettings, updateSettings } from "@/server/services/settings";
-import { requireRole, requireUser } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { serializeSettings } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -16,7 +17,7 @@ export const GET = handler(async () => {
 });
 
 export const PATCH = handler(async (req: Request) => {
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "settings.manage");
   const patch = await parseBody(req, updateSettingsSchema);
   return ok({ settings: serializeSettings(await updateSettings(patch)) });
 });

@@ -7,7 +7,8 @@
 
 import { ApiError, handler, ok, parseBody } from "@/server/http";
 import { smsTestSchema } from "@/server/validators";
-import { requireRole } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { getSmsMode, isValidMobile, normalizeMobile, sendSms } from "@/server/sms";
 import { prisma } from "@/lib/db";
 
@@ -15,7 +16,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const POST = handler(async (req: Request) => {
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "settings.manage");
 
   const body = await parseBody(req, smsTestSchema);
   const phone = normalizeMobile(body.phone);

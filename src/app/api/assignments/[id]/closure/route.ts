@@ -5,6 +5,7 @@ import { handler, ok, parseBody } from "@/server/http";
 import { resolveClosureSchema } from "@/server/validators";
 import { submitClosure, resolveClosure } from "@/server/services/assignments";
 import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { serializeAssignment } from "@/server/serializers";
 import { z } from "zod";
 
@@ -18,6 +19,7 @@ const emptyBody = z.object({}).loose();
 
 export const POST = handler(async (req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "responses.create");
   const { id } = await params;
   // بدنه اختیاری است (کلاینت ممکن است هیچ بدنه‌ای نفرستد)
   try {
@@ -30,6 +32,7 @@ export const POST = handler(async (req: Request, { params }: Params) => {
 
 export const PATCH = handler(async (req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "assignments.update");
   const { id } = await params;
   const { approve, defectNote } = await parseBody(req, resolveClosureSchema);
   return ok({

@@ -4,7 +4,8 @@
 import { handler, ok, parseBody, parseQuery } from "@/server/http";
 import { createLocationSchema, locationListQuerySchema } from "@/server/validators";
 import { countMeetingsByLocation, createLocation, listLocations } from "@/server/services/locations";
-import { requireRole, requireUser } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { serializeLocation } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -25,7 +26,7 @@ export const GET = handler(async (req: Request) => {
 });
 
 export const POST = handler(async (req: Request) => {
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "settings.manage");
   const input = await parseBody(req, createLocationSchema);
   return ok({ location: serializeLocation(await createLocation(input)) }, 201);
 });

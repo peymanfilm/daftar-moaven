@@ -21,6 +21,7 @@ import {
   MapPin,
   Settings2,
   BarChart3,
+  ShieldCheck,
   LogOut,
   RefreshCw,
   Sun,
@@ -44,6 +45,7 @@ import { LocationsTab } from "./tabs/LocationsTab";
 import { ContactsTab } from "./tabs/ContactsTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 import { ReportsTab } from "./tabs/ReportsTab";
+import { AccessTab } from "./tabs/AccessTab";
 
 export type AdminTabKey =
   | "home"
@@ -58,7 +60,8 @@ export type AdminTabKey =
   | "notifications"
   | "locations"
   | "settings"
-  | "reports";
+  | "reports"
+  | "access";
 
 type NavItem = { key: AdminTabKey; label: string; icon: React.ElementType };
 type NavGroup = { title: string; items: NavItem[] };
@@ -89,6 +92,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: "notifications", label: "اعلان‌ها", icon: Bell },
       { key: "settings", label: "تنظیمات", icon: Settings2 },
+      // فقط برای معاون رندر می‌شود (فیلتر در NavList) — منوی داینامیک کامل در مرحلهٔ بعد
+      { key: "access", label: "کنترل دسترسی", icon: ShieldCheck },
     ],
   },
 ];
@@ -198,7 +203,7 @@ export function AdminShell() {
     <div className="flex min-h-dvh bg-cbg-deep" dir="rtl">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-l border-cborder bg-ccard lg:flex">
         <BrandBlock />
-        <NavList tab={tab} onSelect={setTab} />
+        <NavList tab={tab} onSelect={setTab} isBoss={me.userRole === "boss"} />
         <UserFooter
           me={me}
           theme={theme}
@@ -223,6 +228,7 @@ export function AdminShell() {
             </div>
             <NavList
               tab={tab}
+              isBoss={me.userRole === "boss"}
               onSelect={(t) => {
                 setTab(t);
                 setNavOpen(false);
@@ -282,6 +288,8 @@ function TabBody({
       return <LocationsTab />;
     case "reports":
       return <ReportsTab />;
+    case "access":
+      return <AccessTab me={me} />;
     case "settings":
       return <SettingsTab />;
     default:
@@ -350,13 +358,17 @@ function BrandBlock() {
 function NavList({
   tab,
   onSelect,
+  isBoss,
 }: {
   tab: AdminTabKey;
   onSelect: (t: AdminTabKey) => void;
+  isBoss: boolean;
 }) {
+  // تب «کنترل دسترسی» فقط برای معاون — منوی داینامیک کامل بر اساس مجوزها در مرحلهٔ بعد
+  const groups = isBoss ? NAV_GROUPS : NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.key !== "access") }));
   return (
     <nav className="slim-scroll min-h-0 flex-1 overflow-y-auto px-3 py-3" aria-label="ناوبری پنل">
-      {NAV_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.title} className="mb-3 last:mb-0">
           <p className="mb-1 px-2 text-[11.5px] font-bold tracking-wide text-cmuted">{group.title}</p>
           <div className="space-y-0.5">

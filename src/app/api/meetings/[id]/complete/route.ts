@@ -7,6 +7,7 @@
 import { handler, ok } from "@/server/http";
 import { getMeeting, markMeetingDone } from "@/server/services/meetings";
 import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { assertMeetingAccess } from "@/server/scope";
 import { serializeMeeting } from "@/server/serializers";
 
@@ -17,6 +18,7 @@ type Params = { params: Promise<{ id: string }> };
 
 export const POST = handler(async (_req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "meetings.update");
   const { id } = await params;
   const meeting = await getMeeting(id);
   assertMeetingAccess(meeting, user, "manage");

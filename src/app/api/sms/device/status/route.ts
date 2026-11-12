@@ -1,13 +1,14 @@
 // GET /api/sms/device/status — وضعیت پل دستگاه (نقش دفتر: معاون / مسئول دفتر)
 
 import { handler, ok } from "@/server/http";
-import { requireRole } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { getSmsDeviceStatus } from "@/server/services/meeting-sms";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const GET = handler(async () => {
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "settings.manage");
   return ok(await getSmsDeviceStatus());
 });

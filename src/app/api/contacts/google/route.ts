@@ -4,7 +4,8 @@
 // فقط با رضایت صریح کاربر و پیکربندی سرور فعال می‌شود؛ همگام‌سازی دائمی وجود ندارد.
 
 import { handler, ok } from "@/server/http";
-import { requireUser, requireRole } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import {
   buildAuthUrl,
   disconnect,
@@ -36,7 +37,8 @@ const actionSchema = z.discriminatedUnion("action", [
 
 export const POST = handler(async (req: Request) => {
   // اتصال/قطع اتصال فقط توسط دفتر (مدیریت مرجع سازمانی)
-  const user = await requireRole("boss", "secretary");
+  const user = await requireUser();
+  await assertPermission(user, "settings.manage");
   const body = await parseBody(req, actionSchema);
 
   if (body.action === "connect-url") {
