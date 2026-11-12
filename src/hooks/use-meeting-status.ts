@@ -1,6 +1,6 @@
 // محاسبهٔ وضعیت رویداد نسبت به «الان» — استخراج از DashboardScreen/MeetingCard/WeekView/StatusScreen
 import { useMemo } from "react";
-import type { Meeting } from "@/lib/types";
+import { isPrayerMeeting, type Meeting } from "@/lib/types";
 import { fmtTime } from "@/lib/format";
 
 export type MeetingStatus = "past" | "ongoing" | "upcoming" | "free";
@@ -36,7 +36,8 @@ export function useMeetingStatus(
       };
     }
 
-    const isPrayer = meeting.type === "internal_training";
+    // «نماز/اذان» (دادهٔ قدیمی) ظاهر مخصوص خودش را دارد؛ بازدید درون‌سازمانی رویداد عادی است
+    const isPrayer = isPrayerMeeting(meeting);
     const ongoing = isToday && meeting.start <= nowMin && nowMin < meeting.end;
     const past = isToday && meeting.end <= nowMin;
 

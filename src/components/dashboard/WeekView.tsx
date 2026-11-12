@@ -7,7 +7,7 @@
 //  ۴) State Layer برای تعاملات
 
 import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
-import type { Meeting } from "@/lib/types";
+import { isPrayerMeeting, type Meeting } from "@/lib/types";
 import { jalaliDow, keyToDate, parseJKey, J_MONTHS, J_WEEKDAYS } from "@/lib/jalali";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
 import { TYPE_STYLE } from "@/lib/constants";
@@ -35,7 +35,7 @@ export function WeekView({
         const j = parseJKey(k);
         const wd = jalaliDow(keyToDate(k));
         const isToday = k === todayKey;
-        const real = list.filter((m) => m.type !== "internal_training");
+        const real = list.filter((m) => !isPrayerMeeting(m));
         const dayMin = real.reduce((n, m) => n + (m.end - m.start), 0);
         return (
           <div
@@ -121,7 +121,7 @@ export function WeekView({
                       {/* محتوا */}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          {m.type === "internal_training" && <PrayerMark size={12} />}
+                          {isPrayerMeeting(m) && <PrayerMark size={12} />}
                           <span className="truncate text-[15px] font-medium text-ctext">{m.title}</span>
                           {ongoing && (
                             <span className="pulse-dot h-2 w-2 shrink-0 rounded-full" style={{ background: st.bg }} />

@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, CalendarX2, CheckCircle2, MapPin, Search, XCircle } from "lucide-react";
 import type { Meeting } from "@/lib/types";
-import { MEETING_TYPE_LABEL, MEETING_STATUS_META, type MeetingStatus } from "@/lib/types";
+import { MEETING_TYPE_LABEL, MEETING_STATUS_META, isPrayerMeeting, type MeetingStatus } from "@/lib/types";
 import { usePersonLookup } from "@/hooks/use-people";
 import {
   addDaysKey,
@@ -219,7 +219,7 @@ export function SearchScreen({
                         <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: isDone ? "var(--success)" : isCancelled ? "var(--danger)" : color }} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">
-                            {m.type === "internal_training" && <PrayerMark size={11} />}
+                            {isPrayerMeeting(m) && <PrayerMark size={11} />}
                             <span
                               className={
                                 "min-w-0 truncate text-[14.5px] font-bold leading-5 text-ctext " +

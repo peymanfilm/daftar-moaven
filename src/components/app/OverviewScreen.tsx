@@ -35,7 +35,7 @@ import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { minutesToDeadline } from "@/lib/deadlines";
 import { fmtTime, toFa } from "@/lib/format";
 import { meetingTone } from "@/lib/constants";
-import { DOC_TYPE_LABEL, MEETING_STATUS_META, type DocType, type Meeting } from "@/lib/types";
+import { DOC_TYPE_LABEL, MEETING_STATUS_META, isPrayerMeeting, type DocType, type Meeting } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import type { Tab } from "./BottomNav";
 
@@ -191,7 +191,8 @@ export function OverviewScreen({
     [live],
   );
 
-  // رویدادهای ۷ روز آینده — بدون لغوشده و بدون نماز/بازدید درون‌سازمانی (هم‌سان با صفحهٔ خانه)
+  // رویدادهای ۷ روز آینده — بدون لغوشده و بدون «نماز/اذان» (دادهٔ قدیمی)؛
+  // بازدید درون‌سازمانی رویداد واقعی است و باید دیده شود (هم‌سان با صفحهٔ خانه)
   const upcomingMeetings = useMemo(
     () =>
       meetings
@@ -200,7 +201,7 @@ export function OverviewScreen({
             m.dateKey >= todayKey &&
             m.dateKey <= addDaysKey(todayKey, 7) &&
             m.status !== "cancelled" &&
-            m.type !== "internal_training",
+            !isPrayerMeeting(m),
         )
         .sort((a, b) => (a.dateKey === b.dateKey ? a.start - b.start : a.dateKey < b.dateKey ? -1 : 1)),
     [meetings, todayKey],

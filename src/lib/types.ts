@@ -511,6 +511,17 @@ export const MEETING_DOMAIN_LABEL: Record<MeetingType, string> = {
   external_meeting: "برون‌سازمانی",
 };
 
+/**
+ * تشخیص رویداد «نماز و اذان» — دادهٔ قدیمی.
+ * کلید نوع قدیمی internal_training هم‌زمان برای «بازدید درون‌سازمانی» هم استفاده
+ * می‌شود و بازدید، رویداد واقعی است که باید در فهرست‌های «پیش‌رو/امروز» و
+ * یادآورها دیده شود؛ پس فقط عناوین نماز/اذان (میراث کلید قدیمی) از فهرست‌ها
+ * کنار می‌روند — نه کلِ نوع.
+ */
+export function isPrayerMeeting(m: { type: MeetingType; title?: string | null }): boolean {
+  return m.type === "internal_training" && /نماز|اذان|اقامه/.test(m.title ?? "");
+}
+
 /** بچ یکپارچهٔ هویت رویداد: «نوع — دامنه» (مثال: جلسه — برون‌سازمانی)
  *  هیچ برچسب تحمیلی خودکاری تولید نمی‌شود؛ ترکیب مستقیم و داینامیک است. */
 export function meetingBadgeLabel(type: MeetingType): string {
