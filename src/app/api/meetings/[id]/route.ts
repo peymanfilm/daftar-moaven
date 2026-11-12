@@ -6,7 +6,7 @@ import { handler, ok, parseBody } from "@/server/http";
 import { cancelMeetingSchema, updateMeetingSchema } from "@/server/validators";
 import { cancelMeeting, getMeeting, updateMeeting } from "@/server/services/meetings";
 import { requireUser } from "@/server/auth";
-import { assertPermission } from "@/server/access";
+import { assertPermission, computeMeetingActions } from "@/server/access";
 import { assertMeetingAccess } from "@/server/scope";
 import { serializeMeeting } from "@/server/serializers";
 
@@ -21,7 +21,12 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
   const { id } = await params;
   const meeting = await getMeeting(id);
   assertMeetingAccess(meeting, user, "view");
-  return ok({ meeting: serializeMeeting(meeting, user) });
+  return ok({
+    meeting: {
+      ...serializeMeeting(meeting, user),
+      actions: await computeMeetingActions(user, meeting),
+    },
+  });
 });
 
 export const PATCH = handler(async (req: Request, { params }: Params) => {

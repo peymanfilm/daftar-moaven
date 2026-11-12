@@ -8,7 +8,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { Megaphone, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { useApp, isAdminRole } from "@/lib/store";
+import { useApp } from "@/lib/store";
+import { hasAnyPerm } from "@/lib/menu-registry";
 import { useMe, usePersonLookup, usePeople } from "@/hooks/use-people";
 import { CIRCULAR_STATUS_LABEL, type Assignment, type DocType } from "@/lib/types";
 import {
@@ -70,7 +71,7 @@ export function CircularsPane({
   const assignments = useApp((s) => s.assignments);
   const acknowledgeCircular = useApp((s) => s.acknowledgeCircular);
   const me = useMe();
-  const isOffice = isAdminRole(me);
+  const isOffice = hasAnyPerm(me?.permissions, ["assignments.create"]); // پان دبیرخانه — مجوزمحور
   const people = usePeople();
   const personById = usePersonLookup();
   const myPersonId = me?.id ?? "";

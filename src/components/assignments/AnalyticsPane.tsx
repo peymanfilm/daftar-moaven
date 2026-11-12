@@ -13,7 +13,8 @@
 // طراحی تخت: بدون گرادیان و سایه — فقط توکن‌های تم.
 
 import { useMemo, type ReactNode } from "react";
-import { useApp, isAdminRole } from "@/lib/store";
+import { useApp } from "@/lib/store";
+import { hasAnyPerm } from "@/lib/menu-registry";
 import { useMe, usePersonLookup } from "@/hooks/use-people";
 import { useNow } from "@/hooks/use-now";
 import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
@@ -91,7 +92,7 @@ function KpiCard({
 export function AnalyticsPane() {
   const assignments = useApp((s) => s.assignments);
   const me = useMe();
-  const isOffice = isAdminRole(me);
+  const isOffice = hasAnyPerm(me?.permissions, ["assignments.create"]); // پان دبیرخانه — مجوزمحور
   const personById = usePersonLookup();
 
   // ساعت زنده — شاخص‌ها و چیپ‌های مهلت هر ۳۰ ثانیه تازه می‌شوند

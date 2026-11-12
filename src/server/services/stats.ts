@@ -5,6 +5,7 @@
 
 import { prisma } from "@/lib/db";
 import { assignmentVisibility, meetingVisibility, type Viewer } from "../scope";
+import { canRole } from "../access";
 import { todayKey } from "../date";
 import { keyToDateUTC } from "../date";
 
@@ -176,9 +177,9 @@ export async function getAdminStats(viewer?: Viewer): Promise<AdminStats> {
     .filter((r) => r.active > 0 || r.archived > 0)
     .sort((x, y) => y.active - x.active || y.overdue - x.overdue);
 
-  // وضعیت یادآوری‌های پیامکی — فقط دفتر (رئیس/مسئول دفتر)؛ برای بقیه null
+  // وضعیت یادآوری‌های پیامکی — فقط ابزار دفتر (مجوز settings.manage)؛ برای بقیه null
   let reminders: ReminderStats | null = null;
-  if (viewer && (viewer.userRole === "boss" || viewer.userRole === "secretary")) {
+  if (viewer && (await canRole(viewer.userRole, "settings.manage"))) {
     const [pending, sentToday, failed] = await Promise.all([
       prisma.smsReminder.count({ where: { status: "pending" } }),
       prisma.smsReminder.count({ where: { status: "sent", sentAt: { gte: todayDate } } }),

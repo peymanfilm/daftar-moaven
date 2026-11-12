@@ -49,6 +49,33 @@ export function isMeetingOwner(
   return meeting.owners.some((o) => o.userId === user.id);
 }
 
+/** نسخهٔ غیرپرتابی قاعدهٔ manage رویداد — برای allowed_actions سمت UI */
+export function canManageMeetingRecord(
+  meeting: { createdById?: string | null; owners: { userId: string }[] },
+  user: Viewer,
+): boolean {
+  return isOffice(user.userRole) || meeting.createdById === user.id;
+}
+
+/** دعوت‌شدهٔ رویداد (سازنده/گرداننده/شرکت‌کننده/مخاطب‌الزامی) — مبنای پاسخ‌دادن به دعوت */
+export function isMeetingInvitee(
+  meeting: {
+    createdById?: string | null;
+    owners: { userId: string }[];
+    participants: { userId: string }[];
+    required: { userId: string }[];
+  },
+  user: Viewer,
+): boolean {
+  return (
+    isOffice(user.userRole) ||
+    meeting.createdById === user.id ||
+    isMeetingOwner(meeting, user) ||
+    meeting.participants.some((p) => p.userId === user.id) ||
+    meeting.required.some((r) => r.userId === user.id)
+  );
+}
+
 /**
  * کنترل دسترسی رویداد:
  *   view   → دفتر، سازنده، گرداننده، مهمان یا دعوت‌شده

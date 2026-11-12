@@ -1,6 +1,8 @@
 "use client";
 
-// منوی اقدام‌های قابل انجام روی یک تکلیف — تصمیم تمدید فقط معاون، حذف قطعی حق دفتر
+// منوی اقدام‌های قابل انجام روی یک تکلیف — بر اساس allowed_actions رکوردی سرور
+// (فاز ۳: تصمیم نمایش فقط از خروجی سیاست سرور، نه از رشتهٔ نقش).
+// منبع حقیقت نیست — سرور هنگام اجرای هر عمل مجدداً مجوز و مالکیت را بررسی می‌کند.
 
 import {
   Archive,
@@ -13,7 +15,7 @@ import {
   Trash2,
   TrendingUp,
 } from "lucide-react";
-import { type Assignment } from "@/lib/types";
+import { type Assignment, type AssignmentActions } from "@/lib/types";
 import { AdminDialog, EmptyState } from "../ui";
 import type { ActionKind } from "./AssignmentActionDialog";
 
@@ -39,10 +41,19 @@ const ACTION_ICONS: Record<ActionKind, React.ReactNode> = {
   delete: <Trash2 size={15} />,
 };
 
-/** اقدام‌های قابل انجام برای هر وضعیت — هم‌خوان با قواعد نقش در سرور */
-function actionsFor(a: Assignment, isBoss: boolean): RowActionItem[] {
+/**
+ * اقدام‌های قابل انجام برای هر وضعیت — فقط از allowed_actions سرور.
+ * نبودِ actions (پاسخ قدیمی/ناقص) → fail-closed: هیچ اقدام مدیریتی نمایش داده نمی‌شود.
+ */
+function actionsFor(a: Assignment, actions: AssignmentActions | undefined): RowActionItem[] {
   const items: RowActionItem[] = [];
-  if (a.status !== "archived") {
+  const canRespond = actions?.canRespond ?? false;
+  const canUpdate = actions?.canUpdate ?? false;
+  const canDelete = actions?.canDelete ?? false;
+  const canDecide = actions?.canDecideExtension ?? false;
+  const canRequestExt = actions?.canRequestExtension ?? false;
+
+  if (canRespond && a.status !== "archived") {
     items.push({
       kind: "progress",
       label: "ثبت پیشرفت",
@@ -50,7 +61,7 @@ function actionsFor(a: Assignment, isBoss: boolean): RowActionItem[] {
       icon: ACTION_ICONS.progress,
     });
   }
-  if (a.status === "active") {
+  if (canRequestExt && a.status === "active") {
     items.push({
       kind: "ext",
       label: "درخواست تمدید مهلت",
@@ -58,8 +69,8 @@ function actionsFor(a: Assignment, isBoss: boolean): RowActionItem[] {
       icon: ACTION_ICONS.ext,
     });
   }
-  // تصمیم تمدید فقط معاون — مسئول دفتر حق تایید/رد ندارد (سرور هم اعمال می‌کند)
-  if (isBoss && a.status === "awaiting_ext" && a.extRequest) {
+  // تصمیم تمدید — فقط با مجوز extensions.approve (معاون؛ سرور هم اعمال می‌کند)
+  if (canDecide && a.status === "awaiting_ext" && a.extRequest) {
     items.push({
       kind: "ext-decide",
       label: "تصمیم دربارهٔ تمدید",
@@ -67,7 +78,7 @@ function actionsFor(a: Assignment, isBoss: boolean): RowActionItem[] {
       icon: ACTION_ICONS["ext-decide"],
     });
   }
-  if (a.status === "active" && a.progress >= 100) {
+  if (canRespond && a.status === "active" && a.progress >= 100) {
     items.push({
       kind: "closure-submit",
       label: "اعلام پایان اقدام",
@@ -75,7 +86,7 @@ function actionsFor(a: Assignment, isBoss: boolean): RowActionItem[] {
       icon: ACTION_ICONS["closure-submit"],
     });
   }
-  if (a.status === "awaiting_closure") {
+  if (canUpdate && a.status === "awaiting_closure") {
     items.push({
       kind: "closure-decide",
       label: "تصمیم دربارهٔ اختتام",
@@ -83,7 +94,7 @@ function actionsFor(a: Assignment, isBoss: boolean): RowActionItem[] {
       icon: ACTION_ICONS["closure-decide"],
     });
   }
-  if (a.status !== "archived") {
+  if (canUpdate && a.status !== "archived") {
     items.push({
       kind: "reminder",
       label: "ارسال تذکر پیگیری",
@@ -91,7 +102,7 @@ function actionsFor(a: Assignment, isBoss: boolean): RowActionItem[] {
       icon: ACTION_ICONS.reminder,
     });
   }
-  if (a.status === "archived") {
+  if (canUpdate && a.status === "archived") {
     items.push({
       kind: "reopen",
       label: "بازگشایی تکلیف",
@@ -99,7 +110,7 @@ function actionsFor(a: Assignment, isBoss: boolean): RowActionItem[] {
       icon: ACTION_ICONS.reopen,
     });
   }
-  if (a.status !== "archived") {
+  if (canUpdate && a.status !== "archived") {
     items.push({
       kind: "terminate",
       label: "تایید نهایی و خاتمهٔ مستقیم",
@@ -108,34 +119,37 @@ function actionsFor(a: Assignment, isBoss: boolean): RowActionItem[] {
       icon: ACTION_ICONS.terminate,
     });
   }
-  // حذف تکلیف — حق دفتر برای همهٔ وضعیت‌ها؛ دیالوگ تایید محافظت می‌کند
-  items.push({
-    kind: "delete",
-    label: "حذف تکلیف",
-    hint: "حذف قطعی از سامانه — قابل بازگشت نیست",
-    danger: true,
-    icon: ACTION_ICONS.delete,
-  });
+  // حذف تکلیف — مجوز assignments.delete (دفتر)؛ دیالوگ تایید محافظت می‌کند
+  if (canDelete) {
+    items.push({
+      kind: "delete",
+      label: "حذف تکلیف",
+      hint: "حذف قطعی از سامانه — قابل بازگشت نیست",
+      danger: true,
+      icon: ACTION_ICONS.delete,
+    });
+  }
   return items;
 }
 
 export function ActionsMenuDialog({
   a,
-  isBoss = false,
+  actions,
   onClose,
   onPick,
 }: {
   a: Assignment;
-  isBoss?: boolean;
+  /** allowed_actions رکوردی از سرور — مبنای تصمیم نمایش */
+  actions?: AssignmentActions;
   onClose: () => void;
   onPick: (kind: ActionKind) => void;
 }) {
-  const items = actionsFor(a, isBoss);
+  const items = actionsFor(a, actions);
   return (
     <AdminDialog open onClose={onClose} title="اقدام‌های تکلیف" subtitle={a.title}>
       <div className="space-y-2">
         {items.length === 0 ? (
-          <EmptyState icon={<Info size={20} />} title="اقدامی برای این وضعیت وجود ندارد" />
+          <EmptyState icon={<Info size={20} />} title="اقدامی برای شما روی این تکلیف مجاز نیست" />
         ) : (
           items.map((it) => (
             <button

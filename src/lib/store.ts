@@ -113,6 +113,8 @@ export interface AppState {
   seed: () => Promise<void>;
   /** ورود با نام کاربری و رمز عبور سازمانی */
   login: (input: { username: string; password: string }) => Promise<void>;
+  /** نوسازی نشست و مجوزهای مؤثر از سرور — فاز ۳ */
+  refreshSession: () => Promise<void>;
   logout: () => Promise<void>;
   /** همگام‌سازی کامل با سرور */
   refresh: (opts?: { silent?: boolean }) => Promise<void>;
@@ -239,6 +241,21 @@ export const useApp = create<AppState>()(
         set({ me, loggedIn: true });
         await get().refresh({ silent: true });
         set({ hydrated: true, booted: true });
+      },
+
+      /** نوسازی نشست و مجوزها (فاز ۳) — پس از بازگشت به برنامه یا ۴۰۳؛ بدون نیاز به خروج/ورود */
+      refreshSession: async () => {
+        try {
+          const me = await fetchMe();
+          if (!me) {
+            // نشست باطل شده — خروج امن محلی؛ دادهٔ کاربر قبلی باقی نمی‌ماند
+            get().logout();
+            return;
+          }
+          set({ me, loggedIn: true });
+        } catch {
+          /* خطای شبکه: وضعیت فعلی (بسته) حفظ می‌شود — هیچ مجوزی اضافه نمی‌شود */
+        }
       },
 
       logout: async () => {

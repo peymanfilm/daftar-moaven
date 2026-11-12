@@ -6,6 +6,7 @@
 import { handler, ok, parseBody } from "@/server/http";
 import { contactUpdateSchema } from "@/server/validators";
 import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { deleteContact, updateContact } from "@/server/services/contacts";
 import { isOffice } from "@/server/scope";
 import { prisma } from "@/lib/db";
@@ -28,6 +29,7 @@ async function assertCanModify(id: string, userId: string, userRole: string) {
 
 export const PATCH = handler(async (req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "contacts.write");
   const { id } = await params;
   await assertCanModify(id, user.id, user.userRole);
   const patch = await parseBody(req, contactUpdateSchema);
@@ -37,6 +39,7 @@ export const PATCH = handler(async (req: Request, { params }: Params) => {
 
 export const DELETE = handler(async (_req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "contacts.write");
   const { id } = await params;
   await assertCanModify(id, user.id, user.userRole);
   return ok(await deleteContact(id));

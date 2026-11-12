@@ -47,6 +47,11 @@ export interface ServerUser {
   isActive?: boolean;
   /** حذف نرم — برای کاربران بایگانی‌شده true */
   deleted?: boolean;
+  /**
+   * شناسهٔ مجوزهای مؤثر — خروجی policy engine سرور (فاز ۳: مبنای منو و guard).
+   * فقط از /api/auth/me پر می‌شود؛ منبع حقیقت سرور است.
+   */
+  permissions?: string[];
 }
 
 /** نقش سازمانی سرور → نوع نمایشی کلاینت (`kind`) */
@@ -80,9 +85,12 @@ export async function fetchUsers(): Promise<ServerUser[]> {
   return data.users;
 }
 
+/** کاربر واردشده + شناسهٔ مجوزهای مؤثر (مبنای منو و guard — فاز ۳) */
 export async function fetchMe(): Promise<ServerUser | null> {
-  const data = await apiGet<{ user: ServerUser | null }>("/api/auth/me");
-  return data.user;
+  const data = await apiGet<{ user: ServerUser | null; permissions?: string[] }>("/api/auth/me");
+  if (!data.user) return null;
+  // fail-closed: اگر سرور permissions نداد، خالی در نظر گرفته می‌شود
+  return { ...data.user, permissions: data.permissions ?? [] };
 }
 
 // ---------------- احراز هویت ----------------
@@ -92,13 +100,13 @@ export async function requestOtp(phone: string): Promise<{ sent: boolean; devCod
   return apiPost<{ sent: boolean; devCode: string | null }>("/api/auth/otp", { phone });
 }
 
-/** ورود اصلی سامانه: نام کاربری + رمز عبور */
+/** ورود اصلی سامانه: نام کاربری + رمز عبور (مجوزهای مؤثر هم برمی‌گردد) */
 export async function loginWithCredentials(input: {
   username: string;
   password: string;
 }): Promise<ServerUser> {
-  const data = await apiPost<{ user: ServerUser }>("/api/auth/verify", input);
-  return data.user;
+  const data = await apiPost<{ user: ServerUser; permissions?: string[] }>("/api/auth/verify", input);
+  return { ...data.user, permissions: data.permissions ?? [] };
 }
 
 export async function logoutSession(): Promise<void> {

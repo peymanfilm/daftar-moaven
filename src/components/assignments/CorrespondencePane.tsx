@@ -9,7 +9,8 @@
 import { useMemo, useState } from "react";
 import { FileText, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { useApp, isAdminRole } from "@/lib/store";
+import { useApp } from "@/lib/store";
+import { hasAnyPerm } from "@/lib/menu-registry";
 import { useMe, usePersonLookup } from "@/hooks/use-people";
 import { CORR_KIND_LABEL, type CorrReplyState, type DocType, type Assignment } from "@/lib/types";
 import { corrReplyStateOf, queryAssignments, type AssignmentQuery } from "@/lib/assignment-query";
@@ -68,7 +69,7 @@ export function CorrespondencePane({
 }) {
   const assignments = useApp((s) => s.assignments);
   const me = useMe();
-  const isOffice = isAdminRole(me);
+  const isOffice = hasAnyPerm(me?.permissions, ["assignments.create"]); // پان دبیرخانه — مجوزمحور
   const personById = usePersonLookup();
   const nowMs = useNow(REFRESH_INTERVAL_NORMAL);
   const now = useMemo(() => new Date(nowMs), [nowMs]);

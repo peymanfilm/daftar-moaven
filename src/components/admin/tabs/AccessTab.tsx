@@ -29,6 +29,7 @@ import {
   type EffectiveAccess,
 } from "@/lib/admin-api";
 import { AdminButton, AdminCard, AdminDialog, AdminInput, AdminSelect, AdminTextarea, Badge } from "../ui";
+import { hasAnyPerm } from "@/lib/menu-registry";
 
 type PaneKey = "users" | "roles" | "audit";
 
@@ -138,7 +139,8 @@ function EffectiveView({ data }: { data: EffectiveAccess }) {
   );
 }
 
-function EffectiveDialog({ userId, name, onClose }: { userId?: string; name: string; onClose: () => void }) {
+/** دیالوگ دسترسی مؤثر — در تب کنترل دسترسی و در «دسترسی‌های من» AdminShell استفاده می‌شود */
+export function EffectiveDialog({ userId, name, onClose }: { userId?: string; name: string; onClose: () => void }) {
   const [data, setData] = useState<EffectiveAccess | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -744,7 +746,11 @@ export function AccessTab({ me }: { me: ServerUser }) {
     return () => clearTimeout(t);
   }, [loadOverview]);
 
-  if (me.userRole !== "boss") {
+  // گیت پانل — مجوزمحور (نه نقش‌محور): هر پان با مجوز خودش باز می‌شود
+  const canUsers = hasAnyPerm(me.permissions, ["access.users.read"]);
+  const canRoles = hasAnyPerm(me.permissions, ["access.roles.read"]);
+  const canAudit = hasAnyPerm(me.permissions, ["access.audit.read"]);
+  if (!canUsers && !canRoles && !canAudit) {
     return (
       <AdminCard>
         <div className="p-8 text-center">
@@ -758,24 +764,34 @@ export function AccessTab({ me }: { me: ServerUser }) {
     );
   }
 
-  const panes: { key: PaneKey; label: string; icon: React.ElementType }[] = [
-    { key: "users", label: "کاربران و نقش‌ها", icon: Users },
-    { key: "roles", label: "نقش‌ها و مجوزها", icon: KeyRound },
-    { key: "audit", label: "تاریخچهٔ تغییرات", icon: History },
+  const panes: { key: PaneKey; label: string; icon: React.ElementType; allowed: boolean }[] = [
+    { key: "users", label: "کاربران و نقش‌ها", icon: Users, allowed: canUsers },
+    { key: "roles", label: "نقش‌ها و مجوزها", icon: KeyRound, allowed: canRoles },
+    { key: "audit", label: "تاریخچهٔ تغییرات", icon: History, allowed: canAudit },
   ];
+
+  // پان فعال — اگر پان جاری دیگر مجاز نبود، اولین پان مجاز نمایش داده می‌شود
+  const effectivePane: PaneKey =
+    (pane === "users" && canUsers) || (pane === "roles" && canRoles) || (pane === "audit" && canAudit)
+      ? pane
+      : canUsers
+        ? "users"
+        : canRoles
+          ? "roles"
+          : "audit";
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5 rounded-2xl border border-cborder bg-ccard p-1">
-          {panes.map((p) => (
+          {panes.filter((p) => p.allowed).map((p) => (
             <button
               key={p.key}
               type="button"
               onClick={() => setPane(p.key)}
               className={
                 "flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-bold transition-colors " +
-                (pane === p.key ? "bg-cprimary-soft text-cprimary" : "text-csoft hover:bg-ccard2")
+                (effectivePane === p.key ? "bg-cprimary-soft text-cprimary" : "text-csoft hover:bg-ccard2")
               }
             >
               <p.icon size={15} />
@@ -788,9 +804,10 @@ export function AccessTab({ me }: { me: ServerUser }) {
         </AdminButton>
       </div>
 
-      {pane === "users" && <UsersPane version={overview?.version ?? 1} />}
+      {effectivePane === "users" && canUsers && <UsersPane version={overview?.version ?? 1} />}
 
-      {pane === "roles" &&
+      {effectivePane === "roles" &&
+        canRoles &&
         (overviewError ? (
           <p className="rounded-xl border border-cdanger/30 bg-cdanger/10 px-3 py-4 text-center text-[13px] font-bold text-cdanger">
             {overviewError}
@@ -801,7 +818,7 @@ export function AccessTab({ me }: { me: ServerUser }) {
           <p className="py-8 text-center text-[13px] font-bold text-cmuted">در حال بارگذاری…</p>
         ))}
 
-      {pane === "audit" && <AuditPane />}
+      {effectivePane === "audit" && canAudit && <AuditPane />}
 
       {myAccessOpen && <EffectiveDialog name={me.name} onClose={() => setMyAccessOpen(false)} />}
     </div>

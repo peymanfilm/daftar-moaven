@@ -1,12 +1,13 @@
 "use client";
 
 // ورود اختصاصی پنل مدیریت — همان احراز هویت سرور، با ظاهر دسکتاپ
-// فقط نقش‌های «رئیس» و «مسئول دفتر» اجازهٔ ورود به پنل دارند.
+// شرط ورود: داشتن حداقل یک مجوز منو (مجوزمحور — فاز ۳)؛ نه شرط رشتهٔ نقش.
 
 import { useState } from "react";
 import { Eye, EyeOff, Lock, LogIn, ShieldAlert, User, Loader2 } from "lucide-react";
 import { loginWithCredentials, type ServerUser } from "@/lib/endpoints";
 import { errorMessage } from "@/lib/api";
+import { canEnterAdminPanel } from "@/lib/menu-registry";
 
 export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => void }) {
   const [username, setUsername] = useState("");
@@ -23,8 +24,8 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
     setBusy(true);
     try {
       const me = await loginWithCredentials({ username: "rahimi", password: "1234" });
-      if (me.userRole !== "boss" && me.userRole !== "secretary") {
-        setError("این پنل فقط برای «رئیس» و «مسئول دفتر» است");
+      if (!canEnterAdminPanel(me.permissions)) {
+        setError("به پنل مدیریت دسترسی ندارید — مجوز سازمانی فعالی برای شما ثبت نشده است");
         return;
       }
       onLoggedIn(me);
@@ -48,8 +49,8 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
     setBusy(true);
     try {
       const me = await loginWithCredentials({ username: u, password });
-      if (me.userRole !== "boss" && me.userRole !== "secretary") {
-        setError("این پنل فقط برای «رئیس» و «مسئول دفتر» است");
+      if (!canEnterAdminPanel(me.permissions)) {
+        setError("به پنل مدیریت دسترسی ندارید — مجوز سازمانی فعالی برای شما ثبت نشده است");
         return;
       }
       onLoggedIn(me);
@@ -157,8 +158,8 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
           )}
 
           <p className="mt-4 text-center text-[12.5px] leading-5 text-cmuted">
-            ورود کاربران عادی از طریق اپلیکیشن موبایل انجام می‌شود. این پنل فقط برای
-            نقش‌های «رئیس» و «مسئول دفتر» است.
+            ورود کاربران بدون مجوز سازمانی از طریق اپلیکیشن موبایل انجام می‌شود؛
+            این پنل بر اساس مجوزهای مؤثر هر کاربر باز می‌شود.
           </p>
         </div>
       </div>

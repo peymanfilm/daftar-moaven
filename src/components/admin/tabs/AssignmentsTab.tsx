@@ -17,6 +17,7 @@ import {
   Search,
 } from "lucide-react";
 import { toast } from "sonner";
+import { hasPerm } from "@/lib/menu-registry";
 import { fetchAllAssignments, fetchAllMissions, fetchAllUsers } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import {
@@ -239,11 +240,14 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
         <CardHeader
           title="تکالیف و مصوبات"
           subtitle={`${toFa(rows.length)} مورد ثبت‌شده — ${toFa(overdueCount)} تأخیردار`}
+          // دکمهٔ ایجاد — فقط با مجوز assignments.create (مدیرکل ایجاد تکلیف ندارد)
           action={
-            <AdminButton tone="primary" onClick={() => setCreateOpen(true)}>
-              <Plus size={13} />
-              تکلیف جدید
-            </AdminButton>
+            hasPerm(me.permissions, "assignments.create") ? (
+              <AdminButton tone="primary" onClick={() => setCreateOpen(true)}>
+                <Plus size={13} />
+                تکلیف جدید
+              </AdminButton>
+            ) : undefined
           }
         />
 
@@ -488,7 +492,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
       {menuTarget && (
         <ActionsMenuDialog
           a={menuTarget}
-          isBoss={me.userRole === "boss"}
+          actions={menuTarget.actions}
           onClose={() => setMenuTarget(null)}
           onPick={(kind) => {
             setMenuTarget(null);

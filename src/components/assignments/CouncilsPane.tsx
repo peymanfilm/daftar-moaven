@@ -7,7 +7,8 @@
 import { useMemo, useState } from "react";
 import { Gavel, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { useApp, isAdminRole } from "@/lib/store";
+import { useApp } from "@/lib/store";
+import { hasAnyPerm } from "@/lib/menu-registry";
 import { useMe, usePersonLookup } from "@/hooks/use-people";
 import type { Assignment, DocType } from "@/lib/types";
 import { queryAssignments, councilProgressFromSteps, type AssignmentQuery } from "@/lib/assignment-query";
@@ -65,7 +66,7 @@ export function CouncilsPane({
 }) {
   const assignments = useApp((s) => s.assignments);
   const me = useMe();
-  const isOffice = isAdminRole(me);
+  const isOffice = hasAnyPerm(me?.permissions, ["assignments.create"]); // پان دبیرخانه — مجوزمحور
   const personById = usePersonLookup();
   const nowMs = useNow(REFRESH_INTERVAL_NORMAL);
   const now = useMemo(() => new Date(nowMs), [nowMs]);
