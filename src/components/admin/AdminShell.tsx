@@ -299,8 +299,11 @@ export function AdminShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <AdminTopBar tab={tab} me={me} onOpenNav={() => setNavOpen(true)} />
-        <main className="slim-scroll flex-1 overflow-y-auto p-4">
-          <TabBody tab={tab} me={me} onNavigate={setTab} />
+        <main className="slim-scroll flex-1 overflow-y-auto">
+          {/* کانتینر مرکزی wide-first — عرض ثابت ۱۴۰۰ و حاشیهٔ متقارن روی مانیتورهای کشیده */}
+          <div className="mx-auto w-full max-w-[1400px] p-4 sm:px-6 lg:px-8 2xl:px-12">
+            <TabBody tab={tab} me={me} onNavigate={setTab} />
+          </div>
         </main>
       </div>
 
@@ -383,8 +386,10 @@ function AdminTopBar({
 }) {
   const title = menuItemById(tab)?.title ?? "";
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-cborder bg-ccard/95 px-4 py-3 backdrop-blur">
-      <div className="flex items-center gap-2.5">
+    <header className="sticky top-0 z-30 border-b border-cborder bg-ccard/95 backdrop-blur">
+      {/* محتوای سربرگ هم‌تراز با کانتینر مرکزی محتوا */}
+      <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8 2xl:px-12">
+        <div className="flex items-center gap-2.5">
         <button
           onClick={onOpenNav}
           className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft lg:hidden"
@@ -397,9 +402,10 @@ function AdminTopBar({
           <p className="text-[12.5px] text-cmuted">سامانهٔ کارساز — دفتر معاونت</p>
         </div>
       </div>
-      <span className="hidden items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[13px] font-bold text-csoft sm:inline-flex">
-        {me.name} · {ROLE_LABEL[me.userRole]}
-      </span>
+        <span className="hidden items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[13px] font-bold text-csoft sm:inline-flex">
+          {me.name} · {ROLE_LABEL[me.userRole]}
+        </span>
+      </div>
     </header>
   );
 }
