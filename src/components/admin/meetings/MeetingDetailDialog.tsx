@@ -40,7 +40,7 @@ import {
 } from "@/lib/types";
 import { MEAL_TYPE_LABEL, PARTICIPANT_ROLE_LABEL, SMS_KIND_LABEL, SMS_STATUS_LABEL, toFa } from "@/lib/sms-templates";
 import type { ServerUser } from "@/lib/endpoints";
-import { TYPE_STYLE } from "@/lib/constants";
+import { meetingTone } from "@/lib/constants";
 import { dateToKey, fmtJFull, meetingStartMs, startReached } from "@/lib/jalali";
 import { fmtCountdownLong, fmtDuration, fmtTime } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
@@ -149,7 +149,7 @@ export function MeetingDetailDialog({
 
   const cancelled = meeting.status === "cancelled";
   const st: MeetingStatus = meeting.status ?? "scheduled";
-  const style = TYPE_STYLE[meeting.type];
+  const tone = meetingTone(meeting.type);
   const isToday = meeting.dateKey === dateToKey(new Date());
   const guests = meeting.guests ?? [];
   const relatedNames = meeting.relatedUnitNames ?? [];
@@ -188,8 +188,8 @@ export function MeetingDetailDialog({
       <section className="rounded-2xl border border-cborder bg-ccard2 p-4">
         <div className="flex items-start gap-3">
           <span
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white"
-            style={{ background: style.bg }}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
+            style={{ background: tone.soft, color: tone.color }}
           >
             <CalendarDays size={22} />
           </span>
@@ -306,7 +306,14 @@ export function MeetingDetailDialog({
             role="status"
           >
             <div className="min-w-0">
-              <p className="text-[13.5px] font-bold text-csoft">
+              <p className="flex items-center gap-1.5 text-[13.5px] font-bold text-csoft">
+                {started && !ended && (
+                  <span
+                    className="pulse-dot h-2 w-2 shrink-0 rounded-full"
+                    style={{ background: "var(--success)" }}
+                    aria-hidden
+                  />
+                )}
                 {ended
                   ? "این رویداد زمانش گذشته است"
                   : started
