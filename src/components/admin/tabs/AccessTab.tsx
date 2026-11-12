@@ -100,20 +100,22 @@ function EffectiveView({ data }: { data: EffectiveAccess }) {
           این کاربر مجوز سازمانی فعالی ندارد.
         </p>
       ) : (
-        groups.map(([group, perms]) => (
-          <div key={group} className="rounded-xl border border-cborder bg-ccard2 p-3">
-            <p className="mb-2 text-[12.5px] font-black text-csoft">{group}</p>
-            <ul className="space-y-1.5">
-              {perms.map((p) => (
-                <li key={p.id} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
-                  <span className="font-bold text-ctext">{p.title}</span>
-                  <span className="font-semibold text-cmuted">— دامنه: {p.domainLabel}</span>
-                  {p.lockedOn && <Badge tone="primary">حفاظت‌شده</Badge>}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))
+        <div className="grid gap-3 md:grid-cols-2 md:items-start">
+          {groups.map(([group, perms]) => (
+            <div key={group} className="rounded-xl border border-cborder bg-ccard2 p-3">
+              <p className="mb-2 text-[12.5px] font-black text-csoft">{group}</p>
+              <ul className="space-y-1.5">
+                {perms.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
+                    <span className="font-bold text-ctext">{p.title}</span>
+                    <span className="font-semibold text-cmuted">— دامنه: {p.domainLabel}</span>
+                    {p.lockedOn && <Badge tone="primary">حفاظت‌شده</Badge>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       )}
 
       {data.constraints.length > 0 && (
@@ -579,8 +581,9 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
         </div>
       )}
 
-      {/* مجوزهای گروه‌بندی‌شده */}
-      {grouped.map(([group, perms]) => (
+      {/* مجوزهای گروه‌بندی‌شده — گرید تراکم‌دار روی صفحه‌های عریض */}
+      <div className="grid gap-3 xl:grid-cols-2 2xl:grid-cols-3 xl:items-start">
+        {grouped.map(([group, perms]) => (
         <div key={group} className="rounded-2xl border border-cborder bg-ccard p-3">
           <p className="mb-2 text-[13px] font-black text-csoft">{group}</p>
           <ul className="divide-y divide-cborder/60">
@@ -617,7 +620,8 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
             })}
           </ul>
         </div>
-      ))}
+        ))}
+      </div>
 
       <p className="text-[11.5px] font-semibold leading-5 text-cmuted">
         شناسهٔ فنی نقش‌ها و مجوزها از این صفحه قابل تغییر نیست و امکان ساخت نقش یا مجوز جدید وجود ندارد —
@@ -680,7 +684,7 @@ function AuditPane() {
       ) : (
         <>
           <p className="num text-[11.5px] font-semibold text-cmuted">{toFa(total)} رکورد ثبت‌شده — فقط‌خواندنی</p>
-          <ul className="space-y-2">
+          <ul className="grid gap-2 xl:grid-cols-2 xl:items-start">
             {rows.map((r) => (
               <li key={r.id} className="rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[12.5px]">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
