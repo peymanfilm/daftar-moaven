@@ -46,9 +46,10 @@ export function MeetingCard({
   const progress =
     ongoing && m.end > m.start ? Math.min(100, Math.max(0, ((nowMin - m.start) / (m.end - m.start)) * 100)) : 0;
 
-  // زمینهٔ کارت: نماز → سبزِ بازهٔ آزاد | در جریان → کارت توپر با حاشیهٔ پررنگ | بقیه → تینت ملایم رنگ نوع
-  const bg = isPrayer && !ongoing ? "var(--free-soft)" : ongoing ? "var(--card)" : tone.softer;
-  const border = isPrayer && !ongoing ? "var(--free-border)" : ongoing ? tone.color : tone.line;
+  // زمینهٔ کارت: نماز → سبزِ بازهٔ آزاد | بقیه → کارت خنثی؛ رنگ نوع فقط در نوار لبه/چیپ ملایم است
+  // تا فهرست رنگارنگ نشود. حاشیهٔ رنگی فقط برای رویداد «در جریان» (تأکید واقعی)
+  const bg = isPrayer && !ongoing ? "var(--free-soft)" : "var(--card)";
+  const border = isPrayer && !ongoing ? "var(--free-border)" : ongoing ? tone.color : "var(--card-border)";
   const accent = isCancelled ? "var(--danger)" : isDone ? "var(--success)" : tone.color;
 
   return (
@@ -91,7 +92,8 @@ export function MeetingCard({
           <StatusChip
             ongoing={ongoing}
             isPrayer={isPrayer}
-            solid={tone.color}
+            color={tone.color}
+            soft={tone.soft}
             label={TYPE_STYLE[m.type]?.short ?? meetingBadgeLabel(m.type)}
             lifeStatus={lifeStatus}
           />
@@ -104,7 +106,7 @@ export function MeetingCard({
             <span className={isCancelled ? "line-through decoration-cdanger/60" : ""}>{m.title}</span>
           </div>
           {m.owners.includes("boss") && (
-            <span className="shrink-0 rounded-full border border-cdanger/20 bg-cdanger/10 px-1.5 py-0.5 text-[10.5px] font-bold text-cdanger">
+            <span className="shrink-0 rounded-full border border-cprimary/20 bg-cprimary-soft px-1.5 py-0.5 text-[10.5px] font-bold text-cprimary">
               با رئیس
             </span>
           )}
@@ -150,7 +152,7 @@ export function MeetingCard({
           {/* مدت — برای رویداد در جریان، زمان باقی‌مانده خواناتر و کاربردی‌تر است */}
           <span className="num flex shrink-0 items-center gap-1">
             <Clock size={10.5} />
-            {ongoing ? `${fmtDuration(m.end - nowMin)} مانده` : fmtDuration(m.end - m.start)}
+            {ongoing ? `${fmtDuration(m.end - nowMin)} تا پایان` : fmtDuration(m.end - m.start)}
           </span>
           {onEdit && (
             <button
@@ -190,27 +192,34 @@ export function MeetingCard({
 
 // ---------------- شیت اعضای رویداد (لمس آواتارها) ----------------
 
-// چیپ وضعیت کارت: «انجام شد» / «انجام نشد» / «در جریان» / «نماز» / برچسب نوع — استخراج‌شده برای خوانایی
+// چیپ وضعیت کارت: «انجام شد» / «لغو شد» / «در جریان» / «نماز» / برچسب نوع — استخراج‌شده برای خوانایی
+// همهٔ چیپ‌ها ملایم‌اند (زمینهٔ کم‌رنگ + متن رنگی) تا فهرست اغراق رنگی نداشته باشد؛
+// قرمز فقط برای «لغو شد» (هشدار واقعی) به‌کار می‌رود
 function StatusChip({
   ongoing,
   isPrayer,
-  solid,
+  color,
+  soft,
   label,
   lifeStatus,
 }: {
   ongoing: boolean;
   isPrayer: boolean;
-  solid: string;
+  color: string;
+  soft: string;
   label: string;
   lifeStatus: MeetingStatus;
 }) {
   // چیپ در عرض تنگ (۳۶۰px) باید بتواند جمع شود — وگرنه از لبهٔ کارت بیرون می‌زند و بریده می‌شود
   const cls =
-    "min-w-0 max-w-full truncate rounded-md px-1.5 py-[2.5px] text-[11px] font-extrabold leading-none text-white";
+    "min-w-0 max-w-full truncate rounded-md px-1.5 py-[2.5px] text-[11px] font-extrabold leading-none";
   // وضعیت چرخهٔ عمر اولویت دارد — نتیجهٔ رویداد مهم‌تر از نوع آن است
   if (lifeStatus === "done") {
     return (
-      <span className={"flex items-center gap-1 " + cls} style={{ background: "var(--success)" }}>
+      <span
+        className={"flex items-center gap-1 " + cls}
+        style={{ background: "color-mix(in srgb, var(--success) 14%, transparent)", color: "var(--success)" }}
+      >
         <CheckCircle2 size={11} aria-hidden />
         {MEETING_STATUS_META.done.label}
       </span>
@@ -218,7 +227,10 @@ function StatusChip({
   }
   if (lifeStatus === "cancelled") {
     return (
-      <span className={"flex items-center gap-1 " + cls} style={{ background: "var(--danger)" }}>
+      <span
+        className={"flex items-center gap-1 " + cls}
+        style={{ background: "color-mix(in srgb, var(--danger) 14%, transparent)", color: "var(--danger)" }}
+      >
         <XCircle size={11} aria-hidden />
         {MEETING_STATUS_META.cancelled.label}
       </span>
@@ -226,8 +238,8 @@ function StatusChip({
   }
   if (ongoing) {
     return (
-      <span className={"flex items-center gap-1 " + cls} style={{ background: solid }}>
-        <span className="pulse-dot h-1 w-1 rounded-full bg-white" />
+      <span className={"flex items-center gap-1 " + cls} style={{ background: soft, color }}>
+        <span className="pulse-dot h-1 w-1 rounded-full" style={{ background: color }} />
         در جریان
       </span>
     );
@@ -235,14 +247,14 @@ function StatusChip({
   if (isPrayer) {
     // چیپ اختصاصی نماز با آیکن ماه و ستاره
     return (
-      <span className={"flex items-center gap-1 " + cls} style={{ background: solid }}>
+      <span className={"flex items-center gap-1 " + cls} style={{ background: soft, color }}>
         <PrayerMark size={10} color="currentColor" />
         {label}
       </span>
     );
   }
   return (
-    <span className={cls} style={{ background: solid }}>
+    <span className={cls} style={{ background: soft, color }}>
       {label}
     </span>
   );

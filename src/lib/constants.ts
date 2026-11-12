@@ -26,7 +26,7 @@ export const TYPE_STYLE: Record<MeetingType, { bg: string; text: string; short: 
   internal_deputy: { bg: "bg-cprimary", text: "text-cprimary", short: "جلسه" },
   internal_external_deputy: { bg: "bg-ccard2", text: "text-csoft", short: "جلسه" },
   internal_applicant: { bg: "bg-ccard2", text: "text-ctext", short: "ملاقات" },
-  internal_presidency: { bg: "bg-cdanger/15", text: "text-cdanger", short: "ریاست" },
+  internal_presidency: { bg: "bg-ccard2", text: "text-csoft", short: "ریاست" },
   // برون سازمانی
   external_teaching: { bg: "bg-cprimary", text: "text-cprimary", short: "تدریس" },
   external_training: { bg: "bg-cprimary-soft", text: "text-cprimary", short: "بازدید" },
@@ -45,7 +45,8 @@ export const MEETING_TYPE_TONE: Record<MeetingType, string> = {
   external_training: "--indigo",
   internal_deputy: "--primary",
   internal_external_deputy: "--primary",
-  internal_presidency: "--danger",
+  // «ریاست» خنثی (اسلیت) — قرمز فقط برای هشدار (لغو/هشدار اهمیت) است نه رنگ کارت
+  internal_presidency: "--slate",
   internal_applicant: "--warn",
   external_applicant: "--warn",
   external_meeting: "--success",
