@@ -4,7 +4,8 @@
 import { handler, ok, parseBody, parseQuery } from "@/server/http";
 import { assignmentListQuerySchema, createAssignmentSchema } from "@/server/validators";
 import { createAssignment, listAssignments } from "@/server/services/assignments";
-import { requireRole, requireUser } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { maskResponseForViewer } from "@/server/scope";
 import { serializeAssignment } from "@/server/serializers";
 
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = handler(async (req: Request) => {
   const user = await requireUser();
+  await assertPermission(user, "assignments.read");
   const q = parseQuery(req, assignmentListQuerySchema);
   const assignments = await listAssignments({
     status: q.status,
@@ -35,7 +37,8 @@ export const GET = handler(async (req: Request) => {
 
 export const POST = handler(async (req: Request) => {
   // ایجاد/ابلاغ تکلیف فقط برای معاون و مسئول دفتر است
-  const user = await requireRole("boss", "secretary");
+  const user = await requireUser();
+  await assertPermission(user, "assignments.create");
   const input = await parseBody(req, createAssignmentSchema);
   const assignment = await createAssignment(input, user.id);
   return ok({ assignment: serializeAssignment(assignment) }, 201);

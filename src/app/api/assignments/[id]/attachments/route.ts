@@ -12,6 +12,7 @@ import {
   listAttachments,
 } from "@/server/services/assignments";
 import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { serializeAttachment } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -21,6 +22,7 @@ type Params = { params: Promise<{ id: string }> };
 
 export const GET = handler(async (_req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "assignments.read");
   const { id } = await params;
   const rows = await listAttachments(id, user);
   return ok({ attachments: rows.map(serializeAttachment) });
@@ -28,6 +30,7 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
 
 export const POST = handler(async (req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "assignments.update");
   const { id } = await params;
   const input = await parseBody(req, attachmentCreateSchema);
   const created = await createAttachment(id, input, user);
@@ -36,6 +39,7 @@ export const POST = handler(async (req: Request, { params }: Params) => {
 
 export const DELETE = handler(async (req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "assignments.update");
   const { id } = await params;
   const attachmentId = new URL(req.url).searchParams.get("attachmentId") ?? "";
   if (!attachmentId) throw ApiError.badRequest("شناسهٔ مستند لازم است");

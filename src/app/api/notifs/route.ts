@@ -4,7 +4,8 @@
 import { handler, ok, parseBody, parseQuery } from "@/server/http";
 import { createNotifSchema, notifListQuerySchema } from "@/server/validators";
 import { createNotif, listNotifs } from "@/server/services/notifs";
-import { requireRole, requireUser } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { serializeNotif } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -18,7 +19,8 @@ export const GET = handler(async (req: Request) => {
 });
 
 export const POST = handler(async (req: Request) => {
-  const user = await requireRole("boss", "secretary");
+  const user = await requireUser();
+  await assertPermission(user, "settings.manage");
   const input = await parseBody(req, createNotifSchema);
   const notif = await createNotif({ ...input, authorId: user.id });
   return ok({ notif: serializeNotif({ ...notif, reads: [] }, user.id) }, 201);

@@ -10,7 +10,8 @@ import {
   getLocation,
   updateLocation,
 } from "@/server/services/locations";
-import { requireRole } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { serializeLocation } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -19,13 +20,13 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export const GET = handler(async (_req: Request, { params }: Params) => {
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "settings.manage");
   const { id } = await params;
   return ok({ location: serializeLocation(await getLocation(id)) });
 });
 
 export const PATCH = handler(async (req: Request, { params }: Params) => {
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "settings.manage");
   const { id } = await params;
   const patch = await parseBody(req, updateLocationSchema);
 
@@ -38,7 +39,7 @@ export const PATCH = handler(async (req: Request, { params }: Params) => {
 });
 
 export const DELETE = handler(async (_req: Request, { params }: Params) => {
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "settings.manage");
   const { id } = await params;
   return ok({ location: serializeLocation(await deactivateLocation(id)) });
 });

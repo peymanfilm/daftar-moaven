@@ -1088,3 +1088,56 @@ model AssignmentFollowUp {
   @@index([assignmentId])
   @@map("assignment_followups")
 }
+
+// ============================================================================
+// کنترل دسترسی داینامیک — نقش‌ها، مجوزها و تاریخچه (فاز RBAC)
+// ============================================================================
+
+/// مجوز فعال هر نقش — فقط مجوزهای غیرقفل؛ مجوزهای قفل در کاتالوگ کد enforce می‌شوند
+/// (src/server/permissions.ts تک‌منبعِ سقف اختیارات است و جدول هرگز قفل را باز نمی‌کند)
+model RolePermission {
+  id           String   @id @default(cuid())
+  role         UserRole
+  /// شناسهٔ پایدار کاتالوگ مجوزها — مثل "meetings.update"
+  permissionId String
+  enabled      Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+
+  @@unique([role, permissionId])
+  @@map("role_permissions")
+}
+
+/// تاریخچهٔ تغییرات دسترسی — فقط ثبت؛ از هیچ مسیری قابل ویرایش یا حذف نیست
+model AccessAudit {
+  id             String   @id @default(cuid())
+  /// انجام‌دهندهٔ تغییر — نام به‌صورت اسنپ‌شات ذخیره می‌شود تا پس از حذف کاربر باقی بماند
+  actorId        String?
+  actorName      String?
+  actorRole      String?
+  /// role_changed | permission_changed
+  action         String
+  /// کاربر هدف (برای تغییر نقش)
+  targetUserId   String?
+  targetUserName String?
+  /// نقش هدف (برای تغییر مجوز) یا نقش قبلی/جدید (برای تغییر نقش)
+  targetRole     String?
+  permissionId   String?
+  before         Json?
+  after          Json?
+  /// دلیل تغییر — الزامی در مسیرهای تغییر نقش و مجوز
+  reason         String?
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetUserId])
+  @@map("access_audit")
+}
+
+/// نسخهٔ تنظیمات دسترسی — هر تغییر نقش/مجوز این نسخه را بالا می‌برد تا کش سرور باطل شود
+model AccessState {
+  id        String   @id @default("singleton")
+  version   Int      @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@map("access_state")
+}

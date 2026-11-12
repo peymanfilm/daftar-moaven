@@ -3,7 +3,8 @@
 
 import { handler, ApiError } from "@/server/http";
 import { NextResponse } from "next/server";
-import { requireRole } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { getOrCreateSmsDeviceToken } from "@/server/sms";
 import { buildDeviceAgentScript } from "@/server/device-agent";
 
@@ -11,7 +12,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const GET = handler(async (req: Request): Promise<NextResponse> => {
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "settings.manage");
 
   const token = await getOrCreateSmsDeviceToken();
   const url = new URL(req.url);

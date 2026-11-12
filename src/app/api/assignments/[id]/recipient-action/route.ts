@@ -7,6 +7,7 @@ import { handler, ok, parseBody } from "@/server/http";
 import { recipientActionSchema } from "@/server/validators";
 import { setRecipientAction } from "@/server/services/assignments";
 import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { serializeAssignment } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -16,6 +17,7 @@ type Params = { params: Promise<{ id: string }> };
 
 export const POST = handler(async (req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "responses.create");
   const { id } = await params;
   const input = await parseBody(req, recipientActionSchema);
   const updated = await setRecipientAction(id, input, user);

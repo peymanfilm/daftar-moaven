@@ -6,6 +6,7 @@ import { handler, ok, parseBody } from "@/server/http";
 import { updateMissionSchema } from "@/server/validators";
 import { getMission, getMissionLinks, removeMission, updateMission } from "@/server/services/missions";
 import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import { serializeMission } from "@/server/serializers";
 
 export const runtime = "nodejs";
@@ -22,6 +23,7 @@ export const GET = handler(async (_req: Request, { params }: Params) => {
 
 export const PATCH = handler(async (req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "missions.write");
   const { id } = await params;
   const patch = await parseBody(req, updateMissionSchema);
   // نوشتن فقط برای دفتر یا همسفر همان ماموریت (کنترل در سرویس اعمال می‌شود)
@@ -30,6 +32,7 @@ export const PATCH = handler(async (req: Request, { params }: Params) => {
 
 export const DELETE = handler(async (_req: Request, { params }: Params) => {
   const user = await requireUser();
+  await assertPermission(user, "missions.write");
   const { id } = await params;
   await removeMission(id, user);
   return ok({ deleted: true });

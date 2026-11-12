@@ -5,7 +5,8 @@
 
 import { handler, ok, parseBody } from "@/server/http";
 import { deviceTokenActionSchema } from "@/server/validators";
-import { requireRole } from "@/server/auth";
+import { requireUser } from "@/server/auth";
+import { assertPermission } from "@/server/access";
 import {
   clearSmsDeviceToken,
   getOrCreateSmsDeviceToken,
@@ -17,7 +18,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const POST = handler(async (req: Request) => {
-  await requireRole("boss", "secretary");
+  await assertPermission(await requireUser(), "settings.manage");
   const { action } = await parseBody(req, deviceTokenActionSchema);
 
   if (action === "disable") {
