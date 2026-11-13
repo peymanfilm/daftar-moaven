@@ -5,8 +5,14 @@
 //
 // پنل مستقیماً با همان API سرور موبایل کار می‌کند تا نگاشت UI و کنترل دسترسی
 // هم‌روند بماند.
+//
+// صفحه‌بندی سمت سرور: فیلتر/جست‌وجو/مرتب‌سازی روی «کل مجموعهٔ مجاز» در سرور
+// اجرا می‌شود (نه فقط ردیف‌های صفحهٔ جاری)؛ شمارنده‌های کاشی‌ها (facets) نیز از
+// سرور می‌آید تا با صفحه‌بندی تغییر نکنند. متن‌های سنگین سند (زمینهٔ نامه، متن
+// مصوبه، شرح ابلاغیه، ساعت دستور) از پاسخ فهرست حذف شده‌اند و هنگام ویرایش/
+// جزئیات از مسیر جزئیات واکشی می‌شود.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ClipboardList,
   Eye,
@@ -18,7 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { hasPerm } from "@/lib/menu-registry";
-import { fetchAllAssignments, fetchAllMissions, fetchAllUsers } from "@/lib/admin-api";
+import { fetchAllMissions, fetchAllUsers } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import {
   ASSIGNMENT_STATUS_LABEL,
@@ -30,16 +36,22 @@ import {
   type Importance,
 } from "@/lib/types";
 import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
-import { deadlineInfo, minutesToDeadline } from "@/lib/deadlines";
+import { deadlineInfo } from "@/lib/deadlines";
 import { useNow } from "@/hooks/use-now";
-import type { AssignmentListFilter, ServerUser } from "@/lib/endpoints";
+import {
+  fetchAssignmentsPage,
+  fetchAssignmentDetail,
+  type AssignmentListFacets,
+  type AssignmentListFilter,
+  type ServerUser,
+} from "@/lib/endpoints";
 import type { Mission } from "@/lib/types";
 import { toFa } from "@/lib/format";
 
 import {
   AdminButton,
   AdminCard,
-  AdminInput,
+
   AdminPagination,
   AdminSelect,
   Badge,
@@ -79,10 +91,24 @@ const STATUS_TONE: Record<AssignmentStatus, "primary" | "warn" | "success" | "ne
   archived: "neutral",
 };
 
+/** تأخیر ارسال جست‌وجو به سرور — تایپ سریع نباید طوفان درخواست بسازد */
+const SEARCH_DEBOUNCE_MS = 300;
+
 export function AssignmentsTab({ me }: { me: ServerUser }) {
+  // ردیف‌های صفحهٔ جاری — از سرور با فیلترهای کامل می‌آید
   const [rows, setRows] = useState<Assignment[]>([]);
+  const [meta, setMeta] = useState<{ page: number; pageSize: number; total: number; hasMore: boolean }>({
+    page: 1,
+    pageSize: 12,
+    total: 0,
+    hasMore: false,
+  });
+  // شمارنده‌های کلی — همان کاشی‌های قبلی، اکنون از سرور (مستقل از صفحهٔ جاری)
+  const [facets, setFacets] = useState<AssignmentListFacets | null>(null);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  // متن تأخیرشده که واقعاً به سرور می‌رود
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
   const [importance, setImportance] = useState<ImportanceFilter>("");
   const [docType, setDocType] = useState<DocType | "">("");
@@ -90,24 +116,23 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
   const [assignee, setAssignee] = useState("");
   const [range, setRange] = useState<"" | "week" | "month" | "overdue" | "dueSoon">("");
   const [sort, setSort] = useState<"deadline" | "created" | "priority">("deadline");
+  const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Assignment | null>(null);
+  const [detail, setDetail] = useState<Assignment | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [menuTarget, setMenuTarget] = useState<Assignment | null>(null);
   const [action, setAction] = useState<{ a: Assignment; kind: ActionKind } | null>(null);
   const [users, setUsers] = useState<ServerUser[]>([]);
   const [missions, setMissions] = useState<Mission[]>([]);
-  const [page, setPage] = useState(1);
   const PAGE_SIZE = 12;
   const now = useNow(30_000);
 
-  const reload = async () => {
-    try {
-      setRows(await fetchAllAssignments());
-    } catch (error) {
-      toast.error(errorMessage(error));
-    }
-  };
+  // تأخیر جست‌وجو — تغییر متن بلافاصله درخواست نمی‌زند
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [query]);
 
   // کاربران و ماموریت‌ها فقط یک‌بار بارگذاری می‌شوند — کاربران بایگانی‌شده هم برای
   // فیلتر مسئول و جست‌وجوی نام مدیرکلِ زمان ثبت لازم‌اند (سابقهٔ تکالیف قدیمی)
@@ -123,9 +148,8 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
     })();
   }, []);
 
-  // فهرست تکالیف با فیلترهای سمت سرور (مسئول / بازهٔ مهلت / مرتب‌سازی)
-  useEffect(() => {
-    let alive = true;
+  // فیلترهای سمت سرور — هر تغییر فیلتر/جست‌وجو صفحه به ۱ بازنشانی می‌شود
+  const buildFilter = (): AssignmentListFilter => {
     const todayKey = dateToKey(new Date());
     const rangeFilter: Partial<AssignmentListFilter> =
       range === "week"
@@ -137,15 +161,32 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
             : range === "dueSoon"
               ? { dueSoon: true }
               : {};
+    return {
+      ...(status ? { status } : {}),
+      ...(importance ? { importance } : {}),
+      ...(docType ? { docType } : {}),
+      ...(debouncedQuery ? { q: debouncedQuery } : {}),
+      ...(assignee ? { mainDgId: assignee } : {}),
+      sort,
+      ...rangeFilter,
+      includeArchived: true,
+    };
+  };
+
+  // واکشی صفحهٔ جاری + شمارنده‌ها؛ فیلتر/جست‌وجو/مرتب‌سازی روی کل مجموعهٔ مجاز
+  // در سرور اعمال می‌شود — نه صرفاً رکوردهای همین صفحه
+  useEffect(() => {
+    let alive = true;
     void (async () => {
       try {
-        const rs = await fetchAllAssignments({
-          ...(assignee ? { mainDgId: assignee } : {}),
-          sort,
-          ...rangeFilter,
+        const res = await fetchAssignmentsPage(buildFilter(), page, {
+          pageSize: PAGE_SIZE,
+          includeFacets: true,
         });
         if (!alive) return;
-        setRows(rs);
+        setRows(res.items);
+        setMeta({ page: res.meta.page, pageSize: res.meta.pageSize, total: res.meta.total, hasMore: res.meta.hasMore });
+        if (res.meta.facets) setFacets(res.meta.facets);
       } catch (error) {
         toast.error(errorMessage(error));
       } finally {
@@ -155,82 +196,78 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
     return () => {
       alive = false;
     };
-  }, [assignee, sort, range]);
+    // buildFilter هر رندر نو ساخته می‌شود — وابستگی‌ها صریح نگه داشته می‌شوند
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, status, importance, docType, debouncedQuery, assignee, range, sort]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return rows.filter((a) => {
-      if (docType && a.docType !== docType) return false;
-      if (status && a.status !== status) return false;
-      if (importance && a.importance !== importance) return false;
-      if (!q) return true;
-      return (
-        a.title.toLowerCase().includes(q) ||
-        a.letterNo.toLowerCase().includes(q) ||
-        (a.docContext ?? "").toLowerCase().includes(q) ||
-        /* جست‌وجو با نام مدیرکل زمان ثبت — حتی پس از جابه‌جایی/بایگانی مدیرکل */
-        (a.mainDgName ?? "").toLowerCase().includes(q)
-      );
-    });
-  }, [rows, query, status, importance, docType]);
-
+  // تغییر هر فیلتر → صفحهٔ اول (سرور با همان فیلتر جدید پاسخ می‌دهد)
   useEffect(() => {
     setPage(1);
-  }, [query, status, importance, docType, assignee, range, sort]);
+  }, [status, importance, docType, debouncedQuery, assignee, range, sort]);
 
-  const paginated = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE;
-    return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, page]);
-
-  const detail = detailId ? rows.find((a) => a.id === detailId) ?? null : null;
-
-  const overdueCount = rows.filter(
-    (a) => a.status !== "archived" && minutesToDeadline(a, new Date(now)) < 0,
-  ).length;
-
-  const analytics = useMemo(() => {
-    const byStatus: Record<AssignmentStatus, number> = {
-      active: 0,
-      awaiting_ext: 0,
-      awaiting_closure: 0,
-      archived: 0,
-    };
-    const byImportance: Record<Importance, number> = { normal: 0, urgent: 0, critical: 0 };
-    let dueSoon = 0;
-    const ref = new Date(now);
-    for (const a of rows) {
-      byStatus[a.status] += 1;
-      byImportance[a.importance] += 1;
-      if (a.status !== "archived") {
-        const mins = minutesToDeadline(a, ref);
-        if (mins >= 0 && mins <= 48 * 60) dueSoon += 1;
-      }
+  const reload = async () => {
+    try {
+      const res = await fetchAssignmentsPage(buildFilter(), page, {
+        pageSize: PAGE_SIZE,
+        includeFacets: true,
+      });
+      setRows(res.items);
+      setMeta({ page: res.meta.page, pageSize: res.meta.pageSize, total: res.meta.total, hasMore: res.meta.hasMore });
+      if (res.meta.facets) setFacets(res.meta.facets);
+    } catch (error) {
+      toast.error(errorMessage(error));
     }
-    return { byStatus, byImportance, dueSoon };
-  }, [rows, now]);
+  };
+
+  // شمارنده‌ها از facets سرور — همان فرمول دقیقه‌ای قبلی، مستقل از صفحهٔ جاری
+  const overdueCount = facets?.overdue ?? 0;
+
+  // ویرایش/جزئیات: متن‌های سنگین سند از مسیر جزئیات واکشی می‌شود
+  const openEdit = async (a: Assignment) => {
+    try {
+      const full = await fetchAssignmentDetail(a.id);
+      setEditTarget(full.assignment);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+  const openDetail = async (a: Assignment) => {
+    setDetailId(a.id);
+    try {
+      const full = await fetchAssignmentDetail(a.id);
+      setDetail(full.assignment);
+    } catch (error) {
+      toast.error(errorMessage(error));
+      setDetail(null);
+      setDetailId(null);
+    }
+  };
+  const closeDetail = () => {
+    setDetailId(null);
+    setDetail(null);
+  };
 
   return (
     <div className="space-y-4">
-      {/* کاشی‌های آمار — کلیک روی هر کاشی همان فیلتر را اعمال می‌کند (قابلیت جدید) */}
+      {/* کاشی‌های آمار — کلیک روی هر کاشی همان فیلتر را اعمال می‌کند؛ مقادیر از سرور */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <AnalyticsTile label="در حال اقدام" value={analytics.byStatus.active} tone="text-cprimary" active={status === "active"} onClick={() => setStatus((s) => (s === "active" ? "" : "active"))} />
-        <AnalyticsTile label="در انتظار تمدید" value={analytics.byStatus.awaiting_ext} tone="text-cwarn" active={status === "awaiting_ext"} onClick={() => setStatus((s) => (s === "awaiting_ext" ? "" : "awaiting_ext"))} />
-        <AnalyticsTile label="در انتظار اختتام" value={analytics.byStatus.awaiting_closure} tone="text-cwarn" active={status === "awaiting_closure"} onClick={() => setStatus((s) => (s === "awaiting_closure" ? "" : "awaiting_closure"))} />
-        <AnalyticsTile label="بایگانی‌شده" value={analytics.byStatus.archived} tone="text-csuccess" active={status === "archived"} onClick={() => setStatus((s) => (s === "archived" ? "" : "archived"))} />
+        <AnalyticsTile label="در حال اقدام" value={facets?.byStatus.active ?? 0} tone="text-cprimary" active={status === "active"} onClick={() => setStatus((s) => (s === "active" ? "" : "active"))} />
+        <AnalyticsTile label="در انتظار تمدید" value={facets?.byStatus.awaiting_ext ?? 0} tone="text-cwarn" active={status === "awaiting_ext"} onClick={() => setStatus((s) => (s === "awaiting_ext" ? "" : "awaiting_ext"))} />
+        <AnalyticsTile label="در انتظار اختتام" value={facets?.byStatus.awaiting_closure ?? 0} tone="text-cwarn" active={status === "awaiting_closure"} onClick={() => setStatus((s) => (s === "awaiting_closure" ? "" : "awaiting_closure"))} />
+        <AnalyticsTile label="بایگانی‌شده" value={facets?.byStatus.archived ?? 0} tone="text-csuccess" active={status === "archived"} onClick={() => setStatus((s) => (s === "archived" ? "" : "archived"))} />
         <AnalyticsTile label="تأخیردار" value={overdueCount} tone="text-cdanger" active={range === "overdue"} onClick={() => setRange((r) => (r === "overdue" ? "" : "overdue"))} />
-        <AnalyticsTile label="نزدیک مهلت (۴۸ ساعت)" value={analytics.dueSoon} tone="text-cwarn" active={range === "dueSoon"} onClick={() => setRange((r) => (r === "dueSoon" ? "" : "dueSoon"))} />
-        <AnalyticsTile label="عادی" value={analytics.byImportance.normal} tone="text-cprimary" active={importance === "normal"} onClick={() => setImportance((i) => (i === "normal" ? "" : "normal"))} />
+        <AnalyticsTile label="نزدیک مهلت (۴۸ ساعت)" value={facets?.dueSoon ?? 0} tone="text-cwarn" active={range === "dueSoon"} onClick={() => setRange((r) => (r === "dueSoon" ? "" : "dueSoon"))} />
+        <AnalyticsTile label="عادی" value={facets?.byImportance.normal ?? 0} tone="text-cprimary" active={importance === "normal"} onClick={() => setImportance((i) => (i === "normal" ? "" : "normal"))} />
         <AnalyticsTile
           label="فوری"
-          value={analytics.byImportance.urgent}
+          value={facets?.byImportance.urgent ?? 0}
           tone="text-cdanger"
           active={importance === "urgent"}
           onClick={() => setImportance((i) => (i === "urgent" ? "" : "urgent"))}
         />
         <AnalyticsTile
           label="آنی و حائز اهمیت"
-          value={analytics.byImportance.critical}
+          value={facets?.byImportance.critical ?? 0}
           tone="text-cdanger"
           active={importance === "critical"}
           onClick={() => setImportance((i) => (i === "critical" ? "" : "critical"))}
@@ -239,7 +276,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
       <AdminCard>
         <CardHeader
           title="تکالیف و مصوبات"
-          subtitle={`${toFa(rows.length)} مورد ثبت‌شده — ${toFa(overdueCount)} تأخیردار`}
+          subtitle={`${toFa(meta.total)} مورد — صفحهٔ ${toFa(meta.page)} از ${toFa(Math.max(1, Math.ceil(meta.total / PAGE_SIZE)))} — ${toFa(overdueCount)} تأخیردار`}
           // دکمهٔ ایجاد — فقط با مجوز assignments.create (مدیرکل ایجاد تکلیف ندارد)
           action={
             hasPerm(me.permissions, "assignments.create") ? (
@@ -257,7 +294,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="جست‌وجوی موضوع، شماره یا زمینه..."
+              placeholder="جست‌وجوی موضوع، شماره، زمینه یا نام مجری..."
               className="w-full bg-transparent text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
             />
           </div>
@@ -365,7 +402,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
 
         {loading ? (
           <EmptyState icon={<ClipboardList size={20} />} title="در حال بارگذاری تکالیف..." />
-        ) : filtered.length === 0 ? (
+        ) : rows.length === 0 ? (
           <EmptyState icon={<ClipboardList size={20} />} title="تکلیفی یافت نشد" />
         ) : (
           <>
@@ -383,7 +420,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
               </tr>
             </thead>
             <tbody>
-              {paginated.map((a) => {
+              {rows.map((a) => {
                 const dl = deadlineInfo(a, new Date(now));
                 return (
                   <tr key={a.id}>
@@ -439,7 +476,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
                         <AdminButton
                           tone="ghost"
                           className="px-2 py-1 text-[13px]"
-                          onClick={() => setDetailId(a.id)}
+                          onClick={() => void openDetail(a)}
                         >
                           <Eye size={13} />
                           جزئیات
@@ -447,7 +484,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
                         <AdminButton
                           tone="ghost"
                           className="px-2 py-1 text-[13px]"
-                          onClick={() => setEditTarget(a)}
+                          onClick={() => void openEdit(a)}
                         >
                           <Pencil size={13} />
                           ویرایش
@@ -467,7 +504,8 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
               })}
             </tbody>
           </TableWrap>
-          <AdminPagination page={page} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />
+          {/* صفحه‌بندی سمت سرور — total از شمارش کل مجموعهٔ فیلترشده */}
+          <AdminPagination page={meta.page} pageSize={PAGE_SIZE} total={meta.total} onPageChange={setPage} />
         </>)}
 
       </AdminCard>
@@ -478,13 +516,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
           onClose={() => setCreateOpen(false)}
           onDone={() => {
             setCreateOpen(false);
-            void (async () => {
-              try {
-                setRows(await fetchAllAssignments());
-              } catch (error) {
-                toast.error(errorMessage(error));
-              }
-            })();
+            void reload();
           }}
         />
       )}
@@ -525,17 +557,17 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
         />
       )}
 
-      {detail && (
+      {detailId && detail && (
         <AssignmentDetailDialog
           a={detail}
           users={users}
-          onClose={() => setDetailId(null)}
+          onClose={closeDetail}
           onEdit={(a) => {
-            setDetailId(null);
-            setEditTarget(a);
+            closeDetail();
+            void openEdit(a);
           }}
           onOpenActions={(a) => {
-            setDetailId(null);
+            closeDetail();
             setMenuTarget(a);
           }}
         />

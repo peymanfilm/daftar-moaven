@@ -10,18 +10,24 @@ export type NotifRecord = Prisma.NotifGetPayload<{ include: typeof notifInclude 
 /**
  * اعلان‌ها از دید یک کاربر. در این نسخه همهٔ اعلان‌ها سراسری‌اند؛
  * ساختار `NotifRead` امکان هدف‌گیری آینده را بدون تغییر اسکیما می‌دهد.
+ * وضعیت خواندن فقط برای همین کاربر واکشی می‌شود — ردیف‌های خواندنِ سایر
+ * کاربران به کلاینت نمی‌آیند (هر اعلان تا ~۱۰۰ خواننده دارد؛ در فهرست
+ * به‌جای همهٔ ردیف‌ها فقط همین‌قدر کافی است) و خروجی سریالایزر تغییر نمی‌کند.
  */
-export async function listNotifs(filter: { unreadOnly?: boolean; limit?: number } = {}) {
+export async function listNotifs(
+  filter: { unreadOnly?: boolean; limit?: number },
+  userId: string,
+) {
   return prisma.notif.findMany({
     where: filter.unreadOnly ? { reads: { none: {} } } : {},
-    include: notifInclude,
+    include: { reads: { where: { userId } } },
     orderBy: { at: "desc" },
     take: filter.limit ?? 100,
   });
 }
 
-export async function getNotif(id: string): Promise<NotifRecord> {
-  const n = await prisma.notif.findUnique({ where: { id }, include: notifInclude });
+export async function getNotif(id: string, userId: string): Promise<NotifRecord> {
+  const n = await prisma.notif.findUnique({ where: { id }, include: { reads: { where: { userId } } } });
   if (!n) throw ApiError.notFound("اعلان یافت نشد");
   return n;
 }

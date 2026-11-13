@@ -620,7 +620,7 @@ export const assignmentListQuerySchema = z.object({
   missionId: id.optional(),
   docType: docTypeEnum.optional(),
   importance: importanceEnum.optional(),
-  /** جست‌وجوی متنی در موضوع/شماره/شرح اقدام/آخرین اقدام */
+  /** جست‌وجوی متنی در موضوع/شماره/شرح اقدام/آخرین اقدام/نام مجری نخست/زمینهٔ سند — روی کل مجموعهٔ مجاز */
   q: z.string().trim().max(120).optional(),
   /** بازهٔ مهلت (شمسی dateKey) — شامل هر دو سر بازه */
   from: dateKey.optional(),
@@ -639,6 +639,14 @@ export const assignmentListQuerySchema = z.object({
     .transform((v) => v === "true")
     .optional(),
   includeArchived: z
+    .union([z.literal("true"), z.literal("false")])
+    .transform((v) => v === "true")
+    .optional(),
+  /** صفحه‌بندی سمت سرور — فیلتر/مرتب‌سازی روی کل مجموعهٔ مجاز اعمال می‌شود، نه فقط صفحهٔ جاری */
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(200).default(50),
+  /** شمارنده‌های کلی (وضعیت/اهمیت/تأخیر/نزدیک موعد) — فقط صفحهٔ اول درخواست می‌شود */
+  includeFacets: z
     .union([z.literal("true"), z.literal("false")])
     .transform((v) => v === "true")
     .optional(),

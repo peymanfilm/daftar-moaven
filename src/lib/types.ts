@@ -391,12 +391,15 @@ export interface CouncilStep {
 /** اطلاعات اختصاصی مصوبه روی تکلیف docType=«council» — اختیاری تا دادهٔ قدیمی بدون حدس حفظ شود.
  * پیشرفت تکلیف (progress) همچنان منبع واحد نمایش است؛ اگر مراحل تعریف شده باشد، از نسبت مراحل محاسبه می‌شود تا درصد متناقض در صفحات ظاهر نشود. */
 export interface CouncilInfo {
-  text: string; // متن مصوبه
+  /** متن کامل مصوبه — فقط در پاسخ جزئیات؛ فهرست آن را نمی‌فرستد */
+  text?: string;
   adoptedDateKey: string; // تاریخ تصویب (شمسی، قالب استاندارد پروژه)
   authority: string; // مرجع تصویب (مثال: شورای فناوری)
   meetingId?: string; // ارتباط اختیاری با رویداد — ثبت مصوبه بدون رویداد هم ممکن است
   steps?: CouncilStep[]; // مراحل اجرا
+  /** فقط در پاسخ جزئیات */
   obstacles?: string; // موانع اجرا و توضیحات پیگیری
+  /** فقط در پاسخ جزئیات */
   finalResult?: string; // نتیجه نهایی — تاریخ تکمیل از closedDateKey چرخهٔ عمومی پوشش داده می‌شود
 }
 
@@ -616,7 +619,8 @@ export interface CircularRecipient {
 
 /** اطلاعات اختصاصی ابلاغیه (فقط docType=memo) */
 export interface CircularInfo {
-  description: string;
+  /** شرح ابلاغیه — فقط در پاسخ جزئیات؛ فهرست آن را نمی‌فرستد */
+  description?: string;
   publishDateKey: string;
   source: string;
   recipients: CircularRecipient[];
@@ -648,7 +652,8 @@ export interface VerbalInfo {
   receiverPersonId?: string;
   registrantPersonId?: string; // ثبت‌کننده
   issueDateKey: string;
-  issueTime: number; // دقیقه از نیمه‌شب
+  /** ساعت دستور — فقط در پاسخ جزئیات؛ فهرست آن را نمی‌فرستد */
+  issueTime?: number; // دقیقه از نیمه‌شب
   executionResult?: string;
   completionDateKey?: string;
 }

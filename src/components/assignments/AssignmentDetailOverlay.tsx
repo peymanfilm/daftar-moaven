@@ -6,7 +6,7 @@
 // داده می‌شوند تا UI و کنترل دسترسی سرور هم‌خوان باشند.
 // همهٔ تغییرات استور-محور است و رابط بلافاصله منعکس می‌شود
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Archive,
   ArrowLeft,
@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { useMe } from "@/hooks/use-people";
 import { ASSIGNMENT_STATUS_LABEL, DOC_TYPE_LABEL, type Assignment } from "@/lib/types";
+import { fetchAssignmentDetail } from "@/lib/endpoints";
 import { DOC_FIELD, IMPORTANCE_STYLE, REFRESH_INTERVAL_NORMAL, MINUTES_PER_DAY } from "@/lib/constants";
 import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
@@ -55,10 +56,31 @@ export function AssignmentDetailOverlay({
   assignmentId: string;
   onDone: () => void;
 }) {
-  const a = useApp((s) => s.assignments.find((x) => x.id === assignmentId));
+  const storeA = useApp((s) => s.assignments.find((x) => x.id === assignmentId));
+  // ردیف فهرستِ store متن‌های سنگین سند را ندارد (docContext/متن مصوبه/شرح
+  // ابلاغیه/ساعت دستور) — جزئیات کامل از مسیر جزئیات واکشی و جایگزین نمایش
+  // می‌شود؛ تا رسیدن پاسخ، همان ردیف store (سریع‌رند) نشان داده می‌شود.
+  const [fullA, setFullA] = useState<Assignment | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setFullA(null);
+    void (async () => {
+      try {
+        const d = await fetchAssignmentDetail(assignmentId);
+        if (alive) setFullA(d.assignment);
+      } catch {
+        /* نمایش با ردیف store ادامه می‌یابد */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [assignmentId, storeA?.updatedAt]);
 
   // «اکنون» زنده — چیپ مهلت و شمارشگر هر ۳۰ ثانیه تازه می‌شود
   const now = useLiveDate(REFRESH_INTERVAL_NORMAL);
+
+  const a = fullA ?? storeA;
 
   if (!a) {
     return (
