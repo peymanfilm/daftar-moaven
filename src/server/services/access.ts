@@ -4,7 +4,8 @@
 // قواعد این سرویس:
 //   • همهٔ تغییرها در یک تراکنش + رکورد AccessAudit + bump نسخهٔ AccessState
 //   • دلیل تغییر الزامی است و در تاریخچه ثبت می‌شود
-//   • حفاظت «آخرین معاون فعال» با شمارش داخل همان تراکنش (امن در برابر درخواست هم‌زمان)
+//   • حفاظت «آخرین معاون فعال» با قلم سطر معاونان فعال (FOR UPDATE) در همان تراکنش —
+//     امن در برابر هم‌زمانیِ تغییرِ دو معاون متفاوت و هم‌زمانی با مسیرهای کاربران
 //   • تغییر نقش، نشست‌های باز کاربر هدف را باطل می‌کند تا دسترسی لغوشده معتبر نماند
 //   • تاریخچه فقط‌ثبت است؛ هیچ مسیر ویرایش/حذف ندارد
 // ============================================================================
@@ -13,6 +14,7 @@ import type { Prisma, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "../http";
 import { invalidateAccessSnapshot } from "../access";
+import { assertBossInvariant } from "./boss-guard";
 import {
   DOMAIN_LABEL,
   PERMISSIONS,
@@ -323,14 +325,12 @@ export async function changeUserRole(
   }
 
   const result = await prisma.$transaction(async (tx) => {
-    // حفاظت آخرین معاون فعال — شرط شمارش در همان تراکنش (امن برابر هم‌زمانی)
-    if (target.userRole === "boss" && newRole !== "boss") {
-      const otherBosses = await tx.user.count({
-        where: { userRole: "boss", isActive: true, deletedAt: null, id: { not: targetId } },
-      });
-      if (otherBosses === 0) {
-        throw ApiError.conflict("تنها معاون فعال سامانه قابل تنزل یا بی‌نقش‌شدن نیست");
-      }
+    // حفاظت آخرین معاون فعال — همیشه اجرا می‌شود (نه فقط بر اساس خوانش بیرونیِ نقش)
+    // تا تغییر نقش هم‌زمان بین خوانش و قفل، تصمیم را منحرف نکند؛ تصمیم داخل
+    // تراکنش و بر اساس وضعیت پس از قفل سطر معاونان فعال است. ترویج نقش هم از
+    // همین قفل می‌گذرد تا با مسیرهای کاهنده سریال شود، اما بلاک نمی‌شود.
+    if (newRole !== "boss") {
+      await assertBossInvariant(tx, targetId, "تنها معاون فعال سامانه قابل تنزل یا بی‌نقش‌شدن نیست");
     }
 
     const updated = await tx.user.update({

@@ -6,6 +6,7 @@
 // کوکی نشست و قالب خطا یکسان بماند.
 
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "./api";
+import { fetchAllAssignmentsPaged } from "./endpoints";
 import type { AssignmentListFilter, ServerRole, ServerUser } from "./endpoints";
 import type {
   CreateMeetingInput,
@@ -502,15 +503,9 @@ export async function deleteAssignment(id: string): Promise<void> {
 export async function fetchAllAssignments(
   filter?: Omit<AssignmentListFilter, "includeArchived">,
 ): Promise<Assignment[]> {
-  const query: Record<string, string> = { includeArchived: "true" };
-  if (filter) {
-    for (const [k, v] of Object.entries(filter)) {
-      if (v === undefined || v === null || v === "") continue;
-      query[k] = typeof v === "boolean" ? (v ? "true" : "false") : String(v);
-    }
-  }
-  const data = await apiGet<{ assignments: Assignment[] }>("/api/assignments", { query });
-  return data.assignments;
+  // کل مجموعهٔ مجاز در چانک‌های صفحه‌بندی‌شده (هیچ موردی پنهان نمی‌ماند) —
+  // فیلتر/مرتب‌سازی همچنان روی کل مجموعه در سرور اجرا می‌شود
+  return fetchAllAssignmentsPaged({ ...filter, includeArchived: true });
 }
 
 // ---------------- ماموریت‌ها ----------------

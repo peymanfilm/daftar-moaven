@@ -303,7 +303,15 @@ type AssignmentWithRelations = Assignment & {
   createdBy?: { id: string; name: string; roleTitle: string } | null;
 };
 
-export function serializeAssignment(a: AssignmentWithRelations) {
+/**
+ * serializeAssignment — حالت کامل برای جزئیات/نتیجهٔ نوشتن‌ها؛
+ * حالت فهرست (`{ list: true }`) متن‌های سنگین سند را که فقط در نمای جزئیات
+ * نمایش داده می‌شوند از همان منبع حذف می‌کند (docContext، متن مصوبه، شرح
+ * ابلاغیه، ساعت دستور شفاهی) — فیلدهای نمایشیِ ردیف‌های فهرست (corr، circular
+ * شامل مخاطبان، authority/steps مصوبه، expectedAction و ...) دست‌نخورده می‌مانند.
+ */
+export function serializeAssignment(a: AssignmentWithRelations, opts?: { list?: boolean }) {
+  const list = opts?.list === true;
   return {
     id: a.id,
     docType: a.docType,
@@ -355,19 +363,26 @@ export function serializeAssignment(a: AssignmentWithRelations) {
     delayDays: a.delayDays ?? undefined,
     followUpDateKey: dateUTCToKey(a.followUpDate) ?? undefined,
     followUpLabel: a.followUpLabel ?? undefined,
-    docContext:
-      a.noteDoc?.context ??
-      a.verbalDoc?.context ??
-      a.councilDoc?.context ??
-      a.memoDoc?.context ??
-      undefined,
-    orderMin: a.verbalDoc?.orderMin ?? undefined,
+    // متن کامل سند + ساعت دستور شفاهی — فقط نمای جزئیات؛ فهرست آنها را از مسیر
+    // جزئیات می‌گیرد (کاهش حجم پاسخ فهرست)
+    ...(list
+      ? {}
+      : {
+          docContext:
+            a.noteDoc?.context ??
+            a.verbalDoc?.context ??
+            a.councilDoc?.context ??
+            a.memoDoc?.context ??
+            undefined,
+          orderMin: a.verbalDoc?.orderMin ?? undefined,
+        }),
     /* اطلاعات اختصاصی مصوبه — منبع واحد برای پنجرهٔ «مصوبات»
        ردیف‌های قدیمی که هیچ دادهٔ مصوبه ندارند عمداً council نمی‌گیرند. */
     council:
       a.councilDoc && (a.councilDoc.text || a.councilDoc.authority || a.councilDoc.adoptedDate)
         ? {
-            text: a.councilDoc.text ?? "",
+            // متن کامل مصوبه فقط در نمای جزئیات — فهرست متادیتا را نشان می‌دهد
+            ...(list ? {} : { text: a.councilDoc.text ?? "" }),
             adoptedDateKey: a.councilDoc.adoptedDate
               ? (dateUTCToKey(a.councilDoc.adoptedDate) ?? dateUTCToKey(a.regDate)!)
               : dateUTCToKey(a.regDate)!,
@@ -376,8 +391,8 @@ export function serializeAssignment(a: AssignmentWithRelations) {
             steps: Array.isArray(a.councilDoc.steps)
               ? (a.councilDoc.steps as unknown as { id: string; title: string; done: boolean }[])
               : [],
-            ...(a.councilDoc.obstacles ? { obstacles: a.councilDoc.obstacles } : {}),
-            ...(a.councilDoc.finalResult ? { finalResult: a.councilDoc.finalResult } : {}),
+            ...(list ? {} : a.councilDoc.obstacles ? { obstacles: a.councilDoc.obstacles } : {}),
+            ...(list ? {} : a.councilDoc.finalResult ? { finalResult: a.councilDoc.finalResult } : {}),
           }
         : undefined,    /* اطلاعات اختصاصی مکاتبه — منبع واحد برای پنجرهٔ «مکاتبات»
        ردیف‌های قدیمی که نوع مکاتبه ندارند عمداً corr نمی‌گیرند تا حدس نزنیم. */
@@ -396,7 +411,8 @@ export function serializeAssignment(a: AssignmentWithRelations) {
         : undefined,    /* اطلاعات اختصاصی ابلاغیه — منبع واحد برای پنجرهٔ «ابلاغیه‌ها» */
     circular: a.memoDoc
       ? {
-          description: a.memoDoc.description ?? a.memoDoc.context ?? "",
+          // شرح ابلاغیه (fallback متن کامل) فقط در نمای جزئیات
+          ...(list ? {} : { description: a.memoDoc.description ?? a.memoDoc.context ?? "" }),
           publishDateKey: a.memoDoc.publishDate
             ? dateUTCToKey(a.memoDoc.publishDate)!
             : dateUTCToKey(a.regDate),
@@ -431,7 +447,8 @@ export function serializeAssignment(a: AssignmentWithRelations) {
           issueDateKey:
             (a.verbalDoc.issueDate ? dateUTCToKey(a.verbalDoc.issueDate) : undefined) ??
             dateUTCToKey(a.regDate),
-          issueTime: a.verbalDoc.orderMin ?? 0,
+          // ساعت دستور شفاهی فقط در نمای جزئیات
+          ...(list ? {} : { issueTime: a.verbalDoc.orderMin ?? 0 }),
           ...(a.verbalDoc.executionResult ? { executionResult: a.verbalDoc.executionResult } : {}),
           ...(a.verbalDoc.completionDate
             ? { completionDateKey: dateUTCToKey(a.verbalDoc.completionDate) ?? undefined }

@@ -4,6 +4,7 @@ import type { Prisma, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "../http";
 import { hashPassword, normalizeUsername } from "../crypto";
+import { assertBossInvariant } from "./boss-guard";
 import type { CreateUserInput } from "../validators";
 
 /** فیلدهای عمومی — هرگز passwordHash را برنمی‌گردانیم */
@@ -83,62 +84,68 @@ export async function updateUser(
   id: string,
   patch: Partial<CreateUserInput> & { isActive?: boolean },
 ): Promise<SafeUser> {
-  const current = await getUser(id);
   const { password, phone, username, ...rest } = patch;
 
-  // غیرفعال‌سازی تنها «رئیس» فعال سامانه مجاز نیست (هم‌تراز با حذف)
-  if (patch.isActive === false && current.userRole === "boss") {
-    const otherBosses = await prisma.user.count({
-      where: { userRole: "boss", isActive: true, deletedAt: null, id: { not: id } },
+  // تصمیم‌های حساس (یکتایی شناسه‌ها + حفاظت آخرین معاون + به‌روزرسانی) در یک تراکنش؛
+  // حفاظت last-boss با قلم سطر معاونان فعال در همان تراکنش امن برابر هم‌زمانی است
+  return prisma.$transaction(async (tx) => {
+    const current = await tx.user.findUnique({ where: { id }, select: userSelect });
+    if (!current) throw ApiError.notFound("کاربر یافت نشد");
+
+    // غیرفعال‌سازی تنها «رئیس» فعال سامانه مجاز نیست (هم‌تراز با حذف)؛
+    // تصمیم داخل تراکنش و بر اساس وضعیت پس از قفل گرفته می‌شود، نه خوانش بیرونی
+    if (patch.isActive === false) {
+      await assertBossInvariant(tx, id, "تنها «رئیس» فعال سامانه قابل غیرفعال‌سازی نیست");
+    }
+
+    if (phone) {
+      const clash = await tx.user.findUnique({ where: { phone } });
+      if (clash && clash.id !== id) {
+        throw ApiError.conflict("این شماره همراه برای کاربر دیگری ثبت شده است");
+      }
+    }
+
+    if (username) {
+      const clash = await tx.user.findUnique({ where: { username } });
+      if (clash && clash.id !== id) {
+        throw ApiError.conflict("این نام کاربری از قبل ثبت شده است");
+      }
+    }
+
+    return tx.user.update({
+      where: { id },
+      data: {
+        ...rest,
+        ...(phone ? { phone } : {}),
+        ...(username ? { username } : {}),
+        ...(password ? { passwordHash: await hashPassword(password) } : {}),
+      },
+      select: userSelect,
     });
-    if (otherBosses === 0) throw ApiError.conflict("تنها «رئیس» فعال سامانه قابل غیرفعال‌سازی نیست");
-  }
-
-  if (phone) {
-    const clash = await prisma.user.findUnique({ where: { phone } });
-    if (clash && clash.id !== id) {
-      throw ApiError.conflict("این شماره همراه برای کاربر دیگری ثبت شده است");
-    }
-  }
-
-  if (username) {
-    const clash = await prisma.user.findUnique({ where: { username } });
-    if (clash && clash.id !== id) {
-      throw ApiError.conflict("این نام کاربری برای کاربر دیگری ثبت شده است");
-    }
-  }
-
-  return prisma.user.update({
-    where: { id },
-    data: {
-      ...rest,
-      ...(phone ? { phone } : {}),
-      ...(username ? { username } : {}),
-      ...(password ? { passwordHash: await hashPassword(password) } : {}),
-    },
-    select: userSelect,
   });
 }
 
 /** شمارش ارجاع‌های سازمانی کاربر — مبنای تصمیم حذف کامل یا نرم */
-async function countReferences(id: string): Promise<number> {
-  const [main, executor, cc, owners, participants, required, events, notifs, reads, attachments, followUps, created] =
+async function countReferences(tx: Prisma.TransactionClient, id: string): Promise<number> {
+  const [main, executor, cc, owners, participants, required, events, notifs, reads, attachments, followUps, created, companions] =
     await Promise.all([
-      prisma.assignment.count({ where: { mainDgId: id } }),
-      prisma.assignmentExecutor.count({ where: { userId: id } }),
-      prisma.assignmentCc.count({ where: { userId: id } }),
-      prisma.meetingOwner.count({ where: { userId: id } }),
-      prisma.participant.count({ where: { userId: id } }),
-      prisma.requiredParticipant.count({ where: { userId: id } }),
-      prisma.assignmentEvent.count({ where: { actorId: id } }),
-      prisma.notif.count({ where: { authorId: id } }),
-      prisma.notifRead.count({ where: { userId: id } }),
-      prisma.assignmentAttachment.count({ where: { createdById: id } }),
-      prisma.assignmentFollowUp.count({ where: { createdById: id } }),
-      prisma.assignment.count({ where: { createdById: id } }),
+      tx.assignment.count({ where: { mainDgId: id } }),
+      tx.assignmentExecutor.count({ where: { userId: id } }),
+      tx.assignmentCc.count({ where: { userId: id } }),
+      tx.meetingOwner.count({ where: { userId: id } }),
+      tx.participant.count({ where: { userId: id } }),
+      tx.requiredParticipant.count({ where: { userId: id } }),
+      tx.assignmentEvent.count({ where: { actorId: id } }),
+      tx.notif.count({ where: { authorId: id } }),
+      tx.notifRead.count({ where: { userId: id } }),
+      tx.assignmentAttachment.count({ where: { createdById: id } }),
+      tx.assignmentFollowUp.count({ where: { createdById: id } }),
+      tx.assignment.count({ where: { createdById: id } }),
+      // همسفری ماموریت: FK با RESTRICT — نبود این شمارش حذف قطعی را به خطای FK/500 می‌کشاند (DB-F13)
+      tx.missionCompanion.count({ where: { userId: id } }),
     ]);
   return (
-    main + executor + cc + owners + participants + required + events + notifs + reads + attachments + followUps + created
+    main + executor + cc + owners + participants + required + events + notifs + reads + attachments + followUps + created + companions
   );
 }
 
@@ -151,30 +158,35 @@ export async function deleteUser(
   id: string,
   actorId: string,
 ): Promise<{ mode: "deleted" | "archived"; references: number }> {
-  const user = await getUser(id);
+  await getUser(id);
   if (id === actorId) throw ApiError.badRequest("حذف حساب کاربری خودتان مجاز نیست");
 
-  if (user.userRole === "boss") {
-    const otherBosses = await prisma.user.count({
-      where: { userRole: "boss", isActive: true, deletedAt: null, id: { not: id } },
+  // گیت حفاظت آخرین معاون + تصمیم حذف/بایگانی در یک تراکنش؛ تصمیم بر اساس
+  // وضعیت پس از قفل سطر معاونان فعال گرفته می‌شود (نه خوانش بیرون تراکنش)
+  return prisma.$transaction(async (tx) => {
+    await assertBossInvariant(tx, id, "تنها «رئیس» فعال سامانه قابل حذف نیست");
+
+    const references = await countReferences(tx, id);
+    if (references === 0) {
+      await tx.authSession.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await tx.user.delete({ where: { id } });
+      return { mode: "deleted" as const, references: 0 };
+    }
+
+    await tx.user.update({
+      where: { id },
+      data: { deletedAt: new Date(), isActive: false, outOfOffice: false },
+      select: { id: true },
     });
-    if (otherBosses === 0) throw ApiError.conflict("تنها «رئیس» فعال سامانه قابل حذف نیست");
-  }
-
-  const references = await countReferences(id);
-  if (references === 0) {
-    await revokeUserSessions(id);
-    await prisma.user.delete({ where: { id } });
-    return { mode: "deleted", references: 0 };
-  }
-
-  await prisma.user.update({
-    where: { id },
-    data: { deletedAt: new Date(), isActive: false, outOfOffice: false },
-    select: { id: true },
+    await tx.authSession.updateMany({
+      where: { userId: id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return { mode: "archived" as const, references };
   });
-  await revokeUserSessions(id);
-  return { mode: "archived", references };
 }
 
 /** بازیابی کاربر بایگانی‌شده */

@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const GET = handler(async (req: Request) => {
   const user = await requireUser();
   const filter = parseQuery(req, notifListQuerySchema);
-  const notifs = await listNotifs(filter);
+  const notifs = await listNotifs(filter, user.id);
   return ok({ notifs: notifs.map((n) => serializeNotif(n, user.id)) });
 });
 

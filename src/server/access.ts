@@ -230,4 +230,37 @@ export async function computeAssignmentActions(
   };
 }
 
+/**
+ * نسخهٔ فشردهٔ computeAssignmentActions برای فهرست‌های بزرگ: مجوزهای وابسته به نقش
+ * یک بار برای کل فهرست ارزیابی می‌شود و در هر ردیف فقط مقایسه‌های درون‌حافظه‌ای
+ * (مجری بودن / مخاطب ابلاغیه) تکرار می‌شود. منطق هر ردیف دقیقاً همان تابع تک‌ردیفی
+ * است و خروجی تغییری نمی‌کند.
+ */
+export async function assignmentActionsResolver(
+  user: ViewerLike,
+): Promise<(a: AssignmentRelationRow) => AssignmentActions> {
+  const asOffice = isOffice(user.userRole);
+  const [respond, update, del, extReq, extAppr] = await Promise.all([
+    canRole(user.userRole, "responses.create"),
+    canRole(user.userRole, "assignments.update"),
+    canRole(user.userRole, "assignments.delete"),
+    canRole(user.userRole, "extensions.request"),
+    canRole(user.userRole, "extensions.approve"),
+  ]);
+  const isBoss = user.userRole === "boss";
+  return (a) => {
+    const asExec = isExecutorOf(a as { mainDgId: string; executors?: { userId: string }[] }, user);
+    return {
+      canRespond: (asExec || asOffice) && respond,
+      canUpdate: asOffice && update,
+      canDelete: asOffice && del,
+      canRequestExtension: (asExec || asOffice) && extReq,
+      canDecideExtension: extAppr && isBoss,
+      canAck: Boolean(
+        a.memoDoc?.recipients.some((r) => r.personId === user.id && r.isInternal),
+      ),
+    };
+  };
+}
+
 export type { AccessDomain, BaseRole, PermissionDef };
