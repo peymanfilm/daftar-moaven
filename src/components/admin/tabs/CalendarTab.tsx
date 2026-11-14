@@ -9,6 +9,11 @@
 //
 // رنگ‌ها: هر نوع رویداد یک توکن رنگ دارد (primary/indigo/cyan/success/warn/danger)
 // و همان رنگ در نوار ردیف، چیپ نوع و کاشی هفته تکرار می‌شود — بدون سایه و گرادیان.
+//
+// بازطراحی کارت‌ها بر پایهٔ اسکیل UI/UX Pro Max (الگوی Data-Dense + قواعد کنترل فشرده):
+// کارت رویداد روز پنج‌ناحیه‌ای (نوار نوع | ساعت | محتوا دوخطی | اشاره‌گر | پیشرفت زنده)
+// و کارت کوچک هفته با نوار رنگ و عنوان دوم‌خطی — همهٔ ردیف‌ها تک‌خطی و کوتاه‌شده
+// با مسیر متن کامل (title + دیالوگ جزئیات)؛ حلقهٔ فوکوس مرئی روی همهٔ کنترل‌ها.
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -495,13 +500,20 @@ export function CalendarTab() {
                       >
                         {WEEKDAY_SHORT[wd]}
                       </span>
-                      <span
-                        className={
-                          "num flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11.5px] font-black " +
-                          (isT ? "bg-cprimary text-white" : isPast ? "text-cmuted" : "text-ctext")
-                        }
-                      >
-                        {toFa(j.jd)}
+                      <span className="flex shrink-0 items-center gap-1">
+                        {list.length > 0 && (
+                          <span className="num rounded-full bg-cmuted/12 px-1.5 text-[10px] font-black text-cmuted">
+                            {toFa(list.length)}
+                          </span>
+                        )}
+                        <span
+                          className={
+                            "num flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11.5px] font-black " +
+                            (isT ? "bg-cprimary text-white" : isPast ? "text-cmuted" : "text-ctext")
+                          }
+                        >
+                          {toFa(j.jd)}
+                        </span>
                       </span>
                     </button>
 
@@ -515,24 +527,32 @@ export function CalendarTab() {
                           const t = meetingTone(m.type);
                           const Icon = MEETING_TYPE_ICONS[m.type];
                           return (
+                            /* کارت کوچک هفته — نوار رنگ | ساعت+نوع | عنوان دوم‌خطی با متن کامل در title */
                             <button
                               key={m.id}
                               type="button"
                               onClick={() => openMeeting(m.id)}
-                              className="rounded-lg border px-1.5 py-1 text-right transition-colors hover:opacity-90"
+                              className="group relative flex overflow-hidden rounded-lg border text-right transition-colors hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary"
                               style={{ background: t.soft, borderColor: t.line }}
-                              title={`${fmtTime(m.start)} · ${meetingBadgeLabel(m.type)} · ${m.title}`}
+                              title={`${fmtTime(m.start)} تا ${fmtTime(m.end)} · ${meetingBadgeLabel(m.type)} · ${m.title}`}
                             >
-                              <span className="flex items-center justify-between gap-1">
-                                <span className="num text-[10.5px] font-black" style={{ color: t.color }}>
-                                  {fmtTime(m.start)}
+                              <span
+                                aria-hidden
+                                className="absolute inset-y-0 start-0 w-[3px]"
+                                style={{ background: t.color }}
+                              />
+                              <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-1 pe-1.5 ps-2">
+                                <span className="flex items-center justify-between gap-1">
+                                  <span className="num text-[10.5px] font-black" style={{ color: t.color }}>
+                                    {fmtTime(m.start)}
+                                  </span>
+                                  <span style={{ color: t.color }} aria-hidden>
+                                    <Icon size={10} />
+                                  </span>
                                 </span>
-                                <span style={{ color: t.color }} aria-hidden>
-                                  <Icon size={10} />
+                                <span className="block max-h-[2.6em] overflow-hidden text-[11.5px] font-bold leading-[1.3] text-ctext">
+                                  {m.title}
                                 </span>
-                              </span>
-                              <span className="mt-0.5 block max-h-[2.6em] overflow-hidden text-[11.5px] font-bold leading-[1.3] text-ctext">
-                                {m.title}
                               </span>
                             </button>
                           );
@@ -593,11 +613,12 @@ export function CalendarTab() {
                         {list.map((m) => {
                           const t = meetingTone(m.type);
                           return (
+                            /* ردیف رویداد موبایل — ساعت | نوار رنگ | عنوان تک‌خطی | چیپ نوع */
                             <button
                               key={m.id}
                               type="button"
                               onClick={() => openMeeting(m.id)}
-                              className="flex w-full items-center gap-2 border-b border-cborder py-1.5 text-right last:border-b-0"
+                              className="flex w-full items-center gap-2 border-b border-cborder py-1.5 text-right transition-colors last:border-b-0 hover:bg-cprimary-soft/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary"
                             >
                               <span className="num w-10 shrink-0 text-[12.5px] font-bold text-csoft">
                                 {fmtTime(m.start)}
@@ -605,8 +626,9 @@ export function CalendarTab() {
                               <span
                                 className="h-6 w-1 shrink-0 rounded-full"
                                 style={{ background: t.color }}
+                                aria-hidden
                               />
-                              <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-ctext">
+                              <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-ctext" title={m.title}>
                                 {m.title}
                               </span>
                               <span
@@ -692,8 +714,9 @@ export function CalendarTab() {
                       <button
                         type="button"
                         onClick={() => openMeeting(m.id)}
+                        aria-label={`جزئیات ${m.title} — ${fmtTime(m.start)}`}
                         className={
-                          "group relative flex w-full items-stretch gap-3 overflow-hidden rounded-2xl border p-3 text-right transition-colors " +
+                          "group relative flex w-full cursor-pointer items-stretch gap-3 overflow-hidden rounded-2xl border px-3.5 py-3 text-right transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary " +
                           (ongoing ? "" : "hover:border-cprimary/40")
                         }
                         style={{
@@ -711,26 +734,28 @@ export function CalendarTab() {
                           style={{ background: t.color }}
                         />
 
-                        {/* ستون ساعت */}
+                        {/* ناحیهٔ ساعت — ستون ثابت، وسط‌چین عمودی */}
                         <div className="flex w-[52px] shrink-0 flex-col items-center justify-center gap-0.5">
-                          <span className="num ltr text-[14.5px] font-extrabold text-ctext">
+                          <span className="num ltr text-[14.5px] font-extrabold leading-5 text-ctext">
                             {fmtTime(m.start)}
                           </span>
-                          <span className="num ltr text-[11.5px] font-semibold text-cmuted">
+                          <span className="num ltr text-[11.5px] font-semibold leading-4 text-cmuted">
                             {fmtTime(m.end)}
                           </span>
                         </div>
 
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                        {/* ناحیهٔ محتوا — دو ردیف منظم و تک‌خطی: عنوان/وضعیت + متادیتا */}
+                        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
+                          <div className="flex min-w-0 items-center gap-2">
                             <span
-                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md"
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
                               style={{ background: t.soft, color: t.color }}
                               aria-hidden
                             >
-                              <Icon size={12} />
+                              <Icon size={13} />
                             </span>
-                            <span className="min-w-0 truncate text-[14.5px] font-extrabold text-ctext">
+                            {/* عنوان تک‌خطی — کوتاه‌شده با «…»؛ متن کامل با title و دیالوگ جزئیات */}
+                            <span className="min-w-0 flex-1 truncate text-[14.5px] font-extrabold text-ctext" title={m.title}>
                               {m.title}
                             </span>
                             {ongoing && (
@@ -764,25 +789,28 @@ export function CalendarTab() {
                             )}
                           </div>
 
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] font-semibold text-cmuted">
+                          {/* متادیتا تک‌خطی — هر بخش min-w-0 و کوتاه‌شده؛ شکستن خط نداریم */}
+                          <div className="flex min-w-0 items-center gap-x-2.5 text-[11.5px] font-semibold text-cmuted">
                             <span
-                              className="rounded-md px-1.5 py-0.5 font-bold"
+                              className="shrink-0 rounded-md px-1.5 py-0.5 font-bold"
                               style={{ background: t.soft, color: t.color }}
                             >
                               {meetingBadgeLabel(m.type)}
                             </span>
                             {m.location && (
-                              <span className="flex min-w-0 items-center gap-1">
-                                <MapPin size={11} className="shrink-0" />
-                                <span className="max-w-[150px] truncate">{m.location}</span>
+                              <span className="inline-flex min-w-0 items-center gap-1">
+                                <MapPin size={11} className="shrink-0" aria-hidden />
+                                <span className="max-w-[140px] truncate" title={m.location}>
+                                  {m.location}
+                                </span>
                               </span>
                             )}
-                            <span className="num flex items-center gap-1">
-                              <Timer size={11} />
+                            <span className="num inline-flex shrink-0 items-center gap-1">
+                              <Timer size={11} aria-hidden />
                               {ongoing ? `${fmtDuration(m.end - nowMin)} تا پایان` : fmtDuration(m.end - m.start)}
                             </span>
                             {people.length > 0 && (
-                              <span className="num flex items-center gap-1">
+                              <span className="num inline-flex shrink-0 items-center gap-1">
                                 <span className="flex items-center -space-x-1.5 space-x-reverse" aria-hidden>
                                   {people.slice(0, 3).map((u) => (
                                     <Avatar
@@ -798,26 +826,30 @@ export function CalendarTab() {
                               </span>
                             )}
                             {guests > 0 && (
-                              <span className="num flex items-center gap-1">
-                                <UserRound size={11} />
+                              <span className="num inline-flex shrink-0 items-center gap-1">
+                                <UserRound size={11} aria-hidden />
                                 {toFa(guests)} مهمان
                               </span>
                             )}
                             {m.mealEnabled && (
-                              <span className="flex items-center gap-1 text-cwarn">
-                                <Coffee size={11} />
+                              <span className="inline-flex shrink-0 items-center gap-1 text-cwarn">
+                                <Coffee size={11} aria-hidden />
                                 پذیرایی
                               </span>
                             )}
                             {m.courseName && (
-                              <span className="max-w-[120px] truncate">{m.courseName}</span>
+                              <span className="max-w-[120px] truncate" title={m.courseName}>
+                                {m.courseName}
+                              </span>
                             )}
                           </div>
                         </div>
 
+                        {/* ناحیهٔ اشاره‌گر — نشان ثابت «ورود به جزئیات» */}
                         <ChevronLeft
                           size={16}
                           className="shrink-0 self-center text-cmuted transition-transform group-hover:-translate-x-0.5"
+                          aria-hidden
                         />
 
                         {/* نوار پیشرفت زندهٔ رویداد در جریان — هم‌راستا با موبایل */}
