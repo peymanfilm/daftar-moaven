@@ -213,6 +213,7 @@ export function CouncilsPane({
               ? `تصویب: ${fmtJDate(a.council?.adoptedDateKey ?? a.regDateKey)} — مراحل: ${toFa(doneSteps)}/${toFa(steps.length)}`
               : `تصویب: ${fmtJDate(a.council?.adoptedDateKey ?? a.regDateKey)}`,
           badge: a.council?.authority ?? undefined,
+          action: a.expectedAction,
           dg: personById(a.mainDgId),
           execCount: a.mainDgIds?.length ?? 1,
           ccCount: a.ccDgIds.length,

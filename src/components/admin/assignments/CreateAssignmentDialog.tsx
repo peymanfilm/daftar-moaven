@@ -14,18 +14,19 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CalendarDays, FileText, Megaphone, MessageSquareText, Plus, Stamp, Trash2 } from "lucide-react";
-import { createAssignment, fetchSettings } from "@/lib/admin-api";
+import { createAssignment, fetchSettings, updateAssignment } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import {
   DOC_TYPE_LABEL,
   IMPORTANCE_LABEL,
+  type Assignment,
   type CouncilStep,
   type DocType,
   type Importance,
 } from "@/lib/types";
 import { DOC_FIELD } from "@/lib/constants";
 import { addDaysKey, addMonthsKey, dateToKey, fmtJDate, fmtJFull } from "@/lib/jalali";
-import { toFa } from "@/lib/format";
+import { minToClock, toFa } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/app/Pickers";
 import { Avatar } from "@/components/app/Avatar";
 import type { ServerUser } from "@/lib/endpoints";
@@ -79,6 +80,8 @@ interface Candidate {
   avatarName: string;
   photo: string | null;
   color: string;
+  /** سابقهٔ زمان ثبت که دیگر در فهرست فعال نیست — فقط در ویرایش رندر می‌شود */
+  preserved?: boolean;
 }
 
 /** نقش فعلی یک نامزد در چیپ سه‌حالته */
@@ -97,13 +100,15 @@ function RoleChip({
   state: RoleState;
   onCycle: () => void;
 }) {
-  const { label, avatarName, photo, color } = candidate;
+  const { label, avatarName, photo, color, preserved } = candidate;
   const cls =
     state === "exec"
       ? "border-cprimary bg-cprimary text-white"
       : state === "cc"
         ? "border-cprimary/40 bg-cprimary-soft text-cprimary"
-        : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40";
+        : preserved
+          ? "border-cborder bg-ccard2 text-cmuted hover:border-cprimary/40"
+          : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40";
   const text = state === "exec" ? `مجری: ${label}` : state === "cc" ? `رونوشت: ${label}` : label;
   const stateLabel = state === "exec" ? "مجری" : state === "cc" ? "رونوشت" : "بدون نقش";
   return (
@@ -125,34 +130,43 @@ function RoleChip({
 
 export function CreateAssignmentDialog({
   users,
+  editing,
   onClose,
   onDone,
 }: {
   users: ServerUser[];
+  /** حالت ویرایش — همان فرم با مقداردهی از تکلیف موجود؛ ثبت با PATCH انجام می‌شود */
+  editing?: Assignment;
   onClose: () => void;
   onDone: () => void;
 }) {
   const todayKey = dateToKey(new Date());
-  const [docType, setDocType] = useState<DocType>("note");
+  const [docType, setDocType] = useState<DocType>(editing?.docType ?? "note");
   // ثبت جدید همیشه با شمارهٔ خالی شروع می‌شود — بدون شمارهٔ نمونه یا مقدار ساختگی
-  const [letterNo, setLetterNo] = useState("");
-  const [docContext, setDocContext] = useState("");
-  const [orderTime, setOrderTime] = useState("10:00");
-  const [regDate, setRegDate] = useState(todayKey);
-  const [title, setTitle] = useState("");
-  // انتخاب مجریان تصمیم آگاهانه است — پیش‌فرضی از فهرست برداشته نمی‌شود؛ چندمجری مجاز است
-  const [mainDgIds, setMainDgIds] = useState<string[]>([]);
-  const [ccDgIds, setCcDgIds] = useState<string[]>([]);
-  const [importance, setImportance] = useState<Importance>("normal");
-  // مهلت پیش‌فرض = یک هفته بعد از تاریخ سند؛ گزینهٔ سریعِ فعال نگه داشته می‌شود تا
-  // با تغییر تاریخ سند، مهلت هم خودکار جابه‌جا شود (offset چسبنده)
-  const [deadlineDate, setDeadlineDate] = useState(addDaysKey(todayKey, 7));
-  const [quickDeadline, setQuickDeadline] = useState<string | null>("۱ هفته");
-  const [deadlineTime, setDeadlineTime] = useState("12:00");
-  const [expectedAction, setExpectedAction] = useState("");
+  const [letterNo, setLetterNo] = useState(
+    editing ? (editing.letterNo === "—" ? "" : editing.letterNo) : "",
+  );
+  const [docContext, setDocContext] = useState(editing?.docContext ?? "");
+  const [orderTime, setOrderTime] = useState(minToClock(editing?.orderMin ?? 10 * 60));
+  const [regDate, setRegDate] = useState(editing?.regDateKey ?? todayKey);
+  // مصوبه موضوع ندارد — عنوان جلسه نقش موضوع را می‌گیرد؛ در ویرایش مصوبه، عنوان ذخیره‌شده برمی‌گردد
+  const [title, setTitle] = useState(
+    editing && editing.docType !== "council" ? editing.title : "",
+  );
+  // مجریان چندگانه — دادهٔ قدیمی تک‌مجری به‌صورت فهرست یک‌عضوی بارگذاری می‌شود
+  const [mainDgIds, setMainDgIds] = useState<string[]>(
+    editing?.mainDgIds?.length ? editing.mainDgIds : editing ? [editing.mainDgId] : [],
+  );
+  const [ccDgIds, setCcDgIds] = useState<string[]>(editing?.ccDgIds ?? []);
+  const [importance, setImportance] = useState<Importance>(editing?.importance ?? "normal");
+  // در ویرایش، گزینهٔ سریع offset ندارد — مهلت ذخیره‌شده تا انتخاب صریح کاربر دست‌نخورده می‌ماند
+  const [deadlineDate, setDeadlineDate] = useState(editing?.deadlineDateKey ?? addDaysKey(todayKey, 7));
+  const [quickDeadline, setQuickDeadline] = useState<string | null>(editing ? null : "۱ هفته");
+  const [deadlineTime, setDeadlineTime] = useState(minToClock(editing?.deadlineMin ?? 12 * 60));
+  const [expectedAction, setExpectedAction] = useState(editing?.expectedAction ?? "");
   // مشخصات اختیاری مصوبه — داخل «جزئیات مصوبه» جمع‌شده تا فرم اصلی کوتاه بماند
-  const [councilText, setCouncilText] = useState("");
-  const [councilSteps, setCouncilSteps] = useState<CouncilStep[]>([]);
+  const [councilText, setCouncilText] = useState(editing?.council?.text ?? "");
+  const [councilSteps, setCouncilSteps] = useState<CouncilStep[]>(editing?.council?.steps ?? []);
   const [stepDraft, setStepDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [pickRegDate, setPickRegDate] = useState(false);
@@ -196,6 +210,42 @@ export function CreateAssignmentDialog({
     ...directors.map((d) => ({ id: d.id, label: d.roleTitle, avatarName: d.name, photo: d.photo, color: d.color })),
     ...(office ? [{ id: office.id, label: "دفتر", avatarName: office.name, photo: office.photo, color: office.color }] : []),
   ];
+  // در ویرایش: مجریان/رونوشت‌های زمان ثبت که دیگر در فهرست فعال نیستند به‌صورت «حفاظت‌شده» دیده می‌شوند؛
+  // نقششان بدون لمس صریح بازنویسی نمی‌شود (هم‌سابق با دیالوگ ویرایش پیشین)
+  if (editing) {
+    const storedExecIds = editing.mainDgIds?.length ? editing.mainDgIds : [editing.mainDgId];
+    const storedExecNames = editing.mainDgNames?.length
+      ? editing.mainDgIds?.length
+        ? editing.mainDgNames
+        : [editing.mainDgName ?? editing.mainDgNames[0] ?? null]
+      : [editing.mainDgName ?? null];
+    storedExecIds.forEach((id, i) => {
+      if (!candidates.some((c) => c.id === id)) {
+        const name = storedExecNames[i] ?? id;
+        candidates.push({
+          id,
+          label: `${name} (زمان ثبت)`,
+          avatarName: name,
+          photo: null,
+          color: "var(--cmuted)",
+          preserved: true,
+        });
+      }
+    });
+    (editing.ccDgIds ?? []).forEach((id, i) => {
+      if (!candidates.some((c) => c.id === id)) {
+        const name = editing.ccDgNames?.[i] ?? id;
+        candidates.push({
+          id,
+          label: `${name} (زمان ثبت)`,
+          avatarName: name,
+          photo: null,
+          color: "var(--cmuted)",
+          preserved: true,
+        });
+      }
+    });
+  }
   const candidateById = new Map(candidates.map((c) => [c.id, c]));
   const execLabels = mainDgIds.map((id) => candidateById.get(id)?.label ?? "—");
   const ccLabels = ccDgIds.map((id) => candidateById.get(id)?.label ?? "—");
@@ -252,7 +302,7 @@ export function CreateAssignmentDialog({
     }
     setBusy(true);
     try {
-      await createAssignment({
+      const payload = {
         docType,
         letterNo: (field.hasNum ? letterNo.trim() : "") || "—",
         regDate,
@@ -265,20 +315,7 @@ export function CreateAssignmentDialog({
         expectedAction: expectedAction.trim(),
         cc: ccDgIds,
         ...(docContext.trim() ? { docContext: docContext.trim() } : {}),
-        // پاریتی داده با اپ موبایل — ساختار اختصاصی هر نوع سند
-        ...(docType === "verbal"
-          ? {
-              orderMin: toMinutes(orderTime),
-              verbal: {
-                issuerLabel: boss?.roleTitle ?? "رئیس سازمان",
-                ...(boss ? { issuerPersonId: boss.id } : {}),
-                receiverLabel: execLabels.join("، ") || "—",
-                receiverPersonId: mainDgIds[0],
-                issueDateKey: regDate,
-                issueTime: toMinutes(orderTime),
-              },
-            }
-          : {}),
+        ...(docType === "verbal" ? { orderMin: toMinutes(orderTime) } : {}),
         ...(isCouncil
           ? {
               // تاریخ تصویب همان تاریخ جلسه است؛ مرجع تصویب همان عنوان جلسه
@@ -290,7 +327,24 @@ export function CreateAssignmentDialog({
               },
             }
           : {}),
-        ...(docType === "note"
+        // موعد پیگیری همان تاریخ مهلت است — هر دو یک کار را در یک باکس انجام می‌دهند
+        followUpDate: deadlineDate,
+        followUpLabel: `پاسخ تا ${fmtJDate(deadlineDate)}`,
+        // بارهای اختصاصی هر نوع سند فقط در «ثبت جدید» ساخته می‌شوند؛ در ویرایش سند موجود
+        // دست‌نخورده می‌ماند — ارسال دوبارهٔ circular گیرندگان را بازنشانی می‌کند
+        ...(!editing && docType === "verbal"
+          ? {
+              verbal: {
+                issuerLabel: boss?.roleTitle ?? "رئیس سازمان",
+                ...(boss ? { issuerPersonId: boss.id } : {}),
+                receiverLabel: execLabels.join("، ") || "—",
+                receiverPersonId: mainDgIds[0],
+                issueDateKey: regDate,
+                issueTime: toMinutes(orderTime),
+              },
+            }
+          : {}),
+        ...(!editing && docType === "note"
           ? {
               corr: {
                 sender: docContext.trim(),
@@ -300,7 +354,7 @@ export function CreateAssignmentDialog({
               },
             }
           : {}),
-        ...(docType === "memo"
+        ...(!editing && docType === "memo"
           ? {
               circular: {
                 description: title.trim(),
@@ -311,11 +365,11 @@ export function CreateAssignmentDialog({
               },
             }
           : {}),
-        // موعد پیگیری همان تاریخ مهلت است — هر دو یک کار را در یک باکس انجام می‌دهند
-        followUpDate: deadlineDate,
-        followUpLabel: `پاسخ تا ${fmtJDate(deadlineDate)}`,
-      });
-      toast.success("تکلیف ثبت شد");
+        // ماموریت مرتبط در ویرایش بدون تغییر حفظ می‌شود (فرم ویرایش فیلد ماموریت ندارد)
+        ...(editing ? { missionId: editing.missionId ?? null } : {}),
+      };
+      await (editing ? updateAssignment(editing.id, payload) : createAssignment(payload));
+      toast.success(editing ? "تکلیف ویرایش شد" : "تکلیف ثبت شد");
       onDone();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -516,13 +570,17 @@ export function CreateAssignmentDialog({
       open
       onClose={onClose}
       wide
-      title="تکلیف جدید"
-      subtitle="ثبت و ارجاع تکلیف به کارتابل مدیران"
+      title={editing ? "ویرایش تکلیف" : "تکلیف جدید"}
+      subtitle={
+        editing
+          ? `${DOC_TYPE_LABEL[editing.docType]} — ${editing.letterNo === "—" ? "بدون شماره" : editing.letterNo}`
+          : "ثبت و ارجاع تکلیف به کارتابل مدیران"
+      }
       footer={
         <>
           <AdminButton onClick={onClose}>انصراف</AdminButton>
           <AdminButton tone="primary" busy={busy} onClick={() => void submit()}>
-            ثبت تکلیف
+            {editing ? "ذخیرهٔ تغییرات" : "ثبت تکلیف"}
           </AdminButton>
         </>
       }

@@ -204,6 +204,8 @@ export interface AssignmentRowSpec {
   meta?: string;
   /** برچسب کوتاه کنار عنوان (شماره نامه/اندیکاتور) */
   badge?: string;
+  /** شرح اقدام مورد انتظار معاونت — تا دو خط در کارت لیست دیده می‌شود */
+  action?: string;
   dg: Person;
   /** تعداد کل مجریان — بیش از یکی یعنی تکلیف چندمجری و چیپ «+N مجری» نمایش داده می‌شود */
   execCount?: number;
@@ -261,6 +263,12 @@ function RowCard({ row, onOpenDetail }: { row: AssignmentRowSpec; onOpenDetail: 
           )}
         </div>
         {row.meta && <p className="mt-1 truncate text-[12.5px] text-cmuted">{row.meta}</p>}
+        {row.action && (
+          <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-[1.55] text-csoft" title={row.action}>
+            <span className="font-bold text-cprimary">اقدام مورد انتظار: </span>
+            {row.action}
+          </p>
+        )}
 
         <div className="mt-2 flex items-center gap-1.5">
           <Avatar name={row.dg.name} color={row.dg.color} src={row.dg.photo} size={20} />
@@ -360,6 +368,12 @@ function Table({
             >
               <td className="max-w-[220px] px-2.5 py-2">
                 <span className="block truncate font-semibold">{r.title}</span>
+                {r.action && (
+                  <span className="mt-0.5 block truncate text-[11.5px] text-cmuted" title={r.action}>
+                    <span className="font-bold text-cprimary/90">اقدام مورد انتظار: </span>
+                    {r.action}
+                  </span>
+                )}
                 {r.badge && <span className="num text-[10.5px] text-cmuted">{r.badge}</span>}
               </td>
               <td className="whitespace-nowrap px-2.5 py-2 text-cmuted">{r.dg.name}</td>

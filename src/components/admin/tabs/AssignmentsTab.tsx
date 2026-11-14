@@ -16,15 +16,19 @@ import { useEffect, useState } from "react";
 import {
   ClipboardList,
   Eye,
+  FileText,
   Info,
+  Megaphone,
+  MessageSquareText,
   MoreHorizontal,
   Pencil,
   Plus,
   Search,
+  Stamp,
 } from "lucide-react";
 import { toast } from "sonner";
 import { hasPerm } from "@/lib/menu-registry";
-import { fetchAllMissions, fetchAllUsers } from "@/lib/admin-api";
+import { fetchAllUsers } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import {
   ASSIGNMENT_STATUS_LABEL,
@@ -45,7 +49,6 @@ import {
   type AssignmentListFilter,
   type ServerUser,
 } from "@/lib/endpoints";
-import type { Mission } from "@/lib/types";
 import { toFa } from "@/lib/format";
 
 import {
@@ -65,7 +68,6 @@ import {
 import {
   AssignmentDetailDialog,
   CreateAssignmentDialog,
-  EditAssignmentDialog,
   AssignmentActionDialog,
   ActionsMenuDialog,
   type ActionKind,
@@ -83,6 +85,14 @@ const CAT_LABEL: Record<DocType, string> = {
 };
 
 const CAT_ORDER: DocType[] = ["note", "council", "memo", "verbal"];
+
+/** آیکن نوع سند در ستون موضوع — هم‌آیکن با فرم «تکلیف جدید» */
+const DOC_TYPE_ICON: Record<DocType, typeof FileText> = {
+  note: FileText,
+  council: Stamp,
+  memo: Megaphone,
+  verbal: MessageSquareText,
+};
 
 const STATUS_TONE: Record<AssignmentStatus, "primary" | "warn" | "success" | "neutral"> = {
   active: "primary",
@@ -124,7 +134,6 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
   const [menuTarget, setMenuTarget] = useState<Assignment | null>(null);
   const [action, setAction] = useState<{ a: Assignment; kind: ActionKind } | null>(null);
   const [users, setUsers] = useState<ServerUser[]>([]);
-  const [missions, setMissions] = useState<Mission[]>([]);
   const PAGE_SIZE = 12;
   const now = useNow(30_000);
 
@@ -134,14 +143,12 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
     return () => clearTimeout(t);
   }, [query]);
 
-  // کاربران و ماموریت‌ها فقط یک‌بار بارگذاری می‌شوند — کاربران بایگانی‌شده هم برای
+  // کاربران فقط یک‌بار بارگذاری می‌شوند — کاربران بایگانی‌شده هم برای
   // فیلتر مسئول و جست‌وجوی نام مدیرکلِ زمان ثبت لازم‌اند (سابقهٔ تکالیف قدیمی)
   useEffect(() => {
     void (async () => {
       try {
-        const [us, ms] = await Promise.all([fetchAllUsers(true), fetchAllMissions()]);
-        setUsers(us);
-        setMissions(ms);
+        setUsers(await fetchAllUsers(true));
       } catch (error) {
         toast.error(errorMessage(error));
       }
@@ -423,9 +430,30 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
               {rows.map((a) => {
                 const dl = deadlineInfo(a, new Date(now));
                 return (
-                  <tr key={a.id}>
-                    <Td className="max-w-[260px]">
-                      <span className="block truncate font-bold">{a.title}</span>
+                  <tr key={a.id} className="transition-colors hover:bg-ccard2/40">
+                    <Td className="max-w-[340px]">
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cprimary-soft text-cprimary"
+                          aria-hidden
+                        >
+                          {(() => {
+                            const TypeIcon = DOC_TYPE_ICON[a.docType];
+                            return <TypeIcon size={14} />;
+                          })()}
+                        </span>
+                        <span className="block min-w-0 flex-1 truncate font-bold">{a.title}</span>
+                      </span>
+                      {/* شرح اقدام مورد انتظار — تا دو خط زیر موضوع */}
+                      {a.expectedAction && (
+                        <span
+                          className="mt-1.5 block line-clamp-2 text-[12.5px] leading-5 text-cmuted"
+                          title={a.expectedAction}
+                        >
+                          <span className="font-bold text-cprimary/90">اقدام مورد انتظار: </span>
+                          {a.expectedAction}
+                        </span>
+                      )}
                     </Td>
                     <Td className="text-csoft">{DOC_TYPE_LABEL[a.docType]}</Td>
                     <Td>
@@ -545,10 +573,9 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
       )}
 
       {editTarget && (
-        <EditAssignmentDialog
-          a={editTarget}
+        <CreateAssignmentDialog
           users={users}
-          missions={missions}
+          editing={editTarget}
           onClose={() => setEditTarget(null)}
           onDone={() => {
             setEditTarget(null);

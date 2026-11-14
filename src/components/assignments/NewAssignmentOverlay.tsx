@@ -10,7 +10,7 @@
 //  - خطاها: درون‌خطی زیر فیلد + خلاصهٔ خطای فوکوس‌پذیر بالای فرم (role=alert)
 //  - پاریتی داده با وب: council/corr/verbal/circular ساختاریافته
 
-import { useState, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   CalendarClock,
   CalendarDays,
@@ -33,6 +33,7 @@ import { useMe, usePeople } from "@/hooks/use-people";
 import {
   DOC_TYPE_LABEL,
   IMPORTANCE_LABEL,
+  type Assignment,
   type DocType,
   type Importance,
   type NewAssignmentInput,
@@ -44,6 +45,7 @@ import {
   type CouncilStep,
 } from "@/lib/types";
 import { DOC_FIELD, IMPORTANCE_STYLE } from "@/lib/constants";
+import { fetchAssignmentDetail } from "@/lib/endpoints";
 import { addDaysKey, addMonthsKey, dateToKey, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { JalaliDatePicker, Sheet, TimePickerSheet } from "@/components/app/Pickers";
@@ -111,11 +113,64 @@ export function NewAssignmentOverlay({
 
   const todayKey = dateToKey(new Date());
 
-  // منبع ویرایش — وقتی editId داده شده، فرم از همان تکلیف مقداردهی اولیه می‌شود
-  const editing = useMemo(
+  // منبع ویرایش — ردیف فهرست سریع‌رند است اما متن‌های سنگین سند (متن مصوبه،
+  // زمینهٔ نامه، شرح ابلاغیه، ساعت دستور) را ندارد؛ جزئیات کامل واکشی و
+  // یک‌بار فرم با آن بازمقداردهی می‌شود
+  const storeEditing = useMemo(
     () => (editId ? assignments.find((a) => a.id === editId) : undefined),
     [assignments, editId],
   );
+  const [editingFull, setEditingFull] = useState<Assignment | null>(null);
+  const editing = editingFull ?? storeEditing;
+
+  // واکشی جزئیات کامل در حالت ویرایش
+  useEffect(() => {
+    if (!editId) return;
+    let alive = true;
+    void (async () => {
+      try {
+        const d = await fetchAssignmentDetail(editId);
+        if (alive) setEditingFull(d.assignment);
+      } catch {
+        // واکشی ناموفق — فرم از ردیف فهرست مقداردهی می‌شود (بدون متن‌های سنگین)
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [editId]);
+
+  // بازمقداردهی فرم پس از رسیدن جزئیات — یک‌بار؛ فیلدهای غایب در ردیف فهرست را هم پوشش می‌دهد
+  const hydratedRef = useRef(false);
+  useEffect(() => {
+    const e = editingFull;
+    if (!e || hydratedRef.current) return;
+    hydratedRef.current = true;
+    setDocType(e.docType);
+    setTitle(e.title);
+    setLetterNo(e.letterNo !== "—" ? e.letterNo : "");
+    setRegDateKey(e.docType === "council" ? (e.council?.adoptedDateKey ?? e.regDateKey) : e.regDateKey);
+    setMainDgIds(e.mainDgIds?.length ? e.mainDgIds : [e.mainDgId]);
+    setCcDgIds(e.ccDgIds ?? []);
+    setImportance(e.importance);
+    setDeadlineDateKey(e.deadlineDateKey);
+    setQuickDeadline(null);
+    setDeadlineMin(e.deadlineMin);
+    setFollowUpDateKey(e.followUpDateKey ?? e.deadlineDateKey);
+    setExpectedAction(e.expectedAction);
+    setDocContext(e.docContext ?? "");
+    setOrderMin(e.orderMin ?? 10 * 60);
+    setCorrSender(e.corr?.sender ?? "");
+    setCorrReceiver(e.corr?.receiver ?? "");
+    setCorrKind((e.corr?.corrKind ?? "incoming") as CorrKind);
+    setNeedsReply(e.corr?.needsReply ?? false);
+    setReplyNote(e.corr?.replyNote ?? "");
+    setReplyDateKey(e.corr?.replyDateKey ?? "");
+    setCouncilText(e.council?.text ?? "");
+    setCouncilMeetingId(e.council?.meetingId ?? "");
+    setCouncilSteps(e.council?.steps ?? []);
+    setNeedsAction(e.circular?.needsAction ?? true);
+  }, [editingFull]);
 
   const [docType, setDocType] = useState<DocType>(editing?.docType ?? initialDocType ?? "note");
   const [title, setTitle] = useState(editing?.title ?? "");
@@ -311,7 +366,9 @@ export function NewAssignmentOverlay({
             } satisfies CorrInfo,
           }
         : {}),
-      ...(docType === "memo"
+      // در ویرایش ابلاغیه، شیء circular ارسال نمی‌شود — سرور با دریافت آن گیرندگان را
+      // بازنشانی می‌کند و وضعیت رسیدِ هر نفر (ack) از بین می‌رود؛ needsAction قدیمی می‌ماند
+      ...(!editing && docType === "memo"
         ? {
             circular: {
               description: title.trim(),
