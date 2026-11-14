@@ -1,7 +1,14 @@
 "use client";
 
-// فرم «ثبت و ارجاع دستور جدید» — اورلی تمام‌صفحه (صفحه ۱۰ طرح، فاز ۱)
-// نوع دستور → موضوع → شماره/تاریخ ثبت → مجری اصلی → رونوشت → اهمیت → مهلت → شرح اقدام → ابلاغ
+// فرم «ثبت و ارجاع دستور جدید» — اورلی تمام‌صفحه؛ ری‌دیزاین از صفر با اسکیل UI UX Pro Max
+// (نصب‌شده در .agents/skills) هم‌تراز با نسخهٔ وب:
+//  - مصوبه ساده شد: «عنوان جلسه» نقش موضوع را دارد؛ مرجع تصویب = عنوان جلسه؛
+//    تاریخ تصویب = تاریخ جلسه؛ متن مصوبه/رویداد مرتبط/مراحل اجرا داخل «جزئیات مصوبه» جمع‌شده
+//  - مجری/رونوشت با چیپ سه‌حالته: هر لمس نقش را عوض می‌کند (مجری ← رونوشت ← بدون نقش) —
+//    وضعیت در متن چیپ است نه فقط رنگ؛ هدف لمس ≥۴۲px
+//  - مهلت اقدام یک باکس فشرده: گزینه‌های سریع + تاریخ/ساعت در یک ردیف
+//  - خطاها: درون‌خطی زیر فیلد + خلاصهٔ خطای فوکوس‌پذیر بالای فرم (role=alert)
+//  - پاریتی داده با وب: council/corr/verbal/circular ساختاریافته
 
 import { useState, useMemo, useRef } from "react";
 import {
@@ -49,6 +56,9 @@ const DOC_TYPES: { key: DocType; label: string; icon: React.ElementType }[] = [
   { key: "memo", label: "ابلاغیه", icon: MessageCircle },
 ];
 
+/** نقش فعلی یک نامزد در چیپ سه‌حالته */
+type RoleState = "none" | "exec" | "cc";
+
 function ImportanceBadge({ importance }: { importance: Importance }) {
   const st = IMPORTANCE_STYLE[importance];
   return (
@@ -73,6 +83,8 @@ export function NewAssignmentOverlay({
   const assignments = useApp((s) => s.assignments);
   const meetings = useApp((s) => s.meetings);
   const pushNotif = useApp((s) => s.pushNotif);
+  // عناوین جلسات پرتکرار از تنظیمات دفتر — انتخاب سریع در ثبت مصوبه (هم‌تراز با وب)
+  const councilTitles = useApp((s) => s.settings.councilTitles ?? []);
   const people = usePeople();
   const directors = people.filter((p) => p.kind === "director");
   const boss = people.find((p) => p.kind === "boss");
@@ -90,7 +102,14 @@ export function NewAssignmentOverlay({
   const [docType, setDocType] = useState<DocType>(editing?.docType ?? initialDocType ?? "note");
   const [title, setTitle] = useState(editing?.title ?? "");
   const [letterNo, setLetterNo] = useState(editing && editing.letterNo !== "—" ? editing.letterNo : "");
-  const [regDateKey, setRegDateKey] = useState(editing?.regDateKey ?? todayKey);
+  // تاریخ ثبت — در مصوبه «تاریخ جلسه» است؛ ویرایش دادهٔ قدیمی از تاریخ تصویب شروع می‌شود
+  const [regDateKey, setRegDateKey] = useState(
+    editing
+      ? editing.docType === "council"
+        ? (editing.council?.adoptedDateKey ?? editing.regDateKey)
+        : editing.regDateKey
+      : todayKey,
+  );
   // مجریان چندگانه (مدیرکل‌ها + دفتر) — دادهٔ قدیمی تک‌مجری به‌صورت فهرست یک‌عضوی بارگذاری می‌شود
   const [mainDgIds, setMainDgIds] = useState<string[]>(
     editing?.mainDgIds?.length ? editing.mainDgIds : editing ? [editing.mainDgId] : [],
@@ -114,14 +133,12 @@ export function NewAssignmentOverlay({
   const [replyDateKey, setReplyDateKey] = useState(editing?.corr?.replyDateKey ?? "");
   const [pickReplyDate, setPickReplyDate] = useState(false);
 
-  // مشخصات مصوبه (فقط docType=council)
+  // مشخصات اختیاری مصوبه (فقط docType=council) — داخل «جزئیات مصوبه» جمع‌شده
+  // مرجع تصویب = عنوان جلسه (docContext) و تاریخ تصویب = تاریخ جلسه (regDateKey)؛ فیلد جداگانه ندارند
   const [councilText, setCouncilText] = useState(editing?.council?.text ?? "");
-  const [councilAuthority, setCouncilAuthority] = useState(editing?.council?.authority ?? "");
-  const [councilAdoptedKey, setCouncilAdoptedKey] = useState(editing?.council?.adoptedDateKey ?? todayKey);
   const [councilMeetingId, setCouncilMeetingId] = useState(editing?.council?.meetingId ?? "");
   const [councilSteps, setCouncilSteps] = useState<CouncilStep[]>(editing?.council?.steps ?? []);
   const [stepDraft, setStepDraft] = useState("");
-  const [pickAdopted, setPickAdopted] = useState(false);
   // ابلاغیهٔ اقدام‌دار (فقط docType=memo) — اطلاع‌رسانی هرگز تأخیردار نیست
   const [needsAction, setNeedsAction] = useState(editing?.circular?.needsAction ?? true);
 
@@ -131,8 +148,9 @@ export function NewAssignmentOverlay({
   const [pickOrderTime, setPickOrderTime] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
 
-  // خطاهای درون‌خطی هر فیلد (نمایش زیر همان فیلد به‌جای toast) + محافظ ثبت دوگانه
+  // خطاهای درون‌خطی هر فیلد (نمایش زیر همان فیلد به‌جای toast) + خلاصهٔ فوکوس‌پذیر + محافظ ثبت دوگانه
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
 
@@ -145,6 +163,8 @@ export function NewAssignmentOverlay({
       return next;
     });
 
+  const isCouncil = docType === "council";
+
   // مجری نخست (سازگاری: برچسب‌های قدیمی و دستور شفاهی)
   const leadExecutor = people.find((p) => p.id === mainDgIds[0]);
   // گزینهٔ «دفتر» به موجودیت واقعی متصل است: کاربر مسئول دفتر معاونت — مجری یا رونوشت
@@ -154,27 +174,35 @@ export function NewAssignmentOverlay({
     ...directors.map((p) => ({ id: p.id, label: p.role, avatarName: p.name, photo: p.photo, color: p.color })),
     ...(office ? [{ id: office.id, label: "دفتر", avatarName: office.name, photo: office.photo, color: office.color }] : []),
   ];
-  // گزینه‌های سریع موعد/مهلت — مبنای محاسبه «امروز» است و در رابط نشان داده می‌شود
+  const candidateById = new Map(candidates.map((c) => [c.id, c]));
+  const execLabels = mainDgIds.map((id) => candidateById.get(id)?.label ?? "—");
+  // گزینه‌های سریع موعد/مهلت — مبنای محاسبه «امروز» است
   const deadlineQuick = [
-    { label: "۱ روز دیگر", key: addDaysKey(todayKey, 1) },
-    { label: "۳ روز دیگر", key: addDaysKey(todayKey, 3) },
-    { label: "۱ هفته دیگر", key: addDaysKey(todayKey, 7) },
+    { label: "۱ روز", key: addDaysKey(todayKey, 1) },
+    { label: "۳ روز", key: addDaysKey(todayKey, 3) },
+    { label: "۱ هفته", key: addDaysKey(todayKey, 7) },
     // یک ماهِ تقویمی شمسی — نه ۳۰ روز ثابت؛ روزِ مازاد بر طول ماه مقصد به پایان ماه گیر می‌افتد
-    { label: "۱ ماه دیگر", key: addMonthsKey(todayKey, 1) },
+    { label: "۱ ماه", key: addMonthsKey(todayKey, 1) },
   ];
   const field = DOC_FIELD[docType];
   const TypeIcon = DOC_TYPES.find((d) => d.key === docType)?.icon ?? FileText;
 
-  /** انتخاب نقش: یک نفر در هر لحظه یا مجری است یا رونوشت یا هیچ‌کدام */
-  const toggleExecutor = (id: string) => {
-    setMainDgIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
-    setCcDgIds((ids) => ids.filter((x) => x !== id));
-    clearError("mainDgIds");
+  /** چرخش نقش چیپ سه‌حالته: بدون نقش ← مجری ← رونوشت ← بدون نقش */
+  const cycleRole = (id: string) => {
+    const isExec = mainDgIds.includes(id);
+    const isCc = ccDgIds.includes(id);
+    if (!isExec && !isCc) {
+      setMainDgIds((ids) => [...ids, id]);
+      clearError("mainDgIds");
+    } else if (isExec) {
+      setMainDgIds((ids) => ids.filter((x) => x !== id));
+      setCcDgIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+    } else {
+      setCcDgIds((ids) => ids.filter((x) => x !== id));
+    }
   };
-  const toggleCcRole = (id: string) => {
-    setCcDgIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
-    setMainDgIds((ids) => ids.filter((x) => x !== id));
-  };
+  const roleStateOf = (id: string): RoleState =>
+    mainDgIds.includes(id) ? "exec" : ccDgIds.includes(id) ? "cc" : "none";
 
   /** گزینهٔ سریع — تاریخ مهلت و موعد پیگیری با هم جابه‌جا می‌شوند (یک باکس کاری) */
   const applyQuickDeadline = (key: string) => {
@@ -187,25 +215,33 @@ export function NewAssignmentOverlay({
   };
 
   const submit = () => {
-    // اعتبارسنجی درون‌خطی — پیام خطا زیر همان فیلد نمایش داده می‌شود
+    // اعتبارسنجی درون‌خطی — پیام خطا زیر همان فیلد + خلاصهٔ فوکوس‌پذیر بالای فرم
     const next: Record<string, string> = {};
-    if (!title.trim()) next.title = "موضوع را وارد کنید";
+    if (isCouncil ? !docContext.trim() : !title.trim()) {
+      next[isCouncil ? "docContext" : "title"] = isCouncil ? "عنوان جلسه را وارد کنید" : "موضوع را وارد کنید";
+    }
     if (mainDgIds.length === 0) next.mainDgIds = "حداقل یک مجری انتخاب کنید";
     if (!expectedAction.trim()) next.expectedAction = "شرح اقدام مورد انتظار را وارد کنید";
     if (!deadlineDateKey) next.deadlineDateKey = "مهلت اقدام را انتخاب کنید";
     setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    if (Object.keys(next).length > 0) {
+      requestAnimationFrame(() => errorSummaryRef.current?.focus());
+      return;
+    }
     setSummaryOpen(true);
   };
 
-  const canSubmit = Boolean(title.trim() && mainDgIds.length > 0 && expectedAction.trim());
+  const canSubmit = Boolean(
+    (isCouncil ? docContext.trim() : title.trim()) && mainDgIds.length > 0 && expectedAction.trim(),
+  );
 
   const sendNow = async () => {
     const input: NewAssignmentInput = {
       docType,
       letterNo: DOC_FIELD[docType].hasNum ? letterNo.trim() || "—" : "—",
       regDateKey,
-      title: title.trim(),
+      // مصوبه: عنوان جلسه نقش موضوع را می‌گیرد تا کارتابل و فهرست‌ها عنوان معنادار داشته باشند
+      title: isCouncil ? docContext.trim() || DOC_TYPE_LABEL.council : title.trim(),
       mainDgIds,
       ccDgIds,
       importance,
@@ -219,9 +255,7 @@ export function NewAssignmentOverlay({
             verbal: {
               issuerLabel: boss?.name ?? "رئیس سازمان",
               issuerPersonId: boss?.id,
-              receiverLabel: mainDgIds
-                .map((id) => people.find((p) => p.id === id)?.name ?? "—")
-                .join("، "),
+              receiverLabel: execLabels.join("، ") || (leadExecutor?.name ?? "—"),
               receiverPersonId: mainDgIds[0],
               registrantPersonId: me?.id,
               issueDateKey: regDateKey,
@@ -230,12 +264,13 @@ export function NewAssignmentOverlay({
             } satisfies VerbalInfo,
           }
         : {}),
-      ...(docType === "council"
+      ...(isCouncil
         ? {
             council: {
               text: councilText.trim(),
-              adoptedDateKey: councilAdoptedKey,
-              authority: councilAuthority.trim(),
+              // تاریخ تصویب همان تاریخ جلسه؛ مرجع تصویب همان عنوان جلسه — یک مفهوم، یک فیلد
+              adoptedDateKey: regDateKey,
+              authority: docContext.trim(),
               ...(councilMeetingId ? { meetingId: councilMeetingId } : {}),
               steps: councilSteps,
             } satisfies CouncilInfo,
@@ -288,14 +323,16 @@ export function NewAssignmentOverlay({
     }
 
     if (editing) {
-      toast.success("تغییرات دستور ذخیره شد", { description: title.trim() });
+      toast.success("تغییرات دستور ذخیره شد", { description: isCouncil ? docContext.trim() : title.trim() });
     } else {
-      toast.success("دستور به کارتابل مدیرکل ابلاغ شد", { description: title.trim() });
+      toast.success("دستور به کارتابل مدیرکل ابلاغ شد", {
+        description: isCouncil ? docContext.trim() : title.trim(),
+      });
       if (mainDgIds.length > 0) {
         pushNotif({
           kind: "info",
           title: "دستور جدید ابلاغ شد",
-          body: `${DOC_TYPE_LABEL[docType]}: "${title.trim()}" — پاسخ تا ${fmtJDate(deadlineDateKey)}${followUpDateKey ? ` (پیگیری تا ${fmtJDate(followUpDateKey)})` : ""}`,
+          body: `${DOC_TYPE_LABEL[docType]}: "${isCouncil ? docContext.trim() : title.trim()}" — پاسخ تا ${fmtJDate(deadlineDateKey)}${followUpDateKey ? ` (پیگیری تا ${fmtJDate(followUpDateKey)})` : ""}`,
         });
       }
     }
@@ -338,6 +375,25 @@ export function NewAssignmentOverlay({
       </header>
 
       <div className="slim-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-44 pt-3">
+        {/* خلاصهٔ خطای فوکوس‌پذیر — مکمل خطاهای درون‌خطی (اسکیل UX: Focusable Error Summary) */}
+        {Object.keys(errors).length > 0 && (
+          <div
+            ref={errorSummaryRef}
+            tabIndex={-1}
+            role="alert"
+            className="rounded-2xl border border-cdanger/50 bg-cdanger/5 px-4 py-3 outline-none"
+          >
+            <p className="text-[13.5px] font-extrabold text-cdanger">ثبت دستور ناقص است:</p>
+            <ul className="mt-1 space-y-0.5">
+              {Object.entries(errors).map(([k, msg]) => (
+                <li key={k} className="text-[12.5px] font-bold text-cdanger">
+                  {msg}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {/* نوع دستور */}
         <section className="glass-card px-4 py-3.5">
           <div className="flex flex-wrap gap-2">
@@ -352,6 +408,8 @@ export function NewAssignmentOverlay({
                     setDocType(t.key);
                     setLetterNo("");
                     setDocContext("");
+                    clearError("docContext");
+                    clearError("title");
                   }}
                   className={
                     "flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
@@ -360,7 +418,7 @@ export function NewAssignmentOverlay({
                       : "border-cborder bg-ccard2 text-csoft")
                   }
                 >
-                  <Icon size={14} />
+                  <Icon size={14} aria-hidden />
                   {DOC_TYPE_LABEL[t.key]}
                 </button>
               );
@@ -368,33 +426,80 @@ export function NewAssignmentOverlay({
           </div>
         </section>
 
-        {/* موضوع */}
+        {/* موضوع — در مصوبه «عنوان جلسه» نقش موضوع را دارد */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
-            <FileText size={15} className="text-cprimary" />
-            موضوع
+          <label
+            htmlFor={isCouncil ? "f-context" : "f-title"}
+            className="mb-2 flex items-center gap-2 text-[14.5px] font-bold"
+          >
+            <TypeIcon size={15} className="text-cprimary" aria-hidden />
+            {isCouncil ? "عنوان جلسه" : "موضوع"}
             <span className="text-cdanger" aria-hidden>*</span>
             <span className="text-[11.5px] font-bold text-cdanger">ضروری</span>
           </label>
+          {isCouncil && councilTitles.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="عناوین جلسات پرتکرار">
+              {councilTitles.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => {
+                    setDocContext(docContext === t ? "" : t);
+                    clearError("docContext");
+                  }}
+                  aria-pressed={docContext === t}
+                  className={
+                    "min-h-[38px] max-w-full truncate rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
+                    (docContext === t
+                      ? "border-cprimary bg-cprimary-soft text-cprimary"
+                      : "border-cborder bg-ccard2 text-csoft")
+                  }
+                >
+                  {docContext === t ? "✓ " : ""}
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
           <input
-            value={title}
+            id={isCouncil ? "f-context" : "f-title"}
+            value={isCouncil ? docContext : title}
             onChange={(e) => {
-              setTitle(e.target.value);
-              clearError("title");
+              if (isCouncil) {
+                setDocContext(e.target.value);
+                clearError("docContext");
+              } else {
+                setTitle(e.target.value);
+                clearError("title");
+              }
             }}
+            aria-invalid={Boolean(isCouncil ? errors.docContext : errors.title)}
+            aria-describedby={isCouncil ? (errors.docContext ? "err-context" : undefined) : errors.title ? "err-title" : undefined}
             className={
               "w-full rounded-xl border bg-ccard2 px-3.5 py-3 text-[15.5px] font-semibold outline-none transition-colors placeholder:text-cmuted " +
-              (errors.title ? "border-cdanger/60" : "border-cborder focus:border-cprimary/60")
+              ((isCouncil ? errors.docContext : errors.title) ? "border-cdanger/60" : "border-cborder focus:border-cprimary/60")
             }
-            placeholder="مثال: بررسی فرآیند ارتقای رتبه کارکنان"
+            placeholder={isCouncil ? field.ctxPlaceholder : "مثال: بررسی فرآیند ارتقای رتبه کارکنان"}
           />
-          {errors.title && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.title}</p>}
+          {(isCouncil ? errors.docContext : errors.title) && (
+            <p
+              id={isCouncil ? "err-context" : "err-title"}
+              role="alert"
+              className="mt-1.5 text-[11.5px] font-bold text-cdanger"
+            >
+              {isCouncil ? errors.docContext : errors.title}
+            </p>
+          )}
+          {isCouncil && (
+            <p className="mt-1.5 text-[11.5px] text-cmuted">
+              عناوین پرتکرار در «تنظیمات دفتر ← عناوین جلسات» مدیریت می‌شود.
+            </p>
+          )}
         </section>
 
-        {/* مشخصات اختصاصی هر نوع سند — شماره/تاریخ/ساعت/زمینه */}
+        {/* مشخصات اختصاصی هر نوع سند — شماره/تاریخ/ساعت */}
         <section className="glass-card px-4 py-3.5">
           <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
-            <TypeIcon size={15} className="text-cprimary" />
+            <TypeIcon size={15} className="text-cprimary" aria-hidden />
             مشخصات {DOC_TYPE_LABEL[docType]}
           </label>
           {field.hasNum ? (
@@ -402,7 +507,7 @@ export function NewAssignmentOverlay({
               <input
                 value={letterNo}
                 onChange={(e) => setLetterNo(e.target.value)}
-                aria-label={field.numLabel}
+                aria-label={`${field.numLabel} (اختیاری)`}
                 className="num min-w-0 flex-[1] bg-transparent px-3 py-3 text-[15px] font-semibold outline-none placeholder:text-cmuted"
                 placeholder={field.numPlaceholder}
               />
@@ -412,7 +517,7 @@ export function NewAssignmentOverlay({
                 className="flex min-w-0 flex-[2] items-center justify-center gap-1.5 px-2 py-3 text-[13px] font-bold text-csoft transition-colors hover:text-cprimary"
                 aria-label={field.dateLabel}
               >
-                <CalendarDays size={14} className="shrink-0 text-cprimary" />
+                <CalendarDays size={14} className="shrink-0 text-cprimary" aria-hidden />
                 <span className="num whitespace-nowrap">{fmtJFull(regDateKey)}</span>
               </button>
             </div>
@@ -423,23 +528,26 @@ export function NewAssignmentOverlay({
                 className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[13px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
                 aria-label={field.dateLabel}
               >
-                <CalendarDays size={14} className="text-cprimary" />
+                <CalendarDays size={14} className="text-cprimary" aria-hidden />
                 {fmtJFull(regDateKey)}
               </button>
               <button
                 onClick={() => setPickOrderTime(true)}
                 className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
               >
-                <Clock size={14} className="text-cprimary" />
+                <Clock size={14} className="text-cprimary" aria-hidden />
                 ساعت {fmtTime(orderMin)}
               </button>
             </div>
           )}
           <p className="mt-1.5 text-[11.5px] text-cmuted">{field.hint}</p>
 
-          {field.ctxLabel && (
+          {/* زمینهٔ اختصاصی — برای مصوبه عنوان جلسه بالاتر آمده و اینجا تکرار نمی‌شود */}
+          {field.ctxLabel && !isCouncil && (
             <>
-              <label className="mb-1.5 mt-3 block text-[13.5px] font-bold text-csoft">{field.ctxLabel}</label>
+              <label htmlFor="f-ctx" className="mb-1.5 mt-3 block text-[13.5px] font-bold text-csoft">
+                {field.ctxLabel} <span className="text-[11px] font-bold text-cmuted">(اختیاری)</span>
+              </label>
               {field.ctxOptions ? (
                 <div className="flex flex-wrap gap-2">
                   {field.ctxOptions.map((opt) => {
@@ -448,8 +556,9 @@ export function NewAssignmentOverlay({
                       <button
                         key={opt}
                         onClick={() => setDocContext(sel ? "" : opt)}
+                        aria-pressed={sel}
                         className={
-                          "rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
+                          "min-h-[38px] rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
                           (sel ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
                         }
                       >
@@ -460,6 +569,7 @@ export function NewAssignmentOverlay({
                 </div>
               ) : (
                 <input
+                  id="f-ctx"
                   value={docContext}
                   onChange={(e) => setDocContext(e.target.value)}
                   className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[15px] font-semibold outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
@@ -474,7 +584,7 @@ export function NewAssignmentOverlay({
         {docType === "memo" && (
           <section className="glass-card px-4 py-3.5">
             <div className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
-              <FileText size={15} className="text-cprimary" />
+              <FileText size={15} className="text-cprimary" aria-hidden />
               مشخصات ابلاغیه
             </div>
             <button
@@ -498,143 +608,125 @@ export function NewAssignmentOverlay({
             </p>
           </section>
         )}
-        {/* مشخصات مصوبه — فقط برای docType=council */}
+
+        {/* جزئیات مصوبه — اختیاری و جمع‌شده تا فرم اصلی کوتاه بماند */}
         {docType === "council" && (
-          <section className="glass-card px-4 py-3.5">
-            <div className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
-              <FileText size={15} className="text-cprimary" />
-              مشخصات مصوبه
-            </div>
+          <details className="group glass-card px-4 py-3.5">
+            <summary className="flex cursor-pointer list-none items-center justify-between text-[14px] font-extrabold [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-2">
+                <FileText size={15} className="text-cprimary" aria-hidden />
+                جزئیات مصوبه (اختیاری)
+              </span>
+              <span className="text-cmuted transition-transform group-open:rotate-180" aria-hidden>
+                ▾
+              </span>
+            </summary>
 
-            <label htmlFor="council-text" className="mb-1.5 block text-[13.5px] font-bold text-csoft">
-              متن مصوبه
-            </label>
-            <textarea
-              id="council-text"
-              value={councilText}
-              onChange={(e) => setCouncilText(e.target.value)}
-              className="min-h-24 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14.5px] leading-6 outline-none focus:border-cprimary/60"
-            />
-
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 space-y-3 border-t border-cborder/60 pt-3">
               <div>
-                <label htmlFor="council-auth" className="mb-1.5 block text-[13.5px] font-bold text-csoft">
-                  مرجع تصویب
+                <label htmlFor="council-text" className="mb-1.5 block text-[13.5px] font-bold text-csoft">
+                  متن مصوبه
                 </label>
-                <input
-                  id="council-auth"
-                  value={councilAuthority}
-                  onChange={(e) => setCouncilAuthority(e.target.value)}
-                  placeholder="شورای فناوری"
-                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] outline-none focus:border-cprimary/60"
+                <textarea
+                  id="council-text"
+                  value={councilText}
+                  onChange={(e) => setCouncilText(e.target.value)}
+                  className="min-h-24 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14.5px] leading-6 outline-none focus:border-cprimary/60"
+                  placeholder="متن کامل مصوبه — بعداً هم از جزئیات تکلیف قابل ثبت است"
                 />
               </div>
+
               <div>
-                <label className="mb-1.5 block text-[13.5px] font-bold text-csoft">تاریخ تصویب</label>
-                <button
-                  onClick={() => setPickAdopted(true)}
-                  className="flex w-full items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px]"
+                <label htmlFor="council-meeting" className="mb-1.5 block text-[13.5px] font-bold text-csoft">
+                  رویداد مرتبط (اختیاری)
+                </label>
+                <select
+                  id="council-meeting"
+                  value={councilMeetingId}
+                  onChange={(e) => setCouncilMeetingId(e.target.value)}
+                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] outline-none focus:border-cprimary/60"
                 >
-                  <span className="text-cmuted">تاریخ</span>
-                  <span className="num font-bold">{fmtJDate(councilAdoptedKey)}</span>
-                </button>
+                  <option value="">بدون رویداد</option>
+                  {[...meetings]
+                    .sort((x, y) => (y.dateKey + y.start).localeCompare(x.dateKey + x.start))
+                    .slice(0, 40)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.title} — {fmtJDate(m.dateKey)}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[13.5px] font-bold text-csoft">مراحل اجرا</label>
+                {councilSteps.length > 0 && (
+                  <ul className="mb-2 space-y-1.5">
+                    {councilSteps.map((s) => (
+                      <li key={s.id} className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2">
+                        <button
+                          onClick={() =>
+                            setCouncilSteps((list) =>
+                              list.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)),
+                            )
+                          }
+                          aria-pressed={s.done}
+                          aria-label={`${s.done ? "لغو انجام" : "انجام شد"}: ${s.title}`}
+                          className={
+                            "flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[13px] font-bold " +
+                            (s.done ? "border-csuccess bg-csuccess/15 text-csuccess" : "border-cborder text-cmuted")
+                          }
+                        >
+                          {s.done ? "✓" : ""}
+                        </button>
+                        <span className={"min-w-0 flex-1 truncate text-[13.5px] " + (s.done ? "text-cmuted line-through" : "text-ctext")}>
+                          {s.title}
+                        </span>
+                        <button
+                          onClick={() => setCouncilSteps((list) => list.filter((x) => x.id !== s.id))}
+                          aria-label={`حذف مرحله ${s.title}`}
+                          className="shrink-0 text-[13px] font-bold text-cdanger"
+                        >
+                          حذف
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex gap-2">
+                  <input
+                    value={stepDraft}
+                    onChange={(e) => setStepDraft(e.target.value)}
+                    placeholder="عنوان مرحلهٔ جدید"
+                    aria-label="عنوان مرحلهٔ جدید"
+                    className="min-w-0 flex-1 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] outline-none focus:border-cprimary/60"
+                  />
+                  <button
+                    onClick={() => {
+                      const t = stepDraft.trim();
+                      if (!t) return;
+                      setCouncilSteps((list) => [...list, { id: `st-${Date.now()}`, title: t, done: false }]);
+                      setStepDraft("");
+                    }}
+                    className="min-h-[42px] shrink-0 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[13.5px] font-bold text-csoft"
+                    aria-label="افزودن مرحله"
+                  >
+                    افزودن
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[11.5px] text-cmuted">
+                  درصد پیشرفت از نسبت مراحل انجام‌شده محاسبه می‌شود.
+                </p>
               </div>
             </div>
-
-            <label htmlFor="council-meeting" className="mb-1.5 mt-3 block text-[13.5px] font-bold text-csoft">
-              رویدادٔ مرتبط (اختیاری)
-            </label>
-            <select
-              id="council-meeting"
-              value={councilMeetingId}
-              onChange={(e) => setCouncilMeetingId(e.target.value)}
-              className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] outline-none focus:border-cprimary/60"
-            >
-              <option value="">بدون رویداد</option>
-              {[...meetings]
-                .sort((x, y) => (y.dateKey + y.start).localeCompare(x.dateKey + x.start))
-                .slice(0, 40)
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.title} — {fmtJDate(m.dateKey)}
-                  </option>
-                ))}
-            </select>
-
-            <label className="mb-1.5 mt-3 block text-[13.5px] font-bold text-csoft">مراحل اجرا</label>
-            {councilSteps.length > 0 && (
-              <ul className="mb-2 space-y-1.5">
-                {councilSteps.map((s) => (
-                  <li key={s.id} className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2">
-                    <button
-                      onClick={() =>
-                        setCouncilSteps((list) =>
-                          list.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)),
-                        )
-                      }
-                      aria-pressed={s.done}
-                      aria-label={`${s.done ? "لغو انجام" : "انجام شد"}: ${s.title}`}
-                      className={
-                        "flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[13px] font-bold " +
-                        (s.done ? "border-csuccess bg-csuccess/15 text-csuccess" : "border-cborder text-cmuted")
-                      }
-                    >
-                      {s.done ? "✓" : ""}
-                    </button>
-                    <span className={"min-w-0 flex-1 truncate text-[13.5px] " + (s.done ? "text-cmuted line-through" : "text-ctext")}>
-                      {s.title}
-                    </span>
-                    <button
-                      onClick={() => setCouncilSteps((list) => list.filter((x) => x.id !== s.id))}
-                      aria-label={`حذف مرحله ${s.title}`}
-                      className="shrink-0 text-[13px] text-cdanger"
-                    >
-                      حذف
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="flex gap-2">
-              <input
-                value={stepDraft}
-                onChange={(e) => setStepDraft(e.target.value)}
-                placeholder="عنوان مرحلهٔ جدید"
-                aria-label="عنوان مرحلهٔ جدید"
-                className="min-w-0 flex-1 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] outline-none focus:border-cprimary/60"
-              />
-              <button
-                onClick={() => {
-                  const title = stepDraft.trim();
-                  if (!title) return;
-                  setCouncilSteps((list) => [...list, { id: `st-${Date.now()}`, title, done: false }]);
-                  setStepDraft("");
-                }}
-                className="shrink-0 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[13.5px] font-bold text-csoft"
-              >
-                افزودن
-              </button>
-            </div>
-            <p className="mt-1.5 text-[11.5px] text-cmuted">
-              با تعریف مرحله، درصد پیشرفت به‌طور خودکار از نسبت مراحل انجام‌شده محاسبه می‌شود.
-            </p>
-
-            <JalaliDatePicker
-              open={pickAdopted}
-              onClose={() => setPickAdopted(false)}
-              value={councilAdoptedKey}
-              onChange={(k) => {
-                setCouncilAdoptedKey(k);
-                setPickAdopted(false);
-              }}
-            />
-          </section>
+          </details>
         )}
+
         {/* مشخصات مکاتبه — فقط برای docType=note */}
         {docType === "note" && (
           <section className="glass-card px-4 py-3.5">
             <div className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
-              <FileText size={15} className="text-cprimary" />
+              <FileText size={15} className="text-cprimary" aria-hidden />
               مشخصات مکاتبه
             </div>
 
@@ -674,7 +766,7 @@ export function NewAssignmentOverlay({
                     aria-checked={sel}
                     onClick={() => setCorrKind(k)}
                     className={
-                      "rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
+                      "min-h-[38px] rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
                       (sel ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
                     }
                   >
@@ -732,11 +824,12 @@ export function NewAssignmentOverlay({
             />
           </section>
         )}
-        {/* مجری و رونوشت — یک بخش مشترک: برای هر اداره کل نقش «مجری» یا «رونوشت» انتخاب می‌شود */}
+
+        {/* مجری و رونوشت — چیپ سه‌حالته: هر لمس نقش را عوض می‌کند */}
         <section className="glass-card px-4 py-3.5">
           <div className="mb-2.5 flex items-center justify-between">
             <label className="flex items-center gap-2 text-[14.5px] font-bold">
-              <UserCheck size={15} className="text-cprimary" />
+              <UserCheck size={15} className="text-cprimary" aria-hidden />
               مجری و رونوشت
               <span className="text-cdanger" aria-hidden>*</span>
               <span className="text-[11.5px] font-bold text-cdanger">ضروری</span>
@@ -746,48 +839,41 @@ export function NewAssignmentOverlay({
             </span>
           </div>
           <p className="mb-2 text-[11.5px] leading-4 text-cmuted">
-            چند اداره کل می‌توانند هم‌زمان مجری باشند و «دفتر» هم می‌تواند مجری شود؛ هر نفر در هر لحظه یا مجری است یا
-            رونوشت.
+            هر اداره کل با یک لمس نقش می‌گیرد: مجری ← رونوشت ← بدون نقش. «دفتر» هم می‌تواند مجری باشد.
           </p>
-          <div className="space-y-1.5">
+          <div className="flex flex-wrap gap-2">
             {candidates.map((c) => {
-              const isExec = mainDgIds.includes(c.id);
-              const isCc = ccDgIds.includes(c.id);
-              const chip = (on: boolean) =>
-                "min-h-[38px] rounded-full border px-3 py-1.5 text-[12.5px] font-bold transition-all active:scale-95 " +
-                (on
-                  ? "border-cprimary bg-cprimary-soft text-cprimary"
-                  : "border-cborder bg-ccard2 text-cmuted");
+              const state = roleStateOf(c.id);
+              const cls =
+                state === "exec"
+                  ? "border-cprimary bg-cprimary text-white"
+                  : state === "cc"
+                    ? "border-cprimary/40 bg-cprimary-soft text-cprimary"
+                    : "border-cborder bg-ccard2 text-csoft";
+              const text = state === "exec" ? `مجری: ${c.label}` : state === "cc" ? `رونوشت: ${c.label}` : c.label;
+              const stateLabel = state === "exec" ? "مجری" : state === "cc" ? "رونوشت" : "بدون نقش";
               return (
-                <div
+                <button
                   key={c.id}
+                  onClick={() => cycleRole(c.id)}
+                  aria-label={`${c.label} — نقش فعلی: ${stateLabel}؛ با لمس، نقش بعدی اعمال می‌شود`}
+                  title={stateLabel}
                   className={
-                    "flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 transition-colors " +
-                    (isExec ? "border-cprimary/50 bg-cprimary-soft/50" : "border-cborder bg-ccard2")
+                    "flex min-h-[42px] max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-[12.5px] font-bold transition-all active:scale-95 " +
+                    cls
                   }
                 >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <Avatar name={c.avatarName} color={c.color} src={c.photo} size={28} />
-                    {/* در گزینه‌ها «عنوان سمت» نمایش داده می‌شود؛ نام شخص در جزئیات تکلیف دیده می‌شود */}
-                    <span className="truncate text-[13.5px] font-bold">{c.label}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5" role="group" aria-label={`نقش ${c.label}`}>
-                    <button
-                      onClick={() => toggleExecutor(c.id)}
-                      aria-pressed={isExec}
-                      className={chip(isExec)}
-                    >
-                      {isExec ? "✓ مجری" : "مجری"}
-                    </button>
-                    <button onClick={() => toggleCcRole(c.id)} aria-pressed={isCc} className={chip(isCc)}>
-                      {isCc ? "✓ رونوشت" : "رونوشت"}
-                    </button>
-                  </span>
-                </div>
+                  <Avatar name={c.avatarName} color={c.color} src={c.photo} size={22} />
+                  <span className="truncate">{text}</span>
+                </button>
               );
             })}
           </div>
-          {errors.mainDgIds && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.mainDgIds}</p>}
+          {errors.mainDgIds && (
+            <p role="alert" className="mt-1.5 text-[11.5px] font-bold text-cdanger">
+              {errors.mainDgIds}
+            </p>
+          )}
         </section>
 
         {/* درجه اهمیت */}
@@ -801,8 +887,9 @@ export function NewAssignmentOverlay({
                 <button
                   key={k}
                   onClick={() => setImportance(k)}
+                  aria-pressed={sel}
                   className={
-                    "rounded-full px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
+                    "min-h-[40px] rounded-full px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
                     (sel ? "text-white" : "")
                   }
                   style={sel ? { background: st.color } : { background: st.soft, color: st.color }}
@@ -814,13 +901,14 @@ export function NewAssignmentOverlay({
           </div>
         </section>
 
-        {/* مهلت اقدام و موعد پیگیری — یک باکس کاری: گزینه‌های سریع بالا، تاریخ/ساعت پایین */}
+        {/* مهلت اقدام — یک باکس فشرده: گزینه‌های سریع + تاریخ/ساعت در یک ردیف */}
         <section className="glass-card px-4 py-3.5">
           <div className="mb-2.5 flex items-center gap-2 text-[14.5px] font-bold">
-            <CalendarDays size={15} className="text-cprimary" />
-            موعد پیگیری (گزینه‌های سریع)
+            <CalendarClock size={15} className="text-cprimary" aria-hidden />
+            مهلت اقدام
+            <span className="text-cdanger" aria-hidden>*</span>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="گزینه‌های سریع مهلت">
             {deadlineQuick.map((o) => {
               const sel = deadlineDateKey === o.key;
               return (
@@ -829,7 +917,7 @@ export function NewAssignmentOverlay({
                   onClick={() => applyQuickDeadline(o.key)}
                   aria-pressed={sel}
                   className={
-                    "rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
+                    "min-h-[38px] rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
                     (sel ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-csoft")
                   }
                 >
@@ -838,66 +926,67 @@ export function NewAssignmentOverlay({
               );
             })}
           </div>
-          <p className="mt-1.5 text-[11.5px] leading-4 text-cmuted">
-            گزینه‌ها بر مبنای «امروز» ({fmtJFull(todayKey)}) محاسبه می‌شوند؛ با انتخاب هر گزینه، تاریخ مهلت اقدام نیز
-            خودکار به همان روز می‌رود.
-          </p>
 
-          <div className="mt-3 border-t border-cborder/60 pt-3">
-            <label className="mb-2.5 flex items-center gap-2 text-[14.5px] font-bold">
-              <CalendarClock size={15} className="text-cprimary" />
-              مهلت اقدام:
-              <span className="text-cdanger" aria-hidden>*</span>
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => setPickDeadlineDate(true)}
-                className={
-                  "num flex items-center gap-1.5 rounded-full border bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:text-cprimary " +
-                  (errors.deadlineDateKey
-                    ? "border-cdanger/60 hover:border-cdanger/50"
-                    : "border-cborder hover:border-cprimary/50")
-                }
-              >
-                <CalendarClock size={14} className="text-cprimary" />
-                {fmtJFull(deadlineDateKey)}
-              </button>
-              <button
-                onClick={() => setPickDeadlineTime(true)}
-                className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
-              >
-                <Clock size={14} className="text-cprimary" />
-                ساعت {fmtTime(deadlineMin)}
-              </button>
-            </div>
-            {errors.deadlineDateKey && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.deadlineDateKey}</p>}
-            <p className="mt-1.5 text-[11.5px] leading-4 text-cmuted">
-              موعد پیگیری همان تاریخ مهلت ثبت می‌شود — انتخاب تاریخ دلخواه هم از همین دکمه انجام می‌شود.
-            </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setPickDeadlineDate(true)}
+              className={
+                "num flex items-center gap-1.5 rounded-full border bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:text-cprimary " +
+                (errors.deadlineDateKey
+                  ? "border-cdanger/60 hover:border-cdanger/50"
+                  : "border-cborder hover:border-cprimary/50")
+              }
+              aria-invalid={Boolean(errors.deadlineDateKey)}
+            >
+              <CalendarClock size={14} className="text-cprimary" aria-hidden />
+              {fmtJFull(deadlineDateKey)}
+            </button>
+            <button
+              onClick={() => setPickDeadlineTime(true)}
+              className="num flex items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+            >
+              <Clock size={14} className="text-cprimary" aria-hidden />
+              ساعت {fmtTime(deadlineMin)}
+            </button>
           </div>
+          {errors.deadlineDateKey && (
+            <p role="alert" className="mt-1.5 text-[11.5px] font-bold text-cdanger">
+              {errors.deadlineDateKey}
+            </p>
+          )}
+          <p className="mt-1.5 text-[11.5px] leading-4 text-cmuted">
+            موعد پیگیری همان تاریخ مهلت ثبت می‌شود.
+          </p>
         </section>
 
         {/* شرح اقدام مورد انتظار */}
         <section className="glass-card px-4 py-3.5">
-          <label className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
-            <ListChecks size={15} className="text-cprimary" />
+          <label htmlFor="f-action" className="mb-2 flex items-center gap-2 text-[14.5px] font-bold">
+            <ListChecks size={15} className="text-cprimary" aria-hidden />
             شرح اقدام مورد انتظار معاونت
             <span className="text-cdanger" aria-hidden>*</span>
             <span className="text-[11.5px] font-bold text-cdanger">ضروری</span>
           </label>
           <textarea
+            id="f-action"
             value={expectedAction}
             onChange={(e) => {
               setExpectedAction(e.target.value);
               clearError("expectedAction");
             }}
+            aria-invalid={Boolean(errors.expectedAction)}
+            aria-describedby={errors.expectedAction ? "err-action" : undefined}
             className={
               "min-h-28 w-full resize-none rounded-2xl border bg-ccard2 px-3.5 py-3 text-[15px] leading-6 outline-none transition-colors placeholder:text-cmuted " +
               (errors.expectedAction ? "border-cdanger/60" : "border-cborder focus:border-cprimary/60")
             }
             placeholder="اقدام مشخص، خروجی مورد انتظار و محدوده پاسخگویی اداره کل مجری را شرح دهید..."
           />
-          {errors.expectedAction && <p className="mt-1.5 text-[11.5px] text-cdanger">{errors.expectedAction}</p>}
+          {errors.expectedAction && (
+            <p id="err-action" role="alert" className="mt-1.5 text-[11.5px] font-bold text-cdanger">
+              {errors.expectedAction}
+            </p>
+          )}
         </section>
       </div>
 
@@ -914,7 +1003,7 @@ export function NewAssignmentOverlay({
             (canSubmit && !sending ? "bg-cprimary" : "cursor-not-allowed bg-cmuted/40")
           }
         >
-          <Send size={17} className="-scale-x-100" />
+          <Send size={17} className="-scale-x-100" aria-hidden />
           ثبت و ابلاغ دستور به کارتابل مدیران
         </button>
       </div>
@@ -964,7 +1053,9 @@ export function NewAssignmentOverlay({
             <div className="mb-3 flex items-start justify-between gap-2">
               <div>
                 <div className="text-[12px] font-bold text-cmuted">{DOC_TYPE_LABEL[docType]}</div>
-                <div className="mt-1 text-[16px] font-extrabold leading-6">{title.trim() || "بدون موضوع"}</div>
+                <div className="mt-1 text-[16px] font-extrabold leading-6">
+                  {(isCouncil ? docContext.trim() : title.trim()) || "بدون موضوع"}
+                </div>
               </div>
               <ImportanceBadge importance={importance} />
             </div>
@@ -991,7 +1082,7 @@ export function NewAssignmentOverlay({
               </div>
               {docContext.trim() && (
                 <div className="rounded-xl bg-cbg px-3 py-2">
-                  <div className="text-cmuted">{field.ctxLabel}</div>
+                  <div className="text-cmuted">{isCouncil ? "عنوان جلسه" : field.ctxLabel}</div>
                   <div className="font-bold">{docContext.trim()}</div>
                 </div>
               )}
@@ -1001,13 +1092,25 @@ export function NewAssignmentOverlay({
                   <div className="num font-bold leading-5">{fmtJFull(followUpDateKey)}</div>
                 </div>
               )}
+              {isCouncil && councilText.trim() && (
+                <div className="col-span-2 rounded-xl bg-cbg px-3 py-2">
+                  <div className="text-cmuted">متن مصوبه</div>
+                  <p className="mt-1 whitespace-pre-line text-[13px] leading-5">{councilText.trim()}</p>
+                </div>
+              )}
+              {isCouncil && councilSteps.length > 0 && (
+                <div className="col-span-2 rounded-xl bg-cbg px-3 py-2 text-[13px]">
+                  <span className="text-cmuted">مراحل اجرا: </span>
+                  <span className="font-bold">{toFa(councilSteps.length)} مرحله</span>
+                </div>
+              )}
             </div>
           </div>
 
           {/* مجریان و رونوشت */}
           <div className="rounded-2xl border border-cborder bg-ccard2 p-4">
             <div className="mb-2 flex items-center gap-2 text-[13.5px] font-extrabold">
-              <UserCheck size={14} className="text-cprimary" />
+              <UserCheck size={14} className="text-cprimary" aria-hidden />
               مجریان
             </div>
             {mainDgIds.length > 0 ? (
@@ -1040,7 +1143,7 @@ export function NewAssignmentOverlay({
           {/* اقدام مورد انتظار */}
           <div className="rounded-2xl border border-cborder bg-ccard2 p-4">
             <div className="mb-2 flex items-center gap-2 text-[13.5px] font-extrabold">
-              <ListChecks size={14} className="text-cprimary" />
+              <ListChecks size={14} className="text-cprimary" aria-hidden />
               اقدام مورد انتظار
             </div>
             <p className="whitespace-pre-line text-[14px] leading-6 text-csoft">{expectedAction.trim()}</p>
@@ -1049,11 +1152,11 @@ export function NewAssignmentOverlay({
           {/* پیش‌نمایش پیام اعلان */}
           <div className="rounded-2xl border border-cprimary/30 bg-cprimary-soft p-4">
             <div className="mb-1.5 flex items-center gap-2 text-[13.5px] font-extrabold text-cprimary">
-              <ShieldCheck size={14} />
+              <ShieldCheck size={14} aria-hidden />
               پیش‌نمایش پیام اعلان
             </div>
             <p className="text-[13.5px] leading-6 text-csoft">
-              {DOC_TYPE_LABEL[docType]}: &quot;{title.trim()}&quot; — پاسخ تا {fmtJDate(deadlineDateKey)}
+              {DOC_TYPE_LABEL[docType]}: &quot;{isCouncil ? docContext.trim() : title.trim()}&quot; — پاسخ تا {fmtJDate(deadlineDateKey)}
               {followUpDateKey ? ` (پیگیری تا ${fmtJDate(followUpDateKey)})` : ""}
               {boss ? ` — ارجاع از ${boss.name}` : ""}
             </p>
@@ -1067,7 +1170,7 @@ export function NewAssignmentOverlay({
               (sending ? "cursor-not-allowed opacity-70" : "")
             }
           >
-            <Send size={16} className="-scale-x-100" />
+            <Send size={16} className="-scale-x-100" aria-hidden />
             {sending ? "در حال ثبت…" : "تایید و ابلاغ نهایی"}
           </button>
         </div>
