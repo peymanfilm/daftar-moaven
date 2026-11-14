@@ -59,6 +59,24 @@ const DOC_TYPES: { key: DocType; label: string; icon: React.ElementType }[] = [
 /** نقش فعلی یک نامزد در چیپ سه‌حالته */
 type RoleState = "none" | "exec" | "cc";
 
+/** برچسب‌های گزینهٔ سریع مهلت — مقصد هر گزینه نسبت به «تاریخ سند» حساب می‌شود، نه امروز */
+const QUICK_DEADLINE_LABELS = ["۱ روز", "۳ روز", "۱ هفته", "۱ ماه"] as const;
+
+/** تاریخ مقصد یک گزینهٔ سریع نسبت به تاریخ پایه (تاریخ سند/مصوبه) */
+function quickDeadlineKey(label: string, base: string): string {
+  switch (label) {
+    case "۱ روز":
+      return addDaysKey(base, 1);
+    case "۳ روز":
+      return addDaysKey(base, 3);
+    case "۱ هفته":
+      return addDaysKey(base, 7);
+    default:
+      // یک ماهِ تقویمی شمسی — نه ۳۰ روز ثابت؛ روزِ مازاد بر طول ماه مقصد به پایان ماه گیر می‌افتد
+      return addMonthsKey(base, 1);
+  }
+}
+
 function ImportanceBadge({ importance }: { importance: Importance }) {
   const st = IMPORTANCE_STYLE[importance];
   return (
@@ -116,7 +134,10 @@ export function NewAssignmentOverlay({
   );
   const [ccDgIds, setCcDgIds] = useState<string[]>(editing?.ccDgIds ?? []);
   const [importance, setImportance] = useState<Importance>(editing?.importance ?? "normal");
+  // مهلت پیش‌فرض = یک هفته بعد از تاریخ سند؛ گزینهٔ سریعِ فعال «چسبنده» است و
+  // با تغییر تاریخ سند، مهلت هم خودکار جابه‌جا می‌شود. در ویرایش، offset اولیه نداریم.
   const [deadlineDateKey, setDeadlineDateKey] = useState(editing?.deadlineDateKey ?? addDaysKey(todayKey, 7));
+  const [quickDeadline, setQuickDeadline] = useState<string | null>(editing ? null : "۱ هفته");
   const [deadlineMin, setDeadlineMin] = useState(editing?.deadlineMin ?? 12 * 60);
   // موعد پیگیری همان تاریخ مهلت است (یک باکس کاری) — دادهٔ قدیمی با موعد متفاوت تا تغییر بعدی حفظ می‌شود
   const [followUpDateKey, setFollowUpDateKey] = useState(editing?.followUpDateKey ?? addDaysKey(todayKey, 7));
@@ -176,14 +197,11 @@ export function NewAssignmentOverlay({
   ];
   const candidateById = new Map(candidates.map((c) => [c.id, c]));
   const execLabels = mainDgIds.map((id) => candidateById.get(id)?.label ?? "—");
-  // گزینه‌های سریع موعد/مهلت — مبنای محاسبه «امروز» است
-  const deadlineQuick = [
-    { label: "۱ روز", key: addDaysKey(todayKey, 1) },
-    { label: "۳ روز", key: addDaysKey(todayKey, 3) },
-    { label: "۱ هفته", key: addDaysKey(todayKey, 7) },
-    // یک ماهِ تقویمی شمسی — نه ۳۰ روز ثابت؛ روزِ مازاد بر طول ماه مقصد به پایان ماه گیر می‌افتد
-    { label: "۱ ماه", key: addMonthsKey(todayKey, 1) },
-  ];
+  // گزینه‌های سریع مهلت — مبنای محاسبه «تاریخ سند» است نه امروز (مثلاً ۳ روز بعد از روز مصوبه)
+  const deadlineQuick = QUICK_DEADLINE_LABELS.map((label) => ({
+    label,
+    key: quickDeadlineKey(label, regDateKey),
+  }));
   const field = DOC_FIELD[docType];
   const TypeIcon = DOC_TYPES.find((d) => d.key === docType)?.icon ?? FileText;
 
@@ -204,13 +222,18 @@ export function NewAssignmentOverlay({
   const roleStateOf = (id: string): RoleState =>
     mainDgIds.includes(id) ? "exec" : ccDgIds.includes(id) ? "cc" : "none";
 
-  /** گزینهٔ سریع — تاریخ مهلت و موعد پیگیری با هم جابه‌جا می‌شوند (یک باکس کاری) */
-  const applyQuickDeadline = (key: string) => {
-    setDeadlineDateKey((cur) => {
-      const next = cur === key ? todayKey : key;
-      setFollowUpDateKey(next);
-      return next;
-    });
+  /** گزینهٔ سریع مهلت — نسبت به تاریخ سند محاسبه می‌شود؛ انتخاب گزینه «چسبنده» است و
+   * با تغییر تاریخ سند، مهلت و موعد پیگیری خودکار جابه‌جا می‌شوند.
+   * لمس دوبارهٔ همان گزینه انتخاب را برمی‌دارد. */
+  const applyQuickDeadline = (label: string) => {
+    if (quickDeadline === label) {
+      setQuickDeadline(null);
+      return;
+    }
+    const key = quickDeadlineKey(label, regDateKey);
+    setQuickDeadline(label);
+    setDeadlineDateKey(key);
+    setFollowUpDateKey(key);
     clearError("deadlineDateKey");
   };
 
@@ -910,11 +933,11 @@ export function NewAssignmentOverlay({
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="گزینه‌های سریع مهلت">
             {deadlineQuick.map((o) => {
-              const sel = deadlineDateKey === o.key;
+              const sel = quickDeadline === o.label;
               return (
                 <button
                   key={o.label}
-                  onClick={() => applyQuickDeadline(o.key)}
+                  onClick={() => applyQuickDeadline(o.label)}
                   aria-pressed={sel}
                   className={
                     "min-h-[38px] rounded-full border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
@@ -955,7 +978,7 @@ export function NewAssignmentOverlay({
             </p>
           )}
           <p className="mt-1.5 text-[11.5px] leading-4 text-cmuted">
-            موعد پیگیری همان تاریخ مهلت ثبت می‌شود.
+            گزینه‌های سریع نسبت به تاریخ سند محاسبه می‌شوند؛ موعد پیگیری همان تاریخ مهلت است.
           </p>
         </section>
 
@@ -1013,16 +1036,25 @@ export function NewAssignmentOverlay({
         open={pickRegDate}
         onClose={() => setPickRegDate(false)}
         value={regDateKey}
-        onChange={setRegDateKey}
+        onChange={(k) => {
+          setRegDateKey(k);
+          // با تغییر تاریخ سند، گزینهٔ سریع فعال دوباره اعمال می‌شود (۳ روز = ۳ روز بعد از تاریخ جدید)
+          if (quickDeadline) {
+            const key = quickDeadlineKey(quickDeadline, k);
+            setDeadlineDateKey(key);
+            setFollowUpDateKey(key);
+          }
+        }}
       />
       <JalaliDatePicker
         open={pickDeadlineDate}
         onClose={() => setPickDeadlineDate(false)}
         value={deadlineDateKey}
         onChange={(k) => {
-          // تاریخ دلخواه مهلت — موعد پیگیری هم با آن همگام می‌شود (یک باکس کاری)
+          // تاریخ دلخواه مهلت — از حالت گزینهٔ سریع خارج می‌شود؛ موعد پیگیری همگام می‌ماند
           setDeadlineDateKey(k);
           setFollowUpDateKey(k);
+          setQuickDeadline(null);
           clearError("deadlineDateKey");
         }}
       />

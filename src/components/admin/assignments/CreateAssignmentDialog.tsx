@@ -37,6 +37,24 @@ function toMinutes(t: string): number {
   return h * 60 + m;
 }
 
+/** برچسب‌های گزینهٔ سریع مهلت — مقصد هر گزینه نسبت به «تاریخ سند» حساب می‌شود، نه امروز */
+const QUICK_DEADLINE_LABELS = ["۱ روز", "۳ روز", "۱ هفته", "۱ ماه"] as const;
+
+/** تاریخ مقصد یک گزینهٔ سریع نسبت به تاریخ پایه (تاریخ سند/مصوبه) */
+function quickDeadlineKey(label: string, base: string): string {
+  switch (label) {
+    case "۱ روز":
+      return addDaysKey(base, 1);
+    case "۳ روز":
+      return addDaysKey(base, 3);
+    case "۱ هفته":
+      return addDaysKey(base, 7);
+    default:
+      // یک ماهِ تقویمی شمسی — نه ۳۰ روز ثابت؛ روزِ مازاد بر طول ماه مقصد به پایان ماه گیر می‌افتد
+      return addMonthsKey(base, 1);
+  }
+}
+
 /** آیکن کارت نوع سند — دستور شفاهی / نامه / مصوبه / ابلاغیه */
 const DOC_TYPE_ICON: Record<DocType, typeof FileText> = {
   verbal: MessageSquareText,
@@ -126,7 +144,10 @@ export function CreateAssignmentDialog({
   const [mainDgIds, setMainDgIds] = useState<string[]>([]);
   const [ccDgIds, setCcDgIds] = useState<string[]>([]);
   const [importance, setImportance] = useState<Importance>("normal");
-  const [deadlineDate, setDeadlineDate] = useState(todayKey);
+  // مهلت پیش‌فرض = یک هفته بعد از تاریخ سند؛ گزینهٔ سریعِ فعال نگه داشته می‌شود تا
+  // با تغییر تاریخ سند، مهلت هم خودکار جابه‌جا شود (offset چسبنده)
+  const [deadlineDate, setDeadlineDate] = useState(addDaysKey(todayKey, 7));
+  const [quickDeadline, setQuickDeadline] = useState<string | null>("۱ هفته");
   const [deadlineTime, setDeadlineTime] = useState("12:00");
   const [expectedAction, setExpectedAction] = useState("");
   // مشخصات اختیاری مصوبه — داخل «جزئیات مصوبه» جمع‌شده تا فرم اصلی کوتاه بماند
@@ -181,14 +202,11 @@ export function CreateAssignmentDialog({
 
   const field = DOC_FIELD[docType];
 
-  // گزینه‌های سریع موعد — مبنای محاسبه «امروز» است
-  const deadlineQuick = [
-    { label: "۱ روز", key: addDaysKey(todayKey, 1) },
-    { label: "۳ روز", key: addDaysKey(todayKey, 3) },
-    { label: "۱ هفته", key: addDaysKey(todayKey, 7) },
-    // یک ماهِ تقویمی شمسی — نه ۳۰ روز ثابت؛ روزِ مازاد بر طول ماه مقصد به پایان ماه گیر می‌افتد
-    { label: "۱ ماه", key: addMonthsKey(todayKey, 1) },
-  ];
+  // گزینه‌های سریع مهلت — مبنای محاسبه «تاریخ سند» است نه امروز (مثلاً ۳ روز بعد از روز مصوبه)
+  const deadlineQuick = QUICK_DEADLINE_LABELS.map((label) => ({
+    label,
+    key: quickDeadlineKey(label, regDate),
+  }));
 
   /** چرخش نقش چیپ: بدون نقش ← مجری ← رونوشت ← بدون نقش */
   const cycleRole = (id: string) => {
@@ -207,9 +225,15 @@ export function CreateAssignmentDialog({
   const roleStateOf = (id: string): RoleState =>
     mainDgIds.includes(id) ? "exec" : ccDgIds.includes(id) ? "cc" : "none";
 
-  /** گزینهٔ سریع — تاریخ مهلت جابه‌جا می‌شود؛ موعد پیگیری همان تاریخ مهلت است */
-  const applyQuickDeadline = (key: string) => {
-    setDeadlineDate((cur) => (cur === key ? todayKey : key));
+  /** گزینهٔ سریع مهلت — نسبت به تاریخ سند محاسبه می‌شود؛ انتخاب گزینه «چسبنده» است و
+   * با تغییر تاریخ سند، مهلت خودکار جابه‌جا می‌شود. لمس دوبارهٔ همان گزینه انتخاب را برمی‌دارد. */
+  const applyQuickDeadline = (label: string) => {
+    if (quickDeadline === label) {
+      setQuickDeadline(null);
+      return;
+    }
+    setQuickDeadline(label);
+    setDeadlineDate(quickDeadlineKey(label, regDate));
   };
 
   const submit = async () => {
@@ -371,13 +395,13 @@ export function CreateAssignmentDialog({
       <span className={labelCls}>مهلت اقدام</span>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="گزینه‌های سریع مهلت">
         {deadlineQuick.map((o) => {
-          const on = deadlineDate === o.key;
+          const on = quickDeadline === o.label;
           return (
             <button
               key={o.label}
               type="button"
               aria-pressed={on}
-              onClick={() => applyQuickDeadline(o.key)}
+              onClick={() => applyQuickDeadline(o.label)}
               className={
                 "min-h-[32px] cursor-pointer rounded-full border px-3 py-1 text-[12.5px] font-bold transition-colors " +
                 (on
@@ -405,7 +429,9 @@ export function CreateAssignmentDialog({
         </button>
         <TimeField value={deadlineTime} onChange={setDeadlineTime} ariaLabel="ساعت مهلت اقدام" />
       </div>
-      <p className="mt-2 text-[12px] leading-5 text-cmuted">موعد پیگیری همان تاریخ مهلت ثبت می‌شود.</p>
+      <p className="mt-2 text-[12px] leading-5 text-cmuted">
+        گزینه‌های سریع نسبت به تاریخ سند محاسبه می‌شوند؛ موعد پیگیری همان تاریخ مهلت است.
+      </p>
     </div>
   );
 
@@ -769,6 +795,8 @@ export function CreateAssignmentDialog({
         value={regDate}
         onChange={(k) => {
           setRegDate(k);
+          // با تغییر تاریخ سند، گزینهٔ سریع فعال دوباره اعمال می‌شود (۳ روز = ۳ روز بعد از تاریخ جدید)
+          if (quickDeadline) setDeadlineDate(quickDeadlineKey(quickDeadline, k));
           setPickRegDate(false);
         }}
       />
@@ -777,8 +805,9 @@ export function CreateAssignmentDialog({
         onClose={() => setPickDeadlineDate(false)}
         value={deadlineDate}
         onChange={(k) => {
-          // تاریخ دلخواه مهلت — موعد پیگیری هم با آن همگام می‌شود (یک باکس کاری)
+          // تاریخ دلخواه مهلت — از حالت گزینهٔ سریع خارج می‌شود
           setDeadlineDate(k);
+          setQuickDeadline(null);
           setPickDeadlineDate(false);
         }}
       />
