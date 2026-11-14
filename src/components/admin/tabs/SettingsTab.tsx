@@ -26,11 +26,15 @@ export function SettingsTab() {
   const [settings, setSettings] = useState<AdminSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  // متن خام عناوین جلسات — تجزیه به آرایه فقط هنگام ذخیره انجام می‌شود تا اینتر و خط خالی انتهایی حین تایپ هدر نرود
+  const [titlesText, setTitlesText] = useState("");
 
   useEffect(() => {
     void (async () => {
       try {
-        setSettings(await fetchSettings());
+        const s = await fetchSettings();
+        setSettings(s);
+        setTitlesText((s.councilTitles ?? []).join("\n"));
       } catch (error) {
         toast.error(errorMessage(error));
       }
@@ -45,7 +49,9 @@ export function SettingsTab() {
   /** بازگردانی به آخرین تنظیمات ذخیره‌شده (دور ریختن تغییرات محلی) */
   const reloadSettings = async () => {
     try {
-      setSettings(await fetchSettings());
+      const s = await fetchSettings();
+      setSettings(s);
+      setTitlesText((s.councilTitles ?? []).join("\n"));
       setDirty(false);
       toast.info("تغییرات بازگردانی شد");
     } catch (error) {
@@ -70,9 +76,19 @@ export function SettingsTab() {
         digestMin: settings.digestMin,
         autoSmsReminder: settings.autoSmsReminder,
         autoSmsReminderLead: settings.autoSmsReminderLead,
-        councilTitles: settings.councilTitles ?? [],
+        // تجزیهٔ متن عناوین جلسات — حذف خطوط خالی/تکراری فقط هنگام ذخیره
+        councilTitles: Array.from(
+          new Set(
+            titlesText
+              .split("\n")
+              .map((l) => l.trim())
+              .filter(Boolean),
+          ),
+        ),
       });
       setSettings(updated);
+      // نمایش نسخهٔ نرمال‌شدهٔ سرور (بدون خط خالی و تکراری) پس از ذخیره
+      setTitlesText((updated.councilTitles ?? []).join("\n"));
       setDirty(false);
       toast.success("تنظیمات ذخیره شد");
     } catch (error) {
@@ -167,19 +183,12 @@ export function SettingsTab() {
               عناوین جلسات (هر عنوان در یک خط)
             </span>
             <textarea
-              value={(settings.councilTitles ?? []).join("\n")}
-              onChange={(e) =>
-                patch({
-                  councilTitles: Array.from(
-                    new Set(
-                      e.target.value
-                        .split("\n")
-                        .map((l) => l.trim())
-                        .filter(Boolean),
-                    ),
-                  ),
-                })
-              }
+              value={titlesText}
+              onChange={(e) => {
+                // متن خام نگه داشته می‌شود — اینتر و خط جدید همان‌طور که تایپ شده می‌ماند
+                setTitlesText(e.target.value);
+                setDirty(true);
+              }}
               rows={5}
               placeholder={"شورای مدیران معاونت پژوهش\nشورای المصطفی\nشورای پژوهش\nهیئت رئیسه"}
               className="slim-scroll w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-semibold leading-7 outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
