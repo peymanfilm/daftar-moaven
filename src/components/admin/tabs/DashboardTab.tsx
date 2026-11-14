@@ -39,16 +39,13 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  fetchAllMeetings,
-  fetchStats,
-  type AdminStats,
-} from "@/lib/admin-api";
+import { fetchStats, type AdminStats } from "@/lib/admin-api";
+import { fetchMeetingsRange } from "@/lib/endpoints";
 import { errorMessage } from "@/lib/api";
 import { AdminButton, AdminCard, AdminPagination, AdminSelect, SectionTitle, StatTile, TableWrap, Td, Th } from "../ui";
 import type { AdminTabKey } from "../AdminShell";
 import { toFa, fmtTime } from "@/lib/format";
-import { fmtJDateLong, dateToKey, fmtJDate } from "@/lib/jalali";
+import { addDaysKey, fmtJDateLong, dateToKey, fmtJDate } from "@/lib/jalali";
 import { meetingTone } from "@/lib/constants";
 import { DOC_TYPE_LABEL, meetingBadgeLabel, type Meeting } from "@/lib/types";
 
@@ -126,6 +123,12 @@ function timeAgo(ms: number, nowMs: number): string {
 
 type PerfSortKey = "active" | "overdue" | "archived" | "onTime";
 
+// کش سشن داشبورد (module-level) — بازگشت به تب، بلافاصله با دادهٔ پیشین رندر می‌شود
+// و در پس‌زمینه تازه‌سازی می‌شود (الگوی stale-while-revalidate از اسکیل UI/UX Pro Max).
+// فقط خواندنی است، پس کش کهنهٔ حداکثر ۲ دقیقه‌ای بی‌خطر است.
+const DASH_CACHE_TTL = 120_000;
+let dashCache: { stats: AdminStats; meetings: Meeting[]; at: number } | null = null;
+
 export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => void }) {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -136,16 +139,30 @@ export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => v
   const [perfPage, setPerfPage] = useState(1);
 
   useEffect(() => {
-    void (async () => {
+    let alive = true;
+    const load = async () => {
       try {
-        // آمار و رویدادها — برای پنل «وضعیت امروز»
-        const [st, ms] = await Promise.all([fetchStats(), fetchAllMeetings()]);
+        // داشبورد فقط «وضعیت امروز» را نشان می‌دهد — واکشی بازهٔ سه‌روزه (پوشش مرز نیمه‌شب
+        // بین کلاینت و سرور) به‌جای کل فهرست رویدادها؛ سنگین‌ترین هزینهٔ پیشین همین بود
+        const day = dateToKey(new Date());
+        const [st, ms] = await Promise.all([fetchStats(), fetchMeetingsRange(addDaysKey(day, -1), addDaysKey(day, 1))]);
+        if (!alive) return;
+        dashCache = { stats: st, meetings: ms, at: Date.now() };
         setStats(st);
         setMeetings(ms);
       } catch (error) {
-        toast.error(errorMessage(error));
+        if (alive) toast.error(errorMessage(error));
       }
-    })();
+    };
+    // کش تازه → رندر فوری؛ سپس تازه‌سازی بی‌صدا در پس‌زمینه
+    if (dashCache && Date.now() - dashCache.at < DASH_CACHE_TTL) {
+      setStats(dashCache.stats);
+      setMeetings(dashCache.meetings);
+    }
+    void load();
+    return () => {
+      alive = false;
+    };
   }, []);
 
   // تیک هر ۳۰ ثانیه — برای نشانگر «در جریان» و زمان نسبی فعالیت‌ها

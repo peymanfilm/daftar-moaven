@@ -1,8 +1,9 @@
 "use client";
 
-// دیالوگ «ورود مصوبات از اکسل» — سه مرحله: انتخاب فایل → پیش‌نمایش و اعتبارسنجی → ثبت
+// دیالوگ «ورود تکالیف از اکسل» — سه مرحله: انتخاب فایل → پیش‌نمایش و اعتبارسنجی → ثبت
 //
-//  • پارس فایل با SheetJS (xlsx) — شیت «مصوبات» یا نخستین شیت با هدرهای شناخته‌شده
+//  • پارس فایل با SheetJS (xlsx) — شیت «تکالیف» (یا «مصوبات» قالب قدیمی) یا نخستین شیت با هدرهای شناخته‌شده
+//  • پشتیبانی هر ۴ نوع سند: ستون «نوع تکلیف» نوع را تعیین می‌کند (خالی = مصوبه، سازگاری با قالب قدیمی)
 //  • تطبیق ستون‌ها با مترادف‌ها (src/lib/assignment-import) — ترتیب ستون‌ها مهم نیست
 //  • پیش‌نمایش ردیف‌به‌ردیف با خطای فارسی هر ردیف — فقط ردیف‌های معتبر ثبت می‌شوند
 //  • «دانلود قالب» همان قالب رسمی را می‌سازد (هدر + شیت راهنما) تا کاربر بی‌گو шабیر نماند
@@ -21,10 +22,12 @@ import {
 import { AdminButton, AdminDialog } from "@/components/admin/ui";
 import { ServerUser } from "@/lib/endpoints";
 import { toFa } from "@/lib/format";
+import { DOC_TYPE_LABEL } from "@/lib/types";
 import {
   IMPORT_COLS,
   MIN_MATCHED_HEADERS,
-  buildCouncilPayload,
+  buildRowPayload,
+  mapDocType,
   matchHeaders,
   type ImportRow,
   type ImportRowKey,
@@ -40,21 +43,29 @@ interface ImportResultRow {
   errors?: string[];
 }
 
-const TEMPLATE_SHEET = "مصوبات";
+const TEMPLATE_SHEET = "تکالیف";
+/** شیت قالب قدیمی «ورود مصوبات» — برای سازگاری با فایل‌های قبلی هم پذیرفته می‌شود */
+const LEGACY_SHEET = "مصوبات";
 
 /** توضیح یک‌خطی هر ستون برای راهنمای درون‌دیالوگ و شیت راهنمای قالب */
 const COL_GUIDE: Record<ImportRowKey, { req: boolean; hint: string; sample: string }> = {
-  session: { req: true, hint: "عنوان جلسه یا موضوع مصوبه — نقش موضوع و مرجع تصویب", sample: "جلسهٔ شورای معاونت" },
-  text: { req: false, hint: "متن کامل مصوبه (اختیاری)", sample: "تدوین برنامهٔ سالانهٔ پژوهشی تا پایان سال" },
+  type: { req: false, hint: "مکاتبات، مصوبه، ابلاغیه، دستور شفاهی — خالی بماند تا «مصوبه» ثبت شود", sample: "مصوبه" },
+  subject: { req: true, hint: "موضوع تکلیف — در مصوبه اگر پر شود عنوان کارتابل همین است (جدا از عنوان جلسه)", sample: "سامانه‌سازی فرآیند درخواست‌های پژوهشی" },
+  session: { req: false, hint: "فقط مصوبه — عنوان جلسه/رویداد (نقش مرجع تصویب و زمینهٔ سند)", sample: "جلسهٔ شورای معاونت" },
+  text: { req: false, hint: "فقط مصوبه — متن کامل مصوبه (اختیاری)", sample: "تدوین برنامهٔ سالانهٔ پژوهشی تا پایان سال" },
   action: { req: true, hint: "اقدامی که مجری باید انجام دهد", sample: "تهیهٔ گزارش عملکرد و ارسال به دبیرخانه" },
   letterNo: { req: false, hint: "شماره سند — خالی بماند تا «—» ثبت شود", sample: "۱۲۳۴/۵" },
-  regDate: { req: true, hint: "تاریخ تصویب/سند — شمسی با قالب ۱۴۰۵/۰۸/۲۴", sample: "۱۴۰۵/۰۸/۲۴" },
+  regDate: { req: true, hint: "تاریخ سند — شمسی با قالب ۱۴۰۵/۰۸/۲۴", sample: "۱۴۰۵/۰۸/۲۴" },
   deadlineDate: { req: true, hint: "تاریخ شمسی یا نسبی نسبت به تاریخ سند (۳ روز، ۲ هفته، ۱ ماه)", sample: "۱ هفته" },
   deadlineTime: { req: false, hint: "ساعت مهلت — خالی بماند تا ۱۲:۰۰ ثبت شود", sample: "۱۲:۰۰" },
   executors: { req: true, hint: "نام سمت مدیرکل‌ها یا «دفتر»، جدا با «،» — باید با فهرست سیستم یکی باشد", sample: "مدیرکل پژوهش، دفتر" },
-  cc: { req: false, hint: "رونوشت‌ها — مثل مجریان، جدا با «،»", sample: "مدیرکل فناوری اطلاعات" },
+  cc: { req: false, hint: "رونوشت‌ها — مثل مجریان، جدا با «،» (در ابلاغیه گیرندگان اقدام می‌شوند)", sample: "مدیرکل فناوری اطلاعات" },
   importance: { req: false, hint: "عادی، فوری، آنی و حائز اهمیت — خالی بماند تا عادی شود", sample: "فوری" },
-  steps: { req: false, hint: "مراحل اجرا، جدا با «،» یا «|»", sample: "مطالعهٔ اسناد|تدوین گزارش" },
+  steps: { req: false, hint: "فقط مصوبه — مراحل اجرا، جدا با «،» یا «|»", sample: "مطالعهٔ اسناد|تدوین گزارش" },
+  sender: { req: false, hint: "فقط مکاتبات — فرستنده نامه", sample: "سازمان برنامه و بودجه" },
+  issuer: { req: false, hint: "فقط ابلاغیه — صادرکننده ابلاغیه", sample: "معاونت پژوهش" },
+  place: { req: false, hint: "فقط دستور شفاهی — محل صدور دستور", sample: "بازدید از سالن کنفرانس" },
+  orderTime: { req: false, hint: "فقط دستور شفاهی — ساعت دستور؛ خالی بماند تا ۱۰:۰۰ ثبت شود", sample: "۱۰:۳۰" },
 };
 
 /** ساخت فایل قالب رسمی — هدر + شیت راهنما؛ ستون‌های تاریخ متنی تا اکسل تاریخ را تبدیل نکند */
@@ -78,7 +89,7 @@ function downloadTemplate() {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, data, TEMPLATE_SHEET);
   XLSX.utils.book_append_sheet(wb, guide, "راهنما");
-  XLSX.writeFile(wb, "قالب-ورود-مصوبات.xlsx");
+  XLSX.writeFile(wb, "قالب-ورود-تکالیف.xlsx");
 }
 
 export function ImportAssignmentsDialog({
@@ -110,10 +121,9 @@ export function ImportAssignmentsDialog({
     try {
       const buf = new Uint8Array(await file.arrayBuffer());
       const wb = XLSX.read(buf, { type: "array" });
-      // شیت «مصوبات» مقدم است؛ وگرنه نخستین شیت که هدرهایش شناخته می‌شود
-      const candidates = wb.SheetNames.includes(TEMPLATE_SHEET)
-        ? [TEMPLATE_SHEET, ...wb.SheetNames.filter((n) => n !== TEMPLATE_SHEET)]
-        : wb.SheetNames;
+      // شیت «تکالیف» (و قالب قدیمی «مصوبات») مقدم است؛ وگرنه نخستین شیت که هدرهایش شناخته می‌شود
+      const preferred = [TEMPLATE_SHEET, LEGACY_SHEET].filter((n) => wb.SheetNames.includes(n));
+      const candidates = [...preferred, ...wb.SheetNames.filter((n) => !preferred.includes(n))];
       let matched: Partial<Record<ImportRowKey, number>> | null = null;
       let matrix: string[][] = [];
       for (const name of candidates) {
@@ -151,12 +161,12 @@ export function ImportAssignmentsDialog({
         return;
       }
       if (parsed.length > 200) {
-        setGlobalError(`فایل ${toFa(parsed.length)} ردیف دارد — هر بار حداکثر ۲۰۰ مصوبه قابل ورود است.`);
+        setGlobalError(`فایل ${toFa(parsed.length)} ردیف دارد — هر بار حداکثر ۲۰۰ تکلیف قابل ورود است.`);
         return;
       }
       setFileName(file.name);
       setRows(parsed);
-      setBuilt(parsed.map((r) => buildCouncilPayload(r, users)));
+      setBuilt(parsed.map((r) => buildRowPayload(r, users)));
       setStage("preview");
     } catch {
       setGlobalError("خواندن فایل ناموفق بود؛ فایل اکسل معتبر (.xlsx/.xls/.csv) انتخاب کنید.");
@@ -211,7 +221,7 @@ export function ImportAssignmentsDialog({
       </AdminButton>
       <AdminButton tone="primary" onClick={() => void submit()} disabled={validCount === 0 || busy}>
         {busy ? <Loader2 size={14} className="animate-spin" /> : <ClipboardList size={14} />}
-        ثبت {toFa(validCount)} مصوبهٔ معتبر
+        ثبت {toFa(validCount)} تکلیف معتبر
       </AdminButton>
     </>
   );
@@ -227,10 +237,10 @@ export function ImportAssignmentsDialog({
       open
       onClose={close}
       wide
-      title="ورود مصوبات از اکسل"
+      title="ورود تکالیف از اکسل"
       subtitle={
         stage === "pick"
-          ? "فایل را بر اساس قالب رسمی پر کنید؛ ستون‌ها خودکار به فیلدهای مصوبه نگاشت می‌شوند"
+          ? "فایل را بر اساس قالب رسمی پر کنید؛ ستون «نوع تکلیف» نوع سند را تعیین می‌کند (مکاتبات، مصوبه، ابلاغیه، دستور شفاهی — خالی = مصوبه)"
           : stage === "preview"
             ? `${fileName} — ${toFa(rows.length)} ردیف خوانده شد`
             : "نتیجهٔ ورود انبوه"
@@ -266,7 +276,7 @@ export function ImportAssignmentsDialog({
               <FileSpreadsheet size={22} aria-hidden />
             </span>
             <span className="text-[14.5px] font-extrabold">فایل اکسل را انتخاب کنید</span>
-            <span className="text-[12.5px] text-cmuted">فرمت‌های xlsx، xls و csv — حداکثر ۲۰۰ مصوبه در هر بار</span>
+            <span className="text-[12.5px] text-cmuted">فرمت‌های xlsx، xls و csv — حداکثر ۲۰۰ تکلیف در هر بار</span>
             <input
               ref={fileRef}
               type="file"
@@ -332,7 +342,8 @@ export function ImportAssignmentsDialog({
               <thead className="sticky top-0 bg-ccard2">
                 <tr>
                   <th className="px-2.5 py-2 font-extrabold text-cmuted">#</th>
-                  <th className="px-2.5 py-2 font-extrabold text-cmuted">عنوان جلسه</th>
+                  <th className="px-2.5 py-2 font-extrabold text-cmuted">نوع</th>
+                  <th className="px-2.5 py-2 font-extrabold text-cmuted">موضوع</th>
                   <th className="px-2.5 py-2 font-extrabold text-cmuted">مجریان</th>
                   <th className="px-2.5 py-2 font-extrabold text-cmuted">مهلت</th>
                   <th className="px-2.5 py-2 font-extrabold text-cmuted">وضعیت</th>
@@ -342,10 +353,14 @@ export function ImportAssignmentsDialog({
                 {rows.map((r, i) => {
                   const b = built[i];
                   const deadline = b.ok ? b.payload?.deadlineDate : r.deadlineDate || "—";
+                  const typeKey = mapDocType(r.type ?? "") === "empty" ? "council" : mapDocType(r.type ?? "");
                   return (
                     <tr key={i} className={b.ok ? "" : "bg-cdanger/5"}>
                       <td className="num px-2.5 py-2 text-cmuted">{toFa(i + 1)}</td>
-                      <td className="max-w-[220px] truncate px-2.5 py-2 font-bold">{r.session || "—"}</td>
+                      <td className="shrink-0 px-2.5 py-2 text-[12px] font-bold text-cmuted">
+                        {typeKey ? DOC_TYPE_LABEL[typeKey] : "نامعتبر"}
+                      </td>
+                      <td className="max-w-[220px] truncate px-2.5 py-2 font-bold">{r.subject || r.session || "—"}</td>
                       <td className="max-w-[160px] truncate px-2.5 py-2 text-cmuted">{r.executors || "—"}</td>
                       <td className="num px-2.5 py-2 text-cmuted">{deadline}</td>
                       <td className="min-w-[220px] px-2.5 py-2">
@@ -375,7 +390,7 @@ export function ImportAssignmentsDialog({
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex items-center gap-1.5 rounded-full bg-csuccess/10 px-3 py-1.5 text-[13.5px] font-extrabold text-csuccess">
               <CheckCircle2 size={14} aria-hidden />
-              {toFa(created)} مصوبه ثبت و ابلاغ شد
+              {toFa(created)} تکلیف ثبت و ابلاغ شد
             </span>
             {results.some((r) => !r.ok) && (
               <span className="flex items-center gap-1.5 rounded-full bg-cdanger/10 px-3 py-1.5 text-[13.5px] font-extrabold text-cdanger">

@@ -164,7 +164,8 @@ export function CouncilsPane({
       const st = councilStateOf(a, now);
       const steps = a.council?.steps ?? [];
       return [
-        a.title,
+        // موضوع مصوبه اگر ثبت شده باشد همان است؛ وگرنه عنوان تکلیف (رفتار پیشین)
+        a.council?.subject ?? a.title,
         a.council?.authority ?? "—",
         fmtJDate(a.council?.adoptedDateKey ?? a.regDateKey),
         personById(a.mainDgId).name,
@@ -207,7 +208,8 @@ export function CouncilsPane({
         const doneSteps = steps.filter((x) => x.done).length;
         return {
           id: a.id,
-          title: a.title,
+          // موضوع واقعی مصوبه — اگر «موضوع مصوبه» ثبت شده باشد همان نمایش داده می‌شود
+          title: a.council?.subject ?? a.title,
           meta:
             steps.length > 0
               ? `تصویب: ${fmtJDate(a.council?.adoptedDateKey ?? a.regDateKey)} — مراحل: ${toFa(doneSteps)}/${toFa(steps.length)}`

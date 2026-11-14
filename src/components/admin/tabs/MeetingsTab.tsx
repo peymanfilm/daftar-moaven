@@ -700,7 +700,9 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                               }}
                               aria-label={`جزئیات رویداد ${m.title}`}
                               className={
-                                "group flex cursor-pointer flex-wrap items-start gap-x-3 gap-y-2 bg-ccard2 px-3 py-3.5 transition-colors hover:bg-ccard2/70 focus-visible:bg-ccard2/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary sm:flex-nowrap sm:px-4 " +
+                                /* چیدمان منظم (الگوی Data-Dense): نوار نوع | ساعت | ریل وضعیت | محتوا | عملیات —
+                                   ستون‌های ثابت بدون شکستن خط؛ هر ردیف متن تک‌خطی و کوتاه‌شده */
+                                "group flex cursor-pointer items-stretch gap-x-3 bg-ccard2 px-3 py-3.5 transition-colors hover:bg-ccard2/70 focus-visible:bg-ccard2/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary sm:px-4 " +
                                 (isLast ? "rounded-b-2xl " : "border-b border-cborder/70 ") +
                                 (st === "cancelled" ? "opacity-75 " : "")
                               }
@@ -712,58 +714,61 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                                 style={{ background: "currentColor" }}
                               />
 
-                              {/* ساعت — ستون ثابت و هم‌تراز */}
-                              <div className="num w-[52px] shrink-0 pt-0.5 text-right sm:w-[58px]">
+                              {/* ساعت — ستون ثابت، وسط‌چین عمودی */}
+                              <div className="num flex w-[52px] shrink-0 flex-col justify-center gap-0.5 text-right sm:w-[62px]">
                                 <span className="block text-[14.5px] font-extrabold leading-5 text-ctext">
                                   {fmtTime(m.start)}
                                 </span>
-                                <span className="mt-0.5 block text-[11.5px] font-semibold text-cmuted">
+                                <span className="block text-[11.5px] font-semibold leading-4 text-cmuted">
                                   {fmtTime(m.end)}
                                 </span>
                               </div>
 
-                              {/* ریل زمانی + نقطهٔ وضعیت: ستون فقرات فهرست */}
+                              {/* ریل زمانی + نقطهٔ وضعیت: ستون فقرات فهرست — نقطه هم‌تراز وسط ردیف */}
                               <div className="relative flex w-2.5 shrink-0 self-stretch justify-center" aria-hidden>
-                                {!isLast && <span className="absolute bottom-[-14px] left-1/2 top-4 w-px -translate-x-1/2 bg-cborder" />}
+                                {!isLast && <span className="absolute bottom-[-14px] left-1/2 top-6 w-px -translate-x-1/2 bg-cborder" />}
                                 <span
-                                  className="relative mt-1.5 h-2.5 w-2.5 rounded-full border-2 border-ccard"
+                                  className="relative top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-ccard"
                                   style={{ background: dotColor }}
                                 />
                               </div>
 
-                              {/* محتوا */}
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              {/* محتوا — سه ردیف منظم: عنوان، متادیتا، نشان‌های ویژگی */}
+                              <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  {/* عنوان تک‌خطی — کوتاه‌شده با «…»؛ نشان‌ها همیشه کامل دیده می‌شوند */}
                                   <span
                                     className={
-                                      "text-[15px] font-extrabold leading-6 " +
+                                      "min-w-0 flex-1 truncate text-[15px] font-extrabold leading-6 " +
                                       (st === "cancelled"
                                         ? "text-cmuted line-through decoration-cdanger/50"
                                         : "text-ctext")
                                     }
+                                    title={m.title}
                                   >
                                     {m.title}
                                   </span>
                                   <span
-                                    className={"rounded-md px-1.5 py-0.5 text-[11px] font-extrabold " + typeStyle.text}
+                                    className={"shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-extrabold " + typeStyle.text}
                                     style={{ background: "color-mix(in srgb, currentColor 12%, transparent)" }}
                                   >
                                     {meetingBadgeLabel(m.type)}
                                   </span>
                                   {st !== "scheduled" && <MeetingStatusBadge status={st} reason={m.cancelReason} />}
                                   {outcomePending && (
-                                    <span className="rounded-md border border-cwarn/30 bg-cwarn/10 px-1.5 py-0.5 text-[11px] font-extrabold text-cwarn">
+                                    <span className="shrink-0 rounded-md border border-cwarn/30 bg-cwarn/10 px-1.5 py-0.5 text-[11px] font-extrabold text-cwarn">
                                       نتیجه ثبت نشده
                                     </span>
                                   )}
                                 </div>
 
-                                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] font-semibold text-csoft">
+                                {/* متادیتا — یک خط منظم: محل | شمار حاضران | واحد برگزارکننده */}
+                                <div className="flex min-w-0 items-center gap-x-3 text-[12.5px] font-semibold text-csoft">
                                   <span className="inline-flex min-w-0 items-center gap-1">
                                     <MapPin size={12} className="shrink-0 text-cmuted" aria-hidden />
-                                    <span className="truncate">{m.location}</span>
+                                    <span className="truncate" title={m.location}>{m.location}</span>
                                   </span>
-                                  <span className="num inline-flex items-center gap-1.5">
+                                  <span className="num inline-flex shrink-0 items-center gap-1.5">
                                     <Users size={12} className="shrink-0 text-cmuted" aria-hidden />
                                     {m.participants.length > 0 && (
                                       <span className="flex items-center -space-x-1.5 space-x-reverse" aria-hidden>
@@ -787,17 +792,18 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                                     {guests.length > 0 && <> ({toFa(guests.length)} مهمان)</>}
                                   </span>
                                   {m.organizerUnitName && (
-                                    <span className="inline-flex min-w-0 items-center gap-1 text-cmuted">
+                                    <span className="hidden min-w-0 items-center gap-1 truncate text-cmuted md:inline-flex" title={m.organizerUnitName}>
                                       <span className="truncate">{m.organizerUnitName}</span>
                                     </span>
                                   )}
                                 </div>
 
+                                {/* نشان‌های ویژگی — تک‌خطی و کوتاه‌شده */}
                                 {(m.mealEnabled || sharedMeeting || m.recurring || (st === "cancelled" && m.cancelReason)) && (
-                                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px] font-bold">
+                                  <div className="flex min-w-0 items-center gap-1.5 overflow-hidden text-[11.5px] font-bold">
                                     {m.mealEnabled && (
                                       <span
-                                        className="inline-flex items-center gap-1 rounded-md border border-cwarn/35 bg-cwarn/10 px-1.5 py-0.5 text-cwarn"
+                                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-cwarn/35 bg-cwarn/10 px-1.5 py-0.5 text-cwarn"
                                         title={m.mealNotes || undefined}
                                       >
                                         <Coffee size={10} aria-hidden />
@@ -806,7 +812,7 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                                     )}
                                     {sharedMeeting && (
                                       <span
-                                        className="inline-flex items-center gap-1 rounded-md border border-cprimary/35 bg-cprimary-soft px-1.5 py-0.5 text-cprimary"
+                                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-cprimary/35 bg-cprimary-soft px-1.5 py-0.5 text-cprimary"
                                         title={[m.organizerUnitName, m.hostUnitName, ...relatedNames]
                                           .filter(Boolean)
                                           .join(" • ")}
@@ -817,7 +823,7 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                                     )}
                                     {m.recurring && (
                                       <span
-                                        className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5"
+                                        className="inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5"
                                         style={{
                                           borderColor: "color-mix(in srgb, var(--indigo) 35%, transparent)",
                                           background: "color-mix(in srgb, var(--indigo) 10%, transparent)",
@@ -838,9 +844,9 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                                 )}
                               </div>
 
-                              {/* عملیات — آیکونی و آرام تا چشم را نبرد */}
+                              {/* عملیات — ستون ثابت در انتهای کارت، هم‌تراز عمودی */}
                               <div
-                                className="flex w-full shrink-0 items-center justify-end gap-0.5 sm:w-auto sm:pt-0.5"
+                                className="flex shrink-0 items-center justify-end gap-0.5 self-center"
                                 onClick={(e) => e.stopPropagation()}
                                 onKeyDown={(e) => e.stopPropagation()}
                               >
