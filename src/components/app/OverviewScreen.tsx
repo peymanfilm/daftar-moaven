@@ -7,7 +7,9 @@
 //   ۱) خلاصه — شاخص‌های کلان ۲×۲، تصمیم‌های منتظر، رویدادهای پیش‌رو
 //   ۲) تکالیف — توزیع نوع سند، وضعیت چرخه، اهمیت، میانگین زمان رسیدگی
 //   ۳) عملکرد — نرخ تحقق به‌موقع + بار کاری کامل مجریان با تأخیردار هر نفر
-//   ۴) روند — ثبت در برابر خاتمه، هفته به هفته + جمع هفتهٔ جاری
+//   ۴) گزارش‌ها — گزارش‌های مدیریتی استخراجی از داده: معلق‌ها با سن، رکود،
+//      بیشترین تأخیر، بحرانی، پیگیری هفته، تذکرها — فهرست وضعیت با نشان شدت
+//      (الگوی Data-Dense Dashboard از UI/UX Pro Max؛ بدون نمودار تزئینی)
 //
 // این صفحه «تحلیل» است، نه «امروز من»؛ صفحهٔ اصلی کارهای امروز را نشان می‌دهد.
 // همهٔ اعداد از دادهٔ واقعی (useApp/usePeople) می‌آیند؛ هیچ عدد ساختگی‌ای در
@@ -18,15 +20,19 @@ import {
   AlertTriangle,
   Archive,
   BarChart3,
+  BellRing,
+  CalendarClock,
   CalendarDays,
   CheckCircle2,
   ChevronLeft,
   ClipboardList,
+  Flame,
   Gavel,
   Hourglass,
+  PauseCircle,
   Timer,
-  TrendingUp,
   Users,
+  Workflow,
 } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { usePeople } from "@/hooks/use-people";
@@ -67,14 +73,23 @@ function tonal(color: string): { color: string; background: string } {
   return { color, background: `color-mix(in srgb, ${color} 14%, transparent)` };
 }
 
-type DashTab = "summary" | "tasks" | "perf" | "trend";
+type DashTab = "summary" | "tasks" | "perf" | "reports";
 
 const DASH_TABS: { key: DashTab; label: string }[] = [
   { key: "summary", label: "خلاصه" },
   { key: "tasks", label: "تکالیف" },
   { key: "perf", label: "عملکرد" },
-  { key: "trend", label: "روند" },
+  { key: "reports", label: "گزارش‌ها" },
 ];
+
+/** سقف ردیف هر گزارش مدیریتی موبایل */
+const INSIGHT_TAKE = 5;
+/** آستانهٔ رکود — روز */
+const STALE_DAYS = 14;
+const DAY_MS = 86400000;
+
+/** یک ردیف گزارش مدیریتی موبایل */
+type ReportRowData = { id: string; title: string; meta: string; chip: { text: string; tone: string } | null };
 
 /** حداکثر ردیف رویداد در داشبورد — مابقی با «مشاهدهٔ همه» به صفحهٔ رویدادها می‌رود */
 const MAX_EVENT_ROWS = 6;
@@ -170,18 +185,111 @@ function EventRow({ m, onClick }: { m: Meeting; onClick: () => void }) {
   );
 }
 
-/** ستون عمودی روند — برچسب مقدار فقط برای مقادیر بزرگ‌تر از صفر، حداقل ارتفاع میله ۴px */
-function TrendBar({ value, max, color, title }: { value: number; max: number; color: string; title: string }) {
-  const h = value > 0 ? Math.max((value / max) * 74, 4) : 0;
+/** ردیف گزارش مدیریتی — نقطهٔ رنگی شدت + عنوان + متادیتا + نشان روز */
+function ReportRow({
+  title,
+  meta,
+  chip,
+  dotColor,
+  onClick,
+}: {
+  title: string;
+  meta: string;
+  chip: { text: string; tone: string } | null;
+  dotColor: string;
+  onClick: () => void;
+}) {
   return (
-    <div className="flex h-full w-3 flex-col items-center justify-end gap-1" title={title}>
-      {value > 0 && (
-        <>
-          <span className="num text-[9.5px] font-extrabold leading-none text-cmuted">{toFa(value)}</span>
-          <span className="w-full rounded-t-[4px]" style={{ height: h, background: color }} />
-        </>
-      )}
+    <li>
+      <button
+        onClick={onClick}
+        aria-label={`${title} — ${meta}${chip ? ` (${chip.text})` : ""}`}
+        className="flex min-h-[48px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-1.5 py-1.5 text-right transition-colors hover:bg-ccard2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40 active:scale-[0.98]"
+      >
+        <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: dotColor }} aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px] font-bold text-ctext">{title}</span>
+          <span className="block truncate text-[11px] text-cmuted">{meta}</span>
+        </span>
+        {chip && (
+          <span
+            className="num shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-extrabold"
+            style={tonal(chip.tone)}
+          >
+            {chip.text}
+          </span>
+        )}
+      </button>
+    </li>
+  );
+}
+
+/** سربرگ یک گزارش مدیریتی موبایل — آیکن تُنال + عنوان + شمارنده + زیرعنوان */
+function ReportHead({
+  icon: Icon,
+  color,
+  title,
+  subtitle,
+  count,
+}: {
+  icon: React.ElementType;
+  color: string;
+  title: string;
+  subtitle: string;
+  count: number;
+}) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={tonal(color)}>
+        <Icon size={14} strokeWidth={2} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="flex items-center gap-1.5 text-[14px] font-extrabold leading-5 text-ctext">
+          <span className="truncate">{title}</span>
+          {count > 0 && (
+            <span className="num shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-black" style={tonal(color)}>
+              {toFa(count)}
+            </span>
+          )}
+        </h2>
+        <p className="mt-0.5 truncate text-[11px] leading-4 text-cmuted">{subtitle}</p>
+      </div>
     </div>
+  );
+}
+
+/** کارت یک گزارش مدیریتی موبایل — فهرست وضعیت اولویت‌دار با نشان شدت (بدون نمودار) */
+function ReportSection({
+  icon,
+  color,
+  title,
+  subtitle,
+  rows,
+  onOpen,
+}: {
+  icon: React.ElementType;
+  color: string;
+  title: string;
+  subtitle: string;
+  rows: ReportRowData[];
+  onOpen: () => void;
+}) {
+  return (
+    <section className="rounded-2xl border border-cborder bg-ccard p-4">
+      <ReportHead icon={icon} color={color} title={title} subtitle={subtitle} count={rows.length} />
+      {rows.length === 0 ? (
+        <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-ccard2 px-3 py-2.5 text-[12px] font-bold text-cmuted">
+          <CheckCircle2 size={13} style={{ color: C.success }} aria-hidden />
+          موردی نیست — وضعیت مطلوب
+        </p>
+      ) : (
+        <ul className="mt-1.5 space-y-0.5">
+          {rows.map((r) => (
+            <ReportRow key={r.id} title={r.title} meta={r.meta} chip={r.chip} dotColor={color} onClick={onOpen} />
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -375,26 +483,138 @@ export function OverviewScreen({
     return Math.round((sum / closed.length) * 10) / 10;
   }, [assignments]);
 
-  // ===== روند ۶ هفته: ثبت در برابر تکمیل =====
-  const trend = useMemo(() => {
-    const weeks: { label: string; regs: number; done: number }[] = [];
-    for (let w = 5; w >= 0; w--) {
-      const end = w * 7;
-      const regs = assignments.filter((a) => {
-        const d = diffDaysKeys(a.regDateKey, todayKey);
-        return d <= end && d > end - 7;
-      }).length;
-      const done = assignments.filter((a) => {
-        if (a.status !== "archived" || !a.closedDateKey) return false;
-        const d = diffDaysKeys(a.closedDateKey, todayKey);
-        return d <= end && d > end - 7;
-      }).length;
-      weeks.push({ label: w === 0 ? "این هفته" : `${toFa(w)} هفته`, regs, done });
-    }
-    return weeks;
-  }, [assignments, todayKey]);
-  const maxTrend = Math.max(1, ...trend.map((t) => Math.max(t.regs, t.done)));
-  const trendEmpty = trend.every((w) => w.regs === 0 && w.done === 0);
+  // ===== گزارش‌های مدیریتی (تب گزارش‌ها) — همه از دادهٔ محلی همگام‌شده =====
+  const execNameOf = (a: (typeof assignments)[number]): string =>
+    a.mainDgNames?.[0] ?? people.find((p) => p.id === a.mainDgId)?.name ?? "—";
+  const andMoreOf = (a: (typeof assignments)[number]): string => {
+    const base = execNameOf(a);
+    const n = a.mainDgIds?.length ?? 1;
+    return n > 1 ? `${base} و ${toFa(n - 1)} نفر دیگر` : base;
+  };
+
+  // درخواست‌های معلق — قدیمی‌ترین نخست؛ سن درخواست از آخرین به‌روزرسانی
+  const pendingExtRows = useMemo<ReportRowData[]>(
+    () =>
+      live
+        .filter((a) => a.status === "awaiting_ext")
+        .sort((x, y) => x.updatedAt - y.updatedAt)
+        .slice(0, INSIGHT_TAKE)
+        .map((a) => ({
+          id: a.id,
+          title: a.title,
+          meta: `${andMoreOf(a)} · در انتظار تصمیم معاون`,
+          chip: null,
+        })),
+    [live, people],
+  );
+  const pendingClosureRows = useMemo<ReportRowData[]>(
+    () =>
+      live
+        .filter((a) => a.status === "awaiting_closure")
+        .sort((x, y) => x.updatedAt - y.updatedAt)
+        .slice(0, INSIGHT_TAKE)
+        .map((a) => ({
+          id: a.id,
+          title: a.title,
+          meta: `${andMoreOf(a)} · در انتظار تصمیم دبیرخانه`,
+          chip: null,
+        })),
+    [live, people],
+  );
+
+  // تکالیف راکد — فعال با بیش از ۱۴ روز بی‌به‌روزرسانی، کهنه‌ترین نخست
+  const staleRows = useMemo<ReportRowData[]>(
+    () =>
+      live
+        .filter((a) => a.status === "active" && nowMs - a.updatedAt > STALE_DAYS * DAY_MS)
+        .sort((x, y) => x.updatedAt - y.updatedAt)
+        .slice(0, INSIGHT_TAKE)
+        .map((a) => ({
+          id: a.id,
+          title: a.title,
+          meta: `${andMoreOf(a)}${a.lastAction ? ` · آخرین اقدام: ${a.lastAction}` : ""}`,
+          chip: { text: `${toFa(Math.floor((nowMs - a.updatedAt) / DAY_MS))} روز رکود`, tone: C.warn },
+        })),
+    [live, people, nowMs],
+  );
+
+  // بیشترین تأخیرها — فعال با مهلت گذشته، بزرگ‌ترین تأخیر نخست
+  const topOverdueRows = useMemo<ReportRowData[]>(
+    () =>
+      live
+        .filter((a) => a.status === "active")
+        .map((a) => ({ a, min: minutesToDeadline(a, now) }))
+        .filter((x) => x.min < 0)
+        .sort((x, y) => x.min - y.min)
+        .slice(0, INSIGHT_TAKE)
+        .map(({ a, min }) => ({
+          id: a.id,
+          title: a.title,
+          meta: andMoreOf(a),
+          chip: { text: `${toFa(Math.max(1, Math.ceil(-min / 1440)))} روز تأخیر`, tone: C.danger },
+        })),
+    [live, people, now],
+  );
+
+  // بحرانی در جریان — اهمیت «آنی و حائز اهمیت»، نزدیک‌ترین مهلت نخست
+  const criticalRows = useMemo<ReportRowData[]>(
+    () =>
+      live
+        .filter((a) => a.importance === "critical")
+        .map((a) => ({ a, min: minutesToDeadline(a, now) }))
+        .sort((x, y) => x.min - y.min)
+        .slice(0, INSIGHT_TAKE)
+        .map(({ a, min }) => {
+          const chip =
+            min < 0
+              ? { text: `${toFa(Math.max(1, Math.ceil(-min / 1440)))} روز گذشته`, tone: C.danger }
+              : min < 1440
+                ? { text: "مهلت امروز", tone: C.warn }
+                : { text: `${toFa(Math.ceil(min / 1440))} روز مانده`, tone: min <= 2 * 1440 ? C.warn : C.success };
+          return {
+            id: a.id,
+            title: a.title,
+            meta: `${andMoreOf(a)} · ${ASSIGNMENT_STATUS_LABEL[a.status]}`,
+            chip,
+          };
+        }),
+    [live, people, now],
+  );
+
+  // پیگیری‌های هفتهٔ جاری — تعیین‌شده برای ۷ روز آینده
+  const followUpRows = useMemo<ReportRowData[]>(
+    () =>
+      live
+        .filter((a) => a.followUpDateKey && a.followUpDateKey >= todayKey && a.followUpDateKey <= addDaysKey(todayKey, 7))
+        .sort((x, y) => (x.followUpDateKey! < y.followUpDateKey! ? -1 : 1))
+        .slice(0, INSIGHT_TAKE)
+        .map((a) => {
+          const d = diffDaysKeys(a.followUpDateKey!, todayKey);
+          return {
+            id: a.id,
+            title: a.title,
+            meta: `${andMoreOf(a)}${a.followUpLabel ? ` · ${a.followUpLabel}` : ""}`,
+            chip: { text: d === 0 ? "امروز" : `${toFa(d)} روز دیگر`, tone: d === 0 ? C.warn : C.cyan },
+          };
+        }),
+    [live, people, todayKey],
+  );
+
+  // بیشترین تذکر پیامکی — کاندیدای مداخله
+  const topReminderRows = useMemo<ReportRowData[]>(
+    () =>
+      live
+        .filter((a) => a.remindersSent > 0)
+        .sort((x, y) => y.remindersSent - x.remindersSent)
+        .slice(0, INSIGHT_TAKE)
+        .map((a) => ({
+          id: a.id,
+          title: a.title,
+          meta: `${andMoreOf(a)} · آخرین اقدام: ${a.lastAction || "—"}`,
+          chip: { text: `${toFa(a.remindersSent)} تذکر`, tone: C.warn },
+        })),
+    [live, people],
+  );
 
   const kpis = [
     {
@@ -693,64 +913,115 @@ export function OverviewScreen({
             </>
           )}
 
-          {/* ================= تب روند ================= */}
-          {tab === "trend" && (
+          {/* ================= تب گزارش‌ها ================= */}
+          {tab === "reports" && (
             <>
-              <section className="rounded-2xl border border-cborder bg-ccard p-4">
-                <SectionHead
-                  icon={TrendingUp}
-                  color={C.success}
-                  title={<span className="num">روند ثبت و تکمیل — ۶ هفته اخیر</span>}
-                  subtitle="ثبت در برابر خاتمه، هفته به هفته"
-                />
-                {trendEmpty ? (
-                  <p className="num py-3 text-center text-[12.5px] text-cmuted">
-                    در ۶ هفتهٔ اخیر تکلیفی ثبت یا تکمیل نشده است
-                  </p>
-                ) : (
-                  <>
-                    <div className="mt-3 flex items-end justify-between gap-2">
-                      {trend.map((w) => (
-                        <div key={w.label} className="flex min-w-0 flex-1 flex-col items-center">
-                          <div className="flex h-[92px] w-full items-end justify-center gap-1">
-                            <TrendBar value={w.regs} max={maxTrend} color={C.indigo} title={`ثبت: ${toFa(w.regs)}`} />
-                            <TrendBar value={w.done} max={maxTrend} color={C.success} title={`تکمیل: ${toFa(w.done)}`} />
-                          </div>
-                          <span className="num mt-1.5 text-[10.5px] font-bold text-cmuted">{w.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-2 flex items-center justify-center gap-4 text-[11.5px] font-bold text-cmuted">
-                      <span className="flex items-center gap-1.5">
-                        <span className="h-2 w-2 rounded-full" style={{ background: C.indigo }} aria-hidden /> ثبت
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="h-2 w-2 rounded-full" style={{ background: C.success }} aria-hidden /> تکمیل
-                      </span>
-                    </div>
-                  </>
-                )}
-              </section>
+              <ReportSection
+                icon={Hourglass}
+                color={C.warn}
+                title="درخواست‌های تمدید معلق"
+                subtitle="قدیمی‌ترین نخست — نوبت تصمیم معاون"
+                rows={pendingExtRows}
+                onOpen={() => onOpen("followups")}
+              />
+              <ReportSection
+                icon={Gavel}
+                color={C.cyan}
+                title="درخواست‌های اختتام معلق"
+                subtitle="قدیمی‌ترین نخست — نوبت تصمیم دبیرخانه"
+                rows={pendingClosureRows}
+                onOpen={() => onOpen("followups")}
+              />
+              <ReportSection
+                icon={PauseCircle}
+                color={C.warn}
+                title="تکالیف راکد"
+                subtitle="فعال با بیش از ۱۴ روز بی‌به‌روزرسانی"
+                rows={staleRows}
+                onOpen={() => onOpen("assignments")}
+              />
+              <ReportSection
+                icon={AlertTriangle}
+                color={C.danger}
+                title="بیشترین تأخیرها"
+                subtitle="فعال، مرتب بر اساس بزرگ‌ترین تأخیر"
+                rows={topOverdueRows}
+                onOpen={() => onOpen("followups")}
+              />
+              <ReportSection
+                icon={Flame}
+                color={C.danger}
+                title="بحرانی در جریان"
+                subtitle="اهمیت «آنی و حائز اهمیت» — نزدیک‌ترین مهلت نخست"
+                rows={criticalRows}
+                onOpen={() => onOpen("assignments")}
+              />
+              <ReportSection
+                icon={CalendarClock}
+                color={C.cyan}
+                title="پیگیری‌های هفتهٔ جاری"
+                subtitle="تعیین‌شده برای ۷ روز آینده"
+                rows={followUpRows}
+                onOpen={() => onOpen("followups")}
+              />
+              <ReportSection
+                icon={BellRing}
+                color={C.warn}
+                title="بیشترین تذکر پیامکی"
+                subtitle="تکالیفی که بیشترین یادآوری را خورده‌اند — کاندیدای مداخله"
+                rows={topReminderRows}
+                onOpen={() => onOpen("followups")}
+              />
 
-              {trend[5] && (
-                <section className="rounded-2xl border border-cborder bg-ccard p-4">
-                  <SectionHead icon={ClipboardList} color={C.primary} title="جمع هفتهٔ جاری" subtitle="از شنبهٔ این هفته تا امروز" />
-                  <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-                    <div className="rounded-xl bg-ccard2 px-3.5 py-3">
-                      <p className="num text-[20px] font-extrabold leading-none" style={{ color: C.indigo }}>
-                        {toFa(trend[5].regs)}
-                      </p>
-                      <p className="mt-1 text-[11.5px] font-bold text-cmuted">تکلیف ثبت‌شده</p>
-                    </div>
-                    <div className="rounded-xl bg-ccard2 px-3.5 py-3">
-                      <p className="num text-[20px] font-extrabold leading-none" style={{ color: C.success }}>
-                        {toFa(trend[5].done)}
-                      </p>
-                      <p className="mt-1 text-[11.5px] font-bold text-cmuted">تکلیف خاتمه‌یافته</p>
-                    </div>
-                  </div>
-                </section>
-              )}
+              {/* سلامت چرخه — سنجه‌های متنی بدون نمودار */}
+              <section className="rounded-2xl border border-cborder bg-ccard p-4">
+                <ReportHead icon={Workflow} color={C.success} title="سلامت چرخهٔ اختتام و تمدید" subtitle="از تاریخچهٔ اقدامات تکالیف همگام‌شده" count={0} />
+                {(() => {
+                  const events = assignments.flatMap((a) => a.history ?? []);
+                  const count = (k: string) => events.filter((e) => e.action === k).length;
+                  const submitted = count("submit_closure");
+                  const approved = count("approve_closure") + count("terminate");
+                  const rejected = count("reject_closure");
+                  const defect = submitted > 0 ? Math.round((rejected / submitted) * 100) : null;
+                  return (
+                    <>
+                      <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+                        <div className="rounded-xl bg-ccard2 px-3 py-2.5">
+                          <p className="num text-[18px] font-extrabold leading-none text-cprimary">{toFa(submitted)}</p>
+                          <p className="mt-1 text-[10.5px] font-bold text-cmuted">ثبت اختتام</p>
+                        </div>
+                        <div className="rounded-xl bg-ccard2 px-3 py-2.5">
+                          <p className="num text-[18px] font-extrabold leading-none text-csuccess">{toFa(approved)}</p>
+                          <p className="mt-1 text-[10.5px] font-bold text-cmuted">تایید و خاتمه</p>
+                        </div>
+                        <div className="rounded-xl bg-ccard2 px-3 py-2.5">
+                          <p className="num text-[18px] font-extrabold leading-none text-cdanger">{toFa(rejected)}</p>
+                          <p className="mt-1 text-[10.5px] font-bold text-cmuted">رد و بازگشت</p>
+                        </div>
+                      </div>
+                      <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+                        <div className="rounded-xl bg-ccard2 px-3 py-2.5">
+                          <p className="num text-[18px] font-extrabold leading-none text-cwarn">{defect === null ? "—" : `${toFa(defect)}٪`}</p>
+                          <p className="mt-1 text-[10.5px] font-bold text-cmuted">نرخ نقص</p>
+                        </div>
+                        <div className="rounded-xl bg-ccard2 px-3 py-2.5">
+                          <p className="num text-[18px] font-extrabold leading-none text-csuccess">{toFa(count("approve_ext"))}</p>
+                          <p className="mt-1 text-[10.5px] font-bold text-cmuted">تایید تمدید</p>
+                        </div>
+                        <div className="rounded-xl bg-ccard2 px-3 py-2.5">
+                          <p className="num text-[18px] font-extrabold leading-none text-cdanger">{toFa(count("reject_ext"))}</p>
+                          <p className="mt-1 text-[10.5px] font-bold text-cmuted">رد تمدید</p>
+                        </div>
+                      </div>
+                      {events.length === 0 && (
+                        <p className="mt-2 text-[11px] leading-4 text-cmuted">
+                          تاریخچهٔ اقدامات این دستگاه هنوز کامل همگام نشده است — این بخش با تکالیفِ ثبت‌شده پس از ارتقا پر می‌شود.
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
+              </section>
             </>
           )}
         </div>

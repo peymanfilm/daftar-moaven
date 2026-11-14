@@ -6,6 +6,7 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import { addDaysKey } from "@/lib/jalali";
+import { toFa } from "@/lib/format";
 import { assignmentVisibility, meetingVisibility, isOffice, type Viewer } from "../scope";
 import { canRole } from "../access";
 import { todayKey } from "../date";
@@ -69,6 +70,45 @@ export interface ActivityItem {
   actorName: string | null;
 }
 
+/** یک ردیف گزارش مدیریتی — days عدد کلیدی گزارش بر حسب روز (منفی = گذشته) */
+export interface InsightRow {
+  id: string;
+  title: string;
+  executor: string;
+  days: number | null;
+  meta?: string;
+}
+
+/** سلامت چرخهٔ اختتام و تمدید — بر پایهٔ رویدادهای پنجرهٔ ۹۰ روزه در دامنهٔ دید */
+export interface CycleHealth {
+  closureSubmitted: number;
+  closureApproved: number;
+  closureRejected: number;
+  /** نرخ نقص = رد اختتام ÷ ثبت اختتام — تا ثبت اختتامی نباشد null */
+  closureDefectRate: number | null;
+  extApproved: number;
+  extRejected: number;
+}
+
+/** گزارش‌های استخراجی داشبورد — هر فهرست حداکثر ۵ ردیف اولویت‌دار */
+export interface DashboardInsights {
+  /** درخواست‌های تمدید معلق — قدیمی‌ترین نخست (سن درخواست از updatedAt) */
+  pendingExt: InsightRow[];
+  /** درخواست‌های اختتام معلق — قدیمی‌ترین نخست */
+  pendingClosure: InsightRow[];
+  /** تکالیف راکد — فعال با بیش از ۱۴ روز بی‌به‌روزرسانی */
+  stale: InsightRow[];
+  /** بیشترین تأخیرها — فعال، قدیمی‌ترین مهلت نخست (days = روز تأخیر) */
+  topOverdue: InsightRow[];
+  /** بحرانی در جریان — نزدیک‌ترین مهلت نخست (days = روز تا مهلت، منفی = گذشته) */
+  criticalActive: InsightRow[];
+  /** پیگیری‌های هفتهٔ جاری — تعیین‌شده برای ۷ روز آینده (days = روز تا پیگیری) */
+  followUpsWeek: InsightRow[];
+  /** بیشترین تذکر پیامکی — تکالیف فعالی که بیشترین یادآوری را خورده‌اند */
+  topReminders: InsightRow[];
+  cycle: CycleHealth;
+}
+
 /** وضعیت واقعی یادآوری‌های پیامکی — فقط برای نقش‌های دفتر (رئیس/مسئول دفتر) */
 export interface ReminderStats {
   pending: number;
@@ -86,6 +126,8 @@ export interface AdminStats {
   byDocType: DocTypeStat[];
   /** آخرین رخدادهای چرخهٔ تکالیف در دامنهٔ دید کاربر */
   activity: ActivityItem[];
+  /** گزارش‌های مدیریتی استخراجی — معلق‌ها، رکود، تأخیر، بحرانی، پیگیری، تذکر، سلامت چرخه */
+  insights: DashboardInsights;
   /** فقط دفتر — برای سایر نقش‌ها null است (دادهٔ خارج از مجوز افشا نمی‌شود) */
   reminders: ReminderStats | null;
   generatedAt: number;
@@ -98,6 +140,40 @@ const DUE_SOON_DAYS = 3;
 const TREND_WEEKS = 8;
 /** سقف فید فعالیت‌ها */
 const ACTIVITY_TAKE = 15;
+/** آستانهٔ رکود — تکلیف فعال با بیش از این تعداد روز بی‌به‌روزرسانی */
+const STALE_DAYS = 14;
+/** سقف ردیف هر گزارش مدیریتی */
+const INSIGHT_TAKE = 5;
+/** پنجرهٔ سلامت چرخه — رویدادهای این روزهای اخیر */
+const CYCLE_WINDOW_DAYS = 90;
+/** رخدادهای مؤثر در سلامت چرخهٔ اختتام/تمدید */
+const CYCLE_ACTIONS = ["submit_closure", "approve_closure", "reject_closure", "terminate", "approve_ext", "reject_ext"] as const;
+
+/** فاصلهٔ دو تاریخ UTC به روز (to - from) */
+function daysBetweenUTC(from: Date, to: Date): number {
+  return Math.floor((to.getTime() - from.getTime()) / 86400000);
+}
+
+/** برچسب مجری ردیف گزارش — «نام» یا «نام و N نفر دیگر» بر پایهٔ تعداد مجریان */
+function executorLabelOf(mainName: string | null, executorCount: number): string {
+  const base = mainName ?? "—";
+  return executorCount > 1 ? `${base} و ${executorCount - 1} نفر دیگر` : base;
+}
+
+/** سلامت چرخه از شمارش رخدادها — ورودی: نقشهٔ action → count در پنجرهٔ ۹۰ روزه */
+function cycleHealthOf(counts: Map<string, number>): CycleHealth {
+  const submitted = counts.get("submit_closure") ?? 0;
+  const approved = (counts.get("approve_closure") ?? 0) + (counts.get("terminate") ?? 0);
+  const rejected = counts.get("reject_closure") ?? 0;
+  return {
+    closureSubmitted: submitted,
+    closureApproved: approved,
+    closureRejected: rejected,
+    closureDefectRate: submitted > 0 ? Math.round((rejected / submitted) * 100) : null,
+    extApproved: counts.get("approve_ext") ?? 0,
+    extRejected: counts.get("reject_ext") ?? 0,
+  };
+}
 
 /** پنجره‌های هفتگی روند — هر بازهٔ ۷ روزهٔ بسته، آخرین آن امروز است */
 function trendWindows(today: string): { from: string; to: string }[] {
@@ -150,11 +226,19 @@ async function getStatsAggregated(viewer?: Viewer): Promise<AdminStats> {
   const windows = trendWindows(today);
   const trendFrom = keyToDateUTC(windows[0].from);
 
+  // پارامترهای گزارش‌های مدیریتی
+  const nowTs = new Date();
+  const staleCutoff = new Date(nowTs.getTime() - STALE_DAYS * 86400000);
+  const cycleCutoff = new Date(nowTs.getTime() - CYCLE_WINDOW_DAYS * 86400000);
+  const weekEndDate = new Date(todayDate);
+  weekEndDate.setUTCDate(weekEndDate.getUTCDate() + 7);
+
   // همهٔ شمارش‌ها با aggregate دیتابیس انجام می‌شود — به‌جای واکشی همهٔ ردیف‌های
   // تکلیف/جلسه و جمع زدن در حافظه؛ خروجی با نسخهٔ قبلی «برابری محتوایی پس از نرمال‌سازی» (مرتب‌سازی بر اساس id و حذف فیلد فرّار generatedAt) تایید شد — نه برابری بایت‌به‌بایت خام.
   const [
     pairCounts, overdueCount, dueSoonCount, onTimeAgg, delayAgg, scheduledCount, todayMeetingCount, upcomingCount, typeGroups,
     docTypePairs, trendRegs, trendClosures, execOnTime, soloOnTime, activityRows,
+    pendingExtRows, pendingClosureRows, staleRows, topOverdueRows, criticalRows, followUpRows, topReminderRows, cycleGroups,
   ] = await Promise.all([
       prisma.assignment.groupBy({ by: ["status", "importance"], where: visWhere, _count: { _all: true } }),
       prisma.assignment.count({
@@ -216,6 +300,56 @@ async function getStatsAggregated(viewer?: Viewer): Promise<AdminStats> {
           assignment: { select: { title: true } },
           actor: { select: { name: true } },
         },
+      }),
+      // ---- گزارش‌های مدیریتی استخراجی (هر فهرست ۵ ردیف اولویت‌دار) ----
+      prisma.assignment.findMany({
+        where: { AND: [visWhere, { status: "awaiting_ext" }] },
+        orderBy: { updatedAt: "asc" },
+        take: INSIGHT_TAKE,
+        select: { id: true, title: true, updatedAt: true, mainDg: { select: { name: true } }, executors: { select: { userId: true } } },
+      }),
+      prisma.assignment.findMany({
+        where: { AND: [visWhere, { status: "awaiting_closure" }] },
+        orderBy: { updatedAt: "asc" },
+        take: INSIGHT_TAKE,
+        select: { id: true, title: true, updatedAt: true, mainDg: { select: { name: true } }, executors: { select: { userId: true } } },
+      }),
+      // راکد — فعال با بیش از ۱۴ روز بی‌به‌روزرسانی، کهنه‌ترین نخست
+      prisma.assignment.findMany({
+        where: { AND: [visWhere, { status: "active" }, { updatedAt: { lt: staleCutoff } }] },
+        orderBy: { updatedAt: "asc" },
+        take: INSIGHT_TAKE,
+        select: { id: true, title: true, updatedAt: true, lastAction: true, mainDg: { select: { name: true } }, executors: { select: { userId: true } } },
+      }),
+      prisma.assignment.findMany({
+        where: { AND: [visWhere, { status: "active" }, { deadlineDate: { lt: todayDate } }] },
+        orderBy: { deadlineDate: "asc" },
+        take: INSIGHT_TAKE,
+        select: { id: true, title: true, deadlineDate: true, mainDg: { select: { name: true } }, executors: { select: { userId: true } } },
+      }),
+      prisma.assignment.findMany({
+        where: { AND: [visWhere, { status: { not: "archived" } }, { importance: "critical" }] },
+        orderBy: { deadlineDate: "asc" },
+        take: INSIGHT_TAKE,
+        select: { id: true, title: true, deadlineDate: true, status: true, mainDg: { select: { name: true } }, executors: { select: { userId: true } } },
+      }),
+      prisma.assignment.findMany({
+        where: { AND: [visWhere, { status: { not: "archived" } }, { followUpDate: { gte: todayDate, lte: weekEndDate } }] },
+        orderBy: { followUpDate: "asc" },
+        take: INSIGHT_TAKE,
+        select: { id: true, title: true, followUpDate: true, followUpLabel: true, mainDg: { select: { name: true } }, executors: { select: { userId: true } } },
+      }),
+      prisma.assignment.findMany({
+        where: { AND: [visWhere, { status: { not: "archived" } }, { remindersSent: { gt: 0 } }] },
+        orderBy: { remindersSent: "desc" },
+        take: INSIGHT_TAKE,
+        select: { id: true, title: true, remindersSent: true, mainDg: { select: { name: true } }, executors: { select: { userId: true } } },
+      }),
+      // سلامت چرخه — شمارش رخدادهای اختتام/تمدید در پنجرهٔ ۹۰ روزه
+      prisma.assignmentEvent.groupBy({
+        by: ["action"],
+        where: { AND: [{ assignment: visWhere }, { action: { in: [...CYCLE_ACTIONS] } }, { at: { gte: cycleCutoff } }] },
+        _count: { _all: true },
       }),
     ]);
 
@@ -353,6 +487,67 @@ async function getStatsAggregated(viewer?: Viewer): Promise<AdminStats> {
     actorName: e.actor?.name ?? null,
   }));
 
+  // ---- گزارش‌های مدیریتی استخراجی ----
+  const CRIT_META: Record<string, string> = {
+    active: "در حال اقدام",
+    awaiting_ext: "در انتظار تمدید",
+    awaiting_closure: "در انتظار اختتام",
+  };
+  const cycleCountMap = new Map<string, number>();
+  for (const g of cycleGroups) cycleCountMap.set(g.action, g._count._all);
+
+  const insights: DashboardInsights = {
+    pendingExt: pendingExtRows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      executor: executorLabelOf(r.mainDg?.name ?? null, Math.max(r.executors.length, 1)),
+      days: daysBetweenUTC(r.updatedAt, nowTs),
+      meta: "در انتظار تصمیم معاون",
+    })),
+    pendingClosure: pendingClosureRows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      executor: executorLabelOf(r.mainDg?.name ?? null, Math.max(r.executors.length, 1)),
+      days: daysBetweenUTC(r.updatedAt, nowTs),
+      meta: "در انتظار تصمیم دبیرخانه",
+    })),
+    stale: staleRows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      executor: executorLabelOf(r.mainDg?.name ?? null, Math.max(r.executors.length, 1)),
+      days: daysBetweenUTC(r.updatedAt, nowTs),
+      meta: r.lastAction ? `آخرین اقدام: ${r.lastAction}` : "بدون اقدام ثبت‌شده",
+    })),
+    topOverdue: topOverdueRows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      executor: executorLabelOf(r.mainDg?.name ?? null, Math.max(r.executors.length, 1)),
+      days: daysBetweenUTC(r.deadlineDate, todayDate),
+    })),
+    criticalActive: criticalRows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      executor: executorLabelOf(r.mainDg?.name ?? null, Math.max(r.executors.length, 1)),
+      days: daysBetweenUTC(todayDate, r.deadlineDate),
+      meta: CRIT_META[r.status] ?? "در جریان",
+    })),
+    followUpsWeek: followUpRows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      executor: executorLabelOf(r.mainDg?.name ?? null, Math.max(r.executors.length, 1)),
+      days: r.followUpDate ? daysBetweenUTC(todayDate, r.followUpDate) : null,
+      meta: r.followUpLabel ?? "پیگیری تعیین‌شده",
+    })),
+    topReminders: topReminderRows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      executor: executorLabelOf(r.mainDg?.name ?? null, Math.max(r.executors.length, 1)),
+      days: null,
+      meta: `${toFa(r.remindersSent)} تذکر پیامکی`,
+    })),
+    cycle: cycleHealthOf(cycleCountMap),
+  };
+
   // وضعیت یادآوری‌های پیامکی — فقط ابزار دفتر (مجوز settings.manage)؛ برای بقیه null
   let reminders: ReminderStats | null = null;
   if (viewer && (await canRole(viewer.userRole, "settings.manage"))) {
@@ -371,6 +566,7 @@ async function getStatsAggregated(viewer?: Viewer): Promise<AdminStats> {
     trend,
     byDocType,
     activity,
+    insights,
     reminders,
     generatedAt: Date.now(),
     todayKey: today,
@@ -387,6 +583,13 @@ async function getStatsInMemoryScope(viewer: Viewer): Promise<AdminStats> {
   const windows = trendWindows(today);
   const trendFrom = keyToDateUTC(windows[0].from);
 
+  // پارامترهای گزارش‌های مدیریتی (هم‌تراز با مسیر aggregate)
+  const nowTs = new Date();
+  const staleCutoff = new Date(nowTs.getTime() - STALE_DAYS * 86400000);
+  const cycleCutoff = new Date(nowTs.getTime() - CYCLE_WINDOW_DAYS * 86400000);
+  const weekEndDate = new Date(todayDate);
+  weekEndDate.setUTCDate(weekEndDate.getUTCDate() + 7);
+
   const [assignments, meetings, users] = await Promise.all([
     prisma.assignment.findMany({
       where: assignmentVisibility(viewer),
@@ -401,6 +604,12 @@ async function getStatsInMemoryScope(viewer: Viewer): Promise<AdminStats> {
         docType: true,
         regDate: true,
         closedDate: true,
+        title: true,
+        updatedAt: true,
+        lastAction: true,
+        followUpDate: true,
+        followUpLabel: true,
+        remindersSent: true,
       },
     }),
     prisma.meeting.findMany({
@@ -531,6 +740,77 @@ async function getStatsInMemoryScope(viewer: Viewer): Promise<AdminStats> {
   }
   const byDocType = [...docTypeStats.values()].sort((x, y) => y.total - x.total);
 
+  // ---- گزارش‌های مدیریتی از همین ردیف‌ها (هم‌تراز با مسیر aggregate) ----
+  const nameByUser = new Map(users.map((u) => [u.id, u.name] as const));
+  const execLabel = (mainDgId: string, executorCount: number) =>
+    executorLabelOf(nameByUser.get(mainDgId) ?? null, executorCount);
+
+  const CRIT_META: Record<string, string> = {
+    active: "در حال اقدام",
+    awaiting_ext: "در انتظار تمدید",
+    awaiting_closure: "در انتظار اختتام",
+  };
+
+  /** مرتب‌سازی ردیف‌های واجد شرایط با کلید عددی و سقف ۵ ردیف */
+  const insightList = (
+    pred: (x: (typeof assignments)[number]) => boolean,
+    key: (x: (typeof assignments)[number]) => number,
+    map: (x: (typeof assignments)[number]) => InsightRow,
+  ) => assignments.filter(pred).sort((x, y) => key(x) - key(y)).slice(0, INSIGHT_TAKE).map(map);
+
+  // سلامت چرخه — شمارش رخدادهای اختتام/تمدید در پنجرهٔ ۹۰ روزه برای تکالیفِ در دید
+  const cycleRows = await prisma.assignmentEvent.findMany({
+    where: {
+      AND: [
+        { assignmentId: { in: assignments.map((x) => x.id) } },
+        { action: { in: [...CYCLE_ACTIONS] } },
+        { at: { gte: cycleCutoff } },
+      ],
+    },
+    select: { action: true },
+  });
+  const cycleCountMap = new Map<string, number>();
+  for (const r of cycleRows) cycleCountMap.set(r.action, (cycleCountMap.get(r.action) ?? 0) + 1);
+
+  const insights: DashboardInsights = {
+    pendingExt: insightList(
+      (x) => x.status === "awaiting_ext",
+      (x) => x.updatedAt.getTime(),
+      (x) => ({ id: x.id, title: x.title, executor: execLabel(x.mainDgId, Math.max(x.executors.length, 1)), days: daysBetweenUTC(x.updatedAt, nowTs), meta: "در انتظار تصمیم معاون" }),
+    ),
+    pendingClosure: insightList(
+      (x) => x.status === "awaiting_closure",
+      (x) => x.updatedAt.getTime(),
+      (x) => ({ id: x.id, title: x.title, executor: execLabel(x.mainDgId, Math.max(x.executors.length, 1)), days: daysBetweenUTC(x.updatedAt, nowTs), meta: "در انتظار تصمیم دبیرخانه" }),
+    ),
+    stale: insightList(
+      (x) => x.status === "active" && x.updatedAt < staleCutoff,
+      (x) => x.updatedAt.getTime(),
+      (x) => ({ id: x.id, title: x.title, executor: execLabel(x.mainDgId, Math.max(x.executors.length, 1)), days: daysBetweenUTC(x.updatedAt, nowTs), meta: x.lastAction ? `آخرین اقدام: ${x.lastAction}` : "بدون اقدام ثبت‌شده" }),
+    ),
+    topOverdue: insightList(
+      (x) => x.status === "active" && x.deadlineDate < todayDate,
+      (x) => x.deadlineDate.getTime(),
+      (x) => ({ id: x.id, title: x.title, executor: execLabel(x.mainDgId, Math.max(x.executors.length, 1)), days: daysBetweenUTC(x.deadlineDate, todayDate) }),
+    ),
+    criticalActive: insightList(
+      (x) => x.status !== "archived" && x.importance === "critical",
+      (x) => x.deadlineDate.getTime(),
+      (x) => ({ id: x.id, title: x.title, executor: execLabel(x.mainDgId, Math.max(x.executors.length, 1)), days: daysBetweenUTC(todayDate, x.deadlineDate), meta: CRIT_META[x.status] ?? "در جریان" }),
+    ),
+    followUpsWeek: insightList(
+      (x) => x.status !== "archived" && x.followUpDate !== null && x.followUpDate >= todayDate && x.followUpDate <= weekEndDate,
+      (x) => (x.followUpDate ?? todayDate).getTime(),
+      (x) => ({ id: x.id, title: x.title, executor: execLabel(x.mainDgId, Math.max(x.executors.length, 1)), days: x.followUpDate ? daysBetweenUTC(todayDate, x.followUpDate) : null, meta: x.followUpLabel ?? "پیگیری تعیین‌شده" }),
+    ),
+    topReminders: assignments
+      .filter((x) => x.status !== "archived" && x.remindersSent > 0)
+      .sort((x, y) => y.remindersSent - x.remindersSent)
+      .slice(0, INSIGHT_TAKE)
+      .map((x) => ({ id: x.id, title: x.title, executor: execLabel(x.mainDgId, Math.max(x.executors.length, 1)), days: null, meta: `${toFa(x.remindersSent)} تذکر پیامکی` })),
+    cycle: cycleHealthOf(cycleCountMap),
+  };
+
   // فید فعالیت‌ها — آخرین رخدادهای تکالیفِ در دید
   const activityRows = await prisma.assignmentEvent.findMany({
     where: { assignmentId: { in: assignments.map((a) => a.id) } },
@@ -572,6 +852,7 @@ async function getStatsInMemoryScope(viewer: Viewer): Promise<AdminStats> {
     trend,
     byDocType,
     activity,
+    insights,
     reminders,
     generatedAt: Date.now(),
     todayKey: today,
