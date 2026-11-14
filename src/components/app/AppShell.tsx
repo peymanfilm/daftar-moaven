@@ -324,6 +324,11 @@ function MainApp({
     (docType?: string) => setOverlay({ kind: "assignment-new", docType }),
     [setOverlay],
   );
+  // ویرایش تکلیف — همان فرم ثبت با editId؛ جزئیات کامل داخل فرم واکشی می‌شود
+  const openEditAssignment = useCallback(
+    (id: string) => setOverlay({ kind: "assignment-new", editId: id }),
+    [setOverlay],
+  );
 
   /** ورود مستقیم به یک دستهٔ تکالیف از داشبورد */
   const openCat = useCallback(
@@ -429,6 +434,7 @@ function MainApp({
         <div className="absolute inset-0 z-40 bg-cbg">
           <AssignmentDetailOverlay
             assignmentId={overlay.assignmentId}
+            onEditAssignment={openEditAssignment}
             onDone={() => setOverlay(null)}
           />
         </div>

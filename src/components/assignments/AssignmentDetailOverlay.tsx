@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Hourglass,
   ListChecks,
+  Pencil,
   Send,
   StickyNote,
   Timer,
@@ -51,9 +52,12 @@ function MetaRow({ label, children }: { label: string; children: React.ReactNode
 
 export function AssignmentDetailOverlay({
   assignmentId,
+  onEditAssignment,
   onDone,
 }: {
   assignmentId: string;
+  /** ویرایش اصل تکلیف — فرم ثبت با editId باز می‌شود (فقط دارندهٔ assignments.update) */
+  onEditAssignment?: (id: string) => void;
   onDone: () => void;
 }) {
   const storeA = useApp((s) => s.assignments.find((x) => x.id === assignmentId));
@@ -99,10 +103,21 @@ export function AssignmentDetailOverlay({
     );
   }
 
-  return <DetailView a={a} now={now} onDone={onDone} />;
+  return <DetailView a={a} now={now} onDone={onDone} onEditAssignment={onEditAssignment} />;
 }
 
-function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () => void }) {
+function DetailView({
+  a,
+  now,
+  onDone,
+  onEditAssignment,
+}: {
+  a: Assignment;
+  now: Date;
+  onDone: () => void;
+  /** ویرایش اصل تکلیف — دارندهٔ assignments.update (نمای دفتر) */
+  onEditAssignment?: (id: string) => void;
+}) {
   const updateAssignmentProgress = useApp((s) => s.updateAssignmentProgress);
   const personById = usePersonLookup();
   const requestExtension = useApp((s) => s.requestExtension);
@@ -543,6 +558,17 @@ function DetailView({ a, now, onDone }: { a: Assignment; now: Date; onDone: () =
           <section>
             <h3 className="mb-2 mt-1 text-xs font-bold text-cmuted">مدیریت دفتر و کنترل عالی</h3>
             <div className="space-y-2.5">
+              {/* ویرایش اصل تکلیف — همان فرم بازطراحی‌شدهٔ ثبت با مقداردهی از تکلیف موجود */}
+              {isDecisionMaker && onEditAssignment && (
+                <button
+                  onClick={() => onEditAssignment(a.id)}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-cprimary/50 bg-cprimary-soft py-2.5 text-[14.5px] font-extrabold text-cprimary transition-transform active:scale-[0.98]"
+                >
+                  <Pencil size={15} aria-hidden />
+                  ویرایش تکلیف با فرم ثبت
+                </button>
+              )}
+
               {/* تذکر فوری به مدیرکل */}
               <div className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
                 <button

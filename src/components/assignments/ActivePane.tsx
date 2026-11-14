@@ -112,6 +112,7 @@ export function ActivePane({
           title: a.title,
           meta: DOC_TYPE_LABEL[a.docType],
           badge: a.letterNo !== "—" ? a.letterNo : undefined,
+          action: a.expectedAction,
           dg: personById(a.mainDgId),
           execCount: a.mainDgIds?.length ?? 1,
           ccCount: a.ccDgIds.length,
