@@ -1031,6 +1031,8 @@ model AppSetting {
   smsPanelApiKey    String?
   /// پنل پیامک — شمارهٔ خط ارسال (اختیاری)
   smsPanelSender    String?
+  /// عناوین جلسات پرتکرار برای نوع سند «مصوبه» — در فرم تکلیف جدید به‌صورت انتخاب سریع نمایش داده می‌شود
+  councilTitles Json?
   updatedAt     DateTime  @updatedAt
 
   @@map("app_settings")

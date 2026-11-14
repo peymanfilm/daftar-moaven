@@ -731,6 +731,11 @@ export const updateSettingsSchema = z.object({
   // یادآور پیامکی خودکار پیش از رویداد — فقط دفتر می‌تواند تغییر دهد
   autoSmsReminder: z.boolean().optional(),
   autoSmsReminderLead: z.number().int().min(5, "حداقل ۵ دقیقه قبل از رویداد").max(10080, "حداکثر ۷ روز قبل از رویداد").optional(),
+  // عناوین جلسات پرتکرار برای نوع سند «مصوبه» — انتخاب سریع در فرم تکلیف جدید
+  councilTitles: z
+    .array(z.string().trim().min(1).max(120))
+    .max(100, "حداکثر ۱۰۰ عنوان جلسه قابل ثبت است")
+    .optional(),
 });
 
 // ---------------- انواع استخراج‌شده ----------------

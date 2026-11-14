@@ -591,6 +591,8 @@ export interface AdminSettings {
   digestMin: number;
   autoSmsReminder: boolean;
   autoSmsReminderLead: number;
+  /** عناوین جلسات پرتکرار برای نوع سند «مصوبه» — انتخاب سریع در فرم تکلیف جدید */
+  councilTitles: string[];
 }
 
 export async function fetchSettings(): Promise<AdminSettings> {
