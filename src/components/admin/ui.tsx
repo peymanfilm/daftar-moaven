@@ -13,12 +13,13 @@ import { useEffect } from "react";
 export function AdminCard({
   children,
   className = "",
+  ...rest
 }: {
   children: React.ReactNode;
   className?: string;
-}) {
+} & React.ComponentProps<"section">) {
   return (
-    <section className={`rounded-2xl border border-cborder bg-ccard ${className}`}>
+    <section className={`rounded-2xl border border-cborder bg-ccard ${className}`} {...rest}>
       {children}
     </section>
   );
