@@ -3,7 +3,8 @@
 import type { AssignmentStatus, DocType, Importance, Prisma, MemoAckStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "../http";
-import { assignmentVisibility, EXTENSION_DECIDER_ROLE, type Viewer } from "../scope";
+import { assignmentVisibility, type Viewer } from "../scope";
+import { assertPermission, hasFullDomain } from "../access";
 import { dateUTCToKey, keyToDateUTC, todayKey } from "../date";
 import { diffDaysKeys } from "@/lib/jalali";
 import type { CreateAssignmentInput } from "../validators";
@@ -63,10 +64,10 @@ function assertCanAct(a: AssignmentWithRelations, user: AuthUser): void {
   }
 }
 
-function assertDecisionMaker(user: AuthUser): void {
-  if (!isDecisionMaker(user)) {
-    throw ApiError.forbidden("این تصمیم فقط برای رئیس یا مسئول دفتر مجاز است");
-  }
+/** تصمیم‌های دبیرخانه (اختتام، خاتمه، بازگشایی، تذکر) — مجوز assignments.update با دامنهٔ کامل */
+async function assertDecisionMaker(user: AuthUser): Promise<void> {
+  if (await hasFullDomain(user, "assignments.update")) return;
+  throw ApiError.forbidden("این تصمیم فقط برای معاون یا مسئول دفتر مجاز است");
 }
 
 type AssignmentWithRelations = Prisma.AssignmentGetPayload<{ include: typeof assignmentInclude }>;
@@ -704,10 +705,9 @@ export async function requestExtension(
 /** تصمیم دفتر دربارهٔ تمدید — تایید مهلت جدید را اعمال می‌کند، رد مهلت قبلی را نگه می‌دارد */
 export async function resolveExtension(id: string, approve: boolean, user: AuthUser) {
   const current = await getAssignment(id);
-  // تنها تصمیم‌گیرندهٔ تمدید معاون است؛ مسئول دفتر حق تأیید/رد ندارد
-  if (user.userRole !== EXTENSION_DECIDER_ROLE) {
-    throw ApiError.forbidden("تصمیم دربارهٔ تمدید فقط برای معاون مجاز است");
-  }
+  // تصمیم تمدید با دارندهٔ مجوز extensions.approve است (مسیر روت هم همین را می‌سنجد)؛
+  // نقش‌های دیگر با اعطای همین مجوز از پنل می‌توانند تصمیم‌گیر شوند.
+  await assertPermission(user, "extensions.approve");
   if (!current.extRequest) throw ApiError.badRequest("درخواست تمدیدی وجود ندارد");
 
   const req = current.extRequest;
@@ -772,7 +772,7 @@ export async function resolveClosure(
   defectNote?: string,
 ) {
   const current = await getAssignment(id);
-  assertDecisionMaker(user);
+  await assertDecisionMaker(user);
   if (current.status !== "awaiting_closure") {
     throw ApiError.badRequest("این تکلیف در وضعیت انتظار اختتام نیست");
   }
@@ -840,7 +840,7 @@ export async function resolveClosure(
 /** خاتمهٔ مستقیم توسط دفتر */
 export async function terminateAssignment(id: string, user: AuthUser) {
   const current = await getAssignment(id);
-  assertDecisionMaker(user);
+  await assertDecisionMaker(user);
   if (current.status === "archived") throw ApiError.conflict("تکلیف قبلاً بایگانی شده است");
 
   const today = todayKey();
@@ -862,7 +862,7 @@ export async function terminateAssignment(id: string, user: AuthUser) {
 /** بازگشایی تکلیف بایگانی‌شده */
 export async function reopenAssignment(id: string, user: AuthUser) {
   const current = await getAssignment(id);
-  assertDecisionMaker(user);
+  await assertDecisionMaker(user);
   if (current.status !== "archived") throw ApiError.badRequest("این تکلیف بایگانی نشده است");
 
   return prisma.assignment.update({
@@ -881,7 +881,7 @@ export async function reopenAssignment(id: string, user: AuthUser) {
 /** ارسال تذکر پیگیری */
 export async function sendReminder(id: string, user: AuthUser) {
   const current = await getAssignment(id);
-  assertDecisionMaker(user);
+  await assertDecisionMaker(user);
   if (current.status === "archived") throw ApiError.conflict("تکلیف بایگانی‌شده نیاز به تذکر ندارد");
 
   const updated = await prisma.assignment.update({

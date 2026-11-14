@@ -712,6 +712,8 @@ export interface AccessUserRow {
   role: string;
   isActive: boolean;
   deleted: boolean;
+  /** تعداد اورراید مجوز ثبت‌شده برای این کاربر (استثنای نقش) */
+  overrideCount: number;
   lastRoleChange: {
     at: number;
     from: string | null;
@@ -732,11 +734,32 @@ export interface EffectivePermission {
   lockedOn: boolean;
 }
 
+/** وضعیت کامل یک مجوز برای یک کاربر — مبنای ویرایشگر اورراید */
+export interface EffectivePermissionState {
+  id: string;
+  title: string;
+  group: string;
+  groupTitle: string;
+  description: string;
+  /** مؤثر نهایی: اورراید کاربر اگر ثبت شده باشد، وگرنه مجوز نقش */
+  effective: boolean;
+  /** مجوز نقش بدون درنظرگرفتن اورراید */
+  baseEffective: boolean;
+  override: { enabled: boolean; reason: string; at: number } | null;
+  domain: string | null;
+  domainLabel: string | null;
+  domainLockedReason?: string;
+  lockedOn: boolean;
+}
+
 export interface EffectiveAccess {
   user: { id: string; name: string; roleTitle: string; isActive: boolean };
   role: string | null;
   roleLabel: string | null;
   permissions: EffectivePermission[];
+  /** وضعیت همهٔ مجوزهای کاتالوگ برای این کاربر — برای ویرایش اورراید */
+  states: EffectivePermissionState[];
+  overrideCount: number;
   constraints: string[];
   pending: readonly string[];
 }
@@ -769,6 +792,29 @@ export async function patchRolePermissions(
   reason: string,
 ): Promise<{ version: number; applied: number }> {
   return apiPatch<{ version: number; applied: number }>(`/api/access/roles/${role}/permissions`, {
+    changes,
+    version,
+    reason,
+  });
+}
+
+/**
+ * اعطا/سلب مجوز برای کاربر خاص (اورراید مقدم بر مجوز نقش) — با نسخهٔ انتظاری و
+ * دلیل الزامی؛ بازگشت به مجوز نقش = حذف اورراید. نشست‌های کاربر هدف باطل می‌شود.
+ */
+export async function patchUserPermissions(
+  userId: string,
+  changes: { permissionId: string; enabled: boolean }[],
+  version: number,
+  reason: string,
+): Promise<{
+  target: { id: string; name: string; role: string; roleLabel: string | null };
+  applied: number;
+  cleared: number;
+  sessionsRevoked: number;
+  version: number;
+}> {
+  return apiPatch(`/api/access/users/${userId}/permissions`, {
     changes,
     version,
     reason,

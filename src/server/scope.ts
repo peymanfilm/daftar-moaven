@@ -11,11 +11,8 @@
 import type { Prisma } from "@prisma/client";
 import { ApiError } from "./http";
 
-/** نقش‌هایی که دید سازمانی کامل دارند (معاون و مسئول دفتر) */
+/** نقش‌هایی که دید سازمانی کامل دارند (معاون و مسئول دفتر) — مبنای دامنهٔ داده؛ گیت مجوز جداگانه است */
 export const OFFICE_ROLES = ["boss", "secretary"] as const;
-
-/** تصمیم‌گیرندهٔ تمدید — فقط معاون */
-export const EXTENSION_DECIDER_ROLE = "boss";
 
 export type Viewer = { id: string; userRole: string };
 
@@ -163,18 +160,17 @@ export function assertExtensionRequester(
   }
 }
 
-/** تصمیم تمدید فقط با معاون است — مسئول دفتر حق تأیید/رد ندارد */
-export function assertExtensionDecider(user: Viewer): void {
-  if (user.userRole !== EXTENSION_DECIDER_ROLE) {
-    throw ApiError.forbidden("تصمیم دربارهٔ تمدید فقط برای معاون مجاز است");
-  }
-}
+/** تصمیم تمدید فقط با دارندهٔ مجوز extensions.approve — گیت مجوز در مسیر فراخوانی اعمال می‌شود */
 
-/** تصمیم‌های دبیرخانه (اختتام، خاتمه، بازگشایی) برای معاون و مسئول دفتر */
-export function assertOfficeDecision(user: Viewer): void {
-  if (!isOffice(user.userRole)) {
-    throw ApiError.forbidden("این تصمیم فقط برای معاون یا مسئول دفتر مجاز است");
-  }
+/**
+ * تصمیم‌های دبیرخانه‌ای (حذف فیزیکی رویداد و مانند آن) — مجوز مرتبط باید با
+ * دامنهٔ کامل دارا باشد؛ مجوزِ دامنه‌دارِ محدود (مثل حذف رویداد ساختهٔ خود مدیرکل)
+ * کافی نیست. گیت مجوز + دامنه از کاتالوگ و اورراید کاربر ارزیابی می‌شود.
+ */
+export async function assertOfficeDecision(user: Viewer, permissionId: string): Promise<void> {
+  const { hasFullDomain } = await import("./access");
+  if (await hasFullDomain(user, permissionId)) return;
+  throw ApiError.forbidden("این تصمیم فقط برای معاون یا مسئول دفتر مجاز است");
 }
 
 /** بررسی دسترسی به یک تکلیف مشخص — ۴۰۳ در صورت بی‌ربط بودن */

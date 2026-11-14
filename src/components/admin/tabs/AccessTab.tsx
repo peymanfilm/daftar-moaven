@@ -38,11 +38,13 @@ import {
   fetchAccessAudit,
   fetchEffective,
   patchRolePermissions,
+  patchUserPermissions,
   assignUserRole,
   type AccessOverview,
   type AccessUserRow,
   type AccessAuditRow,
   type EffectiveAccess,
+  type EffectivePermissionState,
 } from "@/lib/admin-api";
 import {
   AdminButton,
@@ -248,6 +250,233 @@ export function EffectiveDialog({ userId, name, onClose }: { userId?: string; na
   );
 }
 
+// ─────────────────────────── ویرایشگر اورراید کاربر ───────────────────────────
+
+/**
+ * دیالوگ اعطا/سلب مجوز برای «کاربر خاص» — اورراید مقدم بر مجوز نقش ثبت می‌شود.
+ * هر سوییچ: مؤثر فعلی (اورراید اگر هست، وگرنه نقش)؛ بازگشت به مجوز نقش با
+ * بردن سوییچ به همان مقدارِ نقش انجام می‌شود (اورراید حذف می‌شود). ذخیره با
+ * دلیل الزامی + نسخهٔ انتظاری و ابطال نشست‌های کاربر هدف.
+ */
+function UserPermissionsDialog({
+  user,
+  version,
+  onClose,
+  onDone,
+}: {
+  user: AccessUserRow;
+  version: number;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [data, setData] = useState<EffectiveAccess | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [staged, setStaged] = useState<Map<string, boolean>>(new Map());
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const d = await fetchEffective(user.id);
+        if (alive) setData(d);
+      } catch (e) {
+        if (alive) setError(errorMessage(e));
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [user.id]);
+
+  const grouped = useMemo(() => {
+    const m = new Map<string, EffectivePermissionState[]>();
+    for (const st of data?.states ?? []) {
+      if (!m.has(st.groupTitle)) m.set(st.groupTitle, []);
+      m.get(st.groupTitle)!.push(st);
+    }
+    return [...m.entries()];
+  }, [data]);
+
+  const changeList = (data?.states ?? [])
+    .filter((st) => staged.has(st.id) && staged.get(st.id) !== st.effective)
+    .map((st) => ({ st, enabled: staged.get(st.id)! }));
+
+  const toggle = (st: EffectivePermissionState) => {
+    const next = new Map(staged);
+    const cur = staged.has(st.id) ? staged.get(st.id)! : st.effective;
+    const nextVal = !cur;
+    // بازگشت به مقدار مؤثر فعلی = حذف از تغییرهای در انتظار
+    if (nextVal === st.effective) next.delete(st.id);
+    else next.set(st.id, nextVal);
+    setStaged(next);
+  };
+
+  const submit = async () => {
+    if (!changeList.length) return toast.error("تغییری برای ذخیره وجود ندارد");
+    if (reason.trim().length < 3) return toast.error("دلیل تغییر را بنویسید");
+    setBusy(true);
+    try {
+      const r = await patchUserPermissions(
+        user.id,
+        changeList.map((c) => ({ permissionId: c.st.id, enabled: c.enabled })),
+        version,
+        reason.trim(),
+      );
+      toast.success(
+        `مجوزهای «${r.target.name}» ذخیره شد — ${toFa(r.applied)} اورراید جدید، ${toFa(r.cleared)} بازگشت به نقش` +
+          (r.sessionsRevoked > 0 ? ` — ${toFa(r.sessionsRevoked)} نشست فعال او باطل شد` : ""),
+      );
+      onDone();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AdminDialog
+      open
+      onClose={onClose}
+      title={`مجوزهای کاربر — ${user.name}`}
+      subtitle="اورراید روی مجوز نقش؛ بازگشت به نقش با بردن سوییچ به مقدار نقش"
+      wide
+      footer={
+        <div className="flex w-full gap-2">
+          <AdminButton tone="ghost" onClick={onClose} className="flex-1">
+            انصراف
+          </AdminButton>
+          <AdminButton tone="primary" busy={busy} disabled={!changeList.length} onClick={submit} className="flex-[2]">
+            ذخیرهٔ اوررایدها
+          </AdminButton>
+        </div>
+      }
+    >
+      {error ? (
+        <p className="rounded-xl border border-cdanger/30 bg-cdanger/10 px-3 py-4 text-center text-[13px] font-bold text-cdanger">
+          {error}
+        </p>
+      ) : !data ? (
+        <p className="py-8 text-center text-[13px] font-bold text-cmuted">در حال بارگذاری…</p>
+      ) : (
+        <div className="space-y-3">
+          {/* نوار وضعیت کاربر */}
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
+            <Badge tone="primary">{data.roleLabel ?? "بدون نقش فعال"}</Badge>
+            <span className="text-[12px] font-semibold text-cmuted">{data.user.roleTitle}</span>
+            <span className="num ms-auto rounded-full bg-cmuted/12 px-2 py-0.5 text-[11.5px] font-bold text-cmuted">
+              اوررایدهای فعال: {toFa(data.overrideCount)}
+            </span>
+          </div>
+
+          {/* تغییرهای در انتظار */}
+          {changeList.length > 0 && (
+            <div className="rounded-xl border border-cwarn/45 bg-cwarn/8 px-3 py-2.5">
+              <p className="num text-[12.5px] font-extrabold text-cwarn">
+                {toFa(changeList.length)} تغییر در انتظار ذخیره
+              </p>
+              <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                {changeList.map(({ st, enabled }) => (
+                  <li
+                    key={st.id}
+                    className={
+                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-bold " +
+                      (enabled
+                        ? "border-csuccess/30 bg-csuccess/10 text-csuccess"
+                        : "border-cdanger/30 bg-cdanger/10 text-cdanger")
+                    }
+                  >
+                    {enabled ? <Plus size={11} aria-hidden /> : <Minus size={11} aria-hidden />}
+                    <span className="max-w-[180px] truncate">{st.title}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* گروه‌های مجوز */}
+          <div className="grid gap-3 md:grid-cols-2 md:items-start">
+            {grouped.map(([groupTitle, states]) => (
+              <div key={groupTitle} className="rounded-xl border border-cborder bg-ccard2 p-3">
+                <p className="mb-1 text-[12.5px] font-black text-csoft">{groupTitle}</p>
+                <ul className="divide-y divide-cborder/60">
+                  {states.map((st) => {
+                    const cur = staged.has(st.id) ? staged.get(st.id)! : st.effective;
+                    const stagedNow = staged.has(st.id) && staged.get(st.id) !== st.effective;
+                    const granting = cur;
+                    return (
+                      <li key={st.id} className="flex items-start gap-3 py-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-[13px] font-extrabold text-ctext">{st.title}</span>
+                            {st.lockedOn ? (
+                              <Badge tone="primary">حفاظت‌شده</Badge>
+                            ) : st.override ? (
+                              <Badge tone={st.override.enabled ? "success" : "danger"}>
+                                {st.override.enabled ? "اورراید: اعطا" : "اورراید: سلب"}
+                              </Badge>
+                            ) : (
+                              <Badge tone={st.baseEffective ? "success" : "neutral"}>
+                                {st.baseEffective ? "از نقش" : "خاموش در نقش"}
+                              </Badge>
+                            )}
+                            {stagedNow && (
+                              <span
+                                className={
+                                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black " +
+                                  (granting ? "bg-csuccess/12 text-csuccess" : "bg-cdanger/12 text-cdanger")
+                                }
+                              >
+                                {granting ? <Plus size={10} aria-hidden /> : <Minus size={10} aria-hidden />}
+                                {granting ? "اعطا در انتظار" : "سلب در انتظار"}
+                              </span>
+                            )}
+                          </div>
+                          {st.override && (
+                            <p className="mt-0.5 text-[11px] font-semibold text-cmuted">
+                              دلیل اورراید: {st.override.reason}
+                            </p>
+                          )}
+                          <p className="num mt-0.5 text-[11.5px] font-semibold text-csoft">
+                            دامنه: {st.domainLabel ?? "—"}
+                          </p>
+                        </div>
+                        <Switch
+                          on={cur}
+                          disabled={st.lockedOn}
+                          onChange={() => toggle(st)}
+                          label={st.title}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-[11.5px] font-semibold leading-5 text-cmuted">
+            با ذخیره، اوررایدها برای همین کاربر ثبت و همهٔ نشست‌های باز او باطل می‌شود؛ مجوزهای
+            حفاظت‌شدهٔ کنسول برای نقش معاون خاموش‌نشدنی‌اند.
+          </p>
+
+          <div>
+            <p className="mb-1 text-[12.5px] font-bold text-csoft">دلیل تغییر (الزامی — در تاریخچه ثبت می‌شود)</p>
+            <AdminTextarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              rows={2}
+              placeholder="مثال: اعطای ثبت تکلیف به مدیرکل برنامه‌ریزی برای دورهٔ ممیزی"
+            />
+          </div>
+        </div>
+      )}
+    </AdminDialog>
+  );
+}
+
 // ─────────────────────────── پانل کاربران و نقش‌ها ───────────────────────────
 
 function RoleChangeDialog({
@@ -371,7 +600,13 @@ function RoleChangeDialog({
   );
 }
 
-function UsersPane({ version }: { version: number }) {
+function UsersPane({
+  version,
+  canSetPermissions,
+}: {
+  version: number;
+  canSetPermissions: boolean;
+}) {
   const [rows, setRows] = useState<AccessUserRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -379,6 +614,7 @@ function UsersPane({ version }: { version: number }) {
   const [activeFilter, setActiveFilter] = useState("");
   const [changeTarget, setChangeTarget] = useState<AccessUserRow | null>(null);
   const [effectiveTarget, setEffectiveTarget] = useState<AccessUserRow | null>(null);
+  const [permTarget, setPermTarget] = useState<AccessUserRow | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -537,6 +773,12 @@ function UsersPane({ version }: { version: number }) {
                         />
                         {u.isActive ? "فعال" : "غیرفعال"}
                       </span>
+                      {u.overrideCount > 0 && (
+                        <span className="num inline-flex items-center gap-1 rounded-full bg-cwarn/12 px-2 py-0.5 text-[11.5px] font-bold text-cwarn">
+                          <Lock size={11} aria-hidden />
+                          اورراید ×{toFa(u.overrideCount)}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -553,8 +795,14 @@ function UsersPane({ version }: { version: number }) {
                     <KeyRound size={13} aria-hidden />
                     تغییر نقش
                   </AdminButton>
+                  {canSetPermissions && (
+                    <AdminButton tone="ghost" onClick={() => setPermTarget(u)} className="flex-1">
+                      <ShieldCheck size={13} aria-hidden />
+                      مجوزها
+                    </AdminButton>
+                  )}
                   <AdminButton tone="ghost" onClick={() => setEffectiveTarget(u)} className="flex-1">
-                    <ShieldCheck size={13} aria-hidden />
+                    <UserRound size={13} aria-hidden />
                     دسترسی مؤثر
                   </AdminButton>
                 </div>
@@ -577,6 +825,17 @@ function UsersPane({ version }: { version: number }) {
       )}
       {effectiveTarget && (
         <EffectiveDialog userId={effectiveTarget.id} name={effectiveTarget.name} onClose={() => setEffectiveTarget(null)} />
+      )}
+      {permTarget && (
+        <UserPermissionsDialog
+          user={permTarget}
+          version={version}
+          onClose={() => setPermTarget(null)}
+          onDone={() => {
+            setPermTarget(null);
+            void load();
+          }}
+        />
       )}
     </div>
   );
@@ -724,99 +983,97 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
 
   return (
     <div className="space-y-3">
-      {/* انتخاب نقش — کارت‌های شناسنامه‌دار: کاشی آیکون رنگ‌متمایز + تیک انتخاب + نسبت مجوز فعال */}
-      <div className="grid gap-2.5 sm:grid-cols-3">
-        {overview.roles.map((r) => {
-          const on = role === r.role;
-          const meta = ROLE_META[r.role];
-          const permOn = overview.permissions.filter((p) => overview.matrix[r.role]?.[p.id]?.effective).length;
-          const pct = overview.permissions.length
-            ? Math.round((permOn / overview.permissions.length) * 100)
-            : 0;
-          const Icon = meta?.icon ?? UserRound;
-          const rc =
-            meta ?? { color: "var(--text-soft)", soft: "color-mix(in srgb, var(--text-soft) 12%, transparent)" };
-          return (
-            <button
-              key={r.role}
-              type="button"
-              onClick={() => {
-                setRole(r.role);
-                setStaged(new Map());
-              }}
-              aria-pressed={on}
-              className={
-                "relative cursor-pointer rounded-2xl border p-3.5 text-right transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary " +
-                (on ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard hover:border-cprimary/50")
-              }
-            >
-              {/* نشان انتخاب — تیک مرئی؛ انتخاب هرگز فقط با رنگ بیان نمی‌شود */}
-              {on && (
+      {/* هیرو نقش — انتخابگر بخش‌نمای + بنر شناسنامهٔ نقش فعال + جست‌وجو، همه در یک پنل منسجم */}
+      <div className="rounded-2xl border border-cborder bg-ccard p-3.5">
+        {/* انتخابگر نقش — سه بخش با آیکون و شمار مجوز فعال هر نقش */}
+        <div className="flex flex-wrap gap-1.5 rounded-xl bg-ccard2 p-1" role="tablist" aria-label="انتخاب نقش">
+          {overview.roles.map((r) => {
+            const on = role === r.role;
+            const meta = ROLE_META[r.role];
+            const Icon = meta?.icon ?? UserRound;
+            const cnt = overview.permissions.filter((p) => overview.matrix[r.role]?.[p.id]?.effective).length;
+            return (
+              <button
+                key={r.role}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => {
+                  setRole(r.role);
+                  setStaged(new Map());
+                }}
+                className={
+                  "flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-lg border px-3 text-[13px] font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary " +
+                  (on
+                    ? "border-cprimary/40 bg-cprimary-soft text-cprimary"
+                    : "border-transparent text-csoft hover:bg-ccard")
+                }
+              >
+                <Icon size={15} aria-hidden />
+                {r.label}
+                <span className="num rounded-full bg-cmuted/12 px-1.5 text-[11px] font-bold text-cmuted">{toFa(cnt)}</span>
+                {on && <CheckCircle2 size={13} aria-hidden />}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* بنر نقش فعال — کاشی آیکون با رنگ نقش + سنجه‌های فعال/خاموش/حفاظت‌شده */}
+        {roleDefs &&
+          (() => {
+            const meta = ROLE_META[role];
+            const Icon = meta?.icon ?? UserRound;
+            const rc =
+              meta ?? { color: "var(--text-soft)", soft: "color-mix(in srgb, var(--text-soft) 12%, transparent)" };
+            const perms = overview.permissions;
+            const onCount = perms.filter((p) => overview.matrix[role]?.[p.id]?.effective).length;
+            const protCount = perms.filter((p) => overview.matrix[role]?.[p.id]?.kind === "locked_on").length;
+            const offCount = perms.length - onCount;
+            const pct = perms.length ? Math.round((onCount / perms.length) * 100) : 0;
+            return (
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-cborder bg-ccard2 px-3.5 py-3">
                 <span
-                  className="absolute left-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-cprimary text-white"
-                  aria-hidden
-                >
-                  <CheckCircle2 size={13} />
-                </span>
-              )}
-              <div className="flex items-center gap-2.5">
-                <span
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
                   style={{ background: rc.soft, color: rc.color }}
                   aria-hidden
                 >
-                  <Icon size={19} />
+                  <Icon size={22} />
                 </span>
-                <span className="min-w-0">
-                  <span
-                    className={"block truncate text-[14.5px] font-extrabold " + (on ? "text-cprimary" : "text-ctext")}
-                  >
-                    {r.label}
-                  </span>
-                  <span className="num mt-0.5 block text-[11.5px] font-bold text-cmuted">{toFa(r.userCount)} کاربر</span>
-                </span>
-              </div>
-              {/* نسبت مجوز فعال — با رنگ خود نقش */}
-              <div className="mt-3 flex items-center gap-2">
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-cmuted/15">
-                  <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: rc.color }} />
+                <div className="min-w-[240px] flex-1">
+                  <p className="text-[15px] font-black text-ctext">
+                    {roleDefs.label}
+                    <span className="num ms-2 text-[12px] font-bold text-cmuted">— {toFa(roleDefs.userCount)} کاربر</span>
+                  </p>
+                  {ROLE_EFFECT_HINT[role] && (
+                    <p className="mt-0.5 text-[11.5px] font-semibold leading-5 text-cmuted">{ROLE_EFFECT_HINT[role]}</p>
+                  )}
+                  <div className="mt-2 flex items-center gap-2">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-cmuted/15">
+                      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: rc.color }} />
+                    </div>
+                    <span className="num shrink-0 text-[11px] font-bold text-cmuted">{toFa(pct)}٪ فعال</span>
+                  </div>
                 </div>
-                <span className="num shrink-0 text-[11px] font-bold text-cmuted">
-                  {toFa(permOn)} از {toFa(overview.permissions.length)} فعال
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="num inline-flex items-center gap-1 rounded-full bg-csuccess/12 px-2 py-0.5 text-[11.5px] font-bold text-csuccess">
+                    <CheckCircle2 size={11} aria-hidden />
+                    {toFa(onCount)} فعال
+                  </span>
+                  <span className="num inline-flex items-center gap-1 rounded-full bg-cmuted/12 px-2 py-0.5 text-[11.5px] font-bold text-cmuted">
+                    <Minus size={11} aria-hidden />
+                    {toFa(offCount)} خاموش
+                  </span>
+                  <span className="num inline-flex items-center gap-1 rounded-full bg-cprimary-soft px-2 py-0.5 text-[11.5px] font-bold text-cprimary">
+                    <Lock size={11} aria-hidden />
+                    {toFa(protCount)} حفاظت‌شده
+                  </span>
+                </div>
               </div>
-              {ROLE_EFFECT_HINT[r.role] && (
-                <p className="mt-2 line-clamp-2 border-t border-cborder/50 pt-2 text-[11px] font-semibold leading-4 text-cmuted">
-                  {ROLE_EFFECT_HINT[r.role]}
-                </p>
-              )}
-            </button>
-          );
-        })}
-      </div>
+            );
+          })()}
 
-      {/* نوار وضعیت نقش فعال — سنجه‌های فعال/قفل/کل + جست‌وجو در یک ردیف منظم */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-cborder bg-ccard px-3.5 py-2.5">
-        <span className="flex items-center gap-1.5 text-[13px] font-extrabold text-csoft">
-          <KeyRound size={14} className="text-cprimary" aria-hidden />
-          مجوزهای «{roleDefs?.label}»
-        </span>
-        <span className="num inline-flex items-center gap-1 rounded-full bg-csuccess/12 px-2 py-0.5 text-[11.5px] font-bold text-csuccess">
-          <CheckCircle2 size={11} aria-hidden />
-          {toFa(overview.permissions.filter((p) => overview.matrix[role]?.[p.id]?.effective).length)} فعال
-        </span>
-        <span className="num inline-flex items-center gap-1 rounded-full bg-cmuted/12 px-2 py-0.5 text-[11.5px] font-bold text-cmuted">
-          <Lock size={11} aria-hidden />
-          {toFa(
-            overview.permissions.filter((p) => (overview.matrix[role]?.[p.id]?.kind ?? "").startsWith("locked")).length,
-          )}{" "}
-          قفل‌شده
-        </span>
-        <span className="num inline-flex items-center gap-1 rounded-full bg-cmuted/12 px-2 py-0.5 text-[11.5px] font-bold text-cmuted">
-          <Users size={11} aria-hidden />
-          کل: {toFa(overview.permissions.length)}
-        </span>
-        <div className="relative w-full sm:ms-auto sm:w-64">
+        {/* جست‌وجو در مجوزها */}
+        <div className="relative mt-3">
           <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-cmuted" aria-hidden />
           <AdminInput
             value={permQuery}
@@ -932,12 +1189,6 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
                             دامنه: {st.domainLabel ?? "—"}
                             {st.domainLockedReason && <span className="text-cmuted"> — ثابت: {st.domainLockedReason}</span>}
                           </p>
-                          {st.kind === "locked_off" && st.reason && (
-                            <p className="mt-0.5 flex items-center gap-1 text-[11.5px] font-bold text-cdanger">
-                              <Lock size={11} className="shrink-0" aria-hidden />
-                              قفل‌شده طبق سیاست سامانه: {st.reason}
-                            </p>
-                          )}
                           {st.kind === "locked_on" && st.reason && (
                             <p className="mt-0.5 flex items-center gap-1 text-[11.5px] font-bold text-cprimary">
                               <Lock size={11} className="shrink-0" aria-hidden />
@@ -957,10 +1208,11 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
       )}
 
       <p className="rounded-2xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-[11.5px] font-semibold leading-5 text-cmuted">
-        شناسهٔ فنی نقش‌ها و مجوزها از این صفحه قابل تغییر نیست و امکان ساخت نقش یا مجوز جدید وجود ندارد —
-        پنل می‌تواند مجوزهای غیرقفل را <span className="font-bold text-csuccess">اعطا</span> یا{" "}
-        <span className="font-bold text-cdanger">سلب</span> کند؛ مجوزهای قفل‌شده با آیکون قفل مشخص‌اند و
-        سقف اختیارات مصوب هر نقش قابل افزایش نیست.
+        همهٔ مجوزها برای همهٔ نقش‌ها قابل اعطا و سلب است — سوییچ هر مجوزِ خاموش، «اعطا در انتظار» ثبت
+        می‌کند و پس از ذخیره با دلیل، فوراً برای آن نقش باز می‌شود. مجوزهای با نشان قفل فقط حفاظت
+        کنسول معاون‌اند و خاموش‌نشدنی‌اند؛ دامنهٔ دادهٔ هر نقش طبق کاتالوگ ثابت می‌ماند و برای مجوزِ
+        بدون دامنهٔ تعریف‌شده، فعال‌شدن به معنای دامنهٔ کامل است. اعطا/سلب برای «یک کاربر خاص» از تب
+        کاربران و نقش‌ها (دکمهٔ مجوزها) انجام می‌شود.
       </p>
 
       {saveOpen && (
@@ -1188,6 +1440,7 @@ export function AccessTab({ me }: { me: ServerUser }) {
 
   // گیت پانل — مجوزمحور (نه نقش‌محور): هر پان با مجوز خودش باز می‌شود
   const canUsers = hasAnyPerm(me.permissions, ["access.users.read"]);
+  const canSetPerms = hasAnyPerm(me.permissions, ["access.users.set_permissions"]);
   const canRoles = hasAnyPerm(me.permissions, ["access.roles.read"]);
   const canAudit = hasAnyPerm(me.permissions, ["access.audit.read"]);
   if (!canUsers && !canRoles && !canAudit) {
@@ -1284,7 +1537,9 @@ export function AccessTab({ me }: { me: ServerUser }) {
         ))}
       </div>
 
-      {effectivePane === "users" && canUsers && <UsersPane version={overview?.version ?? 1} />}
+      {effectivePane === "users" && canUsers && (
+        <UsersPane version={overview?.version ?? 1} canSetPermissions={canSetPerms} />
+      )}
 
       {effectivePane === "roles" &&
         canRoles &&

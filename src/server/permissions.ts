@@ -1,15 +1,21 @@
 // ============================================================================
-// کاتالوگ مجوزها — تک‌منبع سقف اختیارات مصوب (کد)
+// کاتالوگ مجوزها — تک‌منبع سیاست نقش‌محور (کد)
 //
-// سه لایه تفکیک می‌شوند:
-//   ۱) این کاتالوگ: شناسهٔ پایدار مجوز + سقف مصوب هر نقش + قفل‌ها (در کد، قابل دورزدن نیست)
-//   ۲) جدول role_permissions در دیتابیس: فقط «روشن/خاموش» مجوزهای غیرقفل
-//   ۳) قواعد مالکیت/رابطهٔ رکورد: src/server/scope.ts — مجوز نقش جایگزین آن نمی‌شود
+// لایه‌ها:
+//   ۱) این کاتالوگ: شناسهٔ پایدار مجوز + دامنه‌های مصوب + حفاظت کنسول (در کد)
+//   ۲) جدول role_permissions در دیتابیس: روشن/خاموش هر مجوز برای هر نقش
+//   ۳) جدول user_permission_overrides: اورراید مجوز برای «کاربر خاص» — بر جدول نقش مقدم است
+//   ۴) قواعد مالکیت/رابطهٔ رکورد: src/server/scope.ts — مجوز جایگزین قواعد رکوردی دامنه‌دار نمی‌شود
 //
-// قفل‌ها:
-//   • lockedOff — سقف اختیارات: این مجوز برای این نقش هرگز قابل فعال‌سازی نیست (پنل و API)
-//   • lockedOn  — حفاظت مدیریتی: این مجوز برای این نقش هرگز قابل خاموش‌کردن نیست
-//   • domainLocked — دامنهٔ داده ثابت است؛ پنل فقط می‌تواند مجوز را خاموش/روشن کند، نه دامنه را عوض کند
+// قفل‌ها (پس از تصمیم مدیریتی «حذف سقف اختیارات»):
+//   • lockedOff حذف شد — همهٔ مجوزها برای همهٔ نقش‌ها قابل اعطا/سلب‌اند (پنل + API + اورراید کاربر)
+//   • lockedOn  — حفاظت کنسول: مجوزهای مدیریتی دسترسی برای نقش معاون خاموش‌نشدنی‌اند
+//     تا مدیریت دسترسی هرگز از بین نرود (دسترسی‌پذیری باید همیشه یک مسیر باز داشته باشد)
+//   • domainLocked — دامنهٔ داده ثابت است؛ پنل فقط مجوز را خاموش/روشن می‌کند، نه دامنه را
+//
+// دامنهٔ تعریف‌نشده: اگر کاتالوگ برای نقشی دامنه‌ای تعریف نکرده باشد، فعال‌کردن همان
+// مجوز (از جدول نقش یا اورراید کاربر) دامنهٔ کامل (ALL) می‌گیرد — تعریف‌شده‌ها با
+// دامنهٔ مصوب خود می‌مانند.
 //
 // اصل deny-by-default: نقش یا مجوز ناشناخته → بدون دسترسی. نقش expert (خوابیده) صفر مجوز دارد.
 // ============================================================================
@@ -72,17 +78,13 @@ export interface PermissionDef {
   domain: Partial<Record<BaseRole, AccessDomain>>;
   /** دامنه ثابت است (قابل گسترش نیست) — نقش → دلیل فارسی */
   domainLocked?: Partial<Record<BaseRole, string>>;
-  /** قفل‌خاموش — هرگز قابل فعال‌سازی نیست؛ نقش → دلیل فارسی */
-  lockedOff?: Partial<Record<BaseRole, string>>;
   /** قفل‌روشن — هرگز قابل خاموش‌کردن نیست (حفاظت مدیریتی)؛ نقش → دلیل فارسی */
   lockedOn?: Partial<Record<BaseRole, string>>;
 }
 
-const ONLY_BOSS_CAN_MANAGE_ACCESS = "مدیریت دسترسی فقط با معاون است";
-const DIRECTOR_CANNOT_MANAGE_TASKS = "ایجاد و مدیریت تکلیف فقط معاون و مسئول دفتر است";
 const DIRECTOR_SEES_ONLY_OWN_TASKS = "مدیرکل فقط تکالیف اختصاص‌یافته به خودش را می‌بیند";
 const DIRECTOR_ONLY_OWN_RESPONSE = "هر مدیرکل فقط پاسخ تکالیف خودش را می‌بیند";
-const EXTENSION_DECISION_IS_BOSSES = "تصمیم تمدید منحصراً با معاون است";
+const CONSOLE_PROTECTION = "حفاظت سامانه: امکان مدیریت دسترسی نباید از بین برود";
 
 export const PERMISSIONS: PermissionDef[] = [
   // ─── رویدادها ───
@@ -140,7 +142,6 @@ export const PERMISSIONS: PermissionDef[] = [
     description: "ایجاد تکلیف جدید — هر نوع تکلیف مجوز جدا ندارد",
     defaults: ["boss", "secretary"],
     domain: { boss: "ALL", secretary: "ALL" },
-    lockedOff: { director: DIRECTOR_CANNOT_MANAGE_TASKS },
   },
   {
     id: "assignments.issue",
@@ -149,7 +150,6 @@ export const PERMISSIONS: PermissionDef[] = [
     description: "تعیین مجری/دریافت‌کننده و ابلاغ به مدیران کل",
     defaults: ["boss", "secretary"],
     domain: { boss: "ALL", secretary: "ALL" },
-    lockedOff: { director: DIRECTOR_CANNOT_MANAGE_TASKS },
   },
   {
     id: "assignments.update",
@@ -158,7 +158,6 @@ export const PERMISSIONS: PermissionDef[] = [
     description: "ویرایش اطلاعات مدیریتی تکلیف (مهلت، مجری، دریافت‌کنندگان) و اقدام‌های دبیرخانه",
     defaults: ["boss", "secretary"],
     domain: { boss: "ALL", secretary: "ALL" },
-    lockedOff: { director: "مدیرکل حق ویرایش اصل تکلیف را ندارد" },
   },
   {
     id: "assignments.delete",
@@ -167,7 +166,6 @@ export const PERMISSIONS: PermissionDef[] = [
     description: "حذف تکلیف (حذف سخت طبق schema فعلی)",
     defaults: ["boss", "secretary"],
     domain: { boss: "ALL", secretary: "ALL" },
-    lockedOff: { director: DIRECTOR_CANNOT_MANAGE_TASKS },
   },
 
   // ─── پاسخ‌ها و پیشرفت ───
@@ -234,7 +232,6 @@ export const PERMISSIONS: PermissionDef[] = [
     description: "تصمیم دربارهٔ درخواست تمدید — تأیید",
     defaults: ["boss"],
     domain: { boss: "ALL" },
-    lockedOff: { secretary: EXTENSION_DECISION_IS_BOSSES, director: EXTENSION_DECISION_IS_BOSSES },
   },
   {
     id: "extensions.reject",
@@ -243,7 +240,6 @@ export const PERMISSIONS: PermissionDef[] = [
     description: "تصمیم دربارهٔ درخواست تمدید — رد",
     defaults: ["boss"],
     domain: { boss: "ALL" },
-    lockedOff: { secretary: EXTENSION_DECISION_IS_BOSSES, director: EXTENSION_DECISION_IS_BOSSES },
   },
 
   // ─── کاربران و ابزارهای دفتر ───
@@ -254,7 +250,6 @@ export const PERMISSIONS: PermissionDef[] = [
     description: "ایجاد، ویرایش و غیرفعال‌سازی حساب کاربران — تغییر نقش از این مجوز نیست و فقط با «تخصیص نقش» انجام می‌شود",
     defaults: ["boss", "secretary"],
     domain: { boss: "ALL", secretary: "ALL" },
-    lockedOff: { director: "مدیریت کاربران فقط معاون و مسئول دفتر است" },
   },
   {
     id: "contacts.read",
@@ -263,7 +258,6 @@ export const PERMISSIONS: PermissionDef[] = [
     description: "مشاهدهٔ دفترچهٔ مخاطبین سازمانی و مهمان‌های رویدادها",
     defaults: ["boss", "secretary"],
     domain: { boss: "ALL", secretary: "ALL" },
-    lockedOff: { director: "دفترچهٔ مخاطبین ابزار دفتر است" },
   },
   {
     id: "contacts.write",
@@ -272,7 +266,6 @@ export const PERMISSIONS: PermissionDef[] = [
     description: "ایجاد، ویرایش و حذف مخاطبین سازمانی",
     defaults: ["boss", "secretary"],
     domain: { boss: "ALL", secretary: "ALL" },
-    lockedOff: { director: "دفترچهٔ مخاطبین ابزار دفتر است" },
   },
   {
     id: "settings.manage",
@@ -281,7 +274,6 @@ export const PERMISSIONS: PermissionDef[] = [
     description: "تنظیمات سامانه، پیامک و دروازهٔ پیامک، مکان‌ها، واحدهای سازمانی، درون‌ریزی مخاطبین و اعلان‌های سازمانی",
     defaults: ["boss", "secretary"],
     domain: { boss: "ALL", secretary: "ALL" },
-    lockedOff: { director: "تنظیمات برای غیر-دفتر فقط‌خواندنی است" },
   },
   {
     id: "missions.write",
@@ -298,10 +290,10 @@ export const PERMISSIONS: PermissionDef[] = [
     id: "access.users.read",
     group: "access",
     title: "فهرست مدیریتی کاربران و نقش‌ها",
-    description: "مشاهدهٔ نقش همهٔ کاربران و آخرین تغییر نقش‌ها",
+    description: "مشاهدهٔ نقش همهٔ کاربران، آخرین تغییر نقش‌ها و اوررایدهای مجوز",
     defaults: ["boss"],
     domain: { boss: "ALL" },
-    lockedOff: { secretary: ONLY_BOSS_CAN_MANAGE_ACCESS, director: ONLY_BOSS_CAN_MANAGE_ACCESS },
+    lockedOn: { boss: CONSOLE_PROTECTION },
   },
   {
     id: "access.users.assign_role",
@@ -310,28 +302,34 @@ export const PERMISSIONS: PermissionDef[] = [
     description: "تغییر نقش کاربران — با ثبت دلیل و تاریخچه؛ تغییر نقش، نشست‌های کاربر هدف را باطل می‌کند",
     defaults: ["boss"],
     domain: { boss: "ALL" },
-    lockedOn: { boss: "حفاظت سامانه: امکان مدیریت دسترسی نباید از بین برود" },
-    lockedOff: { secretary: ONLY_BOSS_CAN_MANAGE_ACCESS, director: ONLY_BOSS_CAN_MANAGE_ACCESS },
+    lockedOn: { boss: CONSOLE_PROTECTION },
+  },
+  {
+    id: "access.users.set_permissions",
+    group: "access",
+    title: "تنظیم مجوزهای کاربر خاص",
+    description: "اعطا یا سلب مجوز برای یک کاربر مشخص (اورراید روی مجوز نقش) — با ثبت دلیل و ابطال نشست‌های او",
+    defaults: ["boss"],
+    domain: { boss: "ALL" },
+    lockedOn: { boss: CONSOLE_PROTECTION },
   },
   {
     id: "access.roles.read",
     group: "access",
     title: "مشاهدهٔ ماتریس نقش‌ها و مجوزها",
-    description: "مشاهدهٔ مجوزهای هر نقش، دامنه‌ها و وضعیت قفل‌ها",
+    description: "مشاهدهٔ مجوزهای هر نقش، دامنه‌ها و وضعیت حفاظت‌ها",
     defaults: ["boss"],
     domain: { boss: "ALL" },
-    lockedOn: { boss: "حفاظت سامانه: امکان مدیریت دسترسی نباید از بین برود" },
-    lockedOff: { secretary: ONLY_BOSS_CAN_MANAGE_ACCESS, director: ONLY_BOSS_CAN_MANAGE_ACCESS },
+    lockedOn: { boss: CONSOLE_PROTECTION },
   },
   {
     id: "access.roles.update_permissions",
     group: "access",
     title: "ویرایش مجوزهای نقش‌ها",
-    description: "محدودسازی یا بازفعال‌سازی مجوزهای غیرقفل — سقف اختیارات مصوب قابل افزایش نیست",
+    description: "اعطا یا سلب هر مجوز برای هر نقش — با ثبت دلیل؛ حفاظت کنسول معاون خاموش‌نشدنی است",
     defaults: ["boss"],
     domain: { boss: "ALL" },
-    lockedOn: { boss: "حفاظت سامانه: امکان مدیریت دسترسی نباید از بین برود" },
-    lockedOff: { secretary: ONLY_BOSS_CAN_MANAGE_ACCESS, director: ONLY_BOSS_CAN_MANAGE_ACCESS },
+    lockedOn: { boss: CONSOLE_PROTECTION },
   },
   {
     id: "access.audit.read",
@@ -341,7 +339,6 @@ export const PERMISSIONS: PermissionDef[] = [
     defaults: ["boss"],
     domain: { boss: "ALL" },
     lockedOn: { boss: "حفاظت پاسخ‌گویی: تاریخچهٔ دسترسی همیشه برای معاون باز است" },
-    lockedOff: { secretary: ONLY_BOSS_CAN_MANAGE_ACCESS, director: ONLY_BOSS_CAN_MANAGE_ACCESS },
   },
 ];
 
@@ -349,11 +346,11 @@ export function getPermission(id: string): PermissionDef | undefined {
   return PERMISSIONS.find((p) => p.id === id);
 }
 
-export type PermissionStateKind = "on" | "off" | "locked_on" | "locked_off";
+export type PermissionStateKind = "on" | "off" | "locked_on" | "locked_off"; // locked_off فقط رزرو تاریخی نوع است و دیگر تولید نمی‌شود
 
 export interface PermissionStateInfo {
   kind: PermissionStateKind;
-  /** مؤثر برای ارزیابی — قفل‌ها همیشه بر جدول مقدم‌اند */
+  /** مؤثر برای ارزیابی — حفاظت کنسول همیشه بر جدول مقدم است */
   effective: boolean;
   domain: AccessDomain | null;
   domainLockedReason?: string;
@@ -363,13 +360,11 @@ export interface PermissionStateInfo {
 /**
  * وضعیت یک مجوز برای یک نقش:
  *   • rowEnabled: مقدار جدول دیتابیس (undefined = نبود ردیف → پیش‌فرض کاتالوگ)
- *   • قفل‌ها همیشه از کاتالوگ اعمال می‌شوند؛ جدول هرگز قفل را باز نمی‌کند
+ *   • حفاظت کنسول (lockedOn) همیشه از کاتالوگ اعمال می‌شود؛ جدول هرگز آن را باز نمی‌کند
  */
 export function permissionState(role: BaseRole, def: PermissionDef, rowEnabled?: boolean): PermissionStateInfo {
   const domain = def.domain[role] ?? null;
   const domainLockedReason = def.domainLocked?.[role];
-  const offReason = def.lockedOff?.[role];
-  if (offReason) return { kind: "locked_off", effective: false, domain, domainLockedReason, reason: offReason };
   if (def.lockedOn?.[role]) {
     return { kind: "locked_on", effective: true, domain, domainLockedReason, reason: def.lockedOn[role] };
   }
