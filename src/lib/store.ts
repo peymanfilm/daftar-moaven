@@ -84,6 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   digestMin: 8 * 60,
   autoSmsReminder: false,
   autoSmsReminderLead: 60,
+  councilTitles: [],
 };
 
 export interface AppState {
