@@ -5,10 +5,11 @@
 
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
+import { addDaysKey } from "@/lib/jalali";
 import { assignmentVisibility, meetingVisibility, isOffice, type Viewer } from "../scope";
 import { canRole } from "../access";
 import { todayKey } from "../date";
-import { keyToDateUTC } from "../date";
+import { keyToDateUTC, dateUTCToKey } from "../date";
 
 export interface AssignmentStats {
   total: number;
@@ -39,6 +40,33 @@ export interface UserLoad {
   active: number;
   overdue: number;
   archived: number;
+  /** نرخ تحقق به‌موقع این مجری (٪) — تا بایگانی‌شده نداشته باشد null */
+  onTime: number | null;
+}
+
+/** نقطهٔ روند هفتگی — بازهٔ شمسی بسته + شمارش ثبت و خاتمه در همان بازه */
+export interface WeekTrendPoint {
+  from: string;
+  to: string;
+  created: number;
+  closed: number;
+}
+
+/** توزیع نوع سند — کل و فعالِ هر دسته */
+export interface DocTypeStat {
+  docType: string;
+  total: number;
+  active: number;
+}
+
+/** یک رخداد اخیر چرخهٔ تکلیف — فید «فعالیت‌های اخیر» داشبورد */
+export interface ActivityItem {
+  id: string;
+  at: number;
+  action: string;
+  detail: string;
+  assignmentTitle: string;
+  actorName: string | null;
 }
 
 /** وضعیت واقعی یادآوری‌های پیامکی — فقط برای نقش‌های دفتر (رئیس/مسئول دفتر) */
@@ -52,6 +80,12 @@ export interface AdminStats {
   assignments: AssignmentStats;
   meetings: MeetingStats;
   workload: UserLoad[];
+  /** روند هفتگی ثبت/خاتمه — ۸ هفتهٔ اخیر تا امروز */
+  trend: WeekTrendPoint[];
+  /** توزیع کل/فعال هر نوع سند */
+  byDocType: DocTypeStat[];
+  /** آخرین رخدادهای چرخهٔ تکالیف در دامنهٔ دید کاربر */
+  activity: ActivityItem[];
   /** فقط دفتر — برای سایر نقش‌ها null است (دادهٔ خارج از مجوز افشا نمی‌شود) */
   reminders: ReminderStats | null;
   generatedAt: number;
@@ -60,6 +94,40 @@ export interface AdminStats {
 
 /** بازهٔ «نزدیک به مهلت» — ۳ روز آینده */
 const DUE_SOON_DAYS = 3;
+/** عمق روند داشبورد — هشت هفتهٔ اخیر */
+const TREND_WEEKS = 8;
+/** سقف فید فعالیت‌ها */
+const ACTIVITY_TAKE = 15;
+
+/** پنجره‌های هفتگی روند — هر بازهٔ ۷ روزهٔ بسته، آخرین آن امروز است */
+function trendWindows(today: string): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = [];
+  for (let w = TREND_WEEKS - 1; w >= 0; w--) {
+    const to = addDaysKey(today, -7 * w);
+    out.push({ from: addDaysKey(to, -6), to });
+  }
+  return out;
+}
+
+/** شمارش ردیف‌ها در پنجره‌های هفتگی بر پایهٔ کلید شمسی استخراج‌شده از تاریخ میلادی */
+function bucketIntoWindows(
+  windows: { from: string; to: string }[],
+  dates: (Date | null)[],
+): number[] {
+  const counts = windows.map(() => 0);
+  for (const d of dates) {
+    const key = dateUTCToKey(d);
+    if (!key) continue;
+    const idx = windows.findIndex((w) => key >= w.from && key <= w.to);
+    if (idx >= 0) counts[idx] += 1;
+  }
+  return counts;
+}
+
+/** نرخ تحقق به‌موقع یک مجری — تا بایگانی‌شده نداشته باشد null */
+function onTimeRateOf(onTime: number, archived: number): number | null {
+  return archived > 0 ? Math.round((onTime / archived) * 100) : null;
+}
 
 export async function getAdminStats(viewer?: Viewer): Promise<AdminStats> {
   // دامنهٔ دیدِ دفتر (رئیس/مسئول دفتر) = کل سامانه بدون شرط OR → مسیر aggregate
@@ -79,11 +147,15 @@ async function getStatsAggregated(viewer?: Viewer): Promise<AdminStats> {
 
   const visWhere = viewer ? assignmentVisibility(viewer) : {};
   const meetingVisWhere = viewer ? meetingVisibility(viewer) : {};
+  const windows = trendWindows(today);
+  const trendFrom = keyToDateUTC(windows[0].from);
 
   // همهٔ شمارش‌ها با aggregate دیتابیس انجام می‌شود — به‌جای واکشی همهٔ ردیف‌های
   // تکلیف/جلسه و جمع زدن در حافظه؛ خروجی با نسخهٔ قبلی «برابری محتوایی پس از نرمال‌سازی» (مرتب‌سازی بر اساس id و حذف فیلد فرّار generatedAt) تایید شد — نه برابری بایت‌به‌بایت خام.
-  const [pairCounts, overdueCount, dueSoonCount, onTimeAgg, delayAgg, scheduledCount, todayMeetingCount, upcomingCount, typeGroups] =
-    await Promise.all([
+  const [
+    pairCounts, overdueCount, dueSoonCount, onTimeAgg, delayAgg, scheduledCount, todayMeetingCount, upcomingCount, typeGroups,
+    docTypePairs, trendRegs, trendClosures, execOnTime, soloOnTime, activityRows,
+  ] = await Promise.all([
       prisma.assignment.groupBy({ by: ["status", "importance"], where: visWhere, _count: { _all: true } }),
       prisma.assignment.count({
         where: { AND: [visWhere, { status: { not: "archived" } }, { deadlineDate: { lt: todayDate } }] },
@@ -105,6 +177,46 @@ async function getStatsAggregated(viewer?: Viewer): Promise<AdminStats> {
       prisma.meeting.count({ where: { AND: [meetingVisWhere, { date: todayDate }] } }),
       prisma.meeting.count({ where: { AND: [meetingVisWhere, { status: "scheduled" }, { date: { gt: todayDate } }] } }),
       prisma.meeting.groupBy({ by: ["type"], where: meetingVisWhere, _count: { _all: true } }),
+      // توزیع نوع سند — کل و فعالِ هر دسته
+      prisma.assignment.groupBy({ by: ["docType", "status"], where: visWhere, _count: { _all: true } }),
+      // روند هفتگی — فقط دو ستون تاریخ واکشی می‌شود (سبک؛ گروه‌بندی در حافظه)
+      prisma.assignment.findMany({
+        where: { AND: [visWhere, { regDate: { gte: trendFrom } }] },
+        select: { regDate: true },
+      }),
+      prisma.assignment.findMany({
+        where: { AND: [visWhere, { status: "archived" }, { closedDate: { gte: trendFrom } }] },
+        select: { closedDate: true },
+      }),
+      // نرخ تحقق به‌موقع هر مجری — بایگانی‌شدهٔ بدون تأخیر
+      prisma.assignmentExecutor.groupBy({
+        by: ["userId"],
+        where: {
+          assignment: {
+            AND: [visWhere, { status: "archived" }, { OR: [{ delayDays: { lte: 0 } }, { delayDays: null }] }],
+          },
+        },
+        _count: { _all: true },
+      }),
+      prisma.assignment.groupBy({
+        by: ["mainDgId"],
+        where: { AND: [visWhere, { status: "archived" }, { OR: [{ delayDays: { lte: 0 } }, { delayDays: null }] }, { executors: { none: {} } }] },
+        _count: { _all: true },
+      }),
+      // فید فعالیت‌های اخیر — آخرین رخدادهای چرخهٔ تکالیفِ در دید
+      prisma.assignmentEvent.findMany({
+        where: { assignment: visWhere },
+        orderBy: { at: "desc" },
+        take: ACTIVITY_TAKE,
+        select: {
+          id: true,
+          at: true,
+          action: true,
+          detail: true,
+          assignment: { select: { title: true } },
+          actor: { select: { name: true } },
+        },
+      }),
     ]);
 
   const statusCount = new Map<string, number>();
@@ -116,6 +228,10 @@ async function getStatsAggregated(viewer?: Viewer): Promise<AdminStats> {
     statusCount.set(row.status, (statusCount.get(row.status) ?? 0) + row._count._all);
     importanceCount[row.importance] = (importanceCount[row.importance] ?? 0) + row._count._all;
   }
+
+  // گروه‌بندی روند هفتگی در حافظه — ورودی فقط دو ستون تاریخ است
+  const trendCreatedCounts = bucketIntoWindows(windows, trendRegs.map((r) => r.regDate));
+  const trendClosedCounts = bucketIntoWindows(windows, trendClosures.map((r) => r.closedDate));
 
   const closedOnTime = onTimeAgg._count._all;
   const closedWithDelay = delayAgg._count.delayDays ?? 0;
@@ -177,7 +293,7 @@ async function getStatsAggregated(viewer?: Viewer): Promise<AdminStats> {
 
   const byUser = new Map<string, UserLoad>();
   for (const u of users) {
-    byUser.set(u.id, { userId: u.id, name: u.name, roleTitle: u.roleTitle, active: 0, overdue: 0, archived: 0 });
+    byUser.set(u.id, { userId: u.id, name: u.name, roleTitle: u.roleTitle, active: 0, overdue: 0, archived: 0, onTime: null });
   }
   const addCounts = (
     groups: Array<{ userId?: string; mainDgId?: string | null; _count: { _all: number } }>,
@@ -198,9 +314,44 @@ async function getStatsAggregated(viewer?: Viewer): Promise<AdminStats> {
   addCounts(soloOverdue, "overdue");
   addCounts(soloArchived, "archived");
 
+  // نرخ تحقق به‌موقع هر مجری — جمع هر دو مسیر (رابطه‌ای + fallback ستونی)
+  const onTimeByUser = new Map<string, number>();
+  for (const g of [...execOnTime, ...soloOnTime] as Array<{ userId?: string; mainDgId?: string | null; _count: { _all: number } }>) {
+    const uid = g.userId ?? g.mainDgId;
+    if (!uid) continue;
+    onTimeByUser.set(uid, (onTimeByUser.get(uid) ?? 0) + g._count._all);
+  }
+
   const workload = [...byUser.values()]
     .filter((r) => r.active > 0 || r.archived > 0)
+    .map((r) => ({ ...r, onTime: onTimeRateOf(onTimeByUser.get(r.userId) ?? 0, r.archived) }))
     .sort((x, y) => y.active - x.active || y.overdue - x.overdue);
+
+  // ---- روند هفتگی، توزیع نوع سند و فعالیت‌های اخیر ----
+  const trend: WeekTrendPoint[] = windows.map((w, i) => ({
+    from: w.from,
+    to: w.to,
+    created: trendCreatedCounts[i],
+    closed: trendClosedCounts[i],
+  }));
+
+  const docTypeStats = new Map<string, DocTypeStat>();
+  for (const g of docTypePairs) {
+    const row = docTypeStats.get(g.docType) ?? { docType: g.docType, total: 0, active: 0 };
+    row.total += g._count._all;
+    if (g.status === "active") row.active += g._count._all;
+    docTypeStats.set(g.docType, row);
+  }
+  const byDocType = [...docTypeStats.values()].sort((x, y) => y.total - x.total);
+
+  const activity: ActivityItem[] = activityRows.map((e) => ({
+    id: e.id,
+    at: e.at.getTime(),
+    action: e.action,
+    detail: e.detail,
+    assignmentTitle: e.assignment?.title ?? "—",
+    actorName: e.actor?.name ?? null,
+  }));
 
   // وضعیت یادآوری‌های پیامکی — فقط ابزار دفتر (مجوز settings.manage)؛ برای بقیه null
   let reminders: ReminderStats | null = null;
@@ -217,6 +368,9 @@ async function getStatsAggregated(viewer?: Viewer): Promise<AdminStats> {
     assignments: a,
     meetings: m,
     workload,
+    trend,
+    byDocType,
+    activity,
     reminders,
     generatedAt: Date.now(),
     todayKey: today,
@@ -230,6 +384,9 @@ async function getStatsInMemoryScope(viewer: Viewer): Promise<AdminStats> {
   const dueSoonDate = new Date(todayDate);
   dueSoonDate.setUTCDate(dueSoonDate.getUTCDate() + DUE_SOON_DAYS);
 
+  const windows = trendWindows(today);
+  const trendFrom = keyToDateUTC(windows[0].from);
+
   const [assignments, meetings, users] = await Promise.all([
     prisma.assignment.findMany({
       where: assignmentVisibility(viewer),
@@ -240,6 +397,10 @@ async function getStatsInMemoryScope(viewer: Viewer): Promise<AdminStats> {
         mainDgId: true,
         executors: { select: { userId: true } },
         delayDays: true,
+        id: true,
+        docType: true,
+        regDate: true,
+        closedDate: true,
       },
     }),
     prisma.meeting.findMany({
@@ -318,19 +479,31 @@ async function getStatsInMemoryScope(viewer: Viewer): Promise<AdminStats> {
     .map(([type, count]) => ({ type, count }))
     .sort((x, y) => y.count - x.count);
 
+  // گروه‌بندی روند هفتگی — از همین ردیف‌ها (تاریخ ثبت و تاریخ خاتمهٔ بایگانی‌شده‌ها)
+  const trendCreatedCounts = bucketIntoWindows(windows, assignments.map((r) => r.regDate));
+  const trendClosedCounts = bucketIntoWindows(
+    windows,
+    assignments.map((r) => (r.status === "archived" ? r.closedDate : null)),
+  );
+
   // بار کاری هر کاربر بر پایهٔ تکالیفِ «مجری» — تکلیف چندمجری به‌ازای هر مجری شمرده می‌شود
   const byUser = new Map<string, UserLoad>();
   for (const u of users) {
-    byUser.set(u.id, { userId: u.id, name: u.name, roleTitle: u.roleTitle, active: 0, overdue: 0, archived: 0 });
+    byUser.set(u.id, { userId: u.id, name: u.name, roleTitle: u.roleTitle, active: 0, overdue: 0, archived: 0, onTime: null });
   }
+  // شمارش جداگانهٔ «بسته‌شدهٔ به‌موقع» هر مجری — مبنای نرخ تحقق
+  const onTimeByUser = new Map<string, number>();
   for (const item of assignments) {
     // fallback ستون قدیمی mainDgId — برای ردیف‌هایی که هنوز مجری رابطه‌ای ندارند
     const executorIds = item.executors.length > 0 ? item.executors.map((e) => e.userId) : [item.mainDgId];
+    const closedOnTime = item.status === "archived" && (item.delayDays ?? 0) <= 0;
     for (const eid of new Set(executorIds)) {
       const row = byUser.get(eid);
       if (!row) continue;
-      if (item.status === "archived") row.archived += 1;
-      else {
+      if (item.status === "archived") {
+        row.archived += 1;
+        if (closedOnTime) onTimeByUser.set(eid, (onTimeByUser.get(eid) ?? 0) + 1);
+      } else {
         row.active += 1;
         if (item.deadlineDate < todayDate) row.overdue += 1;
       }
@@ -339,7 +512,47 @@ async function getStatsInMemoryScope(viewer: Viewer): Promise<AdminStats> {
 
   const workload = [...byUser.values()]
     .filter((r) => r.active > 0 || r.archived > 0)
+    .map((r) => ({ ...r, onTime: onTimeRateOf(onTimeByUser.get(r.userId) ?? 0, r.archived) }))
     .sort((x, y) => y.active - x.active || y.overdue - x.overdue);
+
+  // ---- روند هفتگی + توزیع نوع سند از همان ردیف‌های واکشی‌شده ----
+  const trend: WeekTrendPoint[] = windows.map((w, i) => ({
+    from: w.from,
+    to: w.to,
+    created: trendCreatedCounts[i],
+    closed: trendClosedCounts[i],
+  }));
+  const docTypeStats = new Map<string, DocTypeStat>();
+  for (const item of assignments) {
+    const row = docTypeStats.get(item.docType) ?? { docType: item.docType, total: 0, active: 0 };
+    row.total += 1;
+    if (item.status === "active") row.active += 1;
+    docTypeStats.set(item.docType, row);
+  }
+  const byDocType = [...docTypeStats.values()].sort((x, y) => y.total - x.total);
+
+  // فید فعالیت‌ها — آخرین رخدادهای تکالیفِ در دید
+  const activityRows = await prisma.assignmentEvent.findMany({
+    where: { assignmentId: { in: assignments.map((a) => a.id) } },
+    orderBy: { at: "desc" },
+    take: ACTIVITY_TAKE,
+    select: {
+      id: true,
+      at: true,
+      action: true,
+      detail: true,
+      assignment: { select: { title: true } },
+      actor: { select: { name: true } },
+    },
+  });
+  const activity: ActivityItem[] = activityRows.map((e) => ({
+    id: e.id,
+    at: e.at.getTime(),
+    action: e.action,
+    detail: e.detail,
+    assignmentTitle: e.assignment?.title ?? "—",
+    actorName: e.actor?.name ?? null,
+  }));
 
   // وضعیت یادآوری‌های پیامکی — فقط ابزار دفتر (مجوز settings.manage)؛ برای بقیه null
   let reminders: ReminderStats | null = null;
@@ -356,6 +569,9 @@ async function getStatsInMemoryScope(viewer: Viewer): Promise<AdminStats> {
     assignments: a,
     meetings: m,
     workload,
+    trend,
+    byDocType,
+    activity,
     reminders,
     generatedAt: Date.now(),
     todayKey: today,
