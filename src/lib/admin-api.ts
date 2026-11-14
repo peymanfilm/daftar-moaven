@@ -651,6 +651,24 @@ export interface AdminStats {
     assignmentTitle: string;
     actorName: string | null;
   }[];
+  /** گزارش‌های مدیریتی استخراجی — هر فهرست حداکثر ۵ ردیف اولویت‌دار */
+  insights: {
+    pendingExt: { id: string; title: string; executor: string; days: number | null; meta?: string }[];
+    pendingClosure: { id: string; title: string; executor: string; days: number | null; meta?: string }[];
+    stale: { id: string; title: string; executor: string; days: number | null; meta?: string }[];
+    topOverdue: { id: string; title: string; executor: string; days: number | null; meta?: string }[];
+    criticalActive: { id: string; title: string; executor: string; days: number | null; meta?: string }[];
+    followUpsWeek: { id: string; title: string; executor: string; days: number | null; meta?: string }[];
+    topReminders: { id: string; title: string; executor: string; days: number | null; meta?: string }[];
+    cycle: {
+      closureSubmitted: number;
+      closureApproved: number;
+      closureRejected: number;
+      closureDefectRate: number | null;
+      extApproved: number;
+      extRejected: number;
+    };
+  };
   /** فقط نقش‌های دفتر — برای سایر کاربران null */
   reminders: {
     pending: number;
