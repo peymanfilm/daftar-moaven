@@ -1,27 +1,36 @@
 "use client";
 
-// تب «داشبورد» — تحلیل مدیریتی (بازطراحی بر پایهٔ دستورالعمل UI/UX Pro Max:
-// «Data-Dense Dashboard» — کاشی‌های KPI، پنل تصمیم‌های منتظر، وضعیت زندهٔ امروز)
+// تب «داشبورد» — بازطراحی چندتبی (۴ تب متوالی برای خلوت‌ماندن صفحه):
+//   ۱) خلاصه — شاخص‌های کلیدی، تصمیم‌های منتظر، وضعیت امروز و بار کاری برترین‌ها
+//   ۲) تحلیل و روند — دونات وضعیت، روند هفتگی ثبت/خاتمه، توزیع نوع سند و اهمیت، نرخ تحقق
+//   ۳) عملکرد واحدها — جدول کامل بار کاری با نرخ تحقق به‌موقع + خروجی CSV
+//   ۴) فعالیت‌های اخیر — فید رخدادهای چرخهٔ تکالیف در دامنهٔ دید کاربر
 //
 // فقط شاخص و گزارش؛ کارهای روزانه و میان‌برها در «صفحه اصلی» هستند تا محتوای
 // دو صفحه یکسان نباشد. هر سنجه کلیک‌پذیر است و به فهرست مرتبط می‌رود.
+// نمودارها با SVG/CSS تخت (charts.tsx) ساخته شده‌اند — بدون کتابخانهٔ جدید.
 
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Archive,
   ArrowUpRight,
+  BellRing,
   CalendarDays,
   CalendarClock,
   CheckCircle2,
   ChevronLeft,
-  BellRing,
   ClipboardList,
+  Download,
   Gavel,
   Hourglass,
+  Link2,
   MapPin,
+  RotateCcw,
+  TrendingUp,
   UserCheck,
   Users,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -30,19 +39,96 @@ import {
   type AdminStats,
 } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
-import { AdminButton, AdminCard, SectionTitle, StatTile } from "../ui";
-import { ReportsTab } from "./ReportsTab";
+import { AdminButton, AdminCard, AdminPagination, AdminSelect, SectionTitle, StatTile, TableWrap, Td, Th } from "../ui";
 import type { AdminTabKey } from "../AdminShell";
-import { toFa } from "@/lib/format";
-import { fmtJDateLong, dateToKey } from "@/lib/jalali";
-import { fmtTime } from "@/lib/format";
+import { toFa, fmtTime } from "@/lib/format";
+import { fmtJDateLong, dateToKey, fmtJDate } from "@/lib/jalali";
 import { meetingTone } from "@/lib/constants";
-import { meetingBadgeLabel, type Meeting } from "@/lib/types";
+import { DOC_TYPE_LABEL, meetingBadgeLabel, type Meeting } from "@/lib/types";
+import { DonutChart, TrendColumns, MetricBar } from "../dashboard/charts";
+
+type DashTab = "summary" | "analytics" | "performance" | "activity";
+
+const DASH_TABS: { key: DashTab; label: string }[] = [
+  { key: "summary", label: "خلاصه" },
+  { key: "analytics", label: "تحلیل و روند" },
+  { key: "performance", label: "عملکرد واحدها" },
+  { key: "activity", label: "فعالیت‌های اخیر" },
+];
+
+/** برچسب فارسی رخدادهای چرخهٔ تکلیف — هم‌خانواده با AssignmentAction */
+const ACTION_LABEL: Record<string, string> = {
+  created: "ثبت و ابلاغ",
+  progress: "ثبت پیشرفت",
+  request_ext: "درخواست تمدید",
+  approve_ext: "تایید تمدید",
+  reject_ext: "رد درخواست تمدید",
+  submit_closure: "اعلام پایان کار",
+  approve_closure: "تایید و بایگانی",
+  reject_closure: "رد اختتام",
+  terminate: "خاتمهٔ مستقیم",
+  reopen: "بازگشایی تکلیف",
+  reminder: "تذکر ارسال شد",
+  mission_link: "تغییر پیوند ماموریت",
+  reassign: "ارجاع مجدد",
+};
+
+const ACTION_ICON: Record<string, React.ElementType> = {
+  created: ClipboardList,
+  progress: TrendingUp,
+  request_ext: Hourglass,
+  approve_ext: CheckCircle2,
+  reject_ext: XCircle,
+  submit_closure: Gavel,
+  approve_closure: Archive,
+  reject_closure: XCircle,
+  terminate: Archive,
+  reopen: RotateCcw,
+  reminder: BellRing,
+  mission_link: Link2,
+  reassign: UserCheck,
+};
+
+/** رنگ معنایی هر رخداد برای آیکن تُنال */
+const ACTION_TONE: Record<string, string> = {
+  created: "var(--primary)",
+  progress: "var(--success)",
+  request_ext: "var(--warn)",
+  approve_ext: "var(--success)",
+  reject_ext: "var(--danger)",
+  submit_closure: "var(--cyan)",
+  approve_closure: "var(--success)",
+  reject_closure: "var(--danger)",
+  terminate: "var(--warn)",
+  reopen: "var(--warn)",
+  reminder: "var(--danger)",
+  mission_link: "var(--indigo)",
+  reassign: "var(--cyan)",
+};
+
+/** زمان نسبی کوتاه برای فید فعالیت‌ها */
+function timeAgo(ms: number, nowMs: number): string {
+  const s = Math.max(0, Math.floor((nowMs - ms) / 1000));
+  if (s < 60) return "همین حالا";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${toFa(m)} دقیقه پیش`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${toFa(h)} ساعت پیش`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `${toFa(d)} روز پیش`;
+  return fmtJDate(new Date(ms).toISOString().slice(0, 10));
+}
+
+type PerfSortKey = "active" | "overdue" | "archived" | "onTime";
 
 export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => void }) {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [tab, setTab] = useState<DashTab>("summary");
   const [now, setNow] = useState(() => Date.now());
+  // مرتب‌سازی جدول عملکرد
+  const [perfSort, setPerfSort] = useState<PerfSortKey>("active");
+  const [perfPage, setPerfPage] = useState(1);
 
   useEffect(() => {
     void (async () => {
@@ -57,7 +143,7 @@ export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => v
     })();
   }, []);
 
-  // تیک هر ۳۰ ثانیه — برای نشانگر «در جریان» و past/ongoing برنامهٔ امروز
+  // تیک هر ۳۰ ثانیه — برای نشانگر «در جریان» و زمان نسبی فعالیت‌ها
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(t);
@@ -145,310 +231,597 @@ export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => v
   }, [stats]);
   const maxWorkload = topWorkload[0]?.active ?? 1;
 
+  // جدول عملکرد — مرتب‌شده بر اساس کلید انتخابی
+  const perfRows = useMemo(() => {
+    if (!stats) return [];
+    const rows = [...stats.workload];
+    rows.sort((a, b) => {
+      if (perfSort === "onTime") return (b.onTime ?? -1) - (a.onTime ?? -1) || b.active - a.active;
+      return b[perfSort] - a[perfSort];
+    });
+    return rows;
+  }, [stats, perfSort]);
+  const PERF_PAGE_SIZE = 10;
+  const perfPaged = perfRows.slice((perfPage - 1) * PERF_PAGE_SIZE, perfPage * PERF_PAGE_SIZE);
+  const maxPerfLoad = Math.max(1, ...perfRows.map((r) => r.active + r.archived));
+
+  /** خروجی CSV از جدول عملکرد — تحلیل در اکسل */
+  const exportWorkload = () => {
+    if (!stats) return;
+    const header = ["مدیرکل", "عنوان", "فعال", "تأخیردار", "بایگانی", "نرخ تحقق به‌موقع"];
+    const lines = stats.workload.map((r) => [r.name, r.roleTitle, r.active, r.overdue, r.archived, r.onTime === null ? "" : `${r.onTime}%`]);
+    const csv = [header, ...lines].map((row) => row.join(",")).join("\n");
+    // BOM برای نمایش صحیح فارسی در Excel
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `workload-${stats.todayKey}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("خروجی CSV دانلود شد");
+  };
+
+  if (!stats) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <p className="text-[14px] font-bold text-cmuted">در حال دریافت شاخص‌های داشبورد...</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-5">
-      {/* نوار خوش‌آمد — تاریخ و وضعیت داده + میان‌برهای پرتکرار */}
-      <div className="relative overflow-hidden rounded-2xl border border-cborder bg-ccard p-5">
-        <div
-          className="pointer-events-none absolute -left-16 -top-16 h-48 w-48 rounded-full opacity-[0.07]"
-          style={{ background: "radial-gradient(circle, var(--primary), transparent 70%)" }}
-          aria-hidden
-        />
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-[13px] font-bold text-cmuted">داشبورد مدیریتی کارساز</p>
-            <h1 className="mt-1 text-[20px] font-black text-ctext">
-              {fmtJDateLong(todayKey)}
-            </h1>
-            <p className="mt-1 text-[12.5px] text-cmuted">
-              {stats
-                ? `شاخص‌ها در ${new Date(stats.generatedAt).toLocaleTimeString("fa-IR")} به‌روزرسانی شد`
-                : "در حال دریافت شاخص‌ها..."}
+    <div className="space-y-4">
+      {/* سرصفحهٔ ثابت — عنوان + تاریخ + نوار تب‌های متوالی */}
+      <div className="rounded-2xl border border-cborder bg-ccard px-4 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-[17px] font-black text-ctext">داشبورد مدیریتی</h1>
+            <p className="num mt-0.5 text-[12.5px] font-bold text-cmuted">
+              {fmtJDateLong(todayKey)} — شاخص‌ها در {new Date(stats.generatedAt).toLocaleTimeString("fa-IR")} به‌روز شد
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <AdminButton onClick={() => onNavigate("meetings")}>
-              <CalendarDays size={13} />
-              رویدادها
-            </AdminButton>
-            <AdminButton onClick={() => onNavigate("assignments")}>
-              <ClipboardList size={13} />
-              تکالیف
-            </AdminButton>
-            <AdminButton onClick={() => onNavigate("users")}>
-              <Users size={13} />
-              کاربران
-            </AdminButton>
-          </div>
+          <AdminButton tone="ghost" onClick={() => onNavigate("home")}>
+            <Users size={13} />
+            صفحه اصلی
+            <ChevronLeft size={13} />
+          </AdminButton>
+        </div>
+        {/* نوار تب‌ها — همان زبان بصری دسته‌های تکالیف */}
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-cborder pt-3" role="tablist" aria-label="بخش‌های داشبورد">
+          {DASH_TABS.map((t) => (
+            <button
+              key={t.key}
+              role="tab"
+              aria-selected={tab === t.key}
+              onClick={() => setTab(t.key)}
+              className={
+                "cursor-pointer rounded-full border px-3.5 py-1.5 text-[13.5px] font-bold transition-colors " +
+                (tab === t.key
+                  ? "border-cprimary bg-cprimary text-white"
+                  : "border-cborder bg-ccard2 text-csoft hover:text-cprimary")
+              }
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <SectionTitle
-        title="شاخص‌های کلیدی"
-        subtitle="نمای کلی وضعیت تکالیف و رویدادها — برای جزئیات روی هر سنجه بزنید"
-      />
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile
-          label="تکالیف فعال"
-          value={stats?.assignments.active}
-          hint={stats ? `${toFa(awaiting ?? 0)} در انتظار تصمیم` : undefined}
-          icon={<ClipboardList size={16} />}
-          tone="primary"
-          onClick={() => onNavigate("assignments")}
-        />
-        <StatTile
-          label="تأخیردار"
-          value={stats?.assignments.overdue}
-          hint={stats ? `${toFa(stats.assignments.dueSoon)} مورد نزدیک مهلت` : undefined}
-          icon={<AlertTriangle size={16} />}
-          tone="danger"
-          onClick={() => onNavigate("followups")}
-        />
-        <StatTile
-          label="رویدادها پیش‌رو"
-          value={stats?.meetings.upcoming}
-          hint={stats ? `${toFa(stats.meetings.today)} رویداد امروز` : undefined}
-          icon={<CalendarDays size={16} />}
-          tone="info"
-          onClick={() => onNavigate("meetings")}
-        />
-        <StatTile
-          label="بایگانی‌شده"
-          value={stats?.assignments.archived}
-          hint={stats ? `${toFa(stats.assignments.total)} تکلیف ثبت‌شده` : undefined}
-          icon={<Archive size={16} />}
-          tone="success"
-          onClick={() => onNavigate("assignments")}
-        />
-      </div>
-
-      {/* تصمیم‌های منتظر — فقط وقتی چیزی نوبت ماست نمایش داده می‌شود */}
-      {decisions.length > 0 && (
-        <section>
-          <SectionTitle
-            title="تصمیم‌های منتظر"
-            subtitle="مواردی که نوبت اقدام شماست — با کلیک به فهرست مرتبط بروید"
-          />
+      {/* ================= ۱) خلاصه ================= */}
+      {tab === "summary" && (
+        <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {decisions.map((d) => {
-              const Icon = d.icon;
-              return (
-                <button
-                  key={d.label}
-                  type="button"
-                  onClick={() => onNavigate(d.tab)}
-                  className="group flex items-center gap-3 rounded-2xl border border-cborder bg-ccard px-4 py-3 text-right transition-colors hover:border-cprimary/50"
-                  aria-label={`${d.label}: ${toFa(d.value)} مورد — ${d.hint}`}
-                >
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                    style={{ background: `color-mix(in srgb, ${d.tone} 12%, transparent)`, color: d.tone }}
-                    aria-hidden
-                  >
-                    <Icon size={18} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="num block text-[22px] font-black leading-tight" style={{ color: d.tone }}>
-                      {toFa(d.value)}
-                    </span>
-                    <span className="block truncate text-[12.5px] font-bold text-ctext">
-                      {d.label}
-                      <span className="mr-1 font-semibold text-cmuted"> — {d.hint}</span>
-                    </span>
-                  </span>
-                  <ArrowUpRight
-                    size={15}
-                    className="shrink-0 text-cmuted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                    aria-hidden
-                  />
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* وضعیت امروز — برنامهٔ رویدادهای امروز + بار کاری مدیران */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <AdminCard>
-          <div className="p-4">
-            <SectionTitle
-              title="وضعیت امروز"
-              subtitle={
-                todayMeetings.length > 0
-                  ? `${toFa(todayMeetings.length)} رویداد امروز${ongoingCount > 0 ? ` — ${toFa(ongoingCount)} در جریان` : ""}`
-                  : "امروز رویدادی ثبت نشده است"
-              }
-              action={
-                <AdminButton tone="ghost" onClick={() => onNavigate("meetings")}>
-                  همه
-                  <ChevronLeft size={13} />
-                </AdminButton>
-              }
+            <StatTile
+              label="تکالیف فعال"
+              value={stats.assignments.active}
+              hint={`${toFa(awaiting ?? 0)} در انتظار تصمیم`}
+              icon={<ClipboardList size={16} />}
+              tone="primary"
+              onClick={() => onNavigate("assignments")}
             />
-            {todayMeetings.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-cborder px-4 py-6 text-center text-[13px] font-bold text-cmuted">
-                تقویم امروز خالی است — روزی بدون رویداد
-              </p>
-            ) : (
-              <ul className="slim-scroll max-h-64 space-y-2 overflow-y-auto" aria-label="برنامهٔ امروز">
-                {todayMeetings.slice(0, 8).map((m) => {
-                  // رنگ نوع از منبع یگانهٔ tone — چیپ ملایم (بدون زمینهٔ توپر متن‌سفید)
-                  const t = meetingTone(m.type);
-                  const ongoing = m.status === "scheduled" && m.start <= nowMin && nowMin < m.end;
-                  const done = m.status === "done";
-                  const progress =
-                    ongoing && m.end > m.start ? Math.min(100, Math.max(0, ((nowMin - m.start) / (m.end - m.start)) * 100)) : 0;
+            <StatTile
+              label="تأخیردار"
+              value={stats.assignments.overdue}
+              hint={`${toFa(stats.assignments.dueSoon)} مورد نزدیک مهلت`}
+              icon={<AlertTriangle size={16} />}
+              tone="danger"
+              onClick={() => onNavigate("followups")}
+            />
+            <StatTile
+              label="رویدادها پیش‌رو"
+              value={stats.meetings.upcoming}
+              hint={`${toFa(stats.meetings.today)} رویداد امروز`}
+              icon={<CalendarDays size={16} />}
+              tone="info"
+              onClick={() => onNavigate("meetings")}
+            />
+            <StatTile
+              label="بایگانی‌شده"
+              value={stats.assignments.archived}
+              hint={`${toFa(stats.assignments.total)} تکلیف ثبت‌شده`}
+              icon={<Archive size={16} />}
+              tone="success"
+              onClick={() => onNavigate("assignments")}
+            />
+          </div>
+
+          {/* تصمیم‌های منتظر — فقط وقتی چیزی نوبت ماست نمایش داده می‌شود */}
+          {decisions.length > 0 && (
+            <section>
+              <SectionTitle
+                title="تصمیم‌های منتظر"
+                subtitle="مواردی که نوبت اقدام شماست — با کلیک به فهرست مرتبط بروید"
+              />
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {decisions.map((d) => {
+                  const Icon = d.icon;
                   return (
-                    <li key={m.id}>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate("meetings")}
-                        className={
-                          "relative flex w-full items-center gap-3 overflow-hidden rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-right transition-colors hover:border-cprimary/40 " +
-                          (done ? "opacity-70" : "")
-                        }
+                    <button
+                      key={d.label}
+                      type="button"
+                      onClick={() => onNavigate(d.tab)}
+                      className="group flex cursor-pointer items-center gap-3 rounded-2xl border border-cborder bg-ccard px-4 py-3 text-right transition-colors hover:border-cprimary/50"
+                      aria-label={`${d.label}: ${toFa(d.value)} مورد — ${d.hint}`}
+                    >
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                        style={{ background: `color-mix(in srgb, ${d.tone} 12%, transparent)`, color: d.tone }}
+                        aria-hidden
                       >
-                        <span className={"num ltr w-11 shrink-0 text-[13.5px] font-extrabold text-ctext"}>
-                          {fmtTime(m.start)}
+                        <Icon size={18} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="num block text-[22px] font-black leading-tight" style={{ color: d.tone }}>
+                          {toFa(d.value)}
                         </span>
-                        <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: t.color }} aria-hidden />
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-1.5">
-                            <span className="truncate text-[14px] font-bold text-ctext">{m.title}</span>
+                        <span className="block truncate text-[12.5px] font-bold text-ctext">
+                          {d.label}
+                          <span className="mr-1 font-semibold text-cmuted"> — {d.hint}</span>
+                        </span>
+                      </span>
+                      <ArrowUpRight
+                        size={15}
+                        className="shrink-0 text-cmuted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                        aria-hidden
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* وضعیت امروز — برنامهٔ رویدادهای امروز + بار کاری مدیران */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <AdminCard>
+              <div className="p-4">
+                <SectionTitle
+                  title="وضعیت امروز"
+                  subtitle={
+                    todayMeetings.length > 0
+                      ? `${toFa(todayMeetings.length)} رویداد امروز${ongoingCount > 0 ? ` — ${toFa(ongoingCount)} در جریان` : ""}`
+                      : "امروز رویدادی ثبت نشده است"
+                  }
+                  action={
+                    <AdminButton tone="ghost" onClick={() => onNavigate("meetings")}>
+                      همه
+                      <ChevronLeft size={13} />
+                    </AdminButton>
+                  }
+                />
+                {todayMeetings.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-cborder px-4 py-6 text-center text-[13px] font-bold text-cmuted">
+                    تقویم امروز خالی است — روزی بدون رویداد
+                  </p>
+                ) : (
+                  <ul className="slim-scroll max-h-64 space-y-2 overflow-y-auto" aria-label="برنامهٔ امروز">
+                    {todayMeetings.slice(0, 8).map((m) => {
+                      // رنگ نوع از منبع یگانهٔ tone — چیپ ملایم (بدون زمینهٔ توپر متن‌سفید)
+                      const t = meetingTone(m.type);
+                      const ongoing = m.status === "scheduled" && m.start <= nowMin && nowMin < m.end;
+                      const done = m.status === "done";
+                      const progress =
+                        ongoing && m.end > m.start ? Math.min(100, Math.max(0, ((nowMin - m.start) / (m.end - m.start)) * 100)) : 0;
+                      return (
+                        <li key={m.id}>
+                          <button
+                            type="button"
+                            onClick={() => onNavigate("meetings")}
+                            className={
+                              "relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-right transition-colors hover:border-cprimary/40 " +
+                              (done ? "opacity-70" : "")
+                            }
+                          >
+                            <span className="num ltr w-11 shrink-0 text-[13.5px] font-extrabold text-ctext">
+                              {fmtTime(m.start)}
+                            </span>
+                            <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: t.color }} aria-hidden />
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-center gap-1.5">
+                                <span className="truncate text-[14px] font-bold text-ctext">{m.title}</span>
+                                {ongoing && (
+                                  <span
+                                    className="flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-black"
+                                    style={{
+                                      background: "color-mix(in srgb, var(--success) 14%, transparent)",
+                                      color: "var(--success)",
+                                    }}
+                                  >
+                                    <span
+                                      className="pulse-dot h-1.5 w-1.5 shrink-0 rounded-full"
+                                      style={{ background: "var(--success)" }}
+                                      aria-hidden
+                                    />
+                                    در جریان
+                                  </span>
+                                )}
+                                {done && <CheckCircle2 size={13} className="shrink-0 text-csuccess" aria-hidden />}
+                              </span>
+                              {m.location && (
+                                <span className="mt-0.5 flex items-center gap-1 text-[12px] text-cmuted">
+                                  <MapPin size={10} />
+                                  {m.location}
+                                </span>
+                              )}
+                            </span>
+                            <span
+                              className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                              style={{ background: t.soft, color: t.color }}
+                            >
+                              {meetingBadgeLabel(m.type)}
+                            </span>
+
+                            {/* نوار پیشرفت زندهٔ رویداد در جریان — هم‌راستا با موبایل */}
                             {ongoing && (
-                              <span
-                                className="flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-black"
-                                style={{
-                                  background: "color-mix(in srgb, var(--success) 14%, transparent)",
-                                  color: "var(--success)",
-                                }}
+                              <div
+                                className="absolute inset-x-0 bottom-0 h-[2px]"
+                                style={{ background: t.soft }}
+                                role="progressbar"
+                                aria-valuenow={Math.round(progress)}
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                aria-label="پیشرفت رویداد"
                               >
-                                <span
-                                  className="pulse-dot h-1.5 w-1.5 shrink-0 rounded-full"
-                                  style={{ background: "var(--success)" }}
-                                  aria-hidden
+                                <div
+                                  className="h-full transition-[width] duration-1000"
+                                  style={{ width: `${progress}%`, background: t.color }}
                                 />
-                                در جریان
+                              </div>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </AdminCard>
+
+            <AdminCard>
+              <div className="p-4">
+                <SectionTitle
+                  title="بار کاری مدیران"
+                  subtitle="تکالیف فعال به تفکیک مسئول — پنج نفر نخست"
+                  action={
+                    <AdminButton tone="ghost" onClick={() => setTab("performance")}>
+                      جدول کامل
+                      <ChevronLeft size={13} />
+                    </AdminButton>
+                  }
+                />
+                {topWorkload.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-cborder px-4 py-6 text-center text-[13px] font-bold text-cmuted">
+                    تکلیف فعالی ثبت نشده است
+                  </p>
+                ) : (
+                  <ul className="space-y-2.5" aria-label="بار کاری مدیران">
+                    {topWorkload.map((w) => {
+                      const pct = Math.round((w.active / maxWorkload) * 100);
+                      return (
+                        <li key={w.userId} className="flex items-center gap-3">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cprimary-soft text-cprimary" aria-hidden>
+                            <UserCheck size={14} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="truncate text-[13.5px] font-bold text-ctext">{w.name}</span>
+                              <span className="num shrink-0 text-[13px] font-extrabold text-cprimary">
+                                {toFa(w.active)}
+                              </span>
+                            </div>
+                            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ccard2">
+                              <div
+                                className="h-full rounded-full bg-cprimary transition-[width] duration-500"
+                                style={{ width: `${pct}%` }}
+                                role="progressbar"
+                                aria-valuenow={w.active}
+                                aria-valuemin={0}
+                                aria-valuemax={maxWorkload}
+                              />
+                            </div>
+                            {w.overdue > 0 && (
+                              <span className="mt-0.5 flex items-center gap-1 text-[11.5px] font-bold text-cdanger">
+                                <AlertTriangle size={10} />
+                                {toFa(w.overdue)} تأخیردار
                               </span>
                             )}
-                            {done && <CheckCircle2 size={13} className="shrink-0 text-csuccess" aria-hidden />}
-                          </span>
-                          {m.location && (
-                            <span className="mt-0.5 flex items-center gap-1 text-[12px] text-cmuted">
-                              <MapPin size={10} />
-                              {m.location}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </AdminCard>
+          </div>
+        </div>
+      )}
+
+      {/* ================= ۲) تحلیل و روند ================= */}
+      {tab === "analytics" && (
+        <div className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <AdminCard>
+              <CardHeaderPad title="وضعیت تکالیف" subtitle="تفکیک کل تکالیف بر پایهٔ مرحلهٔ چرخهٔ کارتابل" />
+              <div className="px-4 pb-4">
+                <DonutChart
+                  centerSub="کل تکالیف"
+                  segments={[
+                    { label: "در حال اقدام", value: stats.assignments.active, color: "var(--primary)" },
+                    { label: "در انتظار تمدید", value: stats.assignments.awaitingExt, color: "var(--warn)" },
+                    { label: "در انتظار اختتام", value: stats.assignments.awaitingClosure, color: "var(--cyan)" },
+                    { label: "بایگانی‌شده", value: stats.assignments.archived, color: "var(--success)" },
+                  ]}
+                />
+              </div>
+            </AdminCard>
+
+            <AdminCard>
+              <CardHeaderPad title="روند هفتگی ثبت و خاتمه" subtitle="هشت هفتهٔ اخیر — برچسب بازهٔ شمسی زیر هر ستون" />
+              <div className="px-4 pb-4">
+                {stats.trend.every((w) => w.created === 0 && w.closed === 0) ? (
+                  <p className="num rounded-xl border border-dashed border-cborder px-4 py-6 text-center text-[13px] font-bold text-cmuted">
+                    در هشت هفتهٔ اخیر تکلیفی ثبت یا خاتمه نیافته است
+                  </p>
+                ) : (
+                  <TrendColumns weeks={stats.trend} />
+                )}
+              </div>
+            </AdminCard>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <AdminCard>
+              <CardHeaderPad title="توزیع نوع سند" subtitle="کل و فعالِ هر دسته — مکاتبات تا دستور شفاهی" />
+              <div className="space-y-3.5 px-4 pb-4">
+                {stats.byDocType.length === 0 ? (
+                  <p className="text-[13.5px] text-cmuted">داده‌ای موجود نیست</p>
+                ) : (
+                  stats.byDocType.map((d) => (
+                    <MetricBar
+                      key={d.docType}
+                      label={`${DOC_TYPE_LABEL[d.docType as keyof typeof DOC_TYPE_LABEL] ?? d.docType} — فعال ${toFa(d.active)} از ${toFa(d.total)}`}
+                      value={d.total}
+                      total={Math.max(1, ...stats.byDocType.map((x) => x.total))}
+                      color="var(--indigo)"
+                    />
+                  ))
+                )}
+              </div>
+            </AdminCard>
+
+            <AdminCard>
+              <CardHeaderPad title="اهمیت تکالیف" subtitle="ترکیب کل تکالیف بر پایهٔ سطح اهمیت" />
+              <div className="space-y-3.5 px-4 pb-4">
+                <MetricBar label="عادی" value={stats.assignments.byImportance.normal} total={stats.assignments.total} color="var(--muted)" />
+                <MetricBar label="فوری" value={stats.assignments.byImportance.urgent} total={stats.assignments.total} color="var(--warn)" />
+                <MetricBar label="آنی و حائز اهمیت" value={stats.assignments.byImportance.critical} total={stats.assignments.total} color="var(--danger)" />
+                <div className="grid grid-cols-3 gap-3 pt-1">
+                  <MiniMetric label="نرخ تحقق به‌موقع" value={`${toFa(stats.assignments.onTimeRate)}٪`} tone="text-csuccess" />
+                  <MiniMetric label="میانگین روز تأخیر" value={toFa(stats.assignments.avgDelayDays)} tone="text-cwarn" />
+                  <MiniMetric label="کل تکالیف" value={toFa(stats.assignments.total)} tone="text-cprimary" />
+                </div>
+              </div>
+            </AdminCard>
+          </div>
+
+          <AdminCard>
+            <CardHeaderPad title="توزیع رویدادها بر اساس نوع" subtitle={`${toFa(stats.meetings.total)} رویداد ثبت‌شده — با میان‌بر وضعیت`} />
+            <div className="space-y-3.5 px-4 pb-4">
+              {stats.meetings.byType.length === 0 ? (
+                <p className="text-[13.5px] text-cmuted">داده‌ای موجود نیست</p>
+              ) : (
+                stats.meetings.byType.map((t) => (
+                  <MetricBar key={t.type} label={t.type} value={t.count} total={Math.max(1, ...stats.meetings.byType.map((x) => x.count))} color="var(--primary)" />
+                ))
+              )}
+              <div className="grid grid-cols-3 gap-3 pt-1">
+                <MiniMetric label="تنظیم‌شده" value={toFa(stats.meetings.scheduled)} tone="text-csuccess" />
+                <MiniMetric label="پیش‌رو" value={toFa(stats.meetings.upcoming)} tone="text-cprimary" />
+                <MiniMetric label="لغوشده" value={toFa(stats.meetings.cancelled)} tone="text-cdanger" />
+              </div>
+            </div>
+          </AdminCard>
+        </div>
+      )}
+
+      {/* ================= ۳) عملکرد واحدها ================= */}
+      {tab === "performance" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatTile
+              label="نرخ تحقق به‌موقع کل"
+              value={`${toFa(stats.assignments.onTimeRate)}٪`}
+              hint="بر پایهٔ تکالیف خاتمه‌یافته"
+              icon={<CheckCircle2 size={16} />}
+              tone="success"
+            />
+            <StatTile
+              label="میانگین روز تأخیر"
+              value={stats.assignments.avgDelayDays}
+              hint="تکالیف خاتمه‌یافتهٔ تأخیردار"
+              icon={<Hourglass size={16} />}
+              tone="warn"
+            />
+            <StatTile
+              label="واحدهای فعال"
+              value={perfRows.length}
+              hint="مجریان با حداقل یک تکلیف"
+              icon={<Users size={16} />}
+              tone="info"
+            />
+            <StatTile
+              label="واحد بدون تأخیر"
+              value={perfRows.filter((r) => r.overdue === 0 && r.active > 0).length}
+              hint="از واحدهای دارای تکلیف فعال"
+              icon={<UserCheck size={16} />}
+              tone="primary"
+            />
+          </div>
+
+          <AdminCard>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cborder px-4 py-3">
+              <div>
+                <h3 className="text-[15px] font-extrabold text-ctext">جدول کامل بار کاری و نرخ تحقق</h3>
+                <p className="mt-0.5 text-[12.5px] text-cmuted">مرتب‌سازی بر اساس هر ستون — نرخ تحقق از تکالیف بایگانی‌شدهٔ هر مجری</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <AdminSelect
+                  value={perfSort}
+                  onChange={(e) => {
+                    setPerfSort(e.target.value as PerfSortKey);
+                    setPerfPage(1);
+                  }}
+                  className="max-w-[190px]"
+                  aria-label="مرتب‌سازی جدول عملکرد"
+                >
+                  <option value="active">مرتب‌سازی: تکالیف فعال</option>
+                  <option value="overdue">مرتب‌سازی: تأخیردار</option>
+                  <option value="archived">مرتب‌سازی: بایگانی‌شده</option>
+                  <option value="onTime">مرتب‌سازی: نرخ تحقق</option>
+                </AdminSelect>
+                <AdminButton onClick={exportWorkload}>
+                  <Download size={14} />
+                  خروجی CSV
+                </AdminButton>
+              </div>
+            </div>
+            {perfRows.length === 0 ? (
+              <p className="px-4 py-8 text-center text-[13.5px] font-bold text-cmuted">داده‌ای برای نمایش وجود ندارد</p>
+            ) : (
+              <>
+                <TableWrap>
+                  <thead>
+                    <tr>
+                      <Th>مجری / واحد</Th>
+                      <Th>سمت سازمانی</Th>
+                      <Th>فعال</Th>
+                      <Th>تأخیردار</Th>
+                      <Th>بایگانی</Th>
+                      <Th>نرخ تحقق</Th>
+                      <Th className="w-[170px]">سهم بار کاری</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {perfPaged.map((r) => (
+                      <tr key={r.userId} className="transition-colors hover:bg-ccard2/40">
+                        <Td className="font-bold">{r.name}</Td>
+                        <Td className="text-csoft">{r.roleTitle}</Td>
+                        <Td className="num">{toFa(r.active)}</Td>
+                        <Td className={"num" + (r.overdue > 0 ? " font-extrabold text-cdanger" : " text-cmuted")}>
+                          {r.overdue > 0 ? toFa(r.overdue) : "—"}
+                        </Td>
+                        <Td className="num text-cmuted">{toFa(r.archived)}</Td>
+                        <Td>
+                          {r.onTime === null ? (
+                            <span className="text-cmuted">—</span>
+                          ) : (
+                            <span className={"num font-extrabold " + (r.onTime >= 80 ? "text-csuccess" : r.onTime >= 50 ? "text-cwarn" : "text-cdanger")}>
+                              {toFa(r.onTime)}٪
                             </span>
                           )}
-                        </span>
-                        <span
-                          className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold"
-                          style={{ background: t.soft, color: t.color }}
-                        >
-                          {meetingBadgeLabel(m.type)}
-                        </span>
-
-                        {/* نوار پیشرفت زندهٔ رویداد در جریان — هم‌راستا با موبایل */}
-                        {ongoing && (
-                          <div
-                            className="absolute inset-x-0 bottom-0 h-[2px]"
-                            style={{ background: t.soft }}
-                            role="progressbar"
-                            aria-valuenow={Math.round(progress)}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-label="پیشرفت رویداد"
-                          >
+                        </Td>
+                        <Td>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-ccard2">
                             <div
-                              className="h-full transition-[width] duration-1000"
-                              style={{ width: `${progress}%`, background: t.color }}
+                              className="h-full rounded-full bg-cprimary"
+                              style={{ width: `${Math.round(((r.active + r.archived) / maxPerfLoad) * 100)}%` }}
                             />
                           </div>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+                        </Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </TableWrap>
+                <AdminPagination page={perfPage} pageSize={PERF_PAGE_SIZE} total={perfRows.length} onPageChange={setPerfPage} />
+              </>
             )}
-          </div>
-        </AdminCard>
-
-        <AdminCard>
-          <div className="p-4">
-            <SectionTitle
-              title="بار کاری مدیران"
-              subtitle="تکالیف فعال به تفکیک مسئول — پنج نفر نخست"
-              action={
-                <AdminButton tone="ghost" onClick={() => onNavigate("assignments")}>
-                  همه
-                  <ChevronLeft size={13} />
-                </AdminButton>
-              }
-            />
-            {topWorkload.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-cborder px-4 py-6 text-center text-[13px] font-bold text-cmuted">
-                تکلیف فعالی ثبت نشده است
-              </p>
-            ) : (
-              <ul className="space-y-2.5" aria-label="بار کاری مدیران">
-                {topWorkload.map((w) => {
-                  const pct = Math.round((w.active / maxWorkload) * 100);
-                  return (
-                    <li key={w.userId} className="flex items-center gap-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cprimary-soft text-cprimary" aria-hidden>
-                        <UserCheck size={14} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="truncate text-[13.5px] font-bold text-ctext">{w.name}</span>
-                          <span className="num shrink-0 text-[13px] font-extrabold text-cprimary">
-                            {toFa(w.active)}
-                          </span>
-                        </div>
-                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ccard2">
-                          <div
-                            className="h-full rounded-full bg-cprimary transition-[width] duration-500"
-                            style={{ width: `${pct}%` }}
-                            role="progressbar"
-                            aria-valuenow={w.active}
-                            aria-valuemin={0}
-                            aria-valuemax={maxWorkload}
-                          />
-                        </div>
-                        {w.overdue > 0 && (
-                          <span className="mt-0.5 flex items-center gap-1 text-[11.5px] font-bold text-cdanger">
-                            <AlertTriangle size={10} />
-                            {toFa(w.overdue)} تأخیردار
-                          </span>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        </AdminCard>
-      </div>
-
-      <AdminCard>
-        <div className="p-5">
-          <SectionTitle
-            title="گزارش‌های تفصیلی"
-            subtitle="وضعیت تکالیف، توزیع رویدادها، بار کاری مدیران و نرخ تحقق در موعد"
-          />
-          <ReportsTab />
+          </AdminCard>
         </div>
-      </AdminCard>
+      )}
+
+      {/* ================= ۴) فعالیت‌های اخیر ================= */}
+      {tab === "activity" && (
+        <AdminCard>
+          <div className="border-b border-cborder px-4 py-3">
+            <h3 className="text-[15px] font-extrabold text-ctext">فعالیت‌های اخیر</h3>
+            <p className="mt-0.5 text-[12.5px] text-cmuted">آخرین {toFa(stats.activity.length)} رخداد چرخهٔ تکالیف در دامنهٔ دید شما</p>
+          </div>
+          {stats.activity.length === 0 ? (
+            <p className="px-4 py-8 text-center text-[13.5px] font-bold text-cmuted">رخدادی ثبت نشده است</p>
+          ) : (
+            <ul className="divide-y divide-cborder">
+              {stats.activity.map((e) => {
+                const Icon = ACTION_ICON[e.action] ?? ClipboardList;
+                const tone = ACTION_TONE[e.action] ?? "var(--primary)";
+                return (
+                  <li key={e.id} className="flex items-start gap-3 px-4 py-3">
+                    <span
+                      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                      style={{ background: `color-mix(in srgb, ${tone} 12%, transparent)`, color: tone }}
+                      aria-hidden
+                    >
+                      <Icon size={15} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13.5px] leading-5">
+                        <span className="font-extrabold text-ctext">{ACTION_LABEL[e.action] ?? e.action}</span>
+                        {e.actorName && <span className="text-cmuted"> — {e.actorName}</span>}
+                      </p>
+                      <p className="mt-0.5 truncate text-[12.5px] text-cmuted" title={e.assignmentTitle}>
+                        تکلیف: {e.assignmentTitle}
+                        {e.detail ? ` · ${e.detail}` : ""}
+                      </p>
+                    </div>
+                    <span className="num shrink-0 text-[11.5px] font-bold text-cmuted">{timeAgo(e.at, now)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </AdminCard>
+      )}
     </div>
   );
 }
 
-// ————— توضیح تغییرات این بازطراحی —————
-// • نوار خوش‌آمد با تاریخ امروز و میان‌برهای سه‌گانه (رویدادها/تکالیف/کاربران)
-// • بخش «تصمیم‌های منتظر»: تمدید/اختتام/تأخیردار/نزدیک مهلت — هر کدام کلیک‌پذیر
-// • پنل «وضعیت امروز»: برنامهٔ زندهٔ رویدادهای امروز با نشانگر «در جریان»
-// • پنل «بار کاری مدیران»: نوار پیشرفت نسبی + هشدار تأخیردار هر مدیر
-// • همهٔ امکانات قبلی حفظ شده: KPIهای چهارگانهٔ کلیک‌پذیر + گزارش‌های تفصیلی
+/** سرصفحهٔ کارت تحلیلی — فاصلهٔ یکسان با CardHeader اما بدون نوار اقدام */
+function CardHeaderPad({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <div className="border-b border-cborder px-4 py-3">
+      <h3 className="text-[15px] font-extrabold text-ctext">{title}</h3>
+      {subtitle && <p className="mt-0.5 text-[12.5px] text-cmuted">{subtitle}</p>}
+    </div>
+  );
+}
+
+/** سنجهٔ کوچک سه‌ستونه — مقدار بزرگ + برچسب */
+function MiniMetric({ label, value, tone }: { label: string; value: string; tone: string }) {
+  return (
+    <div className="rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
+      <p className={`num text-[18px] font-extrabold ${tone}`}>{value}</p>
+      <p className="mt-0.5 text-[11.5px] text-cmuted">{label}</p>
+    </div>
+  );
+}
