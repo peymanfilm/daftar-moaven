@@ -1,11 +1,15 @@
-// ورود انبوه مصوبات از فایل اکسل — کتابخانهٔ مشترک کلاینت (پیش‌نمایش) و سرور (اعتبارسنجی نهایی)
+// ورود انبوه تکالیف از فایل اکسل — کتابخانهٔ مشترک کلاینت (پیش‌نمایش) و سرور (اعتبارسنجی نهایی)
 //
-// نگاشت ستون‌های قالب به payload «مصوبه» — دقیقاً هم‌سو با فرم «تکلیف جدید» (CreateAssignmentDialog):
-//  • عنوان جلسه → title + docContext + council.authority (مصوبه موضوع ندارد؛ عنوان جلسه نقش موضوع را می‌گیرد)
-//  • تاریخ سند → regDate + council.adoptedDateKey (تاریخ تصویب = تاریخ سند)
+// نگاشت ستون‌های قالب به payload «تکلیف» برای هر ۴ نوع سند — دقیقاً هم‌سو با فرم‌های
+// «تکلیف جدید» (CreateAssignmentDialog وب و NewAssignmentOverlay موبایل):
+//  • نوع تکلیف → docType (مکاتبات، مصوبه، ابلاغیه، دستور شفاهی) — خالی = مصوبه (قالب قدیمی)
+//  • موضوع → عنوان تکلیف؛ در مصوبه اگر پر شود council.subject هم می‌گیرد و عنوان کارتابل می‌شود
+//  • عنوان جلسه → docContext + council.authority مصوبه (مرجع تصویب = عنوان جلسه)
+//  • فرستنده/صادرکننده/محل دستور → docContext مکاتبه/ابلاغیه/دستور شفاهی
+//  • تاریخ سند → regDate (+ council.adoptedDateKey و circular.publishDateKey و verbal.issueDateKey)
 //  • مجریان/رونوشت → نام‌ها به شناسهٔ کاربر (سمت مدیرکل‌ها با match روی roleTitle، «دفتر» روی مسئول دفتر)
-//  • مهلت → تاریخ شمسی مطلق یا نسبی («۳ روز»، «۲ هفته»، «۱ ماه» — نسبت به تاریخ سند، مثل گزینه‌های سریع فرم)
-//  • مراحل اجرا → council.steps (جداشده با «،» یا «|»)
+//  • مهلت → تاریخ شمسی مطلق یا نسبی («۳ روز»، «۲ هفته»، «۱ ماه» — نسبت به تاریخ سند)
+//  • مراحل اجرا → council.steps (جداشده با «،» یا «|») — فقط مصوبه
 //
 // اعداد فارسی/عربی همه‌جا پذیرفته می‌شوند؛ جداکنندهٔ تاریخ / - . آزاد است.
 
@@ -23,17 +27,23 @@ export interface ServerUserLike {
 
 /** کلیدهای استاندارد ستون‌های قالب — کلید JSON ردیف‌ها در ارسال به سرور همین‌ها هستند */
 export const IMPORT_COLS = {
-  session: "عنوان جلسه / موضوع",
+  type: "نوع تکلیف",
+  subject: "موضوع",
+  session: "عنوان جلسه",
   text: "متن مصوبه",
   action: "شرح اقدام مورد انتظار",
   letterNo: "شماره سند",
-  regDate: "تاریخ سند (تصویب)",
+  regDate: "تاریخ سند",
   deadlineDate: "مهلت اقدام",
   deadlineTime: "ساعت مهلت",
   executors: "مجریان",
   cc: "رونوشت‌ها",
   importance: "اهمیت",
   steps: "مراحل اجرا",
+  sender: "فرستنده نامه",
+  issuer: "صادرکننده ابلاغیه",
+  place: "محل دستور",
+  orderTime: "ساعت دستور",
 } as const;
 
 export type ImportRowKey = keyof typeof IMPORT_COLS;
@@ -41,17 +51,24 @@ export type ImportRow = Partial<Record<ImportRowKey, string>>;
 
 /** مترادف‌های پذیرفته‌شدهٔ هر ستون — تطبیق هدر اکسل با نرمال‌سازی ی/ک و فاصله */
 const HEADER_ALIASES: Record<ImportRowKey, string[]> = {
-  session: ["عنوان جلسه", "موضوع", "عنوان", "موضوع مصوبه", "عنوان جلسه / موضوع"],
+  type: ["نوع تکلیف", "نوع سند", "نوع", "دسته"],
+  subject: ["موضوع", "موضوع تکلیف", "موضوع مصوبه", "عنوان تکلیف", "عنوان"],
+  // قالب قدیمی «عنوان جلسه / موضوع» هم پذیرفته می‌شود تا فایل‌های قبلی بی‌دردسر بخوانند
+  session: ["عنوان جلسه", "جلسه", "رویداد", "عنوان جلسه / موضوع"],
   text: ["متن مصوبه", "متن", "شرح مصوبه", "بند مصوبه"],
   action: ["شرح اقدام مورد انتظار", "شرح اقدام", "اقدام مورد انتظار", "اقدام"],
   letterNo: ["شماره سند", "شماره", "شماره نامه", "شماره مصوبه"],
-  regDate: ["تاریخ سند (تصویب)", "تاریخ سند", "تاریخ تصویب", "تاریخ"],
+  regDate: ["تاریخ سند", "تاریخ سند (تصویب)", "تاریخ تصویب", "تاریخ"],
   deadlineDate: ["مهلت اقدام", "مهلت", "تاریخ مهلت", "ددلاین"],
   deadlineTime: ["ساعت مهلت", "ساعت", "زمان مهلت"],
   executors: ["مجریان", "مجری", "مسئول اجرا", "مسئولان اجرا"],
   cc: ["رونوشت‌ها", "رونوشت", "رونوشتها", "کاربرونوشت"],
   importance: ["اهمیت", "اولویت", "فوریت"],
   steps: ["مراحل اجرا", "مراحل", "گام‌ها", "مراحل اجرای مصوبه"],
+  sender: ["فرستنده نامه", "فرستنده"],
+  issuer: ["صادرکننده ابلاغیه", "صادرکننده", "مرجع صدور"],
+  place: ["محل دستور", "محل صدور دستور", "محل صدور"],
+  orderTime: ["ساعت دستور", "ساعت صدور دستور"],
 };
 
 // ---------------- نرمال‌سازی متن ----------------
@@ -77,6 +94,21 @@ export function normalizeFa(s: string): string {
 
 function normKey(s: string): string {
   return normalizeFa(s).replace(/[\s_]+/g, "").replace(/[«»"']/g, "");
+}
+
+// ---------------- نوع سند ----------------
+
+export type ImportDocType = "council" | "note" | "memo" | "verbal";
+
+/** نوع تکلیف از متن ستون — «مکاتبات، مصوبه، ابلاغیه، دستور شفاهی» و مترادف‌ها */
+export function mapDocType(raw: string): ImportDocType | null | "empty" {
+  const k = normKey(raw);
+  if (!k) return "empty";
+  if (["مصوبه", "مصوبات", "شورا", "council"].includes(k)) return "council";
+  if (["مکاتبات", "مکاتبه", "نامه", "نامهها", "نامهاداری", "note"].includes(k)) return "note";
+  if (["ابلاغیه", "ابلاغیهها", "ابلاغ", "circular", "memo"].includes(k)) return "memo";
+  if (["دستورشفاهی", "شفاهی", "دستور", "verbal"].includes(k)) return "verbal";
+  return null;
 }
 
 // ---------------- تاریخ شمسی ----------------
@@ -117,7 +149,7 @@ export function parseDeadline(raw: string, regKey: string): string | null | "emp
   return parseJalaliDate(s);
 }
 
-/** ساعت مهلت — «۹:۳۰»، «09:30»، «۹» | خروجی: دقیقه از نیمه‌شب */
+/** ساعت — «۹:۳۰»، «09:30»، «۹» | خروجی: دقیقه از نیمه‌شب */
 export function parseClock(raw: string): number | null | "empty" {
   const s = normalizeFa(raw);
   if (!s) return "empty";
@@ -205,51 +237,83 @@ export function matchHeaders(headerCells: string[]): Partial<Record<ImportRowKey
   return idx;
 }
 
-/** حداقل ستون‌های شناخته‌شده برای پذیرفتن یک شیت به‌عنوان جدول مصوبات */
+/** حداقل ستون‌های شناخته‌شده برای پذیرفتن یک شیت به‌عنوان جدول تکالیف */
 export const MIN_MATCHED_HEADERS = 4;
 
 // ---------------- ساخت payload ردیف ----------------
 
 const DEFAULT_DEADLINE_MIN = 12 * 60; // ۱۲:۰۰ — پیش‌فرض فرم
+const DEFAULT_ORDER_MIN = 10 * 60; // ۱۰:۰۰ — پیش‌فرض ساعت دستور شفاهی در فرم
+
+/** payload هم‌شکل ورودی فرم «تکلیف جدید» — مستقیم به createAssignment می‌رود */
+export interface ImportPayload {
+  docType: ImportDocType;
+  letterNo: string;
+  regDate: string;
+  title: string;
+  mainDgIds: string[];
+  importance: Importance;
+  deadlineDate: string;
+  deadlineMin: number;
+  expectedAction: string;
+  cc: string[];
+  docContext?: string;
+  orderMin?: number;
+  council?: {
+    subject?: string;
+    text: string;
+    adoptedDateKey: string;
+    authority: string;
+    steps: { id: string; title: string; done: boolean }[];
+  };
+  corr?: { sender: string; receiver: string; corrKind: "incoming"; needsReply: boolean };
+  circular?: {
+    description: string;
+    publishDateKey: string;
+    source: string;
+    needsAction: boolean;
+    recipients: { personId: string; ackStatus: "not_acknowledged" }[];
+  };
+  verbal?: {
+    issuerLabel: string;
+    issuerPersonId?: string;
+    receiverLabel: string;
+    receiverPersonId?: string;
+    issueDateKey: string;
+    issueTime: number;
+  };
+  followUpDate: string;
+  followUpLabel: string;
+}
 
 export interface RowBuildResult {
   ok: boolean;
   errors: string[];
-  /** ردیف معتبر — payload هم‌شکل ورودی فرم «تکلیف جدید» برای docType=council */
-  payload?: {
-    docType: "council";
-    letterNo: string;
-    regDate: string;
-    title: string;
-    mainDgIds: string[];
-    importance: Importance;
-    deadlineDate: string;
-    deadlineMin: number;
-    expectedAction: string;
-    cc: string[];
-    docContext: string;
-    council: { text: string; adoptedDateKey: string; authority: string; steps: { id: string; title: string; done: boolean }[] };
-    followUpDate: string;
-    followUpLabel: string;
-  };
+  payload?: ImportPayload;
 }
 
 /**
- * یک ردیف قالب → payload مصوبه | خطاهای فارسی ردیف.
+ * یک ردیف قالب → payload تکلیف (هر ۴ نوع سند) | خطاهای فارسی ردیف.
  * مقصد خطا: نمایش در پیش‌نمایش (کلاینت) و اعتبارسنجی نهایی (سرور) — منطق یکسان.
  */
-export function buildCouncilPayload(row: ImportRow, users: ServerUserLike[]): RowBuildResult {
+export function buildRowPayload(row: ImportRow, users: ServerUserLike[]): RowBuildResult {
   const errors: string[] = [];
   const val = (k: ImportRowKey) => normalizeFa(row[k] ?? "");
 
-  const sessionTitle = val("session");
-  if (sessionTitle.length < 2) errors.push("عنوان جلسه/موضوع وارد نشده است");
+  // نوع سند — خالی یعنی مصوبه (سازگاری با قالب قدیمی «ورود مصوبات»)
+  const docTypeRaw = mapDocType(val("type"));
+  if (docTypeRaw === null) {
+    errors.push("نوع تکلیف نامعتبر است (مکاتبات، مصوبه، ابلاغیه، دستور شفاهی)");
+    return { ok: false, errors };
+  }
+  const docType: ImportDocType = docTypeRaw === "empty" ? "council" : docTypeRaw;
 
+  // شرح اقدام، تاریخ سند و مهلت در همهٔ انواع مشترک‌اند
   const expectedAction = val("action");
   if (expectedAction.length < 2) errors.push("شرح اقدام مورد انتظار وارد نشده است");
 
   const regKey = parseJalaliDate(val("regDate"));
-  if (regKey === "empty") errors.push("تاریخ سند (تصویب) وارد نشده است");
+  if (regKey === "empty") errors.push("تاریخ سند وارد نشده است");
   else if (regKey === null) errors.push("قالب تاریخ سند نامعتبر است (نمونهٔ درست: ۱۴۰۵/۰۸/۲۴)");
 
   const deadline = parseDeadline(val("deadlineDate"), regKey && regKey !== "empty" ? regKey : "1405-01-01");
@@ -278,39 +342,139 @@ export function buildCouncilPayload(row: ImportRow, users: ServerUserLike[]): Ro
     errors.push(`این رونوشت‌ها یافت نشدند: ${ccRes.missing.join("، ")}`);
   }
 
-  const councilText = val("text");
-  if (councilText.length > 4000) errors.push("متن مصوبه حداکثر ۴۰۰۰ نویسه است");
-
-  const steps = splitSteps(val("steps"));
-  if (steps.length > 50) errors.push("حداکثر ۵۰ مرحلهٔ اجرا مجاز است");
-
-  if (errors.length > 0 || regKey === null || regKey === "empty" || deadline === null || deadline === "empty" || deadlineMin === null || importance === null) {
+  if (regKey === null || regKey === "empty" || deadline === null || deadline === "empty" || deadlineMin === null || importance === null) {
     return { ok: false, errors };
   }
 
-  return {
-    ok: true,
-    errors: [],
-    payload: {
-      docType: "council",
+  // عنوان و مشخصات نوع‌محور
+  const subjectVal = val("subject");
+  const sessionVal = val("session");
+  let title = "";
+  let docContext: string | undefined;
+  let payload: ImportPayload;
+
+  if (docType === "council") {
+    if (subjectVal.length < 2 && sessionVal.length < 2) errors.push("موضوع یا عنوان جلسه وارد نشده است");
+    const councilText = val("text");
+    if (councilText.length > 4000) errors.push("متن مصوبه حداکثر ۴۰۰۰ نویسه است");
+    const steps = splitSteps(val("steps"));
+    if (steps.length > 50) errors.push("حداکثر ۵۰ مرحلهٔ اجرا مجاز است");
+    title = subjectVal || sessionVal;
+    docContext = sessionVal || subjectVal;
+    if (errors.length > 0) return { ok: false, errors };
+    payload = {
+      docType,
       letterNo: val("letterNo") || "—",
       regDate: regKey,
-      title: sessionTitle,
+      title,
       mainDgIds: execRes.ids,
       importance,
       deadlineDate: deadline,
       deadlineMin,
       expectedAction,
       cc: ccRes.ids,
-      docContext: sessionTitle,
+      ...(docContext ? { docContext } : {}),
       council: {
+        ...(subjectVal ? { subject: subjectVal } : {}),
         text: councilText,
         adoptedDateKey: regKey,
-        authority: sessionTitle,
-        steps: steps.map((title, i) => ({ id: `s${i + 1}`, title, done: false })),
+        authority: sessionVal || subjectVal,
+        steps: steps.map((t, i) => ({ id: `s${i + 1}`, title: t, done: false })),
       },
       followUpDate: deadline,
       followUpLabel: `پاسخ تا ${fmtJDate(deadline)}`,
-    },
-  };
+    };
+  } else if (docType === "note") {
+    if (subjectVal.length < 2) errors.push("موضوع تکلیف وارد نشده است");
+    const sender = val("sender");
+    if (errors.length > 0) return { ok: false, errors };
+    title = subjectVal;
+    docContext = sender || undefined;
+    payload = {
+      docType,
+      letterNo: val("letterNo") || "—",
+      regDate: regKey,
+      title,
+      mainDgIds: execRes.ids,
+      importance,
+      deadlineDate: deadline,
+      deadlineMin,
+      expectedAction,
+      cc: ccRes.ids,
+      ...(docContext ? { docContext } : {}),
+      corr: { sender, receiver: "", corrKind: "incoming", needsReply: false },
+      followUpDate: deadline,
+      followUpLabel: `پاسخ تا ${fmtJDate(deadline)}`,
+    };
+  } else if (docType === "memo") {
+    if (subjectVal.length < 2) errors.push("موضوع تکلیف وارد نشده است");
+    const issuer = val("issuer");
+    if (errors.length > 0) return { ok: false, errors };
+    title = subjectVal;
+    docContext = issuer || undefined;
+    payload = {
+      docType,
+      letterNo: val("letterNo") || "—",
+      regDate: regKey,
+      title,
+      mainDgIds: execRes.ids,
+      importance,
+      deadlineDate: deadline,
+      deadlineMin,
+      expectedAction,
+      cc: ccRes.ids,
+      ...(docContext ? { docContext } : {}),
+      circular: {
+        description: subjectVal,
+        publishDateKey: regKey,
+        source: issuer || "دبیرخانه معاونت",
+        needsAction: true,
+        recipients: ccRes.ids.map((personId) => ({ personId, ackStatus: "not_acknowledged" as const })),
+      },
+      followUpDate: deadline,
+      followUpLabel: `پاسخ تا ${fmtJDate(deadline)}`,
+    };
+  } else {
+    // verbal — دستور شفاهی
+    if (subjectVal.length < 2) errors.push("موضوع تکلیف وارد نشده است");
+    const orderMinRaw = parseClock(val("orderTime"));
+    if (orderMinRaw === null) errors.push("ساعت دستور نامعتبر است (نمونهٔ درست: ۱۰:۰۰)");
+    const place = val("place");
+    if (errors.length > 0 || orderMinRaw === null) return { ok: false, errors };
+    const orderMin = orderMinRaw === "empty" ? DEFAULT_ORDER_MIN : orderMinRaw;
+    title = subjectVal;
+    docContext = place || undefined;
+    const boss = users.find((u) => u.userRole === "boss" && !u.deleted);
+    const labelOf = (id: string) => {
+      const u = users.find((x) => x.id === id);
+      if (!u) return "—";
+      return u.userRole === "secretary" ? "دفتر" : u.roleTitle || u.name;
+    };
+    payload = {
+      docType,
+      letterNo: "—",
+      regDate: regKey,
+      title,
+      mainDgIds: execRes.ids,
+      importance,
+      deadlineDate: deadline,
+      deadlineMin,
+      expectedAction,
+      cc: ccRes.ids,
+      ...(docContext ? { docContext } : {}),
+      orderMin,
+      verbal: {
+        issuerLabel: boss?.roleTitle ?? "رئیس سازمان",
+        ...(boss ? { issuerPersonId: boss.id } : {}),
+        receiverLabel: execRes.ids.map(labelOf).join("، ") || "—",
+        receiverPersonId: execRes.ids[0],
+        issueDateKey: regKey,
+        issueTime: orderMin,
+      },
+      followUpDate: deadline,
+      followUpLabel: `پاسخ تا ${fmtJDate(deadline)}`,
+    };
+  }
+
+  return { ok: true, errors: [], payload };
 }

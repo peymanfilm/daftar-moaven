@@ -744,6 +744,10 @@ model Assignment {
   followUps   AssignmentFollowUp[]
 
   @@index([status, deadlineDate])
+  @@index([updatedAt])
+  @@index([followUpDate])
+  @@index([importance, status])
+  @@index([remindersSent])
   @@index([mainDgId])
   @@index([missionId])
   @@index([docType])
@@ -799,6 +803,8 @@ model VerbalDoc {
 model CouncilDoc {
   id          String      @id @default(cuid())
   context     String?
+  /// موضوع مصوبه — گزینهٔ «موضوع» فرم؛ اگر پر شود عنوان تکلیف هم همین است
+  subject     String?
   /// متن مصوبه و مرجع تصویب
   text        String?
   authority   String?
@@ -943,6 +949,7 @@ model AssignmentEvent {
   at           DateTime         @default(now())
 
   @@index([assignmentId, at])
+  @@index([action, at])
   @@map("assignment_events")
 }
 

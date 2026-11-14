@@ -212,6 +212,8 @@ export function NewAssignmentOverlay({
   // مشخصات اختیاری مصوبه (فقط docType=council) — داخل «جزئیات مصوبه» جمع‌شده
   // مرجع تصویب = عنوان جلسه (docContext) و تاریخ تصویب = تاریخ جلسه (regDateKey)؛ فیلد جداگانه ندارند
   const [councilText, setCouncilText] = useState(editing?.council?.text ?? "");
+  // موضوع مصوبه — گزینهٔ جدید؛ اگر پر شود عنوان تکلیف در کارتابل همین موضوع می‌شود
+  const [councilSubject, setCouncilSubject] = useState(editing?.council?.subject ?? "");
   const [councilMeetingId, setCouncilMeetingId] = useState(editing?.council?.meetingId ?? "");
   const [councilSteps, setCouncilSteps] = useState<CouncilStep[]>(editing?.council?.steps ?? []);
   const [stepDraft, setStepDraft] = useState("");
@@ -240,6 +242,8 @@ export function NewAssignmentOverlay({
     });
 
   const isCouncil = docType === "council";
+  // عنوان نهایی تکلیف — در مصوبه: موضوع مصوبه اگر پر باشد، وگرنه عنوان جلسه (رفتار پیشین)
+  const finalTitle = isCouncil ? councilSubject.trim() || docContext.trim() : title.trim();
 
   // مجری نخست (سازگاری: برچسب‌های قدیمی و دستور شفاهی)
   const leadExecutor = people.find((p) => p.id === mainDgIds[0]);
@@ -310,7 +314,7 @@ export function NewAssignmentOverlay({
   };
 
   const canSubmit = Boolean(
-    (isCouncil ? docContext.trim() : title.trim()) && mainDgIds.length > 0 && expectedAction.trim(),
+    finalTitle && mainDgIds.length > 0 && expectedAction.trim(),
   );
 
   const sendNow = async () => {
@@ -318,8 +322,8 @@ export function NewAssignmentOverlay({
       docType,
       letterNo: DOC_FIELD[docType].hasNum ? letterNo.trim() || "—" : "—",
       regDateKey,
-      // مصوبه: عنوان جلسه نقش موضوع را می‌گیرد تا کارتابل و فهرست‌ها عنوان معنادار داشته باشند
-      title: isCouncil ? docContext.trim() || DOC_TYPE_LABEL.council : title.trim(),
+      // مصوبه: موضوع مصوبه اگر پر باشد عنوان تکلیف است؛ وگرنه عنوان جلسه (رفتار پیشین)
+      title: finalTitle || DOC_TYPE_LABEL.council,
       mainDgIds,
       ccDgIds,
       importance,
@@ -345,6 +349,8 @@ export function NewAssignmentOverlay({
       ...(isCouncil
         ? {
             council: {
+              // موضوع مصوبه — اختیاری؛ اگر پر شود عنوان کارتابل همین است
+              ...(councilSubject.trim() ? { subject: councilSubject.trim() } : {}),
               text: councilText.trim(),
               // تاریخ تصویب همان تاریخ جلسه؛ مرجع تصویب همان عنوان جلسه — یک مفهوم، یک فیلد
               adoptedDateKey: regDateKey,
@@ -403,16 +409,16 @@ export function NewAssignmentOverlay({
     }
 
     if (editing) {
-      toast.success("تغییرات دستور ذخیره شد", { description: isCouncil ? docContext.trim() : title.trim() });
+      toast.success("تغییرات دستور ذخیره شد", { description: finalTitle });
     } else {
       toast.success("دستور به کارتابل مدیرکل ابلاغ شد", {
-        description: isCouncil ? docContext.trim() : title.trim(),
+        description: finalTitle,
       });
       if (mainDgIds.length > 0) {
         pushNotif({
           kind: "info",
           title: "دستور جدید ابلاغ شد",
-          body: `${DOC_TYPE_LABEL[docType]}: "${isCouncil ? docContext.trim() : title.trim()}" — پاسخ تا ${fmtJDate(deadlineDateKey)}${followUpDateKey ? ` (پیگیری تا ${fmtJDate(followUpDateKey)})` : ""}`,
+          body: `${DOC_TYPE_LABEL[docType]}: "${finalTitle}" — پاسخ تا ${fmtJDate(deadlineDateKey)}${followUpDateKey ? ` (پیگیری تا ${fmtJDate(followUpDateKey)})` : ""}`,
         });
       }
     }
@@ -703,6 +709,22 @@ export function NewAssignmentOverlay({
             </summary>
 
             <div className="mt-3 space-y-3 border-t border-cborder/60 pt-3">
+              <div>
+                <label htmlFor="council-subject" className="mb-1.5 block text-[13.5px] font-bold text-csoft">
+                  موضوع مصوبه
+                </label>
+                <input
+                  id="council-subject"
+                  value={councilSubject}
+                  onChange={(e) => setCouncilSubject(e.target.value)}
+                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14.5px] outline-none focus:border-cprimary/60"
+                  placeholder="مثال: سامانه‌سازی فرآیند درخواست‌های پژوهشی"
+                />
+                <p className="mt-1 text-[11.5px] leading-4 text-cmuted">
+                  اختیاری — اگر پر شود، عنوان تکلیف در کارتابل و فهرست‌ها همین موضوع می‌شود و عنوان جلسه در «زمینهٔ سند» می‌ماند.
+                </p>
+              </div>
+
               <div>
                 <label htmlFor="council-text" className="mb-1.5 block text-[13.5px] font-bold text-csoft">
                   متن مصوبه
@@ -1143,7 +1165,7 @@ export function NewAssignmentOverlay({
               <div>
                 <div className="text-[12px] font-bold text-cmuted">{DOC_TYPE_LABEL[docType]}</div>
                 <div className="mt-1 text-[16px] font-extrabold leading-6">
-                  {(isCouncil ? docContext.trim() : title.trim()) || "بدون موضوع"}
+                  {(finalTitle) || "بدون موضوع"}
                 </div>
               </div>
               <ImportanceBadge importance={importance} />
@@ -1245,7 +1267,7 @@ export function NewAssignmentOverlay({
               پیش‌نمایش پیام اعلان
             </div>
             <p className="text-[13.5px] leading-6 text-csoft">
-              {DOC_TYPE_LABEL[docType]}: &quot;{isCouncil ? docContext.trim() : title.trim()}&quot; — پاسخ تا {fmtJDate(deadlineDateKey)}
+              {DOC_TYPE_LABEL[docType]}: &quot;{finalTitle}&quot; — پاسخ تا {fmtJDate(deadlineDateKey)}
               {followUpDateKey ? ` (پیگیری تا ${fmtJDate(followUpDateKey)})` : ""}
               {boss ? ` — ارجاع از ${boss.name}` : ""}
             </p>

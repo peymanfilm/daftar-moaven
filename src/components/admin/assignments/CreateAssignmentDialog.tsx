@@ -166,6 +166,8 @@ export function CreateAssignmentDialog({
   const [expectedAction, setExpectedAction] = useState(editing?.expectedAction ?? "");
   // مشخصات اختیاری مصوبه — داخل «جزئیات مصوبه» جمع‌شده تا فرم اصلی کوتاه بماند
   const [councilText, setCouncilText] = useState(editing?.council?.text ?? "");
+  // موضوع مصوبه — اگر پر شود عنوان تکلیف در کارتابل همین موضوع می‌شود (جدا از عنوان جلسه)
+  const [councilSubject, setCouncilSubject] = useState(editing?.council?.subject ?? "");
   const [councilSteps, setCouncilSteps] = useState<CouncilStep[]>(editing?.council?.steps ?? []);
   const [stepDraft, setStepDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -306,8 +308,8 @@ export function CreateAssignmentDialog({
         docType,
         letterNo: (field.hasNum ? letterNo.trim() : "") || "—",
         regDate,
-        // مصوبه: عنوان جلسه به‌عنوان موضوع ثبت می‌شود تا کارتابل و فهرست‌ها عنوان معنادار داشته باشند
-        title: isCouncil ? docContext.trim() : title.trim(),
+        // مصوبه: موضوع مصوبه اگر پر شده باشد عنوان تکلیف می‌شود؛ وگرنه عنوان جلسه (رفتار پیشین)
+        title: isCouncil ? councilSubject.trim() || docContext.trim() : title.trim(),
         mainDgIds,
         importance,
         deadlineDate,
@@ -320,6 +322,7 @@ export function CreateAssignmentDialog({
           ? {
               // تاریخ تصویب همان تاریخ جلسه است؛ مرجع تصویب همان عنوان جلسه
               council: {
+                ...(councilSubject.trim() ? { subject: councilSubject.trim() } : {}),
                 text: councilText.trim(),
                 adoptedDateKey: regDate,
                 authority: docContext.trim(),
@@ -697,6 +700,22 @@ export function CreateAssignmentDialog({
               <span className="mt-1 block text-[12px] text-cmuted">
                 عناوین پرتکرار در «تنظیمات ← عناوین جلسات» مدیریت می‌شود.
               </span>
+
+              {/* موضوع مصوبه — گزینهٔ جدید؛ اگر پر شود عنوان کارتابل همین است */}
+              <div className="mt-3">
+                <label htmlFor="f-council-subject" className={labelCls}>
+                  موضوع مصوبه
+                </label>
+                <AdminInput
+                  id="f-council-subject"
+                  value={councilSubject}
+                  onChange={(e) => setCouncilSubject(e.target.value)}
+                  placeholder="مثال: سامانه‌سازی فرآیند درخواست‌های پژوهشی"
+                />
+                <span className="mt-1 block text-[12px] text-cmuted">
+                  اختیاری — اگر پر شود، عنوان تکلیف در کارتابل و فهرست‌ها همین موضوع می‌شود و عنوان جلسه در «زمینهٔ سند» می‌ماند.
+                </span>
+              </div>
             </div>
           ) : (
             /* موضوع — برای سایر انواع سند */

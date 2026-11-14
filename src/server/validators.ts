@@ -507,6 +507,8 @@ export const councilStepSchema = z.object({
 
 /** اطلاعات اختصاصی مصوبه (docType=council) */
 export const councilInfoSchema = z.object({
+  /** موضوع مصوبه — اگر پر شود عنوان تکلیف هم همین است؛ جدا از عنوان جلسه */
+  subject: z.string().trim().max(400).optional(),
   text: z.string().trim().max(4000).default(""),
   adoptedDateKey: dateKey,
   authority: z.string().trim().max(200).default(""),

@@ -120,6 +120,14 @@ export async function fetchMeetings(): Promise<Meeting[]> {
   return data.meetings;
 }
 
+/** فقط رویدادهای یک بازهٔ شمسی — داشبورد تنها «امروز» را لازم دارد؛ واکشی کل فهرست برای آن اتلاف است */
+export async function fetchMeetingsRange(fromKey: string, toKey: string): Promise<Meeting[]> {
+  const data = await apiGet<{ meetings: Meeting[] }>(
+    `/api/meetings?from=${encodeURIComponent(fromKey)}&to=${encodeURIComponent(toKey)}`,
+  );
+  return data.meetings;
+}
+
 /** مدل کلاینت → بدنهٔ POST/PATCH سرور */
 function meetingPayload(m: Partial<Meeting>) {
   return {

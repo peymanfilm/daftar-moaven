@@ -379,8 +379,10 @@ export function serializeAssignment(a: AssignmentWithRelations, opts?: { list?: 
     /* اطلاعات اختصاصی مصوبه — منبع واحد برای پنجرهٔ «مصوبات»
        ردیف‌های قدیمی که هیچ دادهٔ مصوبه ندارند عمداً council نمی‌گیرند. */
     council:
-      a.councilDoc && (a.councilDoc.text || a.councilDoc.authority || a.councilDoc.adoptedDate)
+      a.councilDoc && (a.councilDoc.text || a.councilDoc.authority || a.councilDoc.adoptedDate || a.councilDoc.subject)
         ? {
+            // موضوع مصوبه — حتی در فهرست می‌آید تا پنجرهٔ «مصوبات» ستون موضوع واقعی داشته باشد
+            ...(a.councilDoc.subject ? { subject: a.councilDoc.subject } : {}),
             // متن کامل مصوبه فقط در نمای جزئیات — فهرست متادیتا را نشان می‌دهد
             ...(list ? {} : { text: a.councilDoc.text ?? "" }),
             adoptedDateKey: a.councilDoc.adoptedDate

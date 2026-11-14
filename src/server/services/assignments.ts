@@ -367,6 +367,7 @@ function councilDocData(c?: CouncilInfoInput | null, context?: string | null) {
     context: context ?? null,
     ...(c
       ? {
+          subject: c.subject || null,
           text: c.text || null,
           authority: c.authority || null,
           adoptedDate: c.adoptedDateKey ? keyToDateUTC(c.adoptedDateKey) : null,
