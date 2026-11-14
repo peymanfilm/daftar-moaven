@@ -9,10 +9,10 @@
 // - شرح اقدام چندخطی (textarea) و خطاهای درون‌خطی زیر هر فیلد (role=alert + aria-describedby)
 // قواعد طراحی مطابق AGENTS.md: تخت، بدون گرادیان/سایه، رنگ فقط از توکن‌ها، RTL، وزیرمتن
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CalendarDays } from "lucide-react";
-import { createAssignment } from "@/lib/admin-api";
+import { CalendarDays, FileText, Megaphone, MessageSquareText, Stamp } from "lucide-react";
+import { createAssignment, fetchSettings } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import { DOC_TYPE_LABEL, IMPORTANCE_LABEL, type DocType, type Importance } from "@/lib/types";
 import { DOC_FIELD } from "@/lib/constants";
@@ -25,7 +25,6 @@ import {
   AdminButton,
   AdminDialog,
   AdminInput,
-  AdminSelect,
   AdminTextarea,
   Field,
   inputClass,
@@ -36,6 +35,21 @@ function toMinutes(t: string): number {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
 }
+
+/** آیکن کارت نوع سند — دستور شفاهی / نامه / مصوبه / ابلاغیه */
+const DOC_TYPE_ICON: Record<DocType, typeof FileText> = {
+  verbal: MessageSquareText,
+  note: FileText,
+  council: Stamp,
+  memo: Megaphone,
+};
+
+/** نقطهٔ رنگی درجه اهمیت — فقط از توکن‌های رنگ طرح */
+const IMPORTANCE_DOT: Record<Importance, string> = {
+  normal: "bg-cprimary",
+  urgent: "bg-cwarn",
+  critical: "bg-cdanger",
+};
 
 /** یک نامزد مجری/رونوشت — نمایش با «عنوان سمت» و تصویر */
 interface Candidate {
@@ -129,6 +143,21 @@ export function CreateAssignmentDialog({
   // خطاهای درون‌خطی زیر همان فیلد — به‌جای toast
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // عناوین جلسات پرتکرار از تنظیمات — برای انتخاب سریع در نوع سند «مصوبه»
+  const [councilTitles, setCouncilTitles] = useState<string[]>([]);
+  useEffect(() => {
+    void (async () => {
+      try {
+        const s = await fetchSettings();
+        setCouncilTitles(s.councilTitles ?? []);
+      } catch {
+        // تنظیمات در دسترس نیست — فیلد عنوان جلسه متن آزاد می‌ماند
+      }
+    })();
+  }, []);
+
+  const isCouncil = docType === "council";
+
   const clearError = (key: string) =>
     setErrors((prev) => {
       if (!(key in prev)) {
@@ -177,7 +206,8 @@ export function CreateAssignmentDialog({
 
   const submit = async () => {
     const next: Record<string, string> = {};
-    if (!title.trim()) next.title = "موضوع را وارد کنید";
+    // نوع سند «مصوبه» موضوع ندارد — عنوان جلسه (docContext) نقش موضوع را می‌گیرد
+    if (!isCouncil && !title.trim()) next.title = "موضوع را وارد کنید";
     if (mainDgIds.length === 0) next.mainDgIds = "حداقل یک مجری انتخاب کنید";
     if (!expectedAction.trim()) next.expectedAction = "شرح اقدام مورد انتظار را وارد کنید";
     setErrors(next);
@@ -188,7 +218,8 @@ export function CreateAssignmentDialog({
         docType,
         letterNo: (field.hasNum ? letterNo.trim() : "") || "—",
         regDate,
-        title: title.trim(),
+        // مصوبه: عنوان جلسه به‌عنوان موضوع ثبت می‌شود تا کارتابل و فهرست‌ها عنوان معنادار داشته باشند
+        title: isCouncil ? docContext.trim() || DOC_TYPE_LABEL.council : title.trim(),
         mainDgIds,
         importance,
         deadlineDate,
@@ -212,6 +243,33 @@ export function CreateAssignmentDialog({
 
   const dateButtonClass = `${inputClass} flex items-center justify-between`;
 
+  // شرح اقدام مورد انتظار — برای «مصوبه» پیش از «مجری و رونوشت» می‌آید و برای بقیه انواع در پایان فرم است
+  const expectedActionBlock = (
+    <div>
+      <label htmlFor="f-action" className="mb-1.5 block text-[13px] font-bold text-csoft">
+        شرح اقدام مورد انتظار <span className="text-cdanger" aria-hidden>*</span>
+      </label>
+      <AdminTextarea
+        id="f-action"
+        value={expectedAction}
+        onChange={(e) => {
+          setExpectedAction(e.target.value);
+          clearError("expectedAction");
+        }}
+        rows={4}
+        aria-invalid={Boolean(errors.expectedAction)}
+        aria-describedby={errors.expectedAction ? "err-action" : undefined}
+        className={errors.expectedAction ? "border-cdanger/60" : ""}
+        placeholder="اقدام مشخص، خروجی مورد انتظار و محدوده پاسخگویی اداره کل مجری را شرح دهید..."
+      />
+      {errors.expectedAction && (
+        <p id="err-action" role="alert" className="mt-1.5 text-[12px] font-bold text-cdanger">
+          {errors.expectedAction}
+        </p>
+      )}
+    </div>
+  );
+
   return (
     <AdminDialog
       open
@@ -229,103 +287,213 @@ export function CreateAssignmentDialog({
       }
     >
       <div className="space-y-4">
-        {/* نوع سند و درجه اهمیت */}
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="نوع سند">
-            <AdminSelect
-              value={docType}
-              onChange={(e) => {
-                setDocType(e.target.value as DocType);
-                setLetterNo("");
-                setDocContext("");
-              }}
-            >
-              {Object.entries(DOC_TYPE_LABEL).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </AdminSelect>
-          </Field>
-          <Field label="درجه اهمیت">
-            <AdminSelect value={importance} onChange={(e) => setImportance(e.target.value as Importance)}>
-              {Object.entries(IMPORTANCE_LABEL).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </AdminSelect>
-          </Field>
-        </div>
-
-        {/* موضوع */}
+        {/* نوع سند — انتخاب با کلیک روی کارت، به‌جای کمبوباکس */}
         <div>
-          <label htmlFor="f-title" className="mb-1.5 block text-[13px] font-bold text-csoft">
-            موضوع <span className="text-cdanger" aria-hidden>*</span>
-          </label>
-          <AdminInput
-            id="f-title"
-            value={title}
-            onChange={(e) => {
-              setTitle(e.target.value);
-              clearError("title");
-            }}
-            aria-invalid={Boolean(errors.title)}
-            aria-describedby={errors.title ? "err-title" : undefined}
-            placeholder="مثال: بررسی فرآیند ارتقای رتبه کارکنان"
-            className={errors.title ? "border-cdanger/60" : ""}
-          />
-          {errors.title && (
-            <p id="err-title" role="alert" className="mt-1.5 text-[12px] font-bold text-cdanger">
-              {errors.title}
-            </p>
-          )}
-        </div>
-
-        {/* شماره نامه + تاریخ وصول نامه — یک ردیف، سهم شماره کمتر و تاریخ بیشتر */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {field.hasNum && (
-            <div>
-              <label htmlFor="f-letter" className="mb-1.5 block text-[13px] font-bold text-csoft">
-                {field.numLabel}
-              </label>
-              <AdminInput
-                id="f-letter"
-                value={letterNo}
-                onChange={(e) => setLetterNo(e.target.value)}
-                placeholder={field.numPlaceholder}
-                dir="ltr"
-                className="num"
-              />
-            </div>
-          )}
-          <div className={field.hasNum ? "sm:col-span-2" : "sm:col-span-3"}>
-            <span className="mb-1.5 block text-[13px] font-bold text-csoft">{field.dateLabel}</span>
-            <button
-              type="button"
-              onClick={() => setPickRegDate(true)}
-              className={dateButtonClass}
-              aria-haspopup="dialog"
-            >
-              <span className="text-cmuted">
-                <CalendarDays size={14} className="text-cprimary" />
-              </span>
-              <span className="num font-bold">{fmtJFull(regDate)}</span>
-            </button>
-            <span className="mt-1 block text-[12px] text-cmuted">{field.hint}</span>
+          <span className="mb-1.5 block text-[13px] font-bold text-csoft">نوع سند</span>
+          <div role="radiogroup" aria-label="نوع سند" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {(Object.entries(DOC_TYPE_LABEL) as [DocType, string][]).map(([k, v]) => {
+              const on = docType === k;
+              const Icon = DOC_TYPE_ICON[k];
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => {
+                    setDocType(k);
+                    setLetterNo("");
+                    setDocContext("");
+                  }}
+                  className={
+                    "flex min-h-[58px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[13px] font-extrabold transition-colors " +
+                    (on
+                      ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
+                      : "border-cborder bg-ccard2 text-cmuted hover:border-cprimary/40 hover:text-csoft")
+                  }
+                >
+                  <Icon size={16} aria-hidden />
+                  {v}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* زمینهٔ اختصاصی نوع سند (فرستنده نامه / محل دستور / عنوان رویداد) */}
-        {field.ctxLabel && (
-          <Field label={field.ctxLabel}>
-            <AdminInput
-              value={docContext}
-              onChange={(e) => setDocContext(e.target.value)}
-              placeholder={field.ctxPlaceholder}
-            />
-          </Field>
+        {isCouncil ? (
+          <>
+            {/* مصوبه — عنوان جلسه به‌جای موضوع؛ انتخاب سریع از تنظیمات + متن آزاد */}
+            <div>
+              <label htmlFor="f-context" className="mb-1.5 block text-[13px] font-bold text-csoft">
+                {field.ctxLabel}
+              </label>
+              {councilTitles.length > 0 && (
+                <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="عناوین جلسات پرتکرار">
+                  {councilTitles.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      aria-pressed={docContext === t}
+                      onClick={() => setDocContext(docContext === t ? "" : t)}
+                      className={
+                        "max-w-full cursor-pointer truncate rounded-full border px-3 py-1 text-[12.5px] font-bold transition-colors " +
+                        (docContext === t
+                          ? "border-cprimary bg-cprimary-soft text-cprimary"
+                          : "border-cborder bg-ccard2 text-cmuted hover:border-cprimary/40 hover:text-csoft")
+                      }
+                    >
+                      {docContext === t ? "✓ " : ""}
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <AdminInput
+                id="f-context"
+                value={docContext}
+                onChange={(e) => setDocContext(e.target.value)}
+                placeholder={field.ctxPlaceholder}
+              />
+              <span className="mt-1 block text-[12px] text-cmuted">
+                عناوین پرتکرار در «تنظیمات ← عناوین جلسات» مدیریت می‌شود.
+              </span>
+            </div>
+
+            {/* مصوبه — تاریخ پیش از شماره مصوبه */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <span className="mb-1.5 block text-[13px] font-bold text-csoft">{field.dateLabel}</span>
+                <button
+                  type="button"
+                  onClick={() => setPickRegDate(true)}
+                  className={dateButtonClass}
+                  aria-haspopup="dialog"
+                >
+                  <span className="text-cmuted">
+                    <CalendarDays size={14} className="text-cprimary" />
+                  </span>
+                  <span className="num font-bold">{fmtJFull(regDate)}</span>
+                </button>
+                <span className="mt-1 block text-[12px] text-cmuted">{field.hint}</span>
+              </div>
+              <div>
+                <label htmlFor="f-letter" className="mb-1.5 block text-[13px] font-bold text-csoft">
+                  {field.numLabel}
+                </label>
+                <AdminInput
+                  id="f-letter"
+                  value={letterNo}
+                  onChange={(e) => setLetterNo(e.target.value)}
+                  placeholder={field.numPlaceholder}
+                  dir="ltr"
+                  className="num"
+                />
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* موضوع */}
+            <div>
+              <label htmlFor="f-title" className="mb-1.5 block text-[13px] font-bold text-csoft">
+                موضوع <span className="text-cdanger" aria-hidden>*</span>
+              </label>
+              <AdminInput
+                id="f-title"
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  clearError("title");
+                }}
+                aria-invalid={Boolean(errors.title)}
+                aria-describedby={errors.title ? "err-title" : undefined}
+                placeholder="مثال: بررسی فرآیند ارتقای رتبه کارکنان"
+                className={errors.title ? "border-cdanger/60" : ""}
+              />
+              {errors.title && (
+                <p id="err-title" role="alert" className="mt-1.5 text-[12px] font-bold text-cdanger">
+                  {errors.title}
+                </p>
+              )}
+            </div>
+
+            {/* شماره نامه + تاریخ وصول نامه — یک ردیف، سهم شماره کمتر و تاریخ بیشتر */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {field.hasNum && (
+                <div>
+                  <label htmlFor="f-letter" className="mb-1.5 block text-[13px] font-bold text-csoft">
+                    {field.numLabel}
+                  </label>
+                  <AdminInput
+                    id="f-letter"
+                    value={letterNo}
+                    onChange={(e) => setLetterNo(e.target.value)}
+                    placeholder={field.numPlaceholder}
+                    dir="ltr"
+                    className="num"
+                  />
+                </div>
+              )}
+              <div className={field.hasNum ? "sm:col-span-2" : "sm:col-span-3"}>
+                <span className="mb-1.5 block text-[13px] font-bold text-csoft">{field.dateLabel}</span>
+                <button
+                  type="button"
+                  onClick={() => setPickRegDate(true)}
+                  className={dateButtonClass}
+                  aria-haspopup="dialog"
+                >
+                  <span className="text-cmuted">
+                    <CalendarDays size={14} className="text-cprimary" />
+                  </span>
+                  <span className="num font-bold">{fmtJFull(regDate)}</span>
+                </button>
+                <span className="mt-1 block text-[12px] text-cmuted">{field.hint}</span>
+              </div>
+            </div>
+
+            {/* زمینهٔ اختصاصی نوع سند (فرستنده نامه / محل دستور) */}
+            {field.ctxLabel && (
+              <Field label={field.ctxLabel}>
+                <AdminInput
+                  value={docContext}
+                  onChange={(e) => setDocContext(e.target.value)}
+                  placeholder={field.ctxPlaceholder}
+                />
+              </Field>
+            )}
+          </>
         )}
+
+        {/* درجه اهمیت — کاشی‌های کلیکی به‌جای کمبوباکس */}
+        <div>
+          <span className="mb-1.5 block text-[13px] font-bold text-csoft">درجه اهمیت</span>
+          <div role="radiogroup" aria-label="درجه اهمیت" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {(Object.entries(IMPORTANCE_LABEL) as [Importance, string][]).map(([k, v]) => {
+              const on = importance === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setImportance(k)}
+                  className={
+                    "flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[13.5px] font-extrabold transition-colors " +
+                    (on
+                      ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
+                      : "border-cborder bg-ccard2 text-cmuted hover:border-cprimary/40 hover:text-csoft")
+                  }
+                >
+                  <span className={"h-2 w-2 shrink-0 rounded-full " + IMPORTANCE_DOT[k]} aria-hidden />
+                  {v}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* مصوبه — شرح اقدام مورد انتظار جای موضوع را می‌گیرد و پیش از «مجری و رونوشت» می‌آید */}
+        {isCouncil && expectedActionBlock}
 
         {/* ساعت دستور — فقط برای دستور شفاهی */}
         {docType === "verbal" && (
@@ -431,30 +599,8 @@ export function CreateAssignmentDialog({
           </span>
         </div>
 
-        {/* شرح اقدام مورد انتظار — چندخطی */}
-        <div>
-          <label htmlFor="f-action" className="mb-1.5 block text-[13px] font-bold text-csoft">
-            شرح اقدام مورد انتظار <span className="text-cdanger" aria-hidden>*</span>
-          </label>
-          <AdminTextarea
-            id="f-action"
-            value={expectedAction}
-            onChange={(e) => {
-              setExpectedAction(e.target.value);
-              clearError("expectedAction");
-            }}
-            rows={4}
-            aria-invalid={Boolean(errors.expectedAction)}
-            aria-describedby={errors.expectedAction ? "err-action" : undefined}
-            className={errors.expectedAction ? "border-cdanger/60" : ""}
-            placeholder="اقدام مشخص، خروجی مورد انتظار و محدوده پاسخگویی اداره کل مجری را شرح دهید..."
-          />
-          {errors.expectedAction && (
-            <p id="err-action" role="alert" className="mt-1.5 text-[12px] font-bold text-cdanger">
-              {errors.expectedAction}
-            </p>
-          )}
-        </div>
+        {/* شرح اقدام مورد انتظار — چندخطی؛ برای سایر انواع سند در پایان فرم */}
+        {!isCouncil && expectedActionBlock}
       </div>
 
       <JalaliDatePicker

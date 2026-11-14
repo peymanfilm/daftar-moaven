@@ -38,6 +38,8 @@ export async function updateSettings(patch: {
   digestMin?: number;
   autoSmsReminder?: boolean;
   autoSmsReminderLead?: number;
+  /** عناوین جلسات پرتکرار برای نوع سند «مصوبه» */
+  councilTitles?: string[];
 }): Promise<AppSetting> {
   await getSettings();
   return prisma.appSetting.update({ where: { id: SETTINGS_ID }, data: patch });

@@ -509,6 +509,10 @@ export function serializeSettings(s: AppSetting) {
     digestMin: s.digestMin,
     autoSmsReminder: s.autoSmsReminder,
     autoSmsReminderLead: s.autoSmsReminderLead,
+    // عناوین جلسات پرتکرار (مصوبه) — Json؟ با نرمال‌سازی به آرایهٔ رشتهٔ تمیز
+    councilTitles: Array.isArray(s.councilTitles)
+      ? s.councilTitles.filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+      : [],
   };
 }
 
