@@ -11,7 +11,23 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ShieldCheck, Users, KeyRound, History, Search, X, RefreshCw, UserRound } from "lucide-react";
+import {
+  ShieldCheck,
+  Users,
+  KeyRound,
+  History,
+  Search,
+  X,
+  RefreshCw,
+  UserRound,
+  Crown,
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  Plus,
+  Minus,
+  Lock,
+} from "lucide-react";
 import type { ServerUser } from "@/lib/endpoints";
 import { errorMessage } from "@/lib/api";
 import { fmtStamp } from "@/lib/format";
@@ -37,9 +53,6 @@ import {
   AdminTextarea,
   Badge,
   EmptyState,
-  TableWrap,
-  Td,
-  Th,
 } from "../ui";
 import { hasAnyPerm } from "@/lib/menu-registry";
 
@@ -69,16 +82,30 @@ function StateBadge({ kind, reason }: { kind: string; reason?: string }) {
   return <Badge tone="danger">غیرمجاز{reason ? ` — ${reason}` : ""}</Badge>;
 }
 
-/** رنگ نشان هر نقش — تمایز سریع در جدول کاربران (قاعدهٔ scanning: رنگ معنادار، نه تزئینی) */
-const ROLE_TONE: Record<string, "primary" | "warn" | "success"> = {
-  boss: "primary",
-  secretary: "warn",
-  director: "success",
-};
-const ROLE_LABEL: Record<string, string> = {
-  boss: "معاون (رئیس)",
-  secretary: "مسئول دفتر",
-  director: "مدیرکل",
+/**
+ * شناسنامهٔ هر نقش — آیکون + جفت‌رنگ اختصاصی (رنگ معنادار نقش، نه تزئینی).
+ * قاعدهٔ اسکیل «Color Only»: رنگ هرگز به‌تنهایی معنا نمی‌دهد — آیکون و متن
+ * همیشه همراه رنگ می‌آیند (Crown/Briefcase/Building2 + برچسب فارسی).
+ */
+const ROLE_META: Record<string, { label: string; icon: React.ElementType; color: string; soft: string }> = {
+  boss: {
+    label: "معاون (رئیس)",
+    icon: Crown,
+    color: "var(--primary)",
+    soft: "var(--primary-soft)",
+  },
+  secretary: {
+    label: "مسئول دفتر",
+    icon: Briefcase,
+    color: "var(--indigo)",
+    soft: "color-mix(in srgb, var(--indigo) 14%, transparent)",
+  },
+  director: {
+    label: "مدیرکل",
+    icon: Building2,
+    color: "var(--success)",
+    soft: "color-mix(in srgb, var(--success) 14%, transparent)",
+  },
 };
 
 /** کلید سوییچ Flat — هدف لمسی ≥۲۴px و نام دسترس‌پذیری شامل عنوان مجوز */
@@ -375,11 +402,11 @@ function UsersPane({ version }: { version: number }) {
 
   return (
     <div className="space-y-3">
-      {/* نوار ابزار فیلتر — چیدمان منظم یک‌ردیفی؛ فیلترها خودکار اعمال می‌شوند، دکمهٔ «اعمال» حذف شد */}
-      <div className="rounded-2xl border border-cborder bg-ccard p-3">
+      {/* نوار فیلتر — پنل برچسب‌دار؛ فیلترها خودکار اعمال می‌شوند */}
+      <div className="rounded-2xl border border-cborder bg-ccard p-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[220px] flex-1">
-            <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-cmuted" aria-hidden />
+            <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-cmuted" aria-hidden />
             <AdminInput
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -388,7 +415,7 @@ function UsersPane({ version }: { version: number }) {
               className="pr-9"
             />
           </div>
-          <div className="w-40">
+          <div className="w-44">
             <AdminSelect value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label="فیلتر نقش" className="w-full">
               <option value="">همهٔ نقش‌ها</option>
               <option value="boss">معاون (رئیس)</option>
@@ -396,7 +423,7 @@ function UsersPane({ version }: { version: number }) {
               <option value="director">مدیرکل</option>
             </AdminSelect>
           </div>
-          <div className="w-36">
+          <div className="w-40">
             <AdminSelect value={activeFilter} onChange={(e) => setActiveFilter(e.target.value)} aria-label="فیلتر وضعیت" className="w-full">
               <option value="">همهٔ وضعیت‌ها</option>
               <option value="true">فعال</option>
@@ -420,12 +447,30 @@ function UsersPane({ version }: { version: number }) {
             </AdminButton>
           )}
         </div>
-        {/* شمار نتیجه — بازخورد فوری فیلتر (قاعدهٔ immediate feedback) */}
-        {rows !== null && (
-          <p className="num mt-2 border-t border-cborder/60 pt-2 text-[11.5px] font-bold text-cmuted">
-            {toFa(rows.length)} کاربر در نتیجهٔ فعلی
-          </p>
-        )}
+        {/* ردیف وضعیت — شمار نتیجه + راهنمای رنگ نقش‌ها (آیکون و متن همراه رنگ) */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-cborder/60 pt-2.5">
+          {rows !== null && (
+            <p className="num text-[12px] font-bold text-cmuted">
+              {toFa(rows.length)} کاربر در نتیجهٔ فعلی
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(["boss", "secretary", "director"] as const).map((rk) => {
+              const m = ROLE_META[rk];
+              const Icon = m.icon;
+              return (
+                <span
+                  key={rk}
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                  style={{ background: m.soft, color: m.color }}
+                >
+                  <Icon size={11} aria-hidden />
+                  {m.label}
+                </span>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {error ? (
@@ -441,108 +486,82 @@ function UsersPane({ version }: { version: number }) {
           hint="با این فیلترها کاربری یافت نشد؛ عبارت دیگری بجویید یا فیلترها را پاک کنید."
         />
       ) : (
-        <>
-          {/* جدول روی صفحه‌های میانه به بالا — تراکم و اسکن‌پذیری؛ سربرگ چسبان */}
-          <div className="hidden overflow-hidden rounded-2xl border border-cborder bg-ccard md:block">
-            <TableWrap>
-              <thead>
-                <tr>
-                  <Th>کاربر</Th>
-                  <Th>نقش</Th>
-                  <Th>وضعیت</Th>
-                  <Th>آخرین تغییر نقش</Th>
-                  <Th>عملیات</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((u) => (
-                  <tr key={u.id} className="transition-colors hover:bg-ccard2/50">
-                    <Td>
-                      <div className="flex items-center gap-2.5">
-                        {/* حرف نخست نام — نشانهٔ بصری ثابت در ستون کاربر */}
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-cborder bg-ccard2 text-[13px] font-black text-cprimary">
-                          {u.name.trim().charAt(0)}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-[13.5px] font-extrabold text-ctext">{u.name}</span>
-                          <span className="block text-[11.5px] font-semibold text-cmuted">
-                            {u.roleTitle}
-                            {u.username && <span className="num ms-1.5 ltr">({u.username})</span>}
-                          </span>
-                        </span>
-                      </div>
-                    </Td>
-                    <Td>
-                      <Badge tone={ROLE_TONE[u.role] ?? "neutral"}>{ROLE_LABEL[u.role] ?? u.role}</Badge>
-                    </Td>
-                    <Td>
-                      <div className="flex flex-wrap items-center gap-1">
-                        <Badge tone={u.isActive ? "success" : "warn"}>{u.isActive ? "فعال" : "غیرفعال"}</Badge>
-                        {u.deleted && <Badge tone="danger">بایگانی</Badge>}
-                      </div>
-                    </Td>
-                    <Td>
-                      <span className="num text-[11.5px] font-semibold text-cmuted">
-                        {u.lastRoleChange
-                          ? `${fmtStamp(u.lastRoleChange.at)} — ${u.lastRoleChange.actorName ?? "—"}`
-                          : "—"}
-                      </span>
-                    </Td>
-                    <Td>
-                      <div className="flex gap-2">
-                        <AdminButton tone="primary" onClick={() => setChangeTarget(u)}>
-                          تغییر نقش
-                        </AdminButton>
-                        <AdminButton tone="ghost" onClick={() => setEffectiveTarget(u)}>
-                          دسترسی مؤثر
-                        </AdminButton>
-                      </div>
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
-            </TableWrap>
-          </div>
-          {/* کارت‌ها روی موبایل — سه ناحیهٔ منظم: هویت | متادیتا | عملیات */}
-          <ul className="space-y-2 md:hidden">
-            {rows.map((u) => (
-              <li key={u.id} className="rounded-2xl border border-cborder bg-ccard2 px-3 py-2.5">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cborder bg-ccard text-[14px] font-black text-cprimary">
+        /* کارت‌های کاربر — یک الگوی واحد برای همهٔ اندازه‌های صفحه؛ گرید تراکم‌دار از md */
+        <ul className="grid gap-2.5 md:grid-cols-2 2xl:grid-cols-3">
+          {rows.map((u) => {
+            const meta = ROLE_META[u.role];
+            const RIcon = meta?.icon ?? UserRound;
+            const rc =
+              meta ?? { color: "var(--text-soft)", soft: "color-mix(in srgb, var(--text-soft) 12%, transparent)" };
+            return (
+              <li
+                key={u.id}
+                className="rounded-2xl border border-cborder bg-ccard2 p-3.5 transition-colors hover:border-cprimary/40"
+              >
+                <div className="flex items-start gap-3">
+                  {/* کاشی حرف‌نخست با جفت‌رنگ نقش */}
+                  <span
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[16px] font-black"
+                    style={{ background: rc.soft, color: rc.color }}
+                    aria-hidden
+                  >
                     {u.name.trim().charAt(0)}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate text-[14px] font-extrabold text-ctext">{u.name}</span>
-                      <Badge tone={ROLE_TONE[u.role] ?? "neutral"}>{ROLE_LABEL[u.role] ?? u.role}</Badge>
+                      <span className="truncate text-[14.5px] font-extrabold text-ctext">{u.name}</span>
+                      {u.deleted && <Badge tone="danger">بایگانی</Badge>}
                     </div>
-                    <p className="mt-0.5 truncate text-[11.5px] font-semibold text-cmuted">
+                    <p className="mt-0.5 truncate text-[12px] font-semibold text-cmuted">
                       {u.roleTitle}
                       {u.username && <span className="num ms-1.5 ltr">({u.username})</span>}
                     </p>
+                    {/* نشان نقش + وضعیت — رنگ + آیکون + متن (قاعدهٔ Color Only) */}
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-bold"
+                        style={{ background: rc.soft, color: rc.color }}
+                      >
+                        <RIcon size={11} aria-hidden />
+                        {meta?.label ?? u.role}
+                      </span>
+                      <span
+                        className={
+                          "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-bold " +
+                          (u.isActive ? "bg-csuccess/12 text-csuccess" : "bg-cwarn/12 text-cwarn")
+                        }
+                      >
+                        <span
+                          className={"h-1.5 w-1.5 rounded-full " + (u.isActive ? "bg-csuccess" : "bg-cwarn")}
+                          aria-hidden
+                        />
+                        {u.isActive ? "فعال" : "غیرفعال"}
+                      </span>
+                    </div>
                   </div>
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-cborder/60 pt-2 text-[11.5px] font-semibold text-cmuted">
-                  <Badge tone={u.isActive ? "success" : "warn"}>{u.isActive ? "فعال" : "غیرفعال"}</Badge>
-                  {u.deleted && <Badge tone="danger">بایگانی</Badge>}
-                  <span className="num">
-                    {u.lastRoleChange
-                      ? `آخرین تغییر: ${fmtStamp(u.lastRoleChange.at)} توسط ${u.lastRoleChange.actorName ?? "—"}`
-                      : "سابقهٔ تغییر نقش ثبت نشده است"}
-                  </span>
-                </div>
-                <div className="mt-2 flex gap-2">
+                {/* سابقهٔ نقش — جداشده با خط ظریف */}
+                <p className="num mt-2.5 flex items-center gap-1.5 border-t border-cborder/60 pt-2 text-[11.5px] font-semibold text-cmuted">
+                  <History size={12} className="shrink-0" aria-hidden />
+                  {u.lastRoleChange
+                    ? `${fmtStamp(u.lastRoleChange.at)} — ${u.lastRoleChange.actorName ?? "—"}`
+                    : "سابقهٔ تغییر نقش ثبت نشده است"}
+                </p>
+                {/* عملیات */}
+                <div className="mt-2.5 flex gap-2">
                   <AdminButton tone="primary" onClick={() => setChangeTarget(u)} className="flex-1">
+                    <KeyRound size={13} aria-hidden />
                     تغییر نقش
                   </AdminButton>
                   <AdminButton tone="ghost" onClick={() => setEffectiveTarget(u)} className="flex-1">
+                    <ShieldCheck size={13} aria-hidden />
                     دسترسی مؤثر
                   </AdminButton>
                 </div>
               </li>
-            ))}
-          </ul>
-        </>
+            );
+          })}
+        </ul>
       )}
 
       {changeTarget && (
@@ -705,14 +724,18 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
 
   return (
     <div className="space-y-3">
-      {/* انتخاب نقش — کارت‌های خلاصه‌دار: شمار کاربر + نسبت مجوز فعال + اثر نقش */}
-      <div className="grid gap-2 sm:grid-cols-3">
+      {/* انتخاب نقش — کارت‌های شناسنامه‌دار: کاشی آیکون رنگ‌متمایز + تیک انتخاب + نسبت مجوز فعال */}
+      <div className="grid gap-2.5 sm:grid-cols-3">
         {overview.roles.map((r) => {
           const on = role === r.role;
+          const meta = ROLE_META[r.role];
           const permOn = overview.permissions.filter((p) => overview.matrix[r.role]?.[p.id]?.effective).length;
           const pct = overview.permissions.length
             ? Math.round((permOn / overview.permissions.length) * 100)
             : 0;
+          const Icon = meta?.icon ?? UserRound;
+          const rc =
+            meta ?? { color: "var(--text-soft)", soft: "color-mix(in srgb, var(--text-soft) 12%, transparent)" };
           return (
             <button
               key={r.role}
@@ -723,28 +746,47 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
               }}
               aria-pressed={on}
               className={
-                "cursor-pointer rounded-2xl border p-3 text-right transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary " +
-                (on
-                  ? "border-cprimary/55 bg-cprimary-soft shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_25%,transparent)]"
-                  : "border-cborder bg-ccard hover:border-cprimary/40")
+                "relative cursor-pointer rounded-2xl border p-3.5 text-right transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary " +
+                (on ? "border-cprimary bg-cprimary-soft" : "border-cborder bg-ccard hover:border-cprimary/50")
               }
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className={"text-[14px] font-extrabold " + (on ? "text-cprimary" : "text-ctext")}>{r.label}</span>
-                <span className="num shrink-0 rounded-full border border-cborder bg-ccard2 px-2 py-0.5 text-[11px] font-bold text-cmuted">
-                  {toFa(r.userCount)} کاربر
+              {/* نشان انتخاب — تیک مرئی؛ انتخاب هرگز فقط با رنگ بیان نمی‌شود */}
+              {on && (
+                <span
+                  className="absolute left-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-cprimary text-white"
+                  aria-hidden
+                >
+                  <CheckCircle2 size={13} />
+                </span>
+              )}
+              <div className="flex items-center gap-2.5">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                  style={{ background: rc.soft, color: rc.color }}
+                  aria-hidden
+                >
+                  <Icon size={19} />
+                </span>
+                <span className="min-w-0">
+                  <span
+                    className={"block truncate text-[14.5px] font-extrabold " + (on ? "text-cprimary" : "text-ctext")}
+                  >
+                    {r.label}
+                  </span>
+                  <span className="num mt-0.5 block text-[11.5px] font-bold text-cmuted">{toFa(r.userCount)} کاربر</span>
                 </span>
               </div>
-              <div className="mt-2 flex items-center gap-2">
+              {/* نسبت مجوز فعال — با رنگ خود نقش */}
+              <div className="mt-3 flex items-center gap-2">
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-cmuted/15">
-                  <div className="h-full rounded-full bg-cprimary transition-all" style={{ width: `${pct}%` }} />
+                  <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: rc.color }} />
                 </div>
                 <span className="num shrink-0 text-[11px] font-bold text-cmuted">
-                  {toFa(permOn)} از {toFa(overview.permissions.length)}
+                  {toFa(permOn)} از {toFa(overview.permissions.length)} فعال
                 </span>
               </div>
               {ROLE_EFFECT_HINT[r.role] && (
-                <p className="mt-1.5 line-clamp-2 text-[11px] font-semibold leading-4 text-cmuted">
+                <p className="mt-2 line-clamp-2 border-t border-cborder/50 pt-2 text-[11px] font-semibold leading-4 text-cmuted">
                   {ROLE_EFFECT_HINT[r.role]}
                 </p>
               )}
@@ -753,35 +795,80 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
         })}
       </div>
 
-      {/* جست‌وجو در مجوزها */}
-      <div className="relative w-full sm:w-72">
-        <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-cmuted" aria-hidden />
-        <AdminInput
-          value={permQuery}
-          onChange={(e) => setPermQuery(e.target.value)}
-          placeholder="جست‌وجو در مجوزها…"
-          aria-label="جست‌وجو در مجوزها"
-          className="pr-9"
-        />
+      {/* نوار وضعیت نقش فعال — سنجه‌های فعال/قفل/کل + جست‌وجو در یک ردیف منظم */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-cborder bg-ccard px-3.5 py-2.5">
+        <span className="flex items-center gap-1.5 text-[13px] font-extrabold text-csoft">
+          <KeyRound size={14} className="text-cprimary" aria-hidden />
+          مجوزهای «{roleDefs?.label}»
+        </span>
+        <span className="num inline-flex items-center gap-1 rounded-full bg-csuccess/12 px-2 py-0.5 text-[11.5px] font-bold text-csuccess">
+          <CheckCircle2 size={11} aria-hidden />
+          {toFa(overview.permissions.filter((p) => overview.matrix[role]?.[p.id]?.effective).length)} فعال
+        </span>
+        <span className="num inline-flex items-center gap-1 rounded-full bg-cmuted/12 px-2 py-0.5 text-[11.5px] font-bold text-cmuted">
+          <Lock size={11} aria-hidden />
+          {toFa(
+            overview.permissions.filter((p) => (overview.matrix[role]?.[p.id]?.kind ?? "").startsWith("locked")).length,
+          )}{" "}
+          قفل‌شده
+        </span>
+        <span className="num inline-flex items-center gap-1 rounded-full bg-cmuted/12 px-2 py-0.5 text-[11.5px] font-bold text-cmuted">
+          <Users size={11} aria-hidden />
+          کل: {toFa(overview.permissions.length)}
+        </span>
+        <div className="relative w-full sm:ms-auto sm:w-64">
+          <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-cmuted" aria-hidden />
+          <AdminInput
+            value={permQuery}
+            onChange={(e) => setPermQuery(e.target.value)}
+            placeholder="جست‌وجو در مجوزها…"
+            aria-label="جست‌وجو در مجوزها"
+            className="pr-9"
+          />
+        </div>
       </div>
 
+      {/* نوار تغییرهای در انتظار — هر تغییر با نشان اعطا (+) یا سلب (−) */}
       {changeList.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cwarn/40 bg-cwarn/8 px-3 py-2.5">
-          <span className="num text-[12.5px] font-bold text-cwarn">
-            {toFa(changeList.length)} تغییر ذخیره‌نشده برای «{roleDefs?.label}»
-          </span>
-          <div className="flex gap-2">
-            <AdminButton tone="ghost" onClick={() => setStaged(new Map())}>
-              بازگرداندن تغییرها
-            </AdminButton>
-            <AdminButton tone="primary" onClick={() => setSaveOpen(true)}>
-              ذخیرهٔ تغییرها…
-            </AdminButton>
+        <div className="rounded-2xl border border-cwarn/45 bg-cwarn/8 px-3.5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-[13px] font-extrabold text-cwarn">
+              <History size={14} aria-hidden />
+              <span className="num">{toFa(changeList.length)}</span> تغییر ذخیره‌نشده برای «{roleDefs?.label}»
+            </span>
+            <div className="flex gap-2">
+              <AdminButton tone="ghost" onClick={() => setStaged(new Map())}>
+                <X size={13} aria-hidden />
+                بازگرداندن
+              </AdminButton>
+              <AdminButton tone="primary" onClick={() => setSaveOpen(true)}>
+                ذخیرهٔ تغییرها…
+              </AdminButton>
+            </div>
           </div>
+          <ul className="mt-2.5 flex flex-wrap gap-1.5">
+            {changeList.map((c) => (
+              <li
+                key={c.permissionId}
+                className={
+                  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-bold " +
+                  (c.enabled
+                    ? "border-csuccess/30 bg-csuccess/10 text-csuccess"
+                    : "border-cdanger/30 bg-cdanger/10 text-cdanger")
+                }
+              >
+                {c.enabled ? <Plus size={11} aria-hidden /> : <Minus size={11} aria-hidden />}
+                <span className="max-w-[180px] truncate" title={c.title}>
+                  {c.title}
+                </span>
+                <span className="font-black">{c.enabled ? "اعطا" : "سلب"}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
-      {/* مجوزهای گروه‌بندی‌شده — هر گروه با نوار نسبت فعال + فهرست تراکم‌دار */}
+      {/* مجوزهای گروه‌بندی‌شده — هر گروه با نوار نسبت فعال و ردیف‌های تراکم‌دار */}
       {filteredGrouped.length === 0 ? (
         <EmptyState
           icon={<Search size={22} />}
@@ -794,13 +881,13 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
             const onCount = perms.filter((p) => stateOf(p.id)?.effective).length;
             const pct = perms.length ? Math.round((onCount / perms.length) * 100) : 0;
             return (
-              <div key={group} className="rounded-2xl border border-cborder bg-ccard p-3">
+              <div key={group} className="rounded-2xl border border-cborder bg-ccard p-3.5">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <p className="text-[13px] font-black text-csoft">{group}</p>
+                  <p className="text-[13.5px] font-black text-csoft">{group}</p>
                   <span className="num shrink-0 text-[11px] font-semibold text-cmuted">{toFa(perms.length)} مجوز</span>
                 </div>
                 {/* نسبت فعال گروه — سنجهٔ یک‌نگاهی پیش از اسکن فهرست */}
-                <div className="mb-1.5 flex items-center gap-2">
+                <div className="mb-1 flex items-center gap-2">
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-cmuted/15">
                     <div className="h-full rounded-full bg-cprimary transition-all" style={{ width: `${pct}%` }} />
                   </div>
@@ -811,13 +898,15 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
                     const st = stateOf(p.id);
                     if (!st) return null;
                     const editable = st.kind === "on" || st.kind === "off";
+                    // تمایز اعطا از سلب — حتی پیش از ذخیره (قاعدهٔ Color Only: آیکون + متن + رنگ)
+                    const granting = staged.get(p.id) === true;
                     const stagedNow = staged.has(p.id);
                     return (
                       <li
                         key={p.id}
                         className={
                           "-mx-2 flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-ccard2/50 " +
-                          (stagedNow ? "bg-cwarn/6" : "")
+                          (stagedNow ? (granting ? "bg-csuccess/6" : "bg-cdanger/6") : "")
                         }
                       >
                         <div className="min-w-0 flex-1">
@@ -826,7 +915,17 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
                               {p.title}
                             </span>
                             <StateBadge kind={st.kind} reason={st.reason} />
-                            {stagedNow && <Badge tone="warn">در انتظار ذخیره</Badge>}
+                            {stagedNow && (
+                              <span
+                                className={
+                                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black " +
+                                  (granting ? "bg-csuccess/12 text-csuccess" : "bg-cdanger/12 text-cdanger")
+                                }
+                              >
+                                {granting ? <Plus size={10} aria-hidden /> : <Minus size={10} aria-hidden />}
+                                {granting ? "اعطا در انتظار" : "سلب در انتظار"}
+                              </span>
+                            )}
                           </div>
                           <p className="mt-0.5 text-[11.5px] font-semibold leading-5 text-cmuted">{p.description}</p>
                           <p className="num mt-0.5 text-[11.5px] font-semibold text-csoft">
@@ -834,12 +933,16 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
                             {st.domainLockedReason && <span className="text-cmuted"> — ثابت: {st.domainLockedReason}</span>}
                           </p>
                           {st.kind === "locked_off" && st.reason && (
-                            <p className="mt-0.5 text-[11.5px] font-bold text-cdanger">
+                            <p className="mt-0.5 flex items-center gap-1 text-[11.5px] font-bold text-cdanger">
+                              <Lock size={11} className="shrink-0" aria-hidden />
                               قفل‌شده طبق سیاست سامانه: {st.reason}
                             </p>
                           )}
                           {st.kind === "locked_on" && st.reason && (
-                            <p className="mt-0.5 text-[11.5px] font-bold text-cprimary">{st.reason}</p>
+                            <p className="mt-0.5 flex items-center gap-1 text-[11.5px] font-bold text-cprimary">
+                              <Lock size={11} className="shrink-0" aria-hidden />
+                              {st.reason}
+                            </p>
                           )}
                         </div>
                         <Switch on={st.effective} disabled={!editable} onChange={() => toggle(p.id, st.effective)} label={p.title} />
@@ -853,9 +956,11 @@ function RolesPane({ overview, onChanged }: { overview: AccessOverview; onChange
         </div>
       )}
 
-      <p className="text-[11.5px] font-semibold leading-5 text-cmuted">
+      <p className="rounded-2xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-[11.5px] font-semibold leading-5 text-cmuted">
         شناسهٔ فنی نقش‌ها و مجوزها از این صفحه قابل تغییر نیست و امکان ساخت نقش یا مجوز جدید وجود ندارد —
-        پنل فقط می‌تواند مجوزهای غیرقفل را محدود یا دوباره فعال کند؛ سقف اختیارات مصوب هر نقش قابل افزایش نیست.
+        پنل می‌تواند مجوزهای غیرقفل را <span className="font-bold text-csuccess">اعطا</span> یا{" "}
+        <span className="font-bold text-cdanger">سلب</span> کند؛ مجوزهای قفل‌شده با آیکون قفل مشخص‌اند و
+        سقف اختیارات مصوب هر نقش قابل افزایش نیست.
       </p>
 
       {saveOpen && (
@@ -1167,10 +1272,10 @@ export function AccessTab({ me }: { me: ServerUser }) {
             aria-selected={effectivePane === p.key}
             onClick={() => selectPane(p.key)}
             className={
-              "flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary " +
+              "flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 text-[13px] font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary " +
               (effectivePane === p.key
-                ? "bg-cprimary-soft text-cprimary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_22%,transparent)]"
-                : "text-csoft hover:bg-ccard2")
+                ? "border-cprimary/40 bg-cprimary-soft text-cprimary"
+                : "border-transparent text-csoft hover:bg-ccard2")
             }
           >
             <p.icon size={15} aria-hidden />
