@@ -74,7 +74,7 @@ export function TimelineView({
   }, [meetings, workEnd]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {items.map((it, idx) => {
         // ورود پله‌ای — تاخیر کوتاه تا ردیف هفتم برای حس نرم بازطراحی
         const delay: CSSProperties = { animationDelay: `${Math.min(idx * 35, 240)}ms` };

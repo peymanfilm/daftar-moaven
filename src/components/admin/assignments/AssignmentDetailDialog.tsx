@@ -24,6 +24,7 @@ import { dateToKey, fmtJDate } from "@/lib/jalali";
 import { fmtTime, fmtStamp, toFa } from "@/lib/format";
 import { AdminButton, AdminDialog, Badge } from "../ui";
 import { AdminAssignmentExtras } from "./AssignmentExtras";
+import { ProgressRing } from "@/components/shared/ProgressRing";
 
 const FINAL_APPROVER_LABEL: Record<string, string> = {
   deputy: "معاون",
@@ -141,26 +142,26 @@ export function AssignmentDetailDialog({
       )}
 
       <div className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-4">
-        <div className="flex items-center justify-between">
-          <p className="flex items-center gap-2 text-[14px] font-extrabold">
-            <TrendingUp size={15} className="text-cprimary" />
-            درصد پیشرفت
-          </p>
-          <span className="num text-[15px] font-extrabold text-cprimary">{toFa(a.progress)}٪</span>
-        </div>
-        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-ccard">
-          <div className="h-full rounded-full bg-cprimary" style={{ width: `${Math.min(100, Math.max(0, a.progress))}%` }} />
-        </div>
-        <p className="mt-2.5 whitespace-pre-line text-[13.5px] leading-6 text-csoft">
-          <span className="font-bold text-cmuted">شرح اقدام مورد انتظار: </span>
-          {a.expectedAction || "—"}
+        <p className="flex items-center gap-2 text-[14px] font-extrabold">
+          <TrendingUp size={15} className="text-cprimary" />
+          درصد پیشرفت
         </p>
-        {a.lastAction && (
-          <p className="mt-1.5 text-[13.5px] leading-6 text-csoft">
-            <span className="font-bold text-cmuted">آخرین اقدام ثبت‌شده: </span>
-            {a.lastAction}
-          </p>
-        )}
+        {/* پیشرفت به‌صورت حلقهٔ دایره‌ای — هم‌زبان با اپ موبایل */}
+        <div className="mt-2.5 flex items-center gap-4">
+          <ProgressRing value={a.progress} size={72} stroke={8} />
+          <div className="min-w-0 flex-1">
+            <p className="whitespace-pre-line text-[13.5px] leading-6 text-csoft">
+              <span className="font-bold text-cmuted">شرح اقدام مورد انتظار: </span>
+              {a.expectedAction || "—"}
+            </p>
+            {a.lastAction && (
+              <p className="mt-1.5 text-[13.5px] leading-6 text-csoft">
+                <span className="font-bold text-cmuted">آخرین اقدام ثبت‌شده: </span>
+                {a.lastAction}
+              </p>
+            )}
+          </div>
+        </div>
       </div>
 
       <AdminAssignmentExtras assignmentId={a.id} />
