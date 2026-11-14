@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import {
   ClipboardList,
   Eye,
+  FileSpreadsheet,
   FileText,
   Info,
   Megaphone,
@@ -70,6 +71,7 @@ import {
   CreateAssignmentDialog,
   AssignmentActionDialog,
   ActionsMenuDialog,
+  ImportAssignmentsDialog,
   type ActionKind,
 } from "../assignments";
 
@@ -128,6 +130,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
   const [sort, setSort] = useState<"deadline" | "created" | "priority">("deadline");
   const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Assignment | null>(null);
   const [detail, setDetail] = useState<Assignment | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -287,10 +290,17 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
           // دکمهٔ ایجاد — فقط با مجوز assignments.create (مدیرکل ایجاد تکلیف ندارد)
           action={
             hasPerm(me.permissions, "assignments.create") ? (
-              <AdminButton tone="primary" onClick={() => setCreateOpen(true)}>
-                <Plus size={13} />
-                تکلیف جدید
-              </AdminButton>
+              <div className="flex items-center gap-2">
+                {/* ورود انبوه مصوبات از قالب اکسل — کنار ثبت دستی */}
+                <AdminButton onClick={() => setImportOpen(true)}>
+                  <FileSpreadsheet size={13} />
+                  ورود از اکسل
+                </AdminButton>
+                <AdminButton tone="primary" onClick={() => setCreateOpen(true)}>
+                  <Plus size={13} />
+                  تکلیف جدید
+                </AdminButton>
+              </div>
             ) : undefined
           }
         />
@@ -544,6 +554,17 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
           onClose={() => setCreateOpen(false)}
           onDone={() => {
             setCreateOpen(false);
+            void reload();
+          }}
+        />
+      )}
+
+      {importOpen && (
+        <ImportAssignmentsDialog
+          users={users}
+          onClose={() => setImportOpen(false)}
+          onDone={() => {
+            setImportOpen(false);
             void reload();
           }}
         />
