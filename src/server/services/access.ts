@@ -30,7 +30,6 @@ import {
 } from "../permissions";
 import {
   assertAssignmentVisible,
-  assertExtensionDecider,
   assertExtensionRequester,
   assertCanActOnAssignment,
   assertMeetingAccess,
@@ -96,11 +95,14 @@ export async function getAccessOverview(): Promise<AccessOverview> {
     matrix[role] = {};
     for (const def of PERMISSIONS) {
       const st = permissionState(role, def, rowMap.get(`${role}:${def.id}`));
+      // fallback دامنه: اگر کاتالوگ برای این نقش دامنه‌ای تعریف نکرده باشد و
+      // مجوز فعال باشد، دامنهٔ کامل (ALL) نمایش و اعمال می‌شود
+      const domain = st.domain ?? (st.effective ? "ALL" : null);
       matrix[role][def.id] = {
         kind: st.kind,
         effective: st.effective,
-        domain: st.domain,
-        domainLabel: st.domain ? DOMAIN_LABEL[st.domain] : null,
+        domain,
+        domainLabel: domain ? DOMAIN_LABEL[domain] : null,
         domainLockedReason: st.domainLockedReason,
         reason: st.reason,
       };
@@ -133,8 +135,9 @@ export interface RolePermissionChange {
 }
 
 /**
- * اعمال تغییر مجوزهای یک نقش — با نسخهٔ انتظاری (جلوگیری از بازنویسی بی‌اطلاعِ
- * تغییر هم‌زمان)؛ مجوز قفل‌خاموش/قفل‌روشن با ۴۲۲ و دلیل فارسی رد می‌شود.
+ * اعطا/سلب هر مجوز برای هر نقش — با نسخهٔ انتظاری (جلوگیری از بازنویسی بی‌اطلاعِ
+ * تغییر هم‌زمان)؛ مجوزهای حفاظت‌شدهٔ کنسول (lockedOn برای معاون) با ۴۲۲ و دلیل
+ * فارسی رد می‌شوند تا مدیریت دسترسی هرگز از بین نرود.
  */
 export async function patchRolePermissions(
   actor: ActorLike,
@@ -154,9 +157,6 @@ export async function patchRolePermissions(
     const def = getPermission(c.permissionId);
     if (!def) throw ApiError.badRequest(`مجوز شناخته‌شده نیست: ${c.permissionId}`);
     const st = permissionState(role as BaseRole, def);
-    if (st.kind === "locked_off") {
-      throw ApiError.badRequest(`${def.title}: ${st.reason ?? "این مجوز برای این نقش قفل‌شده است"}`);
-    }
     if (st.kind === "locked_on" && !c.enabled) {
       throw ApiError.badRequest(`${def.title}: ${st.reason ?? "این مجوز برای این نقش قابل خاموش‌کردن نیست"}`);
     }
@@ -224,6 +224,8 @@ export interface AccessUserRow {
   role: string;
   isActive: boolean;
   deleted: boolean;
+  /** تعداد اورراید مجوز ثبت‌شده برای این کاربر (استثنای نقش) */
+  overrideCount: number;
   lastRoleChange: {
     at: number;
     from: string | null;
@@ -251,7 +253,7 @@ export async function listAccessUsers(filter: AccessUserFilter): Promise<AccessU
   if (filter.userRole && isBaseRole(filter.userRole)) where.userRole = filter.userRole as UserRole;
   if (filter.active !== undefined) where.isActive = filter.active;
 
-  const [users, audits] = await Promise.all([
+  const [users, audits, overrideCounts] = await Promise.all([
     prisma.user.findMany({
       where,
       orderBy: [{ userRole: "asc" }, { name: "asc" }],
@@ -262,7 +264,9 @@ export async function listAccessUsers(filter: AccessUserFilter): Promise<AccessU
       orderBy: { createdAt: "desc" },
       take: 500,
     }),
+    prisma.userPermissionOverride.groupBy({ by: ["userId"], _count: { _all: true } }),
   ]);
+  const overrideCountByUser = new Map(overrideCounts.map((o) => [o.userId, o._count._all]));
 
   // آخرین تغییر نقش هر کاربر — از تاریخچه (فقط‌ثبت)
   const lastByUser = new Map<string, (typeof audits)[number]>();
@@ -280,6 +284,7 @@ export async function listAccessUsers(filter: AccessUserFilter): Promise<AccessU
       role: u.userRole,
       isActive: u.isActive,
       deleted: Boolean(u.deletedAt),
+      overrideCount: overrideCountByUser.get(u.id) ?? 0,
       lastRoleChange: last
         ? {
             at: last.createdAt.getTime(),
@@ -378,6 +383,149 @@ export async function changeUserRole(
   };
 }
 
+// ─────────────────────────── اورراید مجوز کاربر خاص ───────────────────────────
+
+export interface UserPermissionChange {
+  permissionId: string;
+  enabled: boolean;
+}
+
+export interface UserPermissionPatchResult {
+  target: { id: string; name: string; role: string; roleLabel: string | null };
+  applied: number;
+  cleared: number;
+  sessionsRevoked: number;
+  version: number;
+}
+
+/**
+ * اعطا/سلب مجوز برای «کاربر خاص» — اورراید مقدم بر مجوز نقش:
+ *   • تغییر هم‌جهت با مجوز نقش → حذف اورراید (بازگشت به نقش)
+ *   • تغییر خلاف مجوز نقش → ثبت/به‌روزرسانی اورراید با دلیل
+ * همه در یک تراکنش + AccessAudit + bump نسخه + ابطال نشست‌های کاربر هدف
+ * تا دسترسی لغوشده با توکن باز معتبر نماند.
+ */
+export async function patchUserPermissions(
+  actor: ActorLike,
+  targetId: string,
+  changes: UserPermissionChange[],
+  expectedVersion: number,
+  reason: string,
+): Promise<UserPermissionPatchResult> {
+  if (!changes.length) throw ApiError.badRequest("تغییری برای ذخیره وجود ندارد");
+
+  const target = await prisma.user.findFirst({
+    where: { id: targetId, deletedAt: null },
+    select: { id: true, name: true, userRole: true },
+  });
+  if (!target) throw ApiError.notFound("کاربر یافت نشد");
+  const role = target.userRole;
+  if (!isBaseRole(role)) {
+    throw ApiError.badRequest("نقش کاربر هدف فعال نیست — اورراید فقط برای نقش‌های سامانه معنا دارد");
+  }
+
+  // پیش‌اعتبارسنجی — حفاظت کنسول برای نقش هدف هم برقرار است
+  for (const c of changes) {
+    const def = getPermission(c.permissionId);
+    if (!def) throw ApiError.badRequest(`مجوز شناخته‌شده نیست: ${c.permissionId}`);
+    const st = permissionState(role as BaseRole, def);
+    if (st.kind === "locked_on" && !c.enabled) {
+      throw ApiError.badRequest(`${def.title}: ${st.reason ?? "این مجوز قابل خاموش‌کردن نیست"}`);
+    }
+  }
+
+  const current = await prisma.accessState.findUnique({ where: { id: "singleton" } });
+  if (!current || current.version !== expectedVersion) {
+    throw ApiError.conflict(
+      "تنظیمات دسترسی توسط دیگری تغییر کرده است؛ صفحه را بازخوانی کنید و دوباره ذخیره کنید",
+    );
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const [roleRows, overrides] = await Promise.all([
+      tx.rolePermission.findMany({ where: { role: role as UserRole } }),
+      tx.userPermissionOverride.findMany({ where: { userId: targetId } }),
+    ]);
+    const roleMap = new Map(roleRows.map((r) => [r.permissionId, r.enabled]));
+    const overrideMap = new Map(overrides.map((o) => [o.permissionId, o.enabled]));
+
+    let applied = 0;
+    let cleared = 0;
+    for (const c of changes) {
+      const st = permissionState(role as BaseRole, getPermission(c.permissionId)!, roleMap.get(c.permissionId));
+      if (st.kind === "locked_on") continue; // حفاظت کنسول — در تراکنش هم نادیده
+      const baseEffective = st.effective;
+      const hadOverride = overrideMap.has(c.permissionId);
+      const beforeEffective = hadOverride ? overrideMap.get(c.permissionId)! : baseEffective;
+      if (c.enabled === baseEffective) {
+        // بازگشت به مجوز نقش — اورراید حذف می‌شود
+        if (!hadOverride) continue;
+        await tx.userPermissionOverride.delete({
+          where: { userId_permissionId: { userId: targetId, permissionId: c.permissionId } },
+        });
+        cleared++;
+      } else {
+        await tx.userPermissionOverride.upsert({
+          where: { userId_permissionId: { userId: targetId, permissionId: c.permissionId } },
+          create: {
+            userId: targetId,
+            permissionId: c.permissionId,
+            enabled: c.enabled,
+            reason,
+            actorId: actor.id,
+            actorName: actor.name,
+          },
+          update: { enabled: c.enabled, reason, actorId: actor.id, actorName: actor.name },
+        });
+        applied++;
+      }
+      await tx.accessAudit.create({
+        data: {
+          actorId: actor.id,
+          actorName: actor.name,
+          actorRole: actor.userRole,
+          action: "user_permission_changed",
+          targetUserId: targetId,
+          targetUserName: target.name,
+          targetRole: role,
+          permissionId: c.permissionId,
+          before: { enabled: beforeEffective, source: hadOverride ? "override" : "role" },
+          after: { enabled: c.enabled, source: c.enabled === baseEffective ? "role" : "override" },
+          reason,
+        },
+      });
+    }
+    if (!applied && !cleared) {
+      throw ApiError.badRequest("هیچ تغییری نسبت به وضعیت فعلی وجود ندارد");
+    }
+
+    // توکن باز کاربر هدف نباید دسترسی لغوشده را معتبر نگه دارد
+    const sessions = await tx.authSession.updateMany({
+      where: { userId: targetId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    const state = await tx.accessState.update({
+      where: { id: "singleton" },
+      data: { version: { increment: 1 } },
+    });
+    return { applied, cleared, sessionsRevoked: sessions.count, version: state.version };
+  });
+
+  invalidateAccessSnapshot();
+  return {
+    target: {
+      id: target.id,
+      name: target.name,
+      role,
+      roleLabel: ROLE_LABEL[role as BaseRole] ?? null,
+    },
+    applied: result.applied,
+    cleared: result.cleared,
+    sessionsRevoked: result.sessionsRevoked,
+    version: result.version,
+  };
+}
+
 // ─────────────────────────── دسترسی مؤثر ───────────────────────────
 
 export interface EffectivePermission {
@@ -391,11 +539,36 @@ export interface EffectivePermission {
   lockedOn: boolean;
 }
 
+/** وضعیت کامل یک مجوز برای یک کاربر — مبنای ویرایشگر اورراید در پنل */
+export interface EffectivePermissionState {
+  id: string;
+  title: string;
+  group: string;
+  groupTitle: string;
+  description: string;
+  /** مؤثر نهایی: اورراید کاربر اگر ثبت شده باشد، وگرنه مجوز نقش */
+  effective: boolean;
+  /** مجوز نقش بدون درنظرگرفتن اورراید */
+  baseEffective: boolean;
+  /** اورراید ثبت‌شده برای همین کاربر (اگر هست) */
+  override: { enabled: boolean; reason: string; at: number } | null;
+  /** دامنهٔ مؤثر با قاعدهٔ fallback (تعریف‌نشده + فعال ⇒ ALL) */
+  domain: string | null;
+  domainLabel: string | null;
+  domainLockedReason?: string;
+  /** حفاظت کنسول — برای نقش معاون خاموش‌نشدنی است */
+  lockedOn: boolean;
+}
+
 export interface EffectiveAccess {
   user: { id: string; name: string; roleTitle: string; isActive: boolean };
   role: string | null;
   roleLabel: string | null;
   permissions: EffectivePermission[];
+  /** وضعیت همهٔ مجوزهای کاتالوگ برای این کاربر — برای ویرایش اورراید */
+  states: EffectivePermissionState[];
+  /** شمار اوررایدهای فعال ثبت‌شده برای این کاربر */
+  overrideCount: number;
   /** محدودیت‌های مهم به زبان ساده — دامنه‌های قفل‌شدهٔ نقش */
   constraints: string[];
   /** قابلیت‌های پیاده‌سازی‌نشده — هرگز به‌عنوان قابلیت فعال معرفی نمی‌شوند */
@@ -412,11 +585,12 @@ const CONSTRAINTS: Partial<Record<BaseRole, string[]>> = {
     "پاسخ و پیشرفت مدیرکل دیگر در تکالیف مشترک برای شما نمایش داده نمی‌شود.",
   ],
   secretary: [
-    "تصمیم دربارهٔ درخواست تمدید (تأیید/رد) فقط با معاون است.",
-    "فهرست مدیریتی نقش کاربران فقط برای معاون است؛ فهرست کاربران برای شما بدون شمارهٔ همراه نمایش داده می‌شود.",
+    "تصمیم دربارهٔ درخواست تمدید (تأیید/رد) با دارندهٔ مجوز «تأیید تمدید» است — به‌صورت پیش‌فرض فقط معاون و با اعطای همان مجوز از پنل، نقش‌های دیگر.",
+    "فهرست مدیریتی نقش کاربران با مجوز «فهرست مدیریتی کاربران» باز می‌شود؛ فهرست کاربران برای شما بدون شمارهٔ همراه نمایش داده می‌شود.",
   ],
   boss: [
-    "حتی معاون هم نمی‌تواند سقف اختیارات مصوب نقش‌ها را افزایش دهد یا مجوزهای قفل‌شده را باز کند.",
+    "همهٔ مجوزها برای همهٔ نقش‌ها قابل اعطا/سلب است — به‌ازای هر کاربر هم می‌توانید اورراید ثبت کنید.",
+    "مجوزهای کنسول مدیریت دسترسی برای نقش شما حفاظت‌شده‌اند و خاموش‌نشدنی‌اند تا مدیریت دسترسی هرگز از بین نرود.",
     "اگر مجوزی از نقش خودتان را خاموش کنید، همان محدودیت برای خودتان هم اعمال می‌شود.",
   ],
 };
@@ -431,23 +605,51 @@ export async function effectiveForUser(user: {
   const role = user.userRole;
   const known = isBaseRole(role);
   const permissions: EffectivePermission[] = [];
+  const states: EffectivePermissionState[] = [];
   const constraints = known ? (CONSTRAINTS[role as BaseRole] ?? []) : [];
+  let overrideCount = 0;
 
   if (known) {
-    const rows = await prisma.rolePermission.findMany({ where: { role: role as UserRole } });
-    const rowMap = new Map(rows.map((r) => [r.permissionId, r.enabled]));
+    const [roleRows, overrideRows] = await Promise.all([
+      prisma.rolePermission.findMany({ where: { role: role as UserRole } }),
+      prisma.userPermissionOverride.findMany({ where: { userId: user.id } }),
+    ]);
+    const rowMap = new Map(roleRows.map((r) => [r.permissionId, r.enabled]));
+    const overrideMap = new Map(overrideRows.map((o) => [o.permissionId, o]));
     for (const def of PERMISSIONS) {
       const st = permissionState(role as BaseRole, def, rowMap.get(def.id));
-      if (!st.effective || !st.domain) continue;
+      const o = overrideMap.get(def.id) ?? null;
+      const effective = o ? o.enabled : st.effective;
+      // fallback دامنه: تعریف‌نشده در کاتالوگ + فعال ⇒ کامل
+      const domain = st.domain ?? (effective ? "ALL" : null);
+      const state: EffectivePermissionState = {
+        id: def.id,
+        title: def.title,
+        group: def.group,
+        groupTitle: PERMISSION_GROUP_LABEL[def.group],
+        description: def.description,
+        effective,
+        baseEffective: st.effective,
+        override: o
+          ? { enabled: o.enabled, reason: o.reason, at: o.updatedAt.getTime() }
+          : null,
+        domain,
+        domainLabel: domain ? DOMAIN_LABEL[domain] : null,
+        domainLockedReason: st.domainLockedReason,
+        lockedOn: st.kind === "locked_on",
+      };
+      states.push(state);
+      if (o?.enabled) overrideCount++;
+      if (!effective || !domain) continue;
       permissions.push({
         id: def.id,
         title: def.title,
         group: def.group,
         groupTitle: PERMISSION_GROUP_LABEL[def.group],
         description: def.description,
-        domain: st.domain,
-        domainLabel: DOMAIN_LABEL[st.domain],
-        lockedOn: st.kind === "locked_on",
+        domain,
+        domainLabel: DOMAIN_LABEL[domain],
+        lockedOn: state.lockedOn,
       });
     }
   }
@@ -457,6 +659,8 @@ export async function effectiveForUser(user: {
     role: known ? role : null,
     roleLabel: known ? ROLE_LABEL[role as BaseRole] : null,
     permissions,
+    states,
+    overrideCount,
     constraints,
     pending: PENDING_CAPABILITIES,
   };
@@ -519,7 +723,7 @@ export async function checkOnRecord(
         if (!a) return { allowed: false, reason: "تکلیف یافت نشد" };
         assertExtensionRequester(a, user);
       } else if (input.permissionId === "extensions.approve" || input.permissionId === "extensions.reject") {
-        assertExtensionDecider(user);
+        // گیت مجوز extensions.approve/reject پیش‌تر با assertPermission ارزیابی شده است
       } else if (input.permissionId.startsWith("responses.")) {
         const a = await prisma.assignment.findUnique({
           where: { id: input.assignmentId },

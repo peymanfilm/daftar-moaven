@@ -1,15 +1,20 @@
 // ============================================================================
 // سیاست مرکزی دسترسی — ارزیابی مجوز عمل با کش نسخه‌دار از دیتابیس
 //
-// نقش و مجوزها از دیتابیس خوانده می‌شوند (جدول role_permissions)؛ فقط سقف
-// اختیارات و قفل‌ها در کاتالوگ کد (permissions.ts) enforce می‌شود و هیچ داده‌ای
-// از کلاینت در ارزیابی نقش ندارد.
+// مجوزها از سه لایه ترکیب می‌شوند:
+//   ۱) کاتالوگ کد (permissions.ts): حفاظت کنسول معاون (lockedOn) + دامنه‌های مصوب
+//   ۲) جدول role_permissions: روشن/خاموش هر مجوز برای هر نقش
+//   ۳) جدول user_permission_overrides: اورراید مجوز برای کاربر خاص — مقدم بر نقش
+// و هیچ داده‌ای از کلاینت در ارزیابی نقش ندارد.
 //
-// قاعدهٔ ترکیب: مجوز نقش، جایگزین بررسی مالکیت/رابطهٔ رکورد نیست — قواعد
-// مالکیت و دامنهٔ داده در scope.ts و سرویس‌ها جداگانه و هم‌زمان برقرار می‌مانند.
+// قاعدهٔ fallback دامنه: اگر کاتالوگ برای نقشی دامنه‌ای تعریف نکرده باشد،
+// فعال‌شدن مجوز (از جدول نقش یا اورراید) دامنهٔ کامل (ALL) می‌گیرد.
 //
-// ابطال کش: هر تغییر نقش/مجوز، AccessState.version را بالا می‌برد؛ اسنپ‌شات
-// درون‌فرایندی با TTL کوتاه + مقایسهٔ نسخه، در درخواست بعدی تازه می‌شود.
+// قاعدهٔ ترکیب: مجوز، جایگزین بررسی مالکیت/رابطهٔ رکورد در دامنه‌های تعریف‌شده
+// نیست — قواعد مالکیت و دامنهٔ داده در scope.ts و سرویس‌ها هم‌زمان برقرار می‌مانند.
+//
+// ابطال کش: هر تغییر نقش/مجوز/اورراید، AccessState.version را بالا می‌برد؛
+// اسنپ‌شات درون‌فرایندی با TTL کوتاه + مقایسهٔ نسخه، در درخواست بعدی تازه می‌شود.
 // ============================================================================
 
 import { prisma } from "@/lib/db";
@@ -28,8 +33,10 @@ import { canManageMeetingRecord, isMeetingInvitee, isExecutorOf, isOffice } from
 interface Snapshot {
   version: number;
   loadedAt: number;
-  /** کلید `${role}:${permissionId}` → فعال؟ (فقط مجوزهای غیرقفل) */
+  /** کلید `${role}:${permissionId}` → فعال؟ (مجوز نقش؛ حفاظت کنسول در canRole اعمال می‌شود) */
   grants: Map<string, boolean>;
+  /** کلید `${userId}:${permissionId}` → اورراید کاربر خاص — بر مجوز نقش مقدم است */
+  overrides: Map<string, boolean>;
 }
 
 let snapshot: Snapshot | null = null;
@@ -51,17 +58,22 @@ async function getSnapshot(): Promise<Snapshot> {
   const rows = await prisma.rolePermission.findMany({
     select: { role: true, permissionId: true, enabled: true },
   });
+  const overrides = await prisma.userPermissionOverride.findMany({
+    select: { userId: true, permissionId: true, enabled: true },
+  });
   const grants = new Map<string, boolean>();
   for (const role of ["boss", "secretary", "director"] as const) {
     for (const def of PERMISSIONS) {
-      // قفل‌ها در canRole از کاتالوگ اعمال می‌شوند و در کش نمی‌آیند
-      if (def.lockedOff?.[role] || def.lockedOn?.[role]) continue;
+      // حفاظت کنسول در canRole از کاتالوگ اعمال می‌شود و در کش نقش نمی‌آید
+      if (def.lockedOn?.[role]) continue;
       const row = rows.find((r) => r.role === role && r.permissionId === def.id);
       // نبود ردیف = پیش‌فرض کاتالوگ (seed idempotent است و بازتنظیم نمی‌کند)
       grants.set(`${role}:${def.id}`, row ? row.enabled : def.defaults.includes(role));
     }
   }
-  snapshot = { version, loadedAt: now, grants };
+  const overrideMap = new Map<string, boolean>();
+  for (const o of overrides) overrideMap.set(`${o.userId}:${o.permissionId}`, o.enabled);
+  snapshot = { version, loadedAt: now, grants, overrides: overrideMap };
   return snapshot;
 }
 
@@ -74,10 +86,47 @@ export function invalidateAccessSnapshot(): void {
 export async function canRole(role: string, permissionId: string): Promise<boolean> {
   const def = getPermission(permissionId);
   if (!def || !isBaseRole(role)) return false;
-  if (def.lockedOff?.[role]) return false; // سقف اختیارات — از کاتالوگ، غیرقابل دورزدن
-  if (def.lockedOn?.[role]) return true; // حفاظت مدیریتی — از کاتالوگ
+  if (def.lockedOn?.[role]) return true; // حفاظت کنسول — از کاتالوگ، غیرقابل دورزدن
   const snap = await getSnapshot();
   return snap.grants.get(`${role}:${permissionId}`) ?? false;
+}
+
+/** اورراید ثبت‌شدهٔ کاربر از کش — null یعنی اوررایدی نیست و مجوز نقش ملاک است */
+function overrideFor(userId: string, permissionId: string): Promise<boolean | null> {
+  return getSnapshot().then((snap) => snap.overrides.get(`${userId}:${permissionId}`) ?? null);
+}
+
+/**
+ * مجوز نهایی کاربر: اورراید کاربر خاص مقدم بر مجوز نقش است.
+ * حفاظت کنسول (lockedOn) بر هر دو مقدم می‌ماند — با canRole از کاتالوگ اعمال می‌شود.
+ */
+export async function canUser(
+  user: Pick<ViewerLike, "id" | "userRole">,
+  permissionId: string,
+): Promise<boolean> {
+  const def = getPermission(permissionId);
+  if (!def || !isBaseRole(user.userRole)) return false;
+  if (def.lockedOn?.[user.userRole]) return true;
+  const o = await overrideFor(user.id, permissionId);
+  if (o !== null) return o;
+  return canRole(user.userRole, permissionId);
+}
+
+/**
+ * دامنهٔ مؤثر مجوز برای نقش با قاعدهٔ fallback:
+ *   دامنهٔ مصوب کاتالوگ؛ اگر کاتالوگ برای این نقش دامنه‌ای تعریف نکرده باشد و
+ *   مجوز فعال باشد، دامنهٔ کامل (ALL) می‌گیرد — تعریف‌شده‌ها با دامنهٔ خود می‌مانند.
+ */
+function domainForUser(role: string, def: PermissionDef, enabled: boolean): AccessDomain | null {
+  return def.domain[role] ?? (enabled ? "ALL" : null);
+}
+
+/** آیا مجوز برای این کاربر فعال و با دامنهٔ کامل است؟ — مبنای گیت‌های دبیرخانه‌ای رکوردی */
+export async function hasFullDomain(user: ViewerLike, permissionId: string): Promise<boolean> {
+  const def = getPermission(permissionId);
+  if (!def || !isBaseRole(user.userRole)) return false;
+  if (!(await canUser(user, permissionId))) return false;
+  return domainForUser(user.userRole, def, true) === "ALL";
 }
 
 /** دامنهٔ سقف‌شدهٔ مجوز برای نقش — null یعنی مجوز در سقف آن نقش نیست */
@@ -103,7 +152,7 @@ export interface AccessDecision {
 
 /**
  * ارزیابی مجوز کلی کاربر (بدون رکورد):
- *   هویت فعال + نقش شناخته‌شده + مجوز نقش از دیتابیس + سقف کاتالوگ
+ *   هویت فعال + نقش شناخته‌شده + اورراید کاربر (مقدم) یا مجوز نقش از دیتابیس + حفاظت کاتالوگ
  * بررسی رابطهٔ کاربر با رکورد مشخص در scope.ts و سرویس‌ها جداگانه انجام می‌شود.
  */
 export async function can(user: ViewerLike | null, permissionId: string): Promise<AccessDecision> {
@@ -114,13 +163,12 @@ export async function can(user: ViewerLike | null, permissionId: string): Promis
   if (!isBaseRole(user.userRole)) {
     return { allowed: false, reason: "نقش فعال شما به امکانات سازمانی دسترسی ندارد" };
   }
-  const allowed = await canRole(user.userRole, permissionId);
-  const domain = domainFor(user.userRole, permissionId);
+  const allowed = await canUser(user, permissionId);
+  const domain = domainForUser(user.userRole, def, allowed);
   if (!allowed) {
-    const lockReason = def.lockedOff?.[user.userRole as BaseRole];
     return {
       allowed: false,
-      reason: lockReason ?? "این امکان برای نقش شما غیرفعال شده است",
+      reason: "این امکان برای شما غیرفعال شده است",
       domain,
     };
   }
@@ -134,11 +182,11 @@ export async function assertPermission(user: ViewerLike | null, permissionId: st
   return d;
 }
 
-/** شناسهٔ مجوزهای مؤثر یک کاربر — مبنای «دسترسی‌های من» و منوها */
+/** شناسهٔ مجوزهای مؤثر یک کاربر — مبنای «دسترسی‌های من» و منوها (اورراید کاربر اعمال می‌شود) */
 export async function effectivePermissionIds(user: ViewerLike): Promise<string[]> {
   const out: string[] = [];
   for (const def of PERMISSIONS) {
-    if (await canRole(user.userRole, def.id)) out.push(def.id);
+    if (await canUser(user, def.id)) out.push(def.id);
   }
   return out;
 }
@@ -170,8 +218,8 @@ export async function computeMeetingActions(
 ): Promise<MeetingActions> {
   const canManage = canManageMeetingRecord(meeting, user);
   const [canUpdate, canDelete] = await Promise.all([
-    canManage ? canRole(user.userRole, "meetings.update") : Promise.resolve(false),
-    canManage ? canRole(user.userRole, "meetings.delete") : Promise.resolve(false),
+    canManage ? canUser(user, "meetings.update") : Promise.resolve(false),
+    canManage ? canUser(user, "meetings.delete") : Promise.resolve(false),
   ]);
   return {
     canUpdate,
@@ -183,13 +231,13 @@ export async function computeMeetingActions(
 export interface AssignmentActions {
   /** ثبت/ویرایش پاسخ و پیشرفت — مجری یا دفتر + مجوز responses.create */
   canRespond: boolean;
-  /** ویرایش اصل تکلیف و اقدام‌های دبیرخانه — فقط دفتر + مجوز assignments.update */
+  /** ویرایش اصل تکلیف و اقدام‌های دبیرخانه — مجوز assignments.update با دامنهٔ کامل */
   canUpdate: boolean;
-  /** حذف تکلیف — فقط دفتر + مجوز assignments.delete */
+  /** حذف تکلیف — مجوز assignments.delete با دامنهٔ کامل */
   canDelete: boolean;
   /** درخواست تمدید — مجری یا دفتر + مجوز extensions.request */
   canRequestExtension: boolean;
-  /** تصمیم تمدید — فقط معاون + مجوز extensions.approve */
+  /** تصمیم تمدید — مجوز extensions.approve (دامنهٔ این مجوز برای هر نقش کامل است) */
   canDecideExtension: boolean;
   /** تأیید دریافت ابلاغیه — مخاطب ابلاغیهٔ داخلی */
   canAck: boolean;
@@ -211,17 +259,17 @@ export async function computeAssignmentActions(
   // mainDgId در داده‌های قدیمی می‌تواند null باشد؛ isExecutorOf فقط مقایسه است
   const asExec = isExecutorOf(a as { mainDgId: string; executors?: { userId: string }[] }, user);
   const asOffice = isOffice(user.userRole);
-  const [canRespond, canUpdate, canDelete, canRequestExtension, canDecideExtension] = await Promise.all([
-    (asExec || asOffice) && (await canRole(user.userRole, "responses.create")),
-    asOffice && (await canRole(user.userRole, "assignments.update")),
-    asOffice && (await canRole(user.userRole, "assignments.delete")),
-    (asExec || asOffice) && (await canRole(user.userRole, "extensions.request")),
-    (await canRole(user.userRole, "extensions.approve")) && user.userRole === "boss",
+  const [canRespond, fullUpdate, fullDelete, canRequestExtension, canDecideExtension] = await Promise.all([
+    (asExec || asOffice) && (await canUser(user, "responses.create")),
+    hasFullDomain(user, "assignments.update"),
+    hasFullDomain(user, "assignments.delete"),
+    (asExec || asOffice) && (await canUser(user, "extensions.request")),
+    canUser(user, "extensions.approve"),
   ]);
   return {
     canRespond,
-    canUpdate,
-    canDelete,
+    canUpdate: fullUpdate,
+    canDelete: fullDelete,
     canRequestExtension,
     canDecideExtension,
     canAck: Boolean(
@@ -240,22 +288,21 @@ export async function assignmentActionsResolver(
   user: ViewerLike,
 ): Promise<(a: AssignmentRelationRow) => AssignmentActions> {
   const asOffice = isOffice(user.userRole);
-  const [respond, update, del, extReq, extAppr] = await Promise.all([
-    canRole(user.userRole, "responses.create"),
-    canRole(user.userRole, "assignments.update"),
-    canRole(user.userRole, "assignments.delete"),
-    canRole(user.userRole, "extensions.request"),
-    canRole(user.userRole, "extensions.approve"),
+  const [respond, fullUpdate, fullDelete, extReq, extAppr] = await Promise.all([
+    canUser(user, "responses.create"),
+    hasFullDomain(user, "assignments.update"),
+    hasFullDomain(user, "assignments.delete"),
+    canUser(user, "extensions.request"),
+    canUser(user, "extensions.approve"),
   ]);
-  const isBoss = user.userRole === "boss";
   return (a) => {
     const asExec = isExecutorOf(a as { mainDgId: string; executors?: { userId: string }[] }, user);
     return {
       canRespond: (asExec || asOffice) && respond,
-      canUpdate: asOffice && update,
-      canDelete: asOffice && del,
+      canUpdate: fullUpdate,
+      canDelete: fullDelete,
       canRequestExtension: (asExec || asOffice) && extReq,
-      canDecideExtension: extAppr && isBoss,
+      canDecideExtension: extAppr,
       canAck: Boolean(
         a.memoDoc?.recipients.some((r) => r.personId === user.id && r.isInternal),
       ),

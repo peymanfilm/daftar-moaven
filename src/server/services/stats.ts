@@ -8,7 +8,7 @@ import type { Prisma } from "@prisma/client";
 import { addDaysKey } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
 import { assignmentVisibility, meetingVisibility, isOffice, type Viewer } from "../scope";
-import { canRole } from "../access";
+import { canUser } from "../access";
 import { todayKey } from "../date";
 import { keyToDateUTC, dateUTCToKey } from "../date";
 
@@ -550,7 +550,7 @@ async function getStatsAggregated(viewer?: Viewer): Promise<AdminStats> {
 
   // وضعیت یادآوری‌های پیامکی — فقط ابزار دفتر (مجوز settings.manage)؛ برای بقیه null
   let reminders: ReminderStats | null = null;
-  if (viewer && (await canRole(viewer.userRole, "settings.manage"))) {
+  if (viewer && (await canUser(viewer, "settings.manage"))) {
     const [pending, sentToday, failed] = await Promise.all([
       prisma.smsReminder.count({ where: { status: "pending" } }),
       prisma.smsReminder.count({ where: { status: "sent", sentAt: { gte: todayDate } } }),
@@ -836,7 +836,7 @@ async function getStatsInMemoryScope(viewer: Viewer): Promise<AdminStats> {
 
   // وضعیت یادآوری‌های پیامکی — فقط ابزار دفتر (مجوز settings.manage)؛ برای بقیه null
   let reminders: ReminderStats | null = null;
-  if (await canRole(viewer.userRole, "settings.manage")) {
+  if (await canUser(viewer, "settings.manage")) {
     const [pending, sentToday, failed] = await Promise.all([
       prisma.smsReminder.count({ where: { status: "pending" } }),
       prisma.smsReminder.count({ where: { status: "sent", sentAt: { gte: todayDate } } }),

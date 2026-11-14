@@ -17,8 +17,9 @@ export const POST = handler(async (req: Request, { params }: { params: Promise<{
   const user = await requireUser();
   await assertPermission(user, "meetings.delete");
   const { id } = await params;
-  // مجوز: دفتر؛ سازنده‌بودن برای حذف فیزیکی کافی نیست (تاریخچهٔ سازمانی حساس است)
-  assertOfficeDecision(user);
+  // مجوز: دارندهٔ meetings.delete با دامنهٔ کامل (دفتر)؛ سازنده‌بودن برای حذف فیزیکی
+  // کافی نیست (تاریخچهٔ سازمانی حساس است) و دامنهٔ محدودِ «ساختهٔ خود» هم بس نیست
+  await assertOfficeDecision(user, "meetings.delete");
   const existing = await getMeeting(id);
   assertMeetingAccess(existing, user, "manage");
   const { confirmTitle } = await parseBody(req, purgeMeetingSchema);
