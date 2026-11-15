@@ -514,6 +514,8 @@ export const councilInfoSchema = z.object({
   authority: z.string().trim().max(200).default(""),
   /** ارتباط اختیاری با رویداد — ثبت مصوبه بدون رویداد ممکن است */
   meetingId: id.nullish(),
+  /** نام طرح مرتبط — آزاد؛ طرح خارج از فهرست پروژه‌ها هم با تایپ آزاد ثبت می‌شود */
+  planTitle: z.string().trim().max(200).optional(),
   steps: z.array(councilStepSchema).max(50).default([]),
   obstacles: z.string().trim().max(2000).nullish(),
   finalResult: z.string().trim().max(2000).nullish(),

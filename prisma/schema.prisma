@@ -833,7 +833,9 @@ model CouncilDoc {
   /// ارتباط اختیاری با جلسه — ثبت مصوبه بدون جلسه هم ممکن است
   meeting     Meeting?    @relation(fields: [meetingId], references: [id], onDelete: SetNull)
   meetingId   String?
-  /// مراحل اجرا — آرایه‌ای از { id, title, done }
+  /// نام طرح مرتبط با مصوبه — آزاد؛ طرح‌های ثبت‌نشده در هیچ پروژه‌ای هم همین‌جا ذخیره و دیده می‌شوند
+  planTitle   String?
+  /// مراحل اجرا (فازبندی طرح) — آرایه‌ای از { id, title, done }
   steps       Json?
   /// موانع اجرا و توضیحات پیگیری
   obstacles   String?
@@ -842,6 +844,7 @@ model CouncilDoc {
   assignment  Assignment?
 
   @@index([meetingId])
+  @@index([planTitle])
   @@map("council_docs")
 }
 

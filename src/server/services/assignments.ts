@@ -373,6 +373,7 @@ function councilDocData(c?: CouncilInfoInput | null, context?: string | null) {
           authority: c.authority || null,
           adoptedDate: c.adoptedDateKey ? keyToDateUTC(c.adoptedDateKey) : null,
           meetingId: c.meetingId ?? null,
+          planTitle: c.planTitle || null,
           steps: (c.steps ?? []) as unknown as Prisma.InputJsonValue,
           obstacles: c.obstacles ?? null,
           finalResult: c.finalResult ?? null,

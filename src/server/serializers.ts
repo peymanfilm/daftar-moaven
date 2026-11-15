@@ -379,7 +379,13 @@ export function serializeAssignment(a: AssignmentWithRelations, opts?: { list?: 
     /* اطلاعات اختصاصی مصوبه — منبع واحد برای پنجرهٔ «مصوبات»
        ردیف‌های قدیمی که هیچ دادهٔ مصوبه ندارند عمداً council نمی‌گیرند. */
     council:
-      a.councilDoc && (a.councilDoc.text || a.councilDoc.authority || a.councilDoc.adoptedDate || a.councilDoc.subject)
+      a.councilDoc &&
+      (a.councilDoc.text ||
+        a.councilDoc.authority ||
+        a.councilDoc.adoptedDate ||
+        a.councilDoc.subject ||
+        a.councilDoc.planTitle ||
+        (Array.isArray(a.councilDoc.steps) && a.councilDoc.steps.length > 0))
         ? {
             // موضوع مصوبه — حتی در فهرست می‌آید تا پنجرهٔ «مصوبات» ستون موضوع واقعی داشته باشد
             ...(a.councilDoc.subject ? { subject: a.councilDoc.subject } : {}),
@@ -390,6 +396,8 @@ export function serializeAssignment(a: AssignmentWithRelations, opts?: { list?: 
               : dateUTCToKey(a.regDate)!,
             authority: a.councilDoc.authority ?? "—",
             ...(a.councilDoc.meetingId ? { meetingId: a.councilDoc.meetingId } : {}),
+            // نام طرح مرتبط — در فهرست هم می‌آید (چیپ طرح و نمای طرح‌ها بدون درخواست اضافه)
+            ...(a.councilDoc.planTitle ? { planTitle: a.councilDoc.planTitle } : {}),
             steps: Array.isArray(a.councilDoc.steps)
               ? (a.councilDoc.steps as unknown as { id: string; title: string; done: boolean }[])
               : [],
