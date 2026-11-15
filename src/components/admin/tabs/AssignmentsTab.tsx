@@ -454,16 +454,6 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
                         </span>
                         <span className="block min-w-0 flex-1 truncate font-bold">{a.title}</span>
                       </span>
-                      {/* شرح اقدام مورد انتظار — تا دو خط زیر موضوع */}
-                      {a.expectedAction && (
-                        <span
-                          className="mt-1.5 block line-clamp-2 text-[12.5px] leading-5 text-cmuted"
-                          title={a.expectedAction}
-                        >
-                          <span className="font-bold text-cprimary/90">اقدام مورد انتظار: </span>
-                          {a.expectedAction}
-                        </span>
-                      )}
                     </Td>
                     <Td className="text-csoft">{DOC_TYPE_LABEL[a.docType]}</Td>
                     <Td>
