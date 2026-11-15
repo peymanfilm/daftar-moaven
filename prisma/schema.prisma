@@ -860,6 +860,10 @@ model MemoDoc {
   completionDate DateTime?
   /// ابلاغیهٔ اقدام‌دار — ابلاغیهٔ اطلاع‌رسانی (false) هرگز تأخیردار محسوب نمی‌شود
   needsAction    Boolean         @default(true)
+  /// طرح مرتبط با ابلاغیه — برخی ابلاغیه‌ها نیازمند تدوین/اجرای طرح‌اند
+  planTitle      String?
+  /// مراحل طرح (فازبندی) — آرایه‌ای از { id, title, done }؛ پیشرفت از نسبت مراحل انجام‌شده
+  steps          Json?
   recipients     MemoRecipient[]
   assignment     Assignment?
 

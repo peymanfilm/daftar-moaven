@@ -7,7 +7,7 @@ import { assignmentVisibility, type Viewer } from "../scope";
 import { assertPermission, hasFullDomain } from "../access";
 import { dateUTCToKey, keyToDateUTC, todayKey } from "../date";
 import { diffDaysKeys } from "@/lib/jalali";
-import type { CreateAssignmentInput } from "../validators";
+import type { CreateAssignmentInput, MemoPlanStepsInput } from "../validators";
 import { createNotif } from "./notifs";
 import type { AuthUser } from "../auth";
 
@@ -349,6 +349,8 @@ function memoDocData(
           needsAction: c.needsAction,
           ...(c.result ? { result: c.result } : {}),
           ...(c.completionDateKey ? { completionDate: keyToDateUTC(c.completionDateKey) } : {}),
+          planTitle: c.planTitle || null,
+          steps: (c.steps ?? []) as unknown as Prisma.InputJsonValue,
           recipients: { create: recipients ?? [] },
         }
       : {}),
@@ -357,6 +359,13 @@ function memoDocData(
 
 /** پیشرفت محاسبه‌شده از نسبت مراحل انجام‌شده — null یعنی مرحله‌ای تعریف نشده */
 function councilProgress(c?: CouncilInfoInput | null): number | null {
+  const steps = c?.steps ?? [];
+  if (steps.length === 0) return null;
+  return Math.round((steps.filter((s) => s.done).length / steps.length) * 100);
+}
+
+/** پیشرفت ابلاغیه از مراحل طرح — null یعنی مرحله‌ای تعریف نشده */
+function memoProgress(c?: CircularInfoInput | null): number | null {
   const steps = c?.steps ?? [];
   if (steps.length === 0) return null;
   return Math.round((steps.filter((s) => s.done).length / steps.length) * 100);
@@ -459,8 +468,8 @@ export async function createAssignment(input: CreateAssignmentInput, actorId: st
             : rest.docType === "memo"
               ? { memoDoc: { create: memoDocData(circular, docContext, memoRecipients) } }
               : {}),
-      // اگر مصوبه مرحله دارد، پیشرفت از نسبت مراحل انجام‌شده شروع می‌شود
-      progress: councilProgress(council) ?? 0,
+      // اگر مصوبه/ابلاغیهٔ طرح‌دار مرحله دارد، پیشرفت از نسبت مراحل انجام‌شده شروع می‌شود
+      progress: councilProgress(council) ?? memoProgress(circular) ?? 0,
       lastAction: `ثبت و ابلاغ دستور به کارتابل ${executorUsers.map((u) => u.roleTitle).join("، ")}`,
       status: "active",
       createdBy: { connect: { id: actorId } },
@@ -592,6 +601,8 @@ export async function updateAssignment(
                   },
                 }
               : { create: memoDocData(circular, docContext, memoRecipientsUpdate ?? []) },
+            // اگر ابلاغیهٔ طرح‌دار مرحله دارد، پیشرفت از نسبت مراحل انجام‌شده هم‌گام می‌شود
+            ...(memoProgress(circular) !== null ? { progress: memoProgress(circular)! } : {}),
           }
         : {}),
       // اطلاعات اختصاصی دستور شفاهی — در صورت ارسال بارfare جدید
@@ -1059,6 +1070,53 @@ export async function listFollowUps(assignmentId: string, user: AuthUser) {
     where: { assignmentId },
     include: { createdBy: actorSelect },
     orderBy: { createdAt: "desc" },
+  });
+}
+
+/**
+ * ویرایش طرح و مراحل (فازبندی) ابلاغیه — مجریان (مدیرکل‌ها) و دفتر.
+ * هر مدیرکلِ مجری می‌تواند مراحل طرح را بنویسد و وضعیت انجام هر مرحله را ثبت کند؛
+ * پیشرفت تکلیف از نسبت مراحل انجام‌شده محاسبه و هم‌گام می‌شود تا در همهٔ صفحات
+ * «در چه مرحله‌ای هستیم» یکدست دیده شود. تغییر به‌عنوان رویداد ثبت می‌شود.
+ */
+export async function updateMemoPlanSteps(
+  id: string,
+  input: MemoPlanStepsInput,
+  user: AuthUser,
+) {
+  const a = await getAssignment(id);
+  assertCanAct(a, user);
+  if (a.docType !== "memo" || !a.memoDoc) {
+    throw ApiError.badRequest("طرح و مراحل فقط روی ابلاغیه‌ها قابل ویرایش است");
+  }
+  const doneCount = input.steps.filter((s) => s.done).length;
+  const progress = input.steps.length
+    ? Math.round((doneCount / input.steps.length) * 100)
+    : null;
+  const planTitle = input.planTitle || a.memoDoc.planTitle || null;
+  return prisma.$transaction(async (tx) => {
+    return tx.assignment.update({
+      where: { id },
+      data: {
+        memoDoc: {
+          update: {
+            planTitle: input.planTitle || null,
+            steps: input.steps as unknown as Prisma.InputJsonValue,
+          },
+        },
+        ...(progress !== null ? { progress } : {}),
+        events: {
+          create: {
+            action: "progress",
+            detail: input.steps.length
+              ? `به‌روزرسانی طرح «${planTitle ?? "بدون عنوان"}» — فاز ${doneCount}/${input.steps.length}${progress !== null ? ` — پیشرفت ${progress}٪` : ""}`
+              : `به‌روزرسانی طرح «${planTitle ?? "بدون عنوان"}» — مراحل حذف شد`,
+            actorId: user.id,
+          },
+        },
+      },
+      include: assignmentInclude,
+    });
   });
 }
 

@@ -10,6 +10,7 @@ import type { DocType } from "@/lib/types";
 import { BottomNav } from "./BottomNav";
 import { PhoneFrame } from "./PhoneFrame";
 import { LoginScreen } from "./LoginScreen";
+import { LoadingLogo } from "./LoadingLogo";
 import { shouldEnterAdminPanel } from "@/lib/web-entry";
 import { HomeScreen } from "./HomeScreen";
 import { OverviewScreen } from "./OverviewScreen";
@@ -102,19 +103,10 @@ export function AppShell() {
   }, [loggedIn, me]);
 
   if (!hydrated) {
+    // لودینگ با لوگوی برنامه — به‌جای نشانگر عمومی
     return (
       <PhoneFrame>
-        <div className="flex h-full flex-col items-center justify-center gap-4 bg-cbg">
-          <div className="ring-pulse rounded-full p-6 text-cprimary">
-            <svg width="52" height="52" viewBox="0 0 128 128" aria-hidden>
-              <rect x="38" y="66" width="12" height="26" rx="3" fill="currentColor" opacity=".8" />
-              <rect x="56" y="54" width="12" height="38" rx="3" fill="currentColor" />
-              <rect x="74" y="42" width="12" height="50" rx="3" fill="currentColor" opacity=".8" />
-              <path d="M60 62 L76 80 L100 50" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <p className="text-[14px] font-bold text-cmuted">در حال بارگذاری کارساز...</p>
-        </div>
+        <LoadingLogo />
       </PhoneFrame>
     );
   }

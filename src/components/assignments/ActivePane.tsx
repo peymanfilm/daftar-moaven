@@ -12,7 +12,7 @@ import { Hourglass, Inbox } from "lucide-react";
 import { useApp } from "@/lib/store";
 import type { Assignment } from "@/lib/types";
 import { ASSIGNMENT_STATUS_LABEL, DOC_TYPE_LABEL } from "@/lib/types";
-import { IMPORTANCE_STYLE, REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
+import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
 import { minutesToDeadline, deadlineInfo } from "@/lib/deadlines";
 import { norm } from "@/lib/persian";
 import { toFa } from "@/lib/format";
@@ -105,19 +105,17 @@ export function ActivePane({
     () =>
       list.map((a) => {
         const dl = deadlineInfo(a, now);
-        const imp = IMPORTANCE_STYLE[a.importance];
         const late = a.status === "active" && minutesToDeadline(a, now) < 0;
         return {
           id: a.id,
           title: a.title,
           meta: DOC_TYPE_LABEL[a.docType],
           badge: a.letterNo !== "—" ? a.letterNo : undefined,
-          action: a.expectedAction,
           dg: personById(a.mainDgId),
           execCount: a.mainDgIds?.length ?? 1,
           ccCount: a.ccDgIds.length,
-          statusLabel: a.status === "active" ? imp.label : ASSIGNMENT_STATUS_LABEL[a.status],
-          statusTone: a.status === "awaiting_ext" ? "warn" : a.status === "awaiting_closure" ? "primary" : a.importance === "critical" ? "danger" : a.importance === "urgent" ? "warn" : "muted",
+          statusLabel: ASSIGNMENT_STATUS_LABEL[a.status],
+          statusTone: a.status === "awaiting_ext" ? "warn" : a.status === "awaiting_closure" ? "primary" : "muted",
           deadlineText: dl.text,
           deadlineTone: dl.tone,
           progress: a.progress,

@@ -291,7 +291,6 @@ export function CircularsPane({
           title: a.title,
           meta: `ارسال: ${personById(a.mainDgId).name} · ابلاغ: ${fmtJDate(circular.publishDateKey ?? a.regDateKey)}`,
           badge: a.letterNo !== "—" ? a.letterNo : circular.source ?? undefined,
-          action: a.expectedAction,
           dg: personById(a.mainDgId),
           execCount: a.mainDgIds?.length ?? 1,
           ccCount: 0,

@@ -451,3 +451,20 @@ button {
     scroll-behavior: auto !important;
   }
 }
+
+/* لوگوی برنامه به‌عنوان لودینگ — تنفس ملایم، بدون سایه و گرادیان (الزام طراحی تخت) */
+@keyframes logo-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.9);
+    opacity: 0.6;
+  }
+}
+
+.loading-logo-pulse {
+  animation: logo-breathe 1.4s ease-in-out infinite;
+}

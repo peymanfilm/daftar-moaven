@@ -284,12 +284,6 @@ jobs:
             exit 1
           fi
 
-      - name: Build debug APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
-
       - name: Build signed release APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
@@ -308,13 +302,20 @@ jobs:
           "${BUILD_TOOLS}apksigner" verify --print-certs "$APK"
           ls -lh "$APK"
 
+      # خروجی نهایی فقط یک فایل است: APK امضاشدهٔ release با نام نسخه —
+      # نه دو پوشهٔ debug/release و نه دو فایل موازی
+      - name: Produce single final APK file
+        run: |
+          set -euo pipefail
+          VER="${{ vars.APK_VERSION_TAG || '1.8.0' }}"
+          cp android/app/build/outputs/apk/release/app-release.apk "Karsaz-${VER}.apk"
+          ls -lh "Karsaz-${VER}.apk"
+
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: karsaz-apk
-          path: |
-            android/app/build/outputs/apk/debug/*.apk
-            android/app/build/outputs/apk/release/*.apk
+          path: Karsaz-*.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -326,6 +327,5 @@ jobs:
             ساخته‌شدهٔ خودکار توسط GitHub Actions — APK امضاشده و نصب‌پذیر.
             نسخه: ${{ vars.APK_VERSION_TAG || '1.8.0' }} — versionCode: ${{ env.APK_VERSION_CODE || 1002 }}
             کامیت: ${{ github.sha }}
-          files: |
-            android/app/build/outputs/apk/release/app-release.apk
+          files: Karsaz-*.apk
           fail_on_unmatched_files: true
