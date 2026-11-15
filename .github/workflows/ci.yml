@@ -34,9 +34,19 @@ jobs:
   # ۳) تا ۲۵ دقیقه هر ۶۰ ثانیه /build-stamp.json پروب می‌شود؛ تطابق مهر = استقرار موفق
   deploy:
     runs-on: ubuntu-latest
+    # استقرار پس از APK — تا فایل APK تازه در public/apk سرو شود (گیت به‌روزرسانی)
+    needs: apk
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # APK امضاشدهٔ همین اجرا — روی ghestet.ir/apk/ سرو می‌شود چون مخزن خصوصی
+      # است و لینک GitHub Release از گوشی (بدون احراز هویت) دانلود نمی‌شود
+      - name: Download APK artifact (serve from site)
+        uses: actions/download-artifact@v4
+        with:
+          name: karsaz-apk
+          path: public/apk
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -211,7 +221,7 @@ jobs:
       - name: Stamp APK version (versionCode = 1000 + run number)
         run: |
           set -euo pipefail
-          VER="${{ vars.APK_VERSION_TAG || '1.8.1' }}"
+          VER="1.8.1"
           CODE="$((1000 + ${{ github.run_number }}))"
           echo "APK_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
           sed -i -E "s/( *)versionCode[ ]+[0-9]+/\\1versionCode ${CODE}/" android/app/build.gradle
@@ -309,7 +319,7 @@ jobs:
       - name: Produce single final APK file
         run: |
           set -euo pipefail
-          VER="${{ vars.APK_VERSION_TAG || '1.8.1' }}"
+          VER="1.8.1"
           cp android/app/build/outputs/apk/release/app-release.apk "Karsaz-${VER}.apk"
           ls -lh "Karsaz-${VER}.apk"
 
@@ -323,11 +333,11 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ vars.APK_VERSION_TAG || '1.8.1' }}
-          name: Karsaz ${{ vars.APK_VERSION_TAG || '1.8.1' }}
+          tag_name: v1.8.1
+          name: Karsaz 1.8.1
           body: |
             ساخته‌شدهٔ خودکار توسط GitHub Actions — APK امضاشده و نصب‌پذیر.
-            نسخه: ${{ vars.APK_VERSION_TAG || '1.8.1' }} — versionCode: ${{ env.APK_VERSION_CODE || 1002 }}
+            نسخه: 1.8.1 — versionCode: ${{ env.APK_VERSION_CODE || 1002 }}
             کامیت: ${{ github.sha }}
           files: Karsaz-*.apk
           fail_on_unmatched_files: true
