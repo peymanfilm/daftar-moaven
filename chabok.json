@@ -1,6 +1,7 @@
 {
   "service": "karsaz-app",
   "env": {
-    "DATABASE_URL": "postgresql://postgres:oqLnNBXbsZpgwLbI@services.irn13.chabokan.net:19748/gloria?schema=public"
+    "DATABASE_URL": "postgresql://postgres:oqLnNBXbsZpgwLbI@services.irn13.chabokan.net:19748/gloria?schema=public",
+    "APP_RELEASE_WEBHOOK_TOKEN": "2d8b8eec1fbc65c08c9eeca0d3c99e3dcb349ca4637eed77a943a16996b2d334"
   }
 }

@@ -154,6 +154,32 @@ jobs:
           SERVICE="$(node -p "require('./chabok.json').service")"
           chabok service logs --service "$SERVICE" | tail -25 || true
 
+      # انتشار خودکار رکورد گیت به‌روزرسانی — هر نسخهٔ جدید خودش پیغام می‌دهد
+      # (بعد از تأیید استقرار اجرا می‌شود تا لینک دانلود حتماً زنده باشد)
+      - name: Auto-publish app release (update gate)
+        run: |
+          set -euo pipefail
+          APK_FILE="$(ls public/apk/Karsaz-*.apk | head -1)"
+          VER="$(echo "$APK_FILE" | grep -oP 'Karsaz-\K[0-9]+\.[0-9]+\.[0-9]+')"
+          NOTES="$(git log -1 --pretty=%s | head -c 300)"
+          PAYLOAD="$(VER="$VER" NOTES="$NOTES" node -e "
+            const v = process.env.VER;
+            console.log(JSON.stringify({
+              version: v,
+              minVersion: v,
+              apkUrl: 'https://ghestet.ir/apk/Karsaz-' + v + '.apk',
+              notes: ('به‌روزرسانی ' + v + ' — ' + process.env.NOTES).slice(0, 4000),
+              force: true,
+            }));
+          ")"
+          TOKEN="$(node -p "require('./chabok.json').env.APP_RELEASE_WEBHOOK_TOKEN")"
+          echo "انتشار خودکار نسخهٔ $VER …"
+          curl -sf --max-time 30 -X POST "https://ghestet.ir/api/app-release/auto" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD"
+          echo "✅ رکورد گیت به‌روزرسانی منتشر شد — گوشی‌های قدیمی‌تر پیغام به‌روزرسانی می‌گیرند."
+
   # ============================================================
   # ۲) ساخت APK اندروید
   # ============================================================
