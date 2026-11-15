@@ -5,7 +5,7 @@
 // وضعیت مصوبه: باز/در حال اجرا، تکمیل‌شده (بایگانی)، دارای تأخیر (باز و مهلت‌گذشته).
 
 import { useMemo, useState } from "react";
-import { Gavel, Plus } from "lucide-react";
+import { Gavel, Layers, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { hasAnyPerm } from "@/lib/menu-registry";
@@ -18,7 +18,7 @@ import { deadlineInfo } from "@/lib/deadlines";
 import { useNow } from "@/hooks/use-now";
 import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
 import { readRf, readDg } from "@/lib/url-route";
-import { AssignmentList, KpiChip, ListToolbar, SearchInput, type AssignmentRowSpec, ListEmptyState } from "./shared";
+import { AssignmentList, KpiChip, ListToolbar, SearchInput, type AssignmentRowSpec, ListEmptyState, type ListView } from "./shared";
 
 type Period = "week" | "month" | "quarter" | "all";
 type StateFilter = "all" | "open" | "done" | "late";
@@ -80,7 +80,7 @@ export function CouncilsPane({
     return rf === "open" || rf === "done" || rf === "late" ? rf : "all";
   });
   const [dg, setDg] = useState<string>(() => initialDg ?? readDg() ?? "");
-  const [view, setView] = useState<"cards" | "table">("cards");
+  const [view, setView] = useState<ListView>("cards");
 
   // مرجع‌های تصویب موجود (برای فیلتر)
   const authorities = useMemo(() => {
@@ -159,13 +159,14 @@ export function CouncilsPane({
 
   // خروجی CSV از فهرست فیلترشده
   const exportCsv = () => {
-    const header = ["موضوع", "مرجع تصویب", "تاریخ تصویب", "مسئول اجرا", "مهلت اجرا", "پیشرفت", "وضعیت", "مراحل انجام‌شده", "تاریخ تکمیل", "نتیجه نهایی"];
+    const header = ["موضوع", "طرح مرتبط", "مرجع تصویب", "تاریخ تصویب", "مسئول اجرا", "مهلت اجرا", "پیشرفت", "وضعیت", "فازهای انجام‌شده", "تاریخ تکمیل", "نتیجه نهایی"];
     const rows = list.map((a) => {
       const st = councilStateOf(a, now);
       const steps = a.council?.steps ?? [];
       return [
         // موضوع مصوبه اگر ثبت شده باشد همان است؛ وگرنه عنوان تکلیف (رفتار پیشین)
         a.council?.subject ?? a.title,
+        a.council?.planTitle ?? "—",
         a.council?.authority ?? "—",
         fmtJDate(a.council?.adoptedDateKey ?? a.regDateKey),
         personById(a.mainDgId).name,
@@ -190,6 +191,32 @@ export function CouncilsPane({
     toast.success("خروجی CSV از فهرست فیلترشده دانلود شد");
   };
 
+  // گروه‌بندی فازبندی به تفکیک طرح — مصوبات بدون طرح در این نما نمی‌آیند (در کارت/جدول هستند)
+  const plans = useMemo(() => {
+    const map = new Map<
+      string,
+      { title: string; items: typeof list; phasesTotal: number; phasesDone: number; progressSum: number }
+    >();
+    for (const a of list) {
+      const t = a.council?.planTitle?.trim();
+      if (!t) continue;
+      const steps = a.council?.steps ?? [];
+      const cur =
+        map.get(t) ?? { title: t, items: [], phasesTotal: 0, phasesDone: 0, progressSum: 0 };
+      cur.items.push(a);
+      cur.phasesTotal += steps.length;
+      cur.phasesDone += steps.filter((x) => x.done).length;
+      cur.progressSum += councilProgressFromSteps(a.council) ?? a.progress;
+      map.set(t, cur);
+    }
+    // کم‌پیشرفت‌ترین طرح اول — اولویت پیگیری
+    return [...map.values()].sort((x, y) => {
+      const px = x.items.length ? x.progressSum / x.items.length : 0;
+      const py = y.items.length ? y.progressSum / y.items.length : 0;
+      return px - py;
+    });
+  }, [list]);
+
   const clearFilters = () => {
     setQ("");
     setPeriod("all");
@@ -211,9 +238,10 @@ export function CouncilsPane({
           // موضوع واقعی مصوبه — اگر «موضوع مصوبه» ثبت شده باشد همان نمایش داده می‌شود
           title: a.council?.subject ?? a.title,
           meta:
-            steps.length > 0
-              ? `تصویب: ${fmtJDate(a.council?.adoptedDateKey ?? a.regDateKey)} — مراحل: ${toFa(doneSteps)}/${toFa(steps.length)}`
-              : `تصویب: ${fmtJDate(a.council?.adoptedDateKey ?? a.regDateKey)}`,
+            (steps.length > 0
+              ? `تصویب: ${fmtJDate(a.council?.adoptedDateKey ?? a.regDateKey)} — فازها: ${toFa(doneSteps)}/${toFa(steps.length)}`
+              : `تصویب: ${fmtJDate(a.council?.adoptedDateKey ?? a.regDateKey)}`) +
+            (a.council?.planTitle ? ` — طرح: ${a.council.planTitle}` : ""),
           badge: a.council?.authority ?? undefined,
           action: a.expectedAction,
           dg: personById(a.mainDgId),
@@ -297,9 +325,103 @@ export function CouncilsPane({
         </div>
       </div>
 
-      {/* ۳) فهرست */}
-      <ListToolbar view={view} onViewChange={setView} onExport={exportCsv} canExport={list.length > 0} resultCount={list.length} />
-      <AssignmentList
+      {/* ۳) فهرست — کارت/جدول یا نمای طرح‌ها (فازبندی تجمیعی) */}
+      <ListToolbar
+        view={view}
+        onViewChange={setView}
+        onExport={exportCsv}
+        canExport={list.length > 0}
+        resultCount={list.length}
+        showPlans
+        onPlansView={() => setView("plans")}
+      />
+      {view === "plans" ? (
+        plans.length === 0 ? (
+          <ListEmptyState
+            icon={<Layers size={26} />}
+            title="طرحی ثبت نشده است"
+            hint="در فرم مصوبه، فیلد «طرح مرتبط» را پر کنید؛ طرح‌هایی که در هیچ پروژه‌ای ثبت نشده‌اند هم با تایپ آزاد همین‌جا دیده می‌شوند."
+          />
+        ) : (
+          <div className="space-y-3">
+            {plans.map((p) => {
+              const avg = p.items.length ? Math.round(p.progressSum / p.items.length) : 0;
+              return (
+                <section key={p.title} className="rounded-2xl border border-cborder bg-ccard2 p-3.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary"
+                      aria-hidden
+                    >
+                      <Layers size={17} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14.5px] font-extrabold text-ctext">{p.title}</p>
+                      <p className="num text-[11.5px] font-bold text-cmuted">
+                        {toFa(p.items.length)} مصوبه — فازها: {toFa(p.phasesDone)}/{toFa(p.phasesTotal)}
+                      </p>
+                    </div>
+                    <div className="flex w-36 items-center gap-2">
+                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-cmuted/15">
+                        <span className="block h-full rounded-full bg-cprimary" style={{ width: `${avg}%` }} />
+                      </span>
+                      <span className="num text-[11.5px] font-bold text-cmuted">٪{toFa(avg)}</span>
+                    </div>
+                  </div>
+                  <ul className="mt-2.5 space-y-1.5">
+                    {[...p.items]
+                      .sort((a, b) =>
+                        (a.deadlineDateKey + String(a.deadlineMin).padStart(4, "0")).localeCompare(
+                          b.deadlineDateKey + String(b.deadlineMin).padStart(4, "0"),
+                        ),
+                      )
+                      .map((a) => {
+                        const steps = a.council?.steps ?? [];
+                        const done = steps.filter((x) => x.done).length;
+                        const st = councilStateOf(a, now);
+                        return (
+                          <li key={a.id}>
+                            <button
+                              type="button"
+                              onClick={() => onOpenDetail(a.id)}
+                              className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-cborder bg-ccard px-3 py-2 text-right transition-colors hover:border-cprimary/40"
+                            >
+                              <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-ctext">
+                                {a.council?.subject ?? a.title}
+                              </span>
+                              <span className="truncate text-[11.5px] font-semibold text-cmuted">
+                                {personById(a.mainDgId).name}
+                              </span>
+                              <span className="num rounded-full bg-cmuted/12 px-2 py-0.5 text-[11px] font-bold text-cmuted">
+                                فاز {toFa(done)}/{toFa(steps.length)}
+                              </span>
+                              <span
+                                className={
+                                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold " +
+                                  (st === "done"
+                                    ? "bg-csuccess/12 text-csuccess"
+                                    : st === "late"
+                                      ? "bg-cdanger/12 text-cdanger"
+                                      : "bg-cprimary-soft text-cprimary")
+                                }
+                              >
+                                {st === "done" ? "تکمیل" : st === "late" ? "تأخیر" : "باز"}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </section>
+              );
+            })}
+            <p className="text-[11.5px] leading-5 text-cmuted">
+              طرح‌های این نما از فیلد «طرح مرتبط» فرم مصوبه می‌آیند؛ مصوبات بدون طرح در نمای کارت و جدول هستند. کم‌پیشرفت‌ترین طرح بالای فهرست است.
+            </p>
+          </div>
+        )
+      ) : (
+        <AssignmentList
         rows={rows}
         view={view}
         onOpenDetail={onOpenDetail}
@@ -314,6 +436,7 @@ export function CouncilsPane({
           />
         }
       />
+      )}
 
       {/* ۴) گزارش اختصاصی */}
       <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">

@@ -8,7 +8,7 @@
 // طراحی تخت با توکن‌های تم — بدون گرادیان و رنگ hard-code.
 
 import type { ReactNode } from "react";
-import { Download, LayoutList, Search, Table2, X } from "lucide-react";
+import { Download, Layers, LayoutList, Search, Table2, X } from "lucide-react";
 import { toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
 import type { Person } from "@/lib/types";
@@ -138,18 +138,27 @@ export function SearchInput({
 
 // ---------------- نوار ابزار فهرست (نما + خروجی) ----------------
 
+/** نمای فهرست — «plans» فقط در پنل مصوبات (طرح‌ها) فعال می‌شود */
+export type ListView = "cards" | "table" | "plans";
+
 export function ListToolbar({
   view,
   onViewChange,
   onExport,
   canExport,
   resultCount,
+  showPlans,
+  onPlansView,
 }: {
-  view: "cards" | "table";
-  onViewChange: (v: "cards" | "table") => void;
+  view: ListView;
+  onViewChange: (v: Exclude<ListView, "plans">) => void;
+  /** فعال‌سازی نمای «طرح‌ها» — فقط پنل مصوبات می‌فرستد */
+  onPlansView?: () => void;
   onExport?: () => void;
   canExport?: boolean;
   resultCount: number;
+  /** نمایش دکمهٔ نمای «طرح‌ها» — فازبندی تجمیعی طرح‌های مصوبات */
+  showPlans?: boolean;
 }) {
   return (
     <div className="flex items-center gap-1.5 pb-1">
@@ -179,6 +188,21 @@ export function ListToolbar({
         >
           <Table2 size={14} aria-hidden />
         </button>
+        {showPlans && onPlansView && (
+          <button
+            type="button"
+            onClick={onPlansView}
+            aria-pressed={view === "plans"}
+            aria-label="نمای طرح‌ها — فازبندی تجمیعی"
+            className={
+              "flex h-8 items-center gap-1 rounded-lg border px-2 text-[11.5px] font-bold transition-colors " +
+              (view === "plans" ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard2 text-cmuted")
+            }
+          >
+            <Layers size={14} aria-hidden />
+            طرح‌ها
+          </button>
+        )}
         {onExport && (
           <button
             type="button"

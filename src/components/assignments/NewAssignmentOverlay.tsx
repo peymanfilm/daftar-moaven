@@ -168,6 +168,7 @@ export function NewAssignmentOverlay({
     setReplyDateKey(e.corr?.replyDateKey ?? "");
     setCouncilText(e.council?.text ?? "");
     setCouncilMeetingId(e.council?.meetingId ?? "");
+    setCouncilPlanTitle(e.council?.planTitle ?? "");
     setCouncilSteps(e.council?.steps ?? []);
     setNeedsAction(e.circular?.needsAction ?? true);
   }, [editingFull]);
@@ -215,6 +216,8 @@ export function NewAssignmentOverlay({
   // موضوع مصوبه — گزینهٔ جدید؛ اگر پر شود عنوان تکلیف در کارتابل همین موضوع می‌شود
   const [councilSubject, setCouncilSubject] = useState(editing?.council?.subject ?? "");
   const [councilMeetingId, setCouncilMeetingId] = useState(editing?.council?.meetingId ?? "");
+  // طرح مرتبط با مصوبه — آزاد؛ طرح‌های ثبت‌نشده در هیچ پروژه‌ای هم همین‌جا ثبت و در تب «طرح‌ها» دیده می‌شوند
+  const [councilPlanTitle, setCouncilPlanTitle] = useState(editing?.council?.planTitle ?? "");
   const [councilSteps, setCouncilSteps] = useState<CouncilStep[]>(editing?.council?.steps ?? []);
   const [stepDraft, setStepDraft] = useState("");
   // ابلاغیهٔ اقدام‌دار (فقط docType=memo) — اطلاع‌رسانی هرگز تأخیردار نیست
@@ -356,6 +359,7 @@ export function NewAssignmentOverlay({
               adoptedDateKey: regDateKey,
               authority: docContext.trim(),
               ...(councilMeetingId ? { meetingId: councilMeetingId } : {}),
+              ...(councilPlanTitle.trim() ? { planTitle: councilPlanTitle.trim() } : {}),
               steps: councilSteps,
             } satisfies CouncilInfo,
           }
@@ -761,7 +765,28 @@ export function NewAssignmentOverlay({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-[13.5px] font-bold text-csoft">مراحل اجرا</label>
+                <label className="mb-1.5 block text-[13.5px] font-bold text-csoft">طرح مرتبط</label>
+                <input
+                  value={councilPlanTitle}
+                  onChange={(e) => setCouncilPlanTitle(e.target.value)}
+                  placeholder="مثال: طرح توسعه فضای سبز شهری"
+                  aria-label="نام طرح مرتبط با مصوبه"
+                  list="plan-title-options"
+                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] outline-none focus:border-cprimary/60"
+                />
+                {/* پیشنهاد طرح‌ها — طرح‌هایی که قبلاً در تکالیف آمده‌اند، حتی اگر پروژهٔ رسمی نداشته باشند */}
+                <datalist id="plan-title-options">
+                  {[...new Set(assignments.map((a) => a.council?.planTitle).filter((x): x is string => Boolean(x)))].map((t) => (
+                    <option key={t} value={t} />
+                  ))}
+                </datalist>
+                <p className="mt-1 text-[11.5px] leading-4 text-cmuted">
+                  اگر طرح در سامانه ثبت نشده باشد، همین‌جا با تایپ آزاد ثبت می‌شود و در تب «طرح‌ها» پنجرهٔ مصوبات دیده می‌شود.
+                </p>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[13.5px] font-bold text-csoft">فازبندی طرح — مراحل اجرا</label>
                 {councilSteps.length > 0 && (
                   <ul className="mb-2 space-y-1.5">
                     {councilSteps.map((s) => (
@@ -817,7 +842,7 @@ export function NewAssignmentOverlay({
                   </button>
                 </div>
                 <p className="mt-1.5 text-[11.5px] text-cmuted">
-                  درصد پیشرفت از نسبت مراحل انجام‌شده محاسبه می‌شود.
+                  فازهای اجرای طرح را همین‌جا تعریف کنید؛ درصد پیشرفت از نسبت فازهای انجام‌شده محاسبه می‌شود.
                 </p>
               </div>
             </div>
@@ -1209,10 +1234,16 @@ export function NewAssignmentOverlay({
                   <p className="mt-1 whitespace-pre-line text-[13px] leading-5">{councilText.trim()}</p>
                 </div>
               )}
+              {isCouncil && councilPlanTitle.trim() && (
+                <div className="rounded-xl bg-cbg px-3 py-2">
+                  <div className="text-cmuted">طرح مرتبط</div>
+                  <p className="mt-1 text-[13px] font-bold">{councilPlanTitle.trim()}</p>
+                </div>
+              )}
               {isCouncil && councilSteps.length > 0 && (
                 <div className="col-span-2 rounded-xl bg-cbg px-3 py-2 text-[13px]">
-                  <span className="text-cmuted">مراحل اجرا: </span>
-                  <span className="font-bold">{toFa(councilSteps.length)} مرحله</span>
+                  <span className="text-cmuted">فازبندی طرح — مراحل اجرا: </span>
+                  <span className="font-bold">{toFa(councilSteps.length)} فاز</span>
                 </div>
               )}
             </div>
