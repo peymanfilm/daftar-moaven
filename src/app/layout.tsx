@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Toaster } from "sonner";
+import { ForceUpdateGate } from "@/components/app/ForceUpdateGate";
 
 export const metadata: Metadata = {
   title: "کارساز | معاونت اجرایی",
@@ -37,6 +38,8 @@ export default function RootLayout({
     <html lang="fa" dir="rtl" className="dark" suppressHydrationWarning>
       <body className="antialiased bg-cbg-deep text-ctext">
         {children}
+        {/* گیت به‌روزرسانی اپ موبایل — تمام‌صفحه، بالاتر از هر لایه؛ فقط روی نیتیو فعال است */}
+        <ForceUpdateGate />
         {/* toastOptions: صفر سایه روی توست‌ها (الزام طراحی تخت) */}
         <Toaster
           position="top-center"

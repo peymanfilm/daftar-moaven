@@ -23,6 +23,7 @@ import {
   Moon,
   RefreshCw,
   Save,
+  Smartphone,
   Sun,
   Sunrise,
 } from "lucide-react";
@@ -33,6 +34,7 @@ import { J_WEEKDAYS } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { Switch } from "@/components/shared/Switch";
 import { SmsSettingsCard } from "./SmsSettingsCard";
+import { AppReleaseCard } from "./AppReleaseCard";
 import { AdminButton, AdminCard, CardHeader, EmptyState } from "../ui";
 
 const PRESETS: { label: string; days: number[] }[] = [
@@ -42,7 +44,7 @@ const PRESETS: { label: string; days: number[] }[] = [
 ];
 
 /** بخش‌های تنظیمات — هر بخش یک تب با رندر شرطی */
-type SectionKey = "calendar" | "titles" | "display" | "notify" | "sms";
+type SectionKey = "calendar" | "titles" | "display" | "notify" | "sms" | "apprelease";
 
 const SECTIONS: { key: SectionKey; label: string; icon: React.ElementType }[] = [
   { key: "calendar", label: "تقویم و ساعات کاری", icon: CalendarDays },
@@ -50,6 +52,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: React.ElementType }[] = 
   { key: "display", label: "نمایش و ترجیحات", icon: Moon },
   { key: "notify", label: "اعلان‌ها و یادآوری", icon: BellRing },
   { key: "sms", label: "اتصال‌ها و پیامک", icon: MessageSquareText },
+  { key: "apprelease", label: "نسخهٔ اپ موبایل", icon: Smartphone },
 ];
 
 export function SettingsTab() {
@@ -493,6 +496,7 @@ export function SettingsTab() {
 
       {/* ============ اتصال‌ها و پیامک — تنظیمات حساس؛ کارت خودش مجوز دفتر را کنترل می‌کند ============ */}
       {section === "sms" && <SmsSettingsCard />}
+      {section === "apprelease" && <AppReleaseCard />}
     </div>
   );
 }
