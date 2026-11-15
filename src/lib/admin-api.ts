@@ -859,3 +859,43 @@ export async function fetchEffective(userId?: string): Promise<EffectiveAccess> 
 export async function fetchAccessAudit(take = 50, skip = 0): Promise<{ rows: AccessAuditRow[]; total: number }> {
   return apiGet<{ rows: AccessAuditRow[]; total: number }>(`/api/access/audit?take=${take}&skip=${skip}`);
 }
+
+// ---------------- نسخهٔ اپ موبایل (انتشار و اجبار به‌روزرسانی) ----------------
+
+/** نسخهٔ فعال اپ موبایل — همان چیزی که گیت به‌روزرسانی اپ می‌خواند */
+export interface AppReleaseCurrent {
+  version: string;
+  minVersion: string;
+  apkUrl: string;
+  notes: string;
+  force: boolean;
+  publishedAt: string;
+}
+
+/** یک ردیف تاریخچهٔ انتشار */
+export interface AppReleaseHistoryItem {
+  version: string;
+  minVersion: string;
+  force: boolean;
+  active: boolean;
+  apkUrl: string;
+  publishedAt: string;
+  publishedByName: string | null;
+}
+
+export async function fetchAppReleaseState(): Promise<{
+  current: AppReleaseCurrent | null;
+  history: AppReleaseHistoryItem[];
+}> {
+  return apiGet("/api/settings/app-release");
+}
+
+export async function publishAppRelease(input: {
+  version: string;
+  minVersion: string;
+  apkUrl: string;
+  notes: string;
+  force: boolean;
+}): Promise<{ current: AppReleaseCurrent }> {
+  return apiPost("/api/settings/app-release", input);
+}
