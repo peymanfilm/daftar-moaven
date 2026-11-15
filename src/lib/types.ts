@@ -633,6 +633,10 @@ export interface CircularInfo {
   completionDateKey?: string;
   /** ابلاغیهٔ اقدام‌دار؛ ابلاغیهٔ اطلاع‌رسانی هرگز تأخیردار نیست */
   needsAction?: boolean;
+  /** طرح مرتبط با ابلاغیه — تدوین/اجرای طرح با فازبندی پیگیری می‌شود */
+  planTitle?: string;
+  /** مراحل طرح — پیشرفت از نسبت مراحل انجام‌شده؛ هر مجری (مدیرکل) می‌تواند مراحل را بنویسد */
+  steps?: CouncilStep[];
 }
 
 export const CIRCULAR_STATUS_LABEL: Record<CircularStatus, string> = {

@@ -206,7 +206,6 @@ export function CorrespondencePane({
           title: a.title,
           meta: [a.corr?.sender, a.corr?.receiver].filter(Boolean).length ? `${a.corr?.sender ?? "—"} → ${a.corr?.receiver ?? "—"}` : undefined,
           badge: a.letterNo !== "—" ? a.letterNo : undefined,
-          action: a.expectedAction,
           dg: personById(a.mainDgId),
           execCount: a.mainDgIds?.length ?? 1,
           ccCount: a.ccDgIds.length,

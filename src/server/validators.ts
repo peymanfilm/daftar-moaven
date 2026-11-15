@@ -539,6 +539,9 @@ export const circularInfoSchema = z.object({
   completionDateKey: dateKey.nullish(),
   /** ابلاغیهٔ اطلاع‌رسانی (false) هرگز تأخیردار محسوب نمی‌شود */
   needsAction: z.boolean().default(true),
+  /** ابلاغیه نیازمند تدوین/اجرای طرح است — طرح با مراحل (فازبندی) پیگیری می‌شود */
+  planTitle: z.string().trim().max(200).optional(),
+  steps: z.array(councilStepSchema).max(50).optional(),
   recipients: z.array(circularRecipientSchema).default([]),
 });
 
@@ -780,3 +783,10 @@ export const appReleasePublishSchema = z.object({
   force: z.boolean().default(true),
 });
 export type AppReleasePublishInput = z.infer<typeof appReleasePublishSchema>;
+
+/** ویرایش طرح و مراحل (فازبندی) ابلاغیه — مجریان (مدیرکل‌ها) و دفتر روی تکلیف docType=memo */
+export const memoPlanStepsSchema = z.object({
+  planTitle: z.string().trim().max(200).default(""),
+  steps: z.array(councilStepSchema).max(50).default([]),
+});
+export type MemoPlanStepsInput = z.infer<typeof memoPlanStepsSchema>;

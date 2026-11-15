@@ -37,6 +37,7 @@ import { deadlineChipClass, deadlineInfo } from "@/lib/deadlines";
 import { jD } from "@/lib/persian";
 import { ReopenButton } from "@/components/shared/ReopenButton";
 import { ProgressRing } from "@/components/shared/ProgressRing";
+import { MemoPlanSection } from "@/components/assignments/MemoPlanSection";
 import { AttachmentsSection, FollowUpsSection } from "./AssignmentExtras";
 import { CircularRecipientsSection } from "./CircularRecipientsSection";
 import { AssignmentTimeline } from "./AssignmentTimeline";
@@ -455,6 +456,11 @@ function DetailView({
 
         {/* مخاطبان ابلاغیه — رؤیت و اقدام هر نفر جدا (فقط برای docType=memo) */}
         {a.docType === "memo" && <CircularRecipientsSection a={a} />}
+
+        {/* طرح و مراحل ابلاغیه — فازبندی قابل نگارش توسط هر مدیرکل مجری (و دفتر) */}
+        {a.docType === "memo" && (
+          <MemoPlanSection a={a} canWrite={role === "dg" || (actions?.canUpdate ?? false)} />
+        )}
 
         {/* مستندات و پیگیری‌ها — فقط برای ذی‌نفعان تکلیف (سرور هم همین را اعمال می‌کند) */}
         {role !== null && (

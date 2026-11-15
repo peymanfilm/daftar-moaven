@@ -428,6 +428,12 @@ export function serializeAssignment(a: AssignmentWithRelations, opts?: { list?: 
             : dateUTCToKey(a.regDate),
           source: a.memoDoc.source ?? "—",
           needsAction: a.memoDoc.needsAction,
+          ...(a.memoDoc.planTitle ? { planTitle: a.memoDoc.planTitle } : {}),
+          steps: (Array.isArray(a.memoDoc.steps) ? a.memoDoc.steps : []) as {
+            id: string;
+            title: string;
+            done: boolean;
+          }[],
           ...(a.memoDoc.result ? { result: a.memoDoc.result } : {}),
           ...(a.memoDoc.completionDate
             ? { completionDateKey: dateUTCToKey(a.memoDoc.completionDate) ?? undefined }

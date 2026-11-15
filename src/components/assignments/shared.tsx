@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { Download, Layers, LayoutList, Search, Table2, X } from "lucide-react";
 import { toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
+import { ProgressRing } from "@/components/shared/ProgressRing";
 import type { Person } from "@/lib/types";
 
 // ---------------- چیپ وضعیت ----------------
@@ -228,8 +229,6 @@ export interface AssignmentRowSpec {
   meta?: string;
   /** برچسب کوتاه کنار عنوان (شماره نامه/اندیکاتور) */
   badge?: string;
-  /** شرح اقدام مورد انتظار معاونت — تا دو خط در کارت لیست دیده می‌شود */
-  action?: string;
   dg: Person;
   /** تعداد کل مجریان — بیش از یکی یعنی تکلیف چندمجری و چیپ «+N مجری» نمایش داده می‌شود */
   execCount?: number;
@@ -281,19 +280,13 @@ function RowCard({ row, onOpenDetail }: { row: AssignmentRowSpec; onOpenDetail: 
     <div className="relative overflow-hidden rounded-2xl border border-cborder bg-ccard2 text-right transition-transform active:scale-[0.985]">
       <button type="button" onClick={() => onOpenDetail(row.id)} className="block w-full p-3.5 pl-4 text-right" aria-label={`جزئیات ${row.title}`}>
         <div className="flex items-start justify-between gap-2">
-          <h3 className="min-w-0 text-[15.5px] font-bold leading-6">{row.title}</h3>
+          <h3 className="min-w-0 flex-1 text-[15.5px] font-bold leading-6">{row.title}</h3>
+          {row.progress > 0 && <ProgressRing value={row.progress} size={40} stroke={4} />}
           {row.badge && (
             <span className="num shrink-0 rounded-full bg-ccard px-2 py-0.5 text-[11px] font-bold text-cmuted">{row.badge}</span>
           )}
         </div>
         {row.meta && <p className="mt-1 truncate text-[12.5px] text-cmuted">{row.meta}</p>}
-        {row.action && (
-          <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-[1.55] text-csoft" title={row.action}>
-            <span className="font-bold text-cprimary">اقدام مورد انتظار: </span>
-            {row.action}
-          </p>
-        )}
-
         <div className="mt-2 flex items-center gap-1.5">
           <Avatar name={row.dg.name} color={row.dg.color} src={row.dg.photo} size={20} />
           <span className="min-w-0 flex-1 truncate text-[12.5px] text-cmuted">{row.dg.name}</span>
@@ -315,14 +308,6 @@ function RowCard({ row, onOpenDetail }: { row: AssignmentRowSpec; onOpenDetail: 
           ))}
         </div>
 
-        {row.progress > 0 && (
-          <div className="mt-2 flex items-center gap-2">
-            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-cmuted/20">
-              <span className="block h-full rounded-full bg-cprimary" style={{ width: `${Math.min(100, Math.max(0, row.progress))}%` }} />
-            </span>
-            <span className="num shrink-0 text-[11.5px] font-bold text-csoft">٪{toFa(row.progress)}</span>
-          </div>
-        )}
 
         {row.lastAction && (
           <p className="mt-2 truncate border-t border-cborder/60 pt-2 text-[12px] text-cmuted" title={row.lastAction}>
@@ -378,6 +363,7 @@ function Table({
             {columns?.map((c) => (
               <th key={c.key} className="px-2.5 py-2 font-bold">{c.label}</th>
             ))}
+            <th className="px-2.5 py-2 font-bold">پیشرفت</th>
             <th className="px-2.5 py-2 font-bold">وضعیت</th>
             <th className="px-2.5 py-2 font-bold">مهلت</th>
             <th className="px-2.5 py-2 font-bold">آخرین اقدام</th>
@@ -392,18 +378,15 @@ function Table({
             >
               <td className="max-w-[220px] px-2.5 py-2">
                 <span className="block truncate font-semibold">{r.title}</span>
-                {r.action && (
-                  <span className="mt-0.5 block truncate text-[11.5px] text-cmuted" title={r.action}>
-                    <span className="font-bold text-cprimary/90">اقدام مورد انتظار: </span>
-                    {r.action}
-                  </span>
-                )}
                 {r.badge && <span className="num text-[10.5px] text-cmuted">{r.badge}</span>}
               </td>
               <td className="whitespace-nowrap px-2.5 py-2 text-cmuted">{r.dg.name}</td>
               {columns?.map((c) => (
                 <td key={c.key} className="px-2.5 py-2">{c.render(r)}</td>
               ))}
+              <td className="px-2.5 py-2">
+                {r.progress > 0 ? <ProgressRing value={r.progress} size={34} stroke={3.5} /> : <span className="text-cmuted">—</span>}
+              </td>
               <td className="px-2.5 py-2">
                 <StatusChip label={r.statusLabel} tone={r.statusTone} />
               </td>

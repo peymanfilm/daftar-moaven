@@ -215,7 +215,6 @@ export function VerbalCommandsPane({
           title: a.title,
           meta: `صدور: ${fmtJDate(a.verbal?.issueDateKey ?? a.regDateKey)} ساعت ${fmtTime(a.verbal?.issueTime ?? 0)}`,
           badge: a.verbal?.issuerLabel ?? undefined,
-          action: a.expectedAction,
           dg: personById(a.mainDgId),
           execCount: a.mainDgIds?.length ?? 1,
           ccCount: a.ccDgIds.length,
@@ -225,7 +224,6 @@ export function VerbalCommandsPane({
           deadlineTone: dl.tone,
           progress: a.progress,
           lastAction: a.verbal?.executionResult || undefined,
-          extraChips: [{ label: IMPORTANCE_LABEL[a.importance], tone: "muted" as const }],
         };
       }),
     [list, now, personById],
