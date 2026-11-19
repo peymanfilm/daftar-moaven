@@ -12,7 +12,7 @@
 // فارسی با .num، تاریخ شمسی.
 
 import { useCallback, useEffect, useState } from "react";
-import { History, Layers, LineChart, RefreshCw } from "lucide-react";
+import { ArrowLeft, Building2, CalendarDays, History, Layers, LineChart, RefreshCw } from "lucide-react";
 import { apiRequest, errorMessage } from "@/lib/api";
 import { toFa } from "@/lib/format";
 import { dateToKey, fmtJDate, parseJKey, toGregorian } from "@/lib/jalali";
@@ -47,7 +47,7 @@ type Response = {
 
 const field = "min-h-12 w-full rounded-xl border border-cborder bg-ccard px-3 text-sm text-ctext";
 const button = "min-h-12 rounded-xl border border-cborder px-4 text-sm font-bold text-ctext disabled:opacity-50";
-const card = "space-y-3 rounded-2xl border border-cborder bg-ccard p-4";
+const card = "space-y-4 rounded-2xl border border-cborder bg-ccard p-4 sm:p-5";
 
 const referenceDateLocal = (date: string) => {
   const [year, month, day] = date.slice(0, 10).split("-").map(Number);
@@ -241,17 +241,22 @@ export function StatisticsDashboard() {
 
   return (
     <section className="space-y-4 text-ctext" dir="rtl">
-      <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cprimary">
-          <LineChart size={18} aria-hidden />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-base font-bold text-ctext">داشبورد آمار اداره‌ها</h2>
-          <p className="mt-1 text-sm leading-6 text-cmuted">
-            مشاهدهٔ گزارش‌ها، تاریخچهٔ نسخه‌ها و مقایسه. هر بُعد مستقل نسبت به کل سنجیده می‌شود و
-            ابعاد با هم جمع نمی‌شوند.
-          </p>
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-cborder bg-ccard p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary-soft text-cprimary">
+            <LineChart size={20} aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-cprimary">مرور و تحلیل</p>
+            <h2 className="mt-0.5 text-lg font-extrabold text-ctext">داشبورد آمار</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-cmuted">
+              گزارش‌های معتبر، تاریخچهٔ نسخه‌ها و مقایسهٔ تغییرات را یک‌جا دنبال کنید.
+            </p>
+          </div>
         </div>
+        <p className="rounded-lg border border-cborder bg-ccard2 px-3 py-2 text-xs leading-5 text-csoft">
+          هر بُعد جداگانه با کل سنجیده می‌شود.
+        </p>
       </div>
 
       {error && (
@@ -262,93 +267,103 @@ export function StatisticsDashboard() {
           </button>
         </div>
       )}
-      {notice && <p role="status" className="text-sm text-cprimary">{notice}</p>}
+      {notice && <p role="status" className="rounded-xl border border-cprimary/30 bg-cprimary-soft px-4 py-3 text-sm text-cprimary">{notice}</p>}
 
       {!data ? (
-        <p className="text-sm text-cmuted">در حال دریافت اطلاعات…</p>
+        <div className="rounded-2xl border border-cborder bg-ccard p-5 text-sm text-cmuted">در حال دریافت اطلاعات…</div>
       ) : units.length === 0 ? (
-        <p className="rounded-xl border border-cborder bg-ccard p-4 text-sm leading-6 text-cmuted">
+        <p className="rounded-2xl border border-cborder bg-ccard p-5 text-sm leading-6 text-cmuted">
           دسترسی آماری هیچ اداره‌ای به شما تخصیص داده نشده است؛ از معاون یا مسئول دفتر درخواست دسترسی کنید.
         </p>
       ) : (
         <>
-          <label className="block text-sm text-csoft">
-            اداره
-            <select
-              className={field}
-              value={unitId}
-              onChange={(event) => {
-                const value = event.target.value;
-                setUnitId(value);
-                setTopic(null);
-                setCurrent(null);
-                setComparison(null);
-                void load(value, activeFilter);
-              }}
-            >
-              <option value="">انتخاب اداره</option>
-              {units.map((unit) => (
-                <option key={unit.id} value={unit.id}>{unit.name}</option>
-              ))}
-            </select>
-          </label>
+          <div className="grid gap-3 rounded-2xl border border-cborder bg-ccard p-4 sm:grid-cols-[minmax(13rem,0.85fr)_minmax(0,1.4fr)] sm:p-5">
+            <label className="block text-sm font-bold text-ctext">
+              <span className="mb-1.5 flex items-center gap-2"><Building2 size={15} className="text-cprimary" aria-hidden />ادارهٔ مورد بررسی</span>
+              <select
+                className={field}
+                value={unitId}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setUnitId(value);
+                  setTopic(null);
+                  setCurrent(null);
+                  setComparison(null);
+                  void load(value, activeFilter);
+                }}
+              >
+                <option value="">انتخاب اداره</option>
+                {units.map((unit) => (
+                  <option key={unit.id} value={unit.id}>{unit.name}</option>
+                ))}
+              </select>
+            </label>
 
-          {unitId && (
-            <div className={card}>
-              <label className="block text-sm text-csoft">
-                مشاهدهٔ آمار تا تاریخ مرجع (شمسی)
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <label className="block text-sm font-bold text-ctext">
+                <span className="mb-1.5 flex items-center gap-2"><CalendarDays size={15} className="text-cprimary" aria-hidden />نمایش تا تاریخ مرجع</span>
                 <input
                   className={field}
                   value={filterDate}
                   onChange={(event) => setFilterDate(event.target.value)}
-                  placeholder="۱۴۰۵/۰۸/۲۴"
+                  placeholder="مثلاً ۱۴۰۵/۰۸/۲۴"
+                  aria-label="تاریخ مرجع شمسی"
                 />
               </label>
-              <p className="text-sm leading-6 text-cmuted">
-                آخرین گزارش معتبر تا تاریخ انتخابی نمایش داده می‌شود، نه لزوماً گزارش همان روز.
-                تاریخچه کامل باقی می‌ماند.
-              </p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className={button} disabled={busy} onClick={() => void applyDateFilter()}>
-                  اعمال تاریخ
+                <button type="button" className="min-h-12 rounded-xl bg-cprimary px-4 text-sm font-bold text-white disabled:opacity-50" disabled={busy || !unitId} onClick={() => void applyDateFilter()}>
+                  اعمال فیلتر
                 </button>
                 {activeFilter && (
                   <button type="button" className={button} disabled={busy} onClick={() => void applyDateFilter(true)}>
-                    حذف فیلتر
+                    پاک‌کردن
                   </button>
                 )}
               </div>
-              {activeFilter && <p className="text-sm text-cprimary">فیلتر فعال تا {jalali(activeFilter)}</p>}
             </div>
-          )}
+
+            <p className="text-xs leading-5 text-cmuted sm:col-span-2">
+              آخرین گزارش معتبر تا آن تاریخ نمایش داده می‌شود؛ تاریخچهٔ کامل نسخه‌ها حفظ خواهد شد.
+              {activeFilter && <span className="me-1 font-bold text-cprimary"> فیلتر فعال: {jalali(activeFilter)}</span>}
+            </p>
+          </div>
 
           {unitId && !topic && (
             <div className={card}>
-              <h3 className="text-sm font-bold">موضوع‌های آماری</h3>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-cprimary">فهرست گزارش‌ها</p>
+                  <h3 className="mt-0.5 text-lg font-extrabold">موضوع‌های آماری</h3>
+                </div>
+                <span className="rounded-lg bg-ccard2 px-3 py-1.5 text-xs text-csoft">{toFa(data.topics?.length ?? 0)} موضوع</span>
+              </div>
               {(data.topics?.length ?? 0) === 0 ? (
-                <p className="text-sm text-cmuted">برای این اداره هنوز موضوعی ثبت نشده است.</p>
+                <p className="rounded-xl border border-cborder bg-ccard2 p-4 text-sm text-cmuted">برای این اداره هنوز موضوعی ثبت نشده است.</p>
               ) : (
-                <div className="space-y-2">
+                <div className="grid gap-2 sm:grid-cols-2">
                   {(data.topics ?? []).map((item) => (
                     <button
                       type="button"
                       key={item.id}
-                      className={`${button} w-full text-right`}
+                      className="group flex min-h-[5.25rem] items-center justify-between gap-3 rounded-xl border border-cborder bg-ccard px-4 py-3 text-right transition-colors hover:border-cprimary hover:bg-cprimary-soft"
                       onClick={() => void openTopic(item.id)}
                     >
-                      {item.title}{" "}
-                      <span className="text-cmuted">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-bold text-ctext">{item.title}</span>
+                        <span className="mt-1 block text-xs text-cmuted">
                         {item.reports[0]
-                          ? `· ${toFa(item.reports[0].total)} ${item.unitLabel} · ${jalali(item.reports[0].referenceDate)}`
-                          : "· بدون گزارش در بازه انتخابی"}
+                          ? `${jalali(item.reports[0].referenceDate)} · ${toFa(item.reports[0].total)} ${item.unitLabel}`
+                          : "بدون گزارش در بازهٔ انتخابی"}
+                        </span>
                       </span>
+                      <ArrowLeft size={17} className="shrink-0 text-cmuted transition-colors group-hover:text-cprimary" aria-hidden />
                     </button>
                   ))}
                 </div>
               )}
               <button
                 type="button"
-                className={button}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-cborder px-4 text-sm font-bold text-csoft transition-colors hover:bg-ccard2"
                 disabled={busy}
                 onClick={() => void load(unitId, activeFilter)}
               >
@@ -384,21 +399,26 @@ export function StatisticsDashboard() {
 
               {current && (
                 <div className={card}>
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-sm font-bold">گزارش جاری</p>
-                    <p className="num text-xs text-cmuted">
-                      تاریخ مرجع {jalali(current.referenceDate)} · نسخه {toFa(current.revision)}
-                    </p>
+                  <div className="flex flex-wrap items-end justify-between gap-3 border-b border-cborder pb-4">
+                    <div>
+                      <p className="text-xs font-bold text-cprimary">آخرین وضعیت معتبر</p>
+                      <h4 className="mt-1 text-lg font-extrabold">{topic.title}</h4>
+                      <p className="num mt-1 text-xs text-cmuted">
+                        تاریخ مرجع {jalali(current.referenceDate)} · نسخه {toFa(current.revision)}
+                      </p>
+                    </div>
+                    <div className="min-w-36 rounded-xl bg-cprimary-soft px-4 py-3 text-right text-cprimary">
+                      <span className="block text-xs font-semibold">مجموع ثبت‌شده</span>
+                      <span className="num mt-1 block text-2xl font-extrabold">{toFa(current.total)}</span>
+                      <span className="block text-xs">{topic.unitLabel}</span>
+                    </div>
                   </div>
-                  <p className="num rounded-xl border border-cborder bg-ccard2 p-3 text-sm font-bold">
-                    کل: {toFa(current.total)} {topic.unitLabel}
-                  </p>
                   <p className="text-xs text-cmuted">
-                    ثبت: {current.author?.name ?? "نامشخص"} · {stamp(current.createdAt)}
+                    ثبت‌کننده: {current.author?.name ?? "نامشخص"} · {stamp(current.createdAt)}
                   </p>
                   {current.snapshot.map((dimension) => (
-                    <div key={dimension.id} className="rounded-xl border border-cborder p-3">
-                      <p className="text-sm font-bold">
+                    <div key={dimension.id} className="rounded-xl border border-cborder bg-ccard2 p-4">
+                      <p className="border-b border-cborder pb-2 text-sm font-bold">
                         {dimension.name}{" "}
                         <span className="text-xs font-normal text-cmuted">
                           ({dimension.exhaustive ? "تفکیک کامل" : "تفکیک ناقص"})
@@ -413,12 +433,15 @@ export function StatisticsDashboard() {
                 </div>
               )}
 
-              {reports.length > 0 && (
-                <div className={card}>
-                  <div className="flex items-center gap-2">
-                    <History size={16} className="shrink-0 text-cprimary" aria-hidden />
-                    <h4 className="text-sm font-bold">تاریخچهٔ نسخه‌ها</h4>
-                  </div>
+                  {reports.length > 0 && (
+                    <div className={card}>
+                      <div className="flex items-center gap-2">
+                        <History size={16} className="shrink-0 text-cprimary" aria-hidden />
+                        <div>
+                          <h4 className="text-sm font-bold">تاریخچهٔ نسخه‌ها</h4>
+                          <p className="mt-0.5 text-xs text-cmuted">برای مشاهدهٔ جزئیات، یک نسخه را انتخاب کنید.</p>
+                        </div>
+                      </div>
                   <div className="space-y-2">
                     {reports.map((report) => (
                       <button
