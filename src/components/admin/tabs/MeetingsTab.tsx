@@ -14,6 +14,8 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   Coffee,
   Copy,
@@ -58,15 +60,18 @@ import { TYPE_STYLE, meetingTone } from "@/lib/constants";
 import { norm } from "@/lib/persian";
 import {
   addDaysKey,
-  dateToKey,
+  addMonthsKey,
+  J_MONTHS,
   fmtJDateLong,
   jalaliDow,
   keyToDate,
   parseJKey,
   startReached,
 } from "@/lib/jalali";
+import { dayKeyInTz, minutesInDay } from "@/lib/now";
 import { fmtTime, toFa } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/app/Pickers";
+import { Avatar } from "@/components/app/Avatar";
 import { CATEGORIES, categoryOf, type TopCategory } from "@/components/app/create-meeting/config";
 import {
   AdminButton,
@@ -83,12 +88,13 @@ import { MeetingDetailDialog } from "../meetings/MeetingDetailDialog";
 import { CancelMeetingDialog } from "../meetings/CancelMeetingDialog";
 
 type StatusFilter = "" | MeetingStatus;
-type Scope = "future" | "week" | "month" | "past" | "all";
+type Scope = "day" | "future" | "week" | "month" | "past" | "all";
 
 const SCOPES: { key: Scope; label: string }[] = [
+  { key: "day", label: "روز" },
   { key: "future", label: "آینده" },
-  { key: "week", label: "این هفته" },
-  { key: "month", label: "این ماه" },
+  { key: "week", label: "هفته" },
+  { key: "month", label: "ماه" },
   { key: "past", label: "گذشته" },
   { key: "all", label: "همه" },
 ];
@@ -129,7 +135,8 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
-  const [scope, setScope] = useState<Scope>("future");
+  const [scope, setScope] = useState<Scope>("day");
+  const [selectedDate, setSelectedDate] = useState(() => dayKeyInTz(new Date()));
   // فیلتر پیشرفته — تاریخ، نوع (دسته) و دامنه
   const [advOpen, setAdvOpen] = useState(false);
   const [advType, setAdvType] = useState<"" | TopCategory>("");
@@ -138,6 +145,8 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
   const [advTo, setAdvTo] = useState("");
   const [pickFrom, setPickFrom] = useState(false);
   const [pickTo, setPickTo] = useState(false);
+  const [pickDay, setPickDay] = useState(false);
+  const [director, setDirector] = useState("");
   const [cancelTarget, setCancelTarget] = useState<Meeting | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Meeting | null>(null);
@@ -187,7 +196,7 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
 
   useEffect(() => {
     setPage(1);
-  }, [query, status, scope, advType, advDomain, advFrom, advTo]);
+  }, [query, status, scope, selectedDate, advType, advDomain, advFrom, advTo, director]);
 
   const nameById = useMemo(() => {
     const map: Record<string, string> = {};
@@ -195,7 +204,8 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
     return map;
   }, [users]);
 
-  const todayKey = dateToKey(new Date());
+  const todayKey = dayKeyInTz(new Date(nowMs));
+  const nowMin = minutesInDay(new Date(nowMs));
 
   const advActiveCount =
     (advType ? 1 : 0) + (advDomain ? 1 : 0) + (advFrom ? 1 : 0) + (advTo ? 1 : 0);
@@ -216,14 +226,16 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
     return (m: Meeting) => {
       const st: MeetingStatus = m.status ?? "scheduled";
       if (status && st !== status) return false;
+      if (director && !m.owners.includes(director)) return false;
+      if (scope === "day" && m.dateKey !== selectedDate) return false;
       if (scope === "future" && m.dateKey < todayKey) return false;
       if (scope === "past" && m.dateKey >= todayKey) return false;
       if (scope === "week") {
-        const ws = addDaysKey(todayKey, -jalaliDow(keyToDate(todayKey)));
+        const ws = addDaysKey(selectedDate, -jalaliDow(keyToDate(selectedDate)));
         if (m.dateKey < ws || m.dateKey > addDaysKey(ws, 6)) return false;
       }
       if (scope === "month") {
-        const j = parseJKey(todayKey);
+        const j = parseJKey(selectedDate);
         if (!m.dateKey.startsWith(`${j.jy}-${String(j.jm).padStart(2, "0")}-`)) return false;
       }
       if (advType && categoryOf(m.type) !== advType) return false;
@@ -246,7 +258,7 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
       );
       return hay.includes(nq);
     };
-  }, [query, status, scope, todayKey, advType, advDomain, advFrom, advTo, nameById]);
+  }, [query, status, scope, selectedDate, todayKey, advType, advDomain, advFrom, advTo, nameById, director]);
 
   const filtered = useMemo(() => {
     const rows = meetings.filter(matchesFilters);
@@ -282,7 +294,9 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
   const resetFilters = () => {
     setQuery("");
     setStatus("");
-    setScope("all");
+    setScope("day");
+    setSelectedDate(todayKey);
+    setDirector("");
     clearAdvanced();
   };
 
@@ -310,7 +324,7 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
     <div className="space-y-4">
       <AdminCard>
         <CardHeader
-          title="رویدادها"
+          title="رویدادها و تقویم"
           subtitle={
             view === "events"
               ? `${toFa(stats.total)} رویداد — ${toFa(stats.scheduled)} تنظیم‌شده، ${toFa(stats.done)} انجام‌شده، ${toFa(stats.cancelled)} لغوشده`
@@ -360,6 +374,16 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
         {/* ---------- نوار ابزار: جست‌وجو، بازه و فیلتر پیشرفته (فقط نمای رویدادها) ---------- */}
         {view === "events" && (
         <div className="space-y-3 border-b border-cborder px-4 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cborder bg-ccard2/40 p-3">
+            <div><p className="text-sm font-bold text-ctext">برنامهٔ رویدادها</p><p className="mt-1 text-xs text-cmuted">تاریخ یا مدیر را انتخاب کنید تا رویدادهای مربوط نمایش داده شوند.</p></div>
+            <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => setPickDay(true)} className="flex min-h-11 items-center gap-2 rounded-xl border border-cborder bg-ccard px-3 text-sm font-bold text-cprimary"><CalendarDays size={16} />{fmtJDateLong(selectedDate)}</button>{selectedDate !== todayKey && <button type="button" onClick={() => { setSelectedDate(todayKey); setScope("day"); setAdvFrom(""); setAdvTo(""); }} className="min-h-11 px-2 text-xs font-bold text-csoft">امروز</button>}</div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="فیلتر مدیران">
+            <button type="button" aria-pressed={!director} onClick={() => setDirector("")} className={"min-h-11 rounded-xl border px-3 text-xs font-bold " + (!director ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard text-csoft")}>همهٔ مدیران</button>
+            {users.filter((user) => !user.deleted && (user.userRole === "director" || user.userRole === "boss")).map((user) => <button key={user.id} type="button" aria-pressed={director === user.id} onClick={() => { setDirector(director === user.id ? "" : user.id); setScope("all"); setAdvFrom(""); setAdvTo(""); setStatus("scheduled"); }} className={"flex min-h-11 items-center gap-2 rounded-xl border px-2.5 text-xs font-bold " + (director === user.id ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard text-csoft")}><Avatar name={user.name} color={user.color ?? "var(--primary)"} src={user.photo ?? undefined} size={28} />{user.name}</button>)}
+          </div>
+
+          {(scope === "day" || scope === "week" || scope === "month") && <div className="flex flex-wrap items-center gap-2"><button type="button" aria-label={scope === "day" ? "روز قبل" : scope === "week" ? "هفتهٔ قبل" : "ماه قبل"} onClick={() => setSelectedDate((date) => scope === "month" ? addMonthsKey(date, -1) : addDaysKey(date, scope === "week" ? -7 : -1))} className="flex h-11 w-11 items-center justify-center rounded-xl border border-cborder bg-ccard text-csoft"><ChevronRight size={18} /></button><span className="num min-w-0 flex-1 text-center text-sm font-bold text-ctext">{scope === "day" ? fmtJDateLong(selectedDate) : scope === "week" ? `${fmtJDateLong(addDaysKey(selectedDate, -jalaliDow(keyToDate(selectedDate))))} تا ${fmtJDateLong(addDaysKey(selectedDate, 6 - jalaliDow(keyToDate(selectedDate))))}` : `${J_MONTHS[parseJKey(selectedDate).jm - 1]} ${toFa(parseJKey(selectedDate).jy)}`}</span><button type="button" aria-label={scope === "day" ? "روز بعد" : scope === "week" ? "هفتهٔ بعد" : "ماه بعد"} onClick={() => setSelectedDate((date) => scope === "month" ? addMonthsKey(date, 1) : addDaysKey(date, scope === "week" ? 7 : 1))} className="flex h-11 w-11 items-center justify-center rounded-xl border border-cborder bg-ccard text-csoft"><ChevronLeft size={18} /></button></div>}
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors focus-within:border-cprimary/60">
               <Search size={16} className="shrink-0 text-cmuted" aria-hidden />
@@ -414,7 +438,7 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                 <button
                   key={s.key}
                   type="button"
-                  onClick={() => setScope(s.key)}
+                  onClick={() => { setScope(s.key); setAdvFrom(""); setAdvTo(""); }}
                   aria-pressed={sel}
                   className={
                     "min-h-[38px] rounded-lg px-3.5 text-[13.5px] font-bold transition-colors " +
@@ -568,7 +592,7 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                 <span className="num">{toFa(filtered.length)}</span> نتیجه برای «{query.trim()}»
               </p>
             )}
-            <div className="space-y-2.5 px-3 py-3 sm:px-4">
+            <div className="space-y-4 bg-cbg px-3 py-4 sm:px-4">
               {pageGroups.map((g) => {
                 const open = !closedDays[g.key];
                 const isTodayGroup = g.key === todayKey;
@@ -666,9 +690,10 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                     </button>
 
                     {open && (
-                      <div id={`day-group-${g.key}`} role="list">
-                        {g.items.map((m, idx) => {
+                      <div id={`day-group-${g.key}`} role="list" className="flex flex-col gap-3 bg-ccard2/40 p-3 sm:p-4">
+                        {g.items.map((m) => {
                           const st: MeetingStatus = m.status ?? "scheduled";
+                          const ended = m.dateKey < todayKey || (m.dateKey === todayKey && m.end <= nowMin);
                           const typeStyle = TYPE_STYLE[m.type];
                           const outcomePending = st === "scheduled" && m.dateKey < todayKey;
                           const guests = m.guests ?? [];
@@ -677,15 +702,6 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                           const sharedMeeting =
                             relatedNames.length > 0 ||
                             Boolean(m.organizerUnitName && m.hostUnitName && m.organizerUnitName !== m.hostUnitName);
-                          const isLast = idx === g.items.length - 1;
-                          const dotColor =
-                            st === "cancelled"
-                              ? "var(--danger)"
-                              : st === "done"
-                                ? "var(--success)"
-                                : outcomePending
-                                  ? "var(--warn)"
-                                  : "var(--primary)";
                           return (
                             <div
                               key={m.id}
@@ -702,21 +718,20 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                               className={
                                 /* چیدمان منظم (الگوی Data-Dense): نوار نوع | ساعت | ریل وضعیت | محتوا | عملیات —
                                    ستون‌های ثابت بدون شکستن خط؛ هر ردیف متن تک‌خطی و کوتاه‌شده */
-                                "group flex cursor-pointer items-stretch gap-x-3 bg-ccard2 px-3 py-3.5 transition-colors hover:bg-ccard2/70 focus-visible:bg-ccard2/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary sm:px-4 " +
-                                (isLast ? "rounded-b-2xl " : "border-b border-cborder/70 ") +
-                                (st === "cancelled" ? "opacity-75 " : "")
+                                "group relative flex cursor-pointer flex-wrap items-start gap-4 rounded-2xl border border-cborder bg-ccard p-4 transition-colors hover:border-cprimary/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary sm:p-5 " +
+                                (ended || st === "cancelled" ? "opacity-70 " : "")
                               }
                             >
                               {/* نوار رنگ نوع رویداد — نشانهٔ بصری در لبهٔ ردیف */}
                               <span
                                 aria-hidden
-                                className={"w-[3px] shrink-0 self-stretch rounded-full " + typeStyle.text}
+                                className={"absolute inset-y-4 right-0 w-[3px] rounded-full " + typeStyle.text}
                                 style={{ background: "currentColor" }}
                               />
 
                               {/* ساعت — ستون ثابت، وسط‌چین عمودی */}
-                              <div className="num flex w-[52px] shrink-0 flex-col justify-center gap-0.5 text-right sm:w-[62px]">
-                                <span className="block text-[14.5px] font-extrabold leading-5 text-ctext">
+                              <div className="num flex w-16 shrink-0 flex-col items-center gap-1 rounded-xl border border-cborder bg-ccard2 px-2 py-3 text-center sm:w-20">
+                                <span className="block text-base font-bold leading-5 text-ctext">
                                   {fmtTime(m.start)}
                                 </span>
                                 <span className="block text-[11.5px] font-semibold leading-4 text-cmuted">
@@ -725,21 +740,14 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                               </div>
 
                               {/* ریل زمانی + نقطهٔ وضعیت: ستون فقرات فهرست — نقطه هم‌تراز وسط ردیف */}
-                              <div className="relative flex w-2.5 shrink-0 self-stretch justify-center" aria-hidden>
-                                {!isLast && <span className="absolute bottom-[-14px] left-1/2 top-6 w-px -translate-x-1/2 bg-cborder" />}
-                                <span
-                                  className="relative top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-ccard"
-                                  style={{ background: dotColor }}
-                                />
-                              </div>
 
                               {/* محتوا — سه ردیف منظم: عنوان، متادیتا، نشان‌های ویژگی */}
-                              <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-                                <div className="flex min-w-0 items-center gap-2">
+                              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
                                   {/* عنوان تک‌خطی — کوتاه‌شده با «…»؛ نشان‌ها همیشه کامل دیده می‌شوند */}
                                   <span
                                     className={
-                                      "min-w-0 flex-1 truncate text-[15px] font-extrabold leading-6 " +
+                                      "min-w-0 basis-full break-words text-base font-bold leading-7 [overflow-wrap:anywhere] " +
                                       (st === "cancelled"
                                         ? "text-cmuted line-through decoration-cdanger/50"
                                         : "text-ctext")
@@ -763,33 +771,10 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                                 </div>
 
                                 {/* متادیتا — یک خط منظم: محل | شمار حاضران | واحد برگزارکننده */}
-                                <div className="flex min-w-0 items-center gap-x-3 text-[12.5px] font-semibold text-csoft">
+                                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-csoft">
                                   <span className="inline-flex min-w-0 items-center gap-1">
                                     <MapPin size={12} className="shrink-0 text-cmuted" aria-hidden />
                                     <span className="truncate" title={m.location}>{m.location}</span>
-                                  </span>
-                                  <span className="num inline-flex shrink-0 items-center gap-1.5">
-                                    <Users size={12} className="shrink-0 text-cmuted" aria-hidden />
-                                    {m.participants.length > 0 && (
-                                      <span className="flex items-center -space-x-1.5 space-x-reverse" aria-hidden>
-                                        {m.participants.slice(0, 3).map((p) => {
-                                          const person = users.find((u) => u.id === p.personId);
-                                          const initial = (person?.name ?? "؟").trim().charAt(0);
-                                          return (
-                                            <span
-                                              key={p.personId}
-                                              className="flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-ccard text-[9px] font-black text-white"
-                                              style={{ background: person?.color ?? "var(--muted)" }}
-                                              title={person?.name}
-                                            >
-                                              {initial}
-                                            </span>
-                                          );
-                                        })}
-                                      </span>
-                                    )}
-                                    {toFa(totalPeople)} نفر
-                                    {guests.length > 0 && <> ({toFa(guests.length)} مهمان)</>}
                                   </span>
                                   {m.organizerUnitName && (
                                     <span className="hidden min-w-0 items-center gap-1 truncate text-cmuted md:inline-flex" title={m.organizerUnitName}>
@@ -800,7 +785,7 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
 
                                 {/* نشان‌های ویژگی — تک‌خطی و کوتاه‌شده */}
                                 {(m.mealEnabled || sharedMeeting || m.recurring || (st === "cancelled" && m.cancelReason)) && (
-                                  <div className="flex min-w-0 items-center gap-1.5 overflow-hidden text-[11.5px] font-bold">
+                                  <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11.5px] font-bold">
                                     {m.mealEnabled && (
                                       <span
                                         className="inline-flex shrink-0 items-center gap-1 rounded-md border border-cwarn/35 bg-cwarn/10 px-1.5 py-0.5 text-cwarn"
@@ -846,10 +831,22 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
 
                               {/* عملیات — ستون ثابت در انتهای کارت، هم‌تراز عمودی */}
                               <div
-                                className="flex shrink-0 items-center justify-end gap-0.5 self-center"
+                                className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-cborder pt-3"
                                 onClick={(e) => e.stopPropagation()}
                                 onKeyDown={(e) => e.stopPropagation()}
                               >
+                                <div className="flex min-w-0 items-center gap-2">
+                                  {m.participants.length ? (
+                                    <div className="flex items-center" aria-label="شرکت‌کنندگان">
+                                      {m.participants.slice(0, 5).map((participant, index) => {
+                                        const person = users.find((user) => user.id === participant.personId);
+                                        return <span key={participant.personId} title={person?.name ?? "شرکت‌کننده"} style={{ marginInlineStart: index ? -8 : 0 }}><Avatar name={person?.name ?? "؟"} color={person?.color ?? "var(--muted)"} src={person?.photo ?? undefined} size={32} ring="var(--card)" /></span>;
+                                      })}
+                                    </div>
+                                  ) : <Users size={17} className="text-cmuted" aria-hidden />}
+                                  <span className="num text-xs font-medium text-csoft">{toFa(totalPeople)} نفر{guests.length > 0 && ` · ${toFa(guests.length)} مهمان`}</span>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-end gap-1">
                                 {/* اقدام‌های رکوردی — فقط از allowed_actions سرور (fail-closed) */}
                                 {m.actions?.canUpdate && st === "scheduled" && startReached(m.dateKey, m.start, nowMs) && (
                                   <RowAction
@@ -889,6 +886,7 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
                                       <Ban size={15} aria-hidden />
                                     </RowAction>
                                   ))}
+                                </div>
                               </div>
                             </div>
                           );
@@ -958,8 +956,9 @@ export function MeetingsTab({ me }: { me: ServerUser }) {
         />
       )}
 
-      <JalaliDatePicker open={pickFrom} onClose={() => setPickFrom(false)} value={advFrom || todayKey} onChange={setAdvFrom} />
-      <JalaliDatePicker open={pickTo} onClose={() => setPickTo(false)} value={advTo || todayKey} onChange={setAdvTo} />
+      <JalaliDatePicker open={pickFrom} onClose={() => setPickFrom(false)} value={advFrom || todayKey} onChange={(date) => { setAdvFrom(date); setScope("all"); }} />
+      <JalaliDatePicker open={pickTo} onClose={() => setPickTo(false)} value={advTo || todayKey} onChange={(date) => { setAdvTo(date); setScope("all"); }} />
+      <JalaliDatePicker open={pickDay} onClose={() => setPickDay(false)} value={selectedDate} onChange={(date) => { setSelectedDate(date); setScope("day"); setAdvFrom(""); setAdvTo(""); }} />
 
       {cancelTarget && (
         <CancelMeetingDialog
@@ -1109,7 +1108,7 @@ function RowAction({
       onClick={onClick}
       title={label}
       aria-label={label}
-      className={"flex h-8 w-8 items-center justify-center rounded-lg transition-colors " + tones[tone]}
+      className={"flex h-11 w-11 items-center justify-center rounded-xl transition-colors " + tones[tone]}
     >
       {children}
     </button>

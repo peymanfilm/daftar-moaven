@@ -1,7 +1,7 @@
 // پل Capacitor — همه قابلیت‌های نیتیو فقط روی پلتفرم بومی اجرا می‌شوند
 // و نسخه وب کاملاً دست‌نخورده باقی می‌ماند (guard با isNativePlatform).
 
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { Keyboard } from "@capacitor/keyboard";
 import { App as CapApp } from "@capacitor/app";
@@ -9,6 +9,15 @@ import { handleBack } from "./back-handler";
 
 /** آیا روی پلتفرم نیتیو (اندروید/iOS از طریق Capacitor) اجرا می‌شود؟ */
 export const isNative = (): boolean => Capacitor.isNativePlatform();
+
+const templateFile = registerPlugin<{ save(options: { name: string; data: string }): Promise<void> }>("TemplateFile");
+
+export async function saveNativeTemplate(name: string, bytes: Uint8Array): Promise<void> {
+  if (!isNative()) throw new Error("ذخیره بومی فقط در اپ در دسترس است");
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 8192) binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+  await templateFile.save({ name, data: btoa(binary) });
+}
 
 /** رنگ پس‌زمینه نوار وضعیت — هم‌تراز با توکن --bg در globals.css */
 export const BG_COLOR = {

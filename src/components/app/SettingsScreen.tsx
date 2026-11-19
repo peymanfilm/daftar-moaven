@@ -57,6 +57,9 @@ import { Switch } from "@/components/shared/Switch";
 import { Avatar } from "./Avatar";
 import { Sheet, TimePickerSheet } from "./Pickers";
 import { SmsSettingsSheet } from "./meeting-sms/SmsSettingsSheet";
+import { StatisticsDashboard } from "@/components/shared/StatisticsDashboard";
+import { StatisticsAggregate } from "@/components/shared/StatisticsAggregate";
+import { StatisticsGrants } from "@/components/admin/StatisticsGrants";
 
 /** برچسب نقش کاربر فعال — نمایش در کارت پروفایل */
 const ROLE_LABEL: Record<string, string> = {
@@ -168,6 +171,8 @@ export function SettingsScreen() {
 
   // ---- دسترسی‌های من (همهٔ کاربران — فقط اطلاعات خودشان) ----
   const [accessOpen, setAccessOpen] = useState(false);
+  const [statisticsOpen, setStatisticsOpen] = useState(false);
+  const [statisticsDirty, setStatisticsDirty] = useState(false);
   const [accessData, setAccessData] = useState<EffectiveAccess | null>(null);
   const [accessErr, setAccessErr] = useState<string | null>(null);
 
@@ -218,6 +223,9 @@ export function SettingsScreen() {
       </header>
 
       <div className="slim-scroll flex-1 overflow-y-auto px-4 pb-28 pt-1">
+        <button type="button" onClick={() => setStatisticsOpen(true)} className="mt-3 flex min-h-12 w-full items-center justify-between rounded-xl border border-cborder bg-ccard px-4 text-right text-sm font-bold text-ctext">
+          آمار و شاخص‌های اداره‌ها <ChevronLeft size={18} aria-hidden />
+        </button>
         {/* کارت پروفایل — کاربر فعال با نقشش */}
         <div className="mt-2 flex items-center gap-3 rounded-2xl border border-cborder bg-ccard px-4 py-3.5">
           <Avatar name={me?.name ?? "کاربر"} color={me?.color ?? "var(--primary)"} src={me?.photo ?? undefined} size={40} />
@@ -629,6 +637,16 @@ export function SettingsScreen() {
       {/* برگهٔ دسترسی‌های من — برای همهٔ کاربران؛ فقط اطلاعات خودشان */}
       <Sheet open={accessOpen} onClose={() => setAccessOpen(false)} title="دسترسی‌های من">
         <MyAccessBody data={accessData} error={accessErr} />
+      </Sheet>
+
+      <Sheet open={statisticsOpen} onClose={() => { if (!statisticsDirty || window.confirm("تغییرات ذخیره‌نشده از بین می‌رود. ادامه می‌دهید؟")) { setStatisticsDirty(false); setStatisticsOpen(false); } }} title="آمار اداره‌ها">
+        <div className="space-y-6 p-4">
+          {hasAnyPerm(me?.permissions, ["access.users.set_permissions"]) && <StatisticsGrants />}
+          {/* داشبورد: مشاهده، تاریخچه و مقایسه (فقط خواندنی) */}
+          <StatisticsDashboard />
+          {/* تنها فرم ثبت: ریز داده با تجمیع خودکار (پایین به بالا) */}
+          <StatisticsAggregate onDirtyChange={setStatisticsDirty} />
+        </div>
       </Sheet>
 
       {/* برگه‌های ویرایش — فقط برای دفتر رندر می‌شوند (فراخوانی updateSettings) */}

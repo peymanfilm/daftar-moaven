@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ClipboardList,
   FileText,
+  FileSpreadsheet,
   Gavel,
   Hourglass,
   Inbox,
@@ -54,6 +55,8 @@ import { CorrespondencePane } from "./CorrespondencePane";
 import { CouncilsPane } from "./CouncilsPane";
 import { CircularsPane } from "./CircularsPane";
 import { VerbalCommandsPane } from "./VerbalCommandsPane";
+import { Sheet } from "@/components/app/Pickers";
+import { AssignmentImportWorkspace } from "@/components/shared/AssignmentImportWorkspace";
 
 type Pane = AssignmentView;
 
@@ -85,6 +88,7 @@ export function AssignmentsScreen({
   const [view, setView] = useState<Pane | null>(() => readView());
   // دستهٔ نوع سند — اولویت با دسته است
   const [cat, setCat] = useState<AssignmentCat | null>(() => readCat());
+  const [importOpen, setImportOpen] = useState(false);
   // فیلتر drill-down از گزارش‌ها/هاب — با ناوبری به‌روز می‌شود
   const [drill, setDrill] = useState<{ rf: string | null; dg: string | null }>(() => ({
     rf: readRf(),
@@ -98,6 +102,7 @@ export function AssignmentsScreen({
   const activeView: Pane | null = view === "approvals" && !isOffice ? "active" : view;
 
   const assignments = useApp((s) => s.assignments);
+  const refresh = useApp((s) => s.refresh);
   // به‌روزرسانی شاخص‌ها هر ۳۰ ثانیه — هم‌گام با نماها
   const nowMs = useNow(REFRESH_INTERVAL_NORMAL);
   const now = useMemo(() => new Date(nowMs), [nowMs]);
@@ -215,6 +220,7 @@ export function AssignmentsScreen({
             ثبت تکلیف
           </button>
         )}
+        {isOffice && cat && <button type="button" onClick={() => setImportOpen(true)} className="flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-cborder px-3 text-sm font-bold text-ctext"><FileSpreadsheet size={16} aria-hidden />ورود اکسل</button>}
       </header>
 
       {/* سطح ۱ — دسته‌های تکالیف (تب با نشانگر زیرخط) */}
@@ -374,6 +380,7 @@ export function AssignmentsScreen({
           <Plus size={26} />
         </button>
       )}
+      {importOpen && me && <Sheet open onClose={() => setImportOpen(false)} title="ورود تکالیف از اکسل"><AssignmentImportWorkspace initialType={cat ?? undefined} actorId={me.id} onDone={() => void refresh({ silent: true })} /></Sheet>}
     </div>
   );
 }

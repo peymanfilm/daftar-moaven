@@ -312,13 +312,13 @@ function verbalDocData(
 /** رکوردهای مخاطبان ابلاغیه — با فیلتر شناسه‌های تکراری.
  *  `isInternal` از دیتابیس تشخیص داده می‌شود: فقط مخاطبی که هویت او در سامانه
  *  معلوم است می‌تواند رؤیت/اقدام ثبت کند؛ مخاطب خارجی همیشه false می‌ماند. */
-async function resolveRecipientsCreate(recs: CircularRecipientInput[]) {
+async function resolveRecipientsCreate(recs: CircularRecipientInput[], db: Prisma.TransactionClient = prisma) {
   const unique = new Map<string, CircularRecipientInput>();
   for (const r of recs) if (!unique.has(r.personId)) unique.set(r.personId, r);
   const ids = [...unique.keys()];
   const known = ids.length
     ? new Set(
-        (await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true } })).map(
+        (await db.user.findMany({ where: { id: { in: ids } }, select: { id: true } })).map(
           (u) => u.id,
         ),
       )
@@ -412,8 +412,8 @@ function corrDocData(c?: CorrInfoInput | null, context?: string | null) {
  * مجری پذیرفته نشوند. کاربر یافت‌شده برگردانده می‌شود تا در رویداد «تغییر مجری»
  * نام واقعی ثبت شود.
  */
-async function assertExecutorUser(userId: string) {
-  const u = await prisma.user.findFirst({
+async function assertExecutorUser(userId: string, db: Prisma.TransactionClient = prisma) {
+  const u = await db.user.findFirst({
     where: { id: userId, deletedAt: null, isActive: true },
     select: { id: true, name: true, roleTitle: true, userRole: true },
   });
@@ -433,23 +433,23 @@ function normalizeExecutorIds(
 }
 
 /** اعتبارسنجی همهٔ مجریان — به‌موازات؛ نام/سمت هر مجری برای رویدادها برمی‌گردد */
-async function assertExecutors(ids: string[]) {
-  return Promise.all(ids.map((id) => assertExecutorUser(id)));
+async function assertExecutors(ids: string[], db: Prisma.TransactionClient = prisma) {
+  return Promise.all(ids.map((id) => assertExecutorUser(id, db)));
 }
 
 /** ثبت تکلیف جدید + رویداد «created» */
-export async function createAssignment(input: CreateAssignmentInput, actorId: string) {
+export async function createAssignment(input: CreateAssignmentInput, actorId: string, db: Prisma.TransactionClient = prisma) {
   const { cc, followUpDate, missionId, orderMin, docContext, followUpLabel, mainDgId, mainDgIds, circular, verbal, corr, council, ...rest } = input;
-  const memoRecipients = circular ? await resolveRecipientsCreate(circular.recipients) : undefined;
+  const memoRecipients = circular ? await resolveRecipientsCreate(circular.recipients, db) : undefined;
 
   // مجریان فقط مدیرکل/دفترِ فعال‌اند — کنترل سمت سرور مستقل از رابط کاربری
   const executorIds = normalizeExecutorIds(input);
   if (executorIds.length === 0) throw ApiError.badRequest("حداقل یک مجری انتخاب کنید");
-  const executorUsers = await assertExecutors(executorIds);
+  const executorUsers = await assertExecutors(executorIds, db);
   // mainDgId همچنان «مجری نخست» می‌ماند — سازگاری با ستون قدیمی و جست‌وجوها
   const leadId = executorIds[0];
 
-  return prisma.assignment.create({
+  return db.assignment.create({
     data: {
       ...rest,
       regDate: keyToDateUTC(rest.regDate),

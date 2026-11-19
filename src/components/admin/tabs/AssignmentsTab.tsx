@@ -15,7 +15,6 @@
 import { useEffect, useState } from "react";
 import {
   ClipboardList,
-  Eye,
   FileSpreadsheet,
   FileText,
   Info,
@@ -25,6 +24,7 @@ import {
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Stamp,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -51,10 +51,12 @@ import {
   type ServerUser,
 } from "@/lib/endpoints";
 import { toFa } from "@/lib/format";
+import { ProgressRing } from "@/components/shared/ProgressRing";
 
 import {
   AdminButton,
   AdminCard,
+  AdminDialog,
 
   AdminPagination,
   AdminSelect,
@@ -71,9 +73,9 @@ import {
   CreateAssignmentDialog,
   AssignmentActionDialog,
   ActionsMenuDialog,
-  ImportAssignmentsDialog,
   type ActionKind,
 } from "../assignments";
+import { AssignmentImportWorkspace } from "@/components/shared/AssignmentImportWorkspace";
 
 type StatusFilter = "" | AssignmentStatus;
 type ImportanceFilter = "" | Importance;
@@ -128,6 +130,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
   const [assignee, setAssignee] = useState("");
   const [range, setRange] = useState<"" | "week" | "month" | "overdue" | "dueSoon">("");
   const [sort, setSort] = useState<"deadline" | "created" | "priority">("deadline");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -231,6 +234,16 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
 
   // شمارنده‌ها از facets سرور — همان فرمول دقیقه‌ای قبلی، مستقل از صفحهٔ جاری
   const overdueCount = facets?.overdue ?? 0;
+  const filterCount = [status, importance, assignee, range, docType].filter(Boolean).length;
+  const clearFilters = () => {
+    setQuery("");
+    setStatus("");
+    setImportance("");
+    setAssignee("");
+    setRange("");
+    setDocType("");
+    setSort("deadline");
+  };
 
   // ویرایش/جزئیات: متن‌های سنگین سند از مسیر جزئیات واکشی می‌شود
   const openEdit = async (a: Assignment) => {
@@ -305,20 +318,29 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
           }
         />
 
-        <div className="flex flex-wrap gap-3 border-b border-cborder px-4 py-3">
-          <div className="flex min-w-[200px] flex-1 items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2">
+        <div className="space-y-3 border-b border-cborder px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-[180px] flex-1 items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2">
             <Search size={15} className="shrink-0 text-cmuted" />
             <input
               value={query}
+              aria-label="جست‌وجو در تکالیف"
               onChange={(e) => setQuery(e.target.value)}
               placeholder="جست‌وجوی موضوع، شماره، زمینه یا نام مجری..."
               className="w-full bg-transparent text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
             />
           </div>
+          <button type="button" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} aria-controls="assignment-filters" className="flex min-h-11 items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 text-sm font-bold text-ctext hover:border-cprimary">
+            <SlidersHorizontal size={16} /> فیلترها {filterCount > 0 && <span className="num rounded-full bg-cprimary-soft px-2 text-cprimary">{toFa(filterCount)}</span>}
+          </button>
+          {(filterCount > 0 || query || sort !== "deadline") && <button type="button" onClick={clearFilters} className="min-h-11 px-2 text-sm font-bold text-cprimary">پاک‌کردن فیلترها</button>}
+          </div>
+          <div id="assignment-filters" className={filtersOpen ? "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5" : "hidden"}>
           <AdminSelect
             value={status}
+            aria-label="فیلتر وضعیت"
             onChange={(e) => setStatus(e.target.value as StatusFilter)}
-            className="max-w-[190px]"
+            className="w-full"
           >
             <option value="">همهٔ وضعیت‌ها</option>
             {(Object.keys(ASSIGNMENT_STATUS_LABEL) as AssignmentStatus[]).map((s) => (
@@ -329,8 +351,9 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
           </AdminSelect>
           <AdminSelect
             value={importance}
+            aria-label="فیلتر اهمیت"
             onChange={(e) => setImportance(e.target.value as ImportanceFilter)}
-            className="max-w-[170px]"
+            className="w-full"
           >
             <option value="">همهٔ اهمیت‌ها</option>
             {(Object.keys(IMPORTANCE_LABEL) as Importance[]).map((i) => (
@@ -343,7 +366,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
           <AdminSelect
             value={assignee}
             onChange={(e) => setAssignee(e.target.value)}
-            className="max-w-[200px]"
+            className="w-full"
             aria-label="فیلتر مسئول اصلی"
           >
             <option value="">همهٔ مسئولان</option>
@@ -358,7 +381,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
           <AdminSelect
             value={range}
             onChange={(e) => setRange(e.target.value as typeof range)}
-            className="max-w-[170px]"
+            className="w-full"
             aria-label="بازهٔ مهلت"
           >
             <option value="">همهٔ بازه‌ها</option>
@@ -371,24 +394,24 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
           <AdminSelect
             value={sort}
             onChange={(e) => setSort(e.target.value as typeof sort)}
-            className="max-w-[160px]"
+            className="w-full"
             aria-label="مرتب‌سازی"
           >
             <option value="deadline">مرتب‌سازی: مهلت</option>
             <option value="created">مرتب‌سازی: جدیدترین</option>
             <option value="priority">مرتب‌سازی: اولویت</option>
           </AdminSelect>
+          </div>
         </div>
 
         {/* دسته‌های تکالیف — چهار docType واقعی مدل داده */}
         <div
           className="flex flex-wrap gap-2 border-b border-cborder px-4 py-2.5"
-          role="tablist"
+          role="group"
           aria-label="دسته‌های تکالیف"
         >
           <button
-            role="tab"
-            aria-selected={docType === ""}
+            aria-pressed={docType === ""}
             onClick={() => setDocType("")}
             className={
               "rounded-full border px-3 py-1.5 text-[13.5px] font-bold transition-colors " +
@@ -402,8 +425,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
           {CAT_ORDER.map((t) => (
             <button
               key={t}
-              role="tab"
-              aria-selected={docType === t}
+              aria-pressed={docType === t}
               onClick={() => setDocType(t)}
               className={
                 "rounded-full border px-3 py-1.5 text-[13.5px] font-bold transition-colors " +
@@ -420,9 +442,36 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
         {loading ? (
           <EmptyState icon={<ClipboardList size={20} />} title="در حال بارگذاری تکالیف..." />
         ) : rows.length === 0 ? (
-          <EmptyState icon={<ClipboardList size={20} />} title="تکلیفی یافت نشد" />
+          <div className="text-center"><EmptyState icon={<ClipboardList size={20} />} title="تکلیفی یافت نشد" />{(filterCount > 0 || query) && <button type="button" onClick={clearFilters} className="mb-5 text-sm font-bold text-cprimary">پاک‌کردن فیلترها و نمایش همه</button>}</div>
         ) : (
           <>
+          <div className="space-y-2 p-3 md:hidden">
+            {rows.map((a) => {
+              const TypeIcon = DOC_TYPE_ICON[a.docType];
+              const dl = deadlineInfo(a, new Date(now));
+              return (
+                <div key={a.id} className="rounded-2xl border border-cborder bg-ccard2/40">
+                  <button type="button" onClick={() => void openDetail(a)} className="w-full p-4 text-right focus-visible:outline-2 focus-visible:outline-cprimary">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary"><TypeIcon size={18} /></span>
+                      <span className="min-w-0 flex-1"><span className="block font-bold text-ctext">{a.title}</span><span className="mt-1 block text-xs text-cmuted">{DOC_TYPE_LABEL[a.docType]} {a.letterNo && <span className="num"> · {a.letterNo}</span>}</span></span>
+                      <ProgressRing value={a.progress} size={48} stroke={4} />
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      <Badge tone={STATUS_TONE[a.status]}>{ASSIGNMENT_STATUS_LABEL[a.status]}</Badge>
+                      <Badge tone={a.importance === "critical" ? "danger" : a.importance === "urgent" ? "warn" : "neutral"}>{IMPORTANCE_LABEL[a.importance]}</Badge>
+                      <span className="num mr-auto text-xs text-csoft">{fmtJDate(a.deadlineDateKey)}{a.status !== "archived" && ` · ${dl.text}`}</span>
+                    </div>
+                  </button>
+                  <div className="flex justify-end gap-2 border-t border-cborder px-3 py-2">
+                    <AdminButton tone="ghost" onClick={() => void openEdit(a)}><Pencil size={14} /> ویرایش</AdminButton>
+                    <AdminButton tone="ghost" onClick={() => setMenuTarget(a)}><MoreHorizontal size={16} /> اقدامات</AdminButton>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="hidden md:block">
           <TableWrap>
             <thead>
               <tr>
@@ -440,7 +489,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
               {rows.map((a) => {
                 const dl = deadlineInfo(a, new Date(now));
                 return (
-                  <tr key={a.id} className="transition-colors hover:bg-ccard2/40">
+                  <tr key={a.id} onClick={() => void openDetail(a)} className="cursor-pointer transition-colors hover:bg-ccard2/40">
                     <Td className="max-w-[340px]">
                       <span className="flex items-center gap-2">
                         <span
@@ -452,7 +501,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
                             return <TypeIcon size={14} />;
                           })()}
                         </span>
-                        <span className="block min-w-0 flex-1 truncate font-bold">{a.title}</span>
+                        <button type="button" onClick={(event) => { event.stopPropagation(); void openDetail(a); }} className="block min-w-0 flex-1 truncate text-right font-bold focus-visible:outline-2 focus-visible:outline-cprimary">{a.title}</button>
                       </span>
                     </Td>
                     <Td className="text-csoft">{DOC_TYPE_LABEL[a.docType]}</Td>
@@ -486,29 +535,13 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
                       )}
                     </Td>
                     <Td>
-                      <div className="flex items-center gap-2">
-                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-ccard2">
-                          <div
-                            className="h-full rounded-full bg-cprimary"
-                            style={{ width: `${a.progress}%` }}
-                          />
-                        </div>
-                        <span className="num text-[13px] text-csoft">{toFa(a.progress)}٪</span>
-                      </div>
+                      <ProgressRing value={a.progress} size={46} stroke={4} />
                     </Td>
                     <Td>
                       <Badge tone={STATUS_TONE[a.status]}>{ASSIGNMENT_STATUS_LABEL[a.status]}</Badge>
                     </Td>
                     <Td>
-                      <div className="flex items-center justify-end gap-1.5">
-                        <AdminButton
-                          tone="ghost"
-                          className="px-2 py-1 text-[13px]"
-                          onClick={() => void openDetail(a)}
-                        >
-                          <Eye size={13} />
-                          جزئیات
-                        </AdminButton>
+                      <div className="flex items-center justify-end gap-1.5" onClick={(event) => event.stopPropagation()}>
                         <AdminButton
                           tone="ghost"
                           className="px-2 py-1 text-[13px]"
@@ -519,7 +552,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
                         </AdminButton>
                         <button
                           type="button"
-                          onClick={() => setMenuTarget(menuTarget?.id === a.id ? null : a)}
+                          onClick={(event) => { event.stopPropagation(); setMenuTarget(menuTarget?.id === a.id ? null : a); }}
                           className="flex h-7 w-7 items-center justify-center rounded-lg border border-cborder bg-ccard2 text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
                           aria-label="اقدام‌های تکلیف"
                         >
@@ -532,6 +565,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
               })}
             </tbody>
           </TableWrap>
+          </div>
           {/* صفحه‌بندی سمت سرور — total از شمارش کل مجموعهٔ فیلترشده */}
           <AdminPagination page={meta.page} pageSize={PAGE_SIZE} total={meta.total} onPageChange={setPage} />
         </>)}
@@ -550,14 +584,9 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
       )}
 
       {importOpen && (
-        <ImportAssignmentsDialog
-          users={users}
-          onClose={() => setImportOpen(false)}
-          onDone={() => {
-            setImportOpen(false);
-            void reload();
-          }}
-        />
+        <AdminDialog open onClose={() => setImportOpen(false)} title="ورود تکالیف از اکسل" wide>
+          <AssignmentImportWorkspace initialType={docType || undefined} actorId={me.id} onDone={() => void reload()} />
+        </AdminDialog>
       )}
 
       {menuTarget && (

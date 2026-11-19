@@ -260,6 +260,10 @@ export const useApp = create<AppState>()(
       },
 
       logout: async () => {
+        const actorId = get().me?.id;
+        if (actorId && typeof window !== "undefined") {
+          try { sessionStorage.removeItem(`assignment-import-pending:${actorId}`); } catch {}
+        }
         try {
           await logoutSession();
         } catch {

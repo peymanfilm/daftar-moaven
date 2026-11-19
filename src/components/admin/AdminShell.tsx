@@ -21,6 +21,7 @@ import {
   MapPin,
   Settings2,
   BarChart3,
+  TrendingUp,
   ShieldCheck,
   LogOut,
   RefreshCw,
@@ -36,7 +37,6 @@ import { HomeTab } from "./tabs/HomeTab";
 import { DashboardTab } from "./tabs/DashboardTab";
 import { UsersTab } from "./tabs/UsersTab";
 import { MeetingsTab } from "./tabs/MeetingsTab";
-import { CalendarTab } from "./tabs/CalendarTab";
 import { AssignmentsTab } from "./tabs/AssignmentsTab";
 import { FollowUpsTab } from "./tabs/FollowUpsTab";
 import { MissionsTab } from "./tabs/MissionsTab";
@@ -45,6 +45,7 @@ import { LocationsTab } from "./tabs/LocationsTab";
 import { ContactsTab } from "./tabs/ContactsTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 import { ReportsTab } from "./tabs/ReportsTab";
+import { StatisticsTab } from "./tabs/StatisticsTab";
 import { AccessTab, EffectiveDialog } from "./tabs/AccessTab";
 import { AdminCard } from "./ui";
 import {
@@ -72,6 +73,7 @@ export type AdminTabKey =
   | "locations"
   | "settings"
   | "reports"
+  | "statistics"
   | "access";
 
 /** نگاشت کلید آیکون رجیستری به آیکون‌های lucide — ناوبری از رجیستری می‌آید */
@@ -84,6 +86,7 @@ const MENU_ICON: Record<string, React.ElementType> = {
   followups: ListChecks,
   missions: Plane,
   reports: BarChart3,
+  statistics: TrendingUp,
   users: Users,
   contacts: BookUser,
   locations: MapPin,
@@ -353,7 +356,7 @@ function TabBody({
     case "meetings":
       return <MeetingsTab me={me} />;
     case "calendar":
-      return <CalendarTab />;
+      return <MeetingsTab me={me} />;
     case "assignments":
       return <AssignmentsTab me={me} />;
     case "followups":
@@ -366,6 +369,8 @@ function TabBody({
       return <LocationsTab />;
     case "reports":
       return <ReportsTab />;
+    case "statistics":
+      return <StatisticsTab me={me} />;
     case "access":
       return <AccessTab me={me} />;
     case "settings":
@@ -384,7 +389,7 @@ function AdminTopBar({
   me: ServerUser;
   onOpenNav: () => void;
 }) {
-  const title = menuItemById(tab)?.title ?? "";
+  const title = menuItemById(tab === "calendar" ? "meetings" : tab)?.title ?? "";
   return (
     <header className="sticky top-0 z-30 border-b border-cborder bg-ccard/95 backdrop-blur">
       {/* محتوای سربرگ هم‌تراز با کانتینر مرکزی محتوا */}
@@ -449,7 +454,7 @@ function NavList({
 }) {
   // منوی داینامیک — فقط آیتم‌های «مجاز و پیاده‌سازی‌شده» از رجیستری مرکزی؛
   // گروه خالی (بدون فرزند مجاز) مخفی می‌شود و ترتیب ثابت رجیستری حفظ است.
-  const items = visibleMenuItems(permissions, "web");
+  const items = visibleMenuItems(permissions, "web").filter((item) => item.id !== "calendar");
   const groups = ["ops", "org", "sys"] as const;
   return (
     <nav className="slim-scroll min-h-0 flex-1 overflow-y-auto px-3 py-3" aria-label="ناوبری پنل">
@@ -462,7 +467,7 @@ function NavList({
             <div className="space-y-0.5">
               {groupItems.map((item) => {
                 const Icon = MENU_ICON[item.icon] ?? House;
-                const active = tab === item.web?.tab;
+                const active = tab === item.web?.tab || (tab === "calendar" && item.id === "meetings");
                 return (
                   <button
                     key={item.id}

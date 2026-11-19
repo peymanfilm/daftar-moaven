@@ -53,6 +53,7 @@ export type PermissionGroup =
   | "users"
   | "settings"
   | "missions"
+  | "statistics"
   | "access";
 
 export const PERMISSION_GROUP_LABEL: Record<PermissionGroup, string> = {
@@ -63,6 +64,7 @@ export const PERMISSION_GROUP_LABEL: Record<PermissionGroup, string> = {
   users: "کاربران",
   settings: "تنظیمات و ابزارهای سازمانی",
   missions: "ماموریت‌ها",
+  statistics: "آمار اداره‌ها",
   access: "کنترل دسترسی",
 };
 
@@ -273,6 +275,30 @@ export const PERMISSIONS: PermissionDef[] = [
     title: "مدیریت تنظیمات و ابزارهای سازمانی",
     description: "تنظیمات سامانه، پیامک و دروازهٔ پیامک، مکان‌ها، واحدهای سازمانی، درون‌ریزی مخاطبین و اعلان‌های سازمانی",
     defaults: ["boss", "secretary"],
+    domain: { boss: "ALL", secretary: "ALL" },
+  },
+
+  // ─── آمار اداره‌ها ───
+  // این دو مجوز فقط «دروازهٔ دیده‌شدن بخش» هستند. کنترل واقعیِ اینکه کاربر
+  // به آمار کدام اداره دسترسی دارد در سرور با تخصیص StatisticsGrant اعمال
+  // می‌شود (deny-by-default) — نگاه کنید به src/server/services/statistics-access.ts
+  // دلیل وجودشان: مدیرکل باید بدون داشتن مجوز مدیریت دسترسی
+  // (access.users.set_permissions که مخصوص معاون است) مسیر ثبت آمار
+  // ادارهٔ خودش را داشته باشد.
+  {
+    id: "statistics.read",
+    group: "statistics",
+    title: "مشاهدهٔ آمار اداره‌ها",
+    description: "مشاهدهٔ داشبورد، جزئیات، تاریخچه و مقایسهٔ آمار اداره‌هایی که به کاربر تخصیص داده شده است",
+    defaults: ["boss", "secretary", "director"],
+    domain: { boss: "ALL", secretary: "ALL" },
+  },
+  {
+    id: "statistics.write",
+    group: "statistics",
+    title: "ثبت و اصلاح آمار اداره‌ها",
+    description: "ثبت گزارش جدید و اصلاح نسخه‌های قبلی آمار — فقط برای اداره‌هایی که تخصیص نوشتنی دارند",
+    defaults: ["boss", "secretary", "director"],
     domain: { boss: "ALL", secretary: "ALL" },
   },
   {

@@ -58,24 +58,33 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  ownedMeetings      MeetingOwner[]
-  createdMeetings    Meeting[]              @relation("MeetingCreator")
-  participations     Participant[]
-  requiredIn         RequiredParticipant[]
-  mainAssignments    Assignment[]           @relation("AssignmentMainDirector")
-  createdAssignments Assignment[]           @relation("AssignmentCreator")
-  createdAttachments AssignmentAttachment[] @relation("AttachmentCreator")
-  createdFollowUps   AssignmentFollowUp[]   @relation("FollowUpCreator")
-  ccAssignments      AssignmentCc[]
-  executorAssignments AssignmentExecutor[] @relation("AssignmentExecutorUser")
-  createdNotifs      Notif[]                @relation("NotifAuthor")
-  notifReads         NotifRead[]
-  assignmentEvents   AssignmentEvent[]
-  sessions           AuthSession[]
-  missionCompanions  MissionCompanion[]
-  createdContacts    Contact[]             @relation("ContactCreator")
-  meetingTemplates   MeetingTemplate[]     @relation("MeetingTemplateCreator")
-  permissionOverrides UserPermissionOverride[]
+  ownedMeetings                  MeetingOwner[]
+  createdMeetings                Meeting[]                      @relation("MeetingCreator")
+  participations                 Participant[]
+  requiredIn                     RequiredParticipant[]
+  mainAssignments                Assignment[]                   @relation("AssignmentMainDirector")
+  createdAssignments             Assignment[]                   @relation("AssignmentCreator")
+  createdAttachments             AssignmentAttachment[]         @relation("AttachmentCreator")
+  createdFollowUps               AssignmentFollowUp[]           @relation("FollowUpCreator")
+  ccAssignments                  AssignmentCc[]
+  executorAssignments            AssignmentExecutor[]           @relation("AssignmentExecutorUser")
+  createdNotifs                  Notif[]                        @relation("NotifAuthor")
+  notifReads                     NotifRead[]
+  assignmentEvents               AssignmentEvent[]
+  sessions                       AuthSession[]
+  missionCompanions              MissionCompanion[]
+  createdContacts                Contact[]                      @relation("ContactCreator")
+  meetingTemplates               MeetingTemplate[]              @relation("MeetingTemplateCreator")
+  permissionOverrides            UserPermissionOverride[]
+  statisticsGrants               StatisticsGrant[]              @relation("StatisticsGrantUser")
+  statisticsGrantActions         StatisticsGrantAudit[]         @relation("StatisticsGrantActor")
+  statisticsReports              StatisticsReport[]             @relation("StatisticsReportAuthor")
+  statisticsInvalidations        StatisticsReportInvalidation[] @relation("StatisticsInvalidationActor")
+  assignmentImportBatches        AssignmentImportBatch[]
+  statisticsTemplatesCreated     StatisticsTemplate[]           @relation("StatisticsTemplateAuthor")
+  statisticsTemplatePublications StatisticsTemplate[]           @relation("StatisticsTemplatePublisher")
+  statisticsEntries              StatisticsEntry[]              @relation("StatisticsEntryAuthor")
+  statisticsEntryBatches         StatisticsEntryBatch[]         @relation("StatisticsEntryBatchAuthor")
 
   @@index([userRole])
   @@index([deletedAt])
@@ -334,11 +343,11 @@ model Meeting {
 
   // ---- دستور جلسه و پذیرایی ----
   /// شرح جلسه / دستور جلسه — متن عمومی (برخلاف note که محرمانهٔ دفتر است)
-  agenda       String?
+  agenda      String?
   /// پذیرایی/وعدهٔ غذایی — اختیاری؛ رویدادهای فاقد وعده این فیلدها را ندارند
-  mealEnabled  Boolean   @default(false)
-  mealType     MealType?
-  mealNotes    String?
+  mealEnabled Boolean   @default(false)
+  mealType    MealType?
+  mealNotes   String?
 
   // ---- مکان تفصیلی — نام آزاد + آدرس + توضیح (محدود به فهرست مرجع نیست) ----
   locationAddress String?
@@ -346,19 +355,19 @@ model Meeting {
 
   // ---- واحدهای سازمانی ----
   /// واحد برگزارکننده
-  organizerUnit   OrgUnit? @relation("MeetingOrganizerUnit", fields: [organizerUnitId], references: [id], onDelete: SetNull)
+  organizerUnit   OrgUnit?         @relation("MeetingOrganizerUnit", fields: [organizerUnitId], references: [id], onDelete: SetNull)
   organizerUnitId String?
   /// واحد میزبان (جلسه می‌تواند در معاونت/سازمان دیگری برگزار شود)
-  hostUnit   OrgUnit? @relation("MeetingHostUnit", fields: [hostUnitId], references: [id], onDelete: SetNull)
-  hostUnitId String?
+  hostUnit        OrgUnit?         @relation("MeetingHostUnit", fields: [hostUnitId], references: [id], onDelete: SetNull)
+  hostUnitId      String?
   /// سایر واحدهای مرتبط (جلسات مشترک چند معاونت/واحد)
-  relatedUnits MeetingOrgUnit[]
+  relatedUnits    MeetingOrgUnit[]
   /// مهمانان بیرونی — بدون حساب کاربری
-  guests       EventGuest[]
+  guests          EventGuest[]
   /// پیامک‌های مرتبط (دعوت/یادآوری/لغو)
-  smsMessages  SmsMessage[]
+  smsMessages     SmsMessage[]
   /// یادآوری‌های پیامکی زمان‌بندی‌شده
-  smsReminders SmsReminder[]
+  smsReminders    SmsReminder[]
 
   /// رویداد تکراری: این فیلد روی «نمونه‌های تولیدشده» به رویداد ریشهٔ سری اشاره می‌کند
   recurrenceOf    Meeting?  @relation("RecurrenceSeries", fields: [recurrenceOfId], references: [id], onDelete: Cascade)
@@ -471,14 +480,14 @@ enum ReminderKind {
 /// فقط داده‌های قابل استفادهٔ مجدد نگه داشته می‌شود؛ داده‌های اختصاصی هر اجرا
 /// (وضعیت برگزاری، وضعیت پاسخ حاضرین، یادداشت محرمانه، نتیجه) عمداً کپی نمی‌شوند.
 model MeetingTemplate {
-  id    String @id @default(cuid())
+  id              String      @id @default(cuid())
   /// نام نمایشی الگو در فهرست انتخاب — مثلاً «شورای مدیران»
-  name  String
-  title String
-  type  MeetingType
+  name            String
+  title           String
+  type            MeetingType
   /// دقیقه از نیمه‌شب — به‌عنوان پیش‌فرض ساعت در رویداد جدید پیشنهاد می‌شود
-  start Int
-  end   Int
+  start           Int
+  end             Int
   location        String
   locationAddress String?
   locationNotes   String?
@@ -526,11 +535,390 @@ model OrgUnit {
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
 
-  organizedMeetings Meeting[]        @relation("MeetingOrganizerUnit")
-  hostedMeetings    Meeting[]        @relation("MeetingHostUnit")
-  relatedMeetings   MeetingOrgUnit[]
+  organizedMeetings     Meeting[]              @relation("MeetingOrganizerUnit")
+  hostedMeetings        Meeting[]              @relation("MeetingHostUnit")
+  relatedMeetings       MeetingOrgUnit[]
+  statisticsGrants      StatisticsGrant[]
+  statisticsGrantAudits StatisticsGrantAudit[]
+  statisticsTopics      StatisticsTopic[]
+  statisticsTemplates   StatisticsTemplate[]
+  statisticsEntries     StatisticsEntry[]
 
   @@map("org_units")
+}
+
+enum StatisticsGrantKind {
+  membership
+  supervision
+}
+
+model StatisticsGrant {
+  id        String              @id @default(cuid())
+  userId    String
+  unitId    String
+  kind      StatisticsGrantKind
+  canWrite  Boolean             @default(false)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+  user      User                @relation("StatisticsGrantUser", fields: [userId], references: [id], onDelete: Restrict)
+  unit      OrgUnit             @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, unitId, kind])
+  @@index([unitId])
+  @@map("statistics_grants")
+}
+
+model StatisticsGrantAudit {
+  id        String              @id @default(cuid())
+  actorId   String
+  userId    String
+  unitId    String
+  kind      StatisticsGrantKind
+  canWrite  Boolean
+  action    String
+  reason    String
+  createdAt DateTime            @default(now())
+  actor     User                @relation("StatisticsGrantActor", fields: [actorId], references: [id], onDelete: Restrict)
+  unit      OrgUnit             @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@index([userId, unitId, createdAt])
+  @@map("statistics_grant_audits")
+}
+
+model StatisticsTopic {
+  id            String                    @id @default(cuid())
+  unitId        String
+  title         String
+  unitLabel     String
+  revision      Int                       @default(0)
+  createdAt     DateTime                  @default(now())
+  unit          OrgUnit                   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  reports       StatisticsReport[]
+  attributes    StatisticsAttribute[]
+  indicatorLink StatisticsTopicIndicator?
+
+  @@unique([id, unitId])
+  @@index([unitId])
+  @@map("statistics_topics")
+}
+
+model StatisticsIndicator {
+  id          String                     @id @default(cuid())
+  title       String
+  definition  String
+  unitLabel   String
+  createdById String
+  createdAt   DateTime                   @default(now())
+  topics      StatisticsTopicIndicator[]
+
+  @@map("statistics_indicators")
+}
+
+model StatisticsTopicIndicator {
+  topicId     String              @id
+  unitId      String
+  indicatorId String
+  topic       StatisticsTopic     @relation(fields: [topicId, unitId], references: [id, unitId], onDelete: Restrict)
+  indicator   StatisticsIndicator @relation(fields: [indicatorId], references: [id], onDelete: Restrict)
+
+  @@unique([topicId, unitId])
+  @@unique([indicatorId, unitId])
+  @@map("statistics_topic_indicators")
+}
+
+/// ویژگی قابل تجمیع یک موضوع آماری (مثل «وضعیت فعالیت» یا «محل استقرار»)
+///
+/// مدیرکل یک‌بار برای هر موضوع تعریف می‌کند: نام ویژگی و مقادیر مجاز آن
+/// (StatisticsAttributeValue). کاربر هنگام ثبت، فقط از میان این مقادیر
+/// انتخاب می‌کند؛ بنابراین غلط تایپی و مقادیر ناهمگون ساختاراً ممکن نیست
+/// و تجمیع همیشه دقیق است.
+model StatisticsAttribute {
+  id        String   @id @default(cuid())
+  topicId   String
+  /// نام ویژگی — مثل «وضعیت فعالیت»
+  name      String
+  /// ترتیب نمایش در فرم
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  topic  StatisticsTopic            @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  values StatisticsAttributeValue[]
+
+  @@index([topicId])
+  @@map("statistics_attributes")
+}
+
+/// مقدار مجاز یک ویژگی — با پشتیبانی از سلسله‌مراتب
+///
+/// parentId تهی یعنی مقدار سطح اول (مثل «خارج از ایران»)؛ مقدار فرزند
+/// زیرمجموعهٔ آن است (مثل «افغانستان»). تجمیع، مقدار فرزند را در همهٔ
+/// نیاکانش نیز می‌شمارد، پس «خارج از ایران» خودکار از جمع کشورها ساخته
+/// می‌شود و نیازی به وارد کردن دستی آن نیست.
+model StatisticsAttributeValue {
+  id          String   @id @default(cuid())
+  attributeId String
+  label       String
+  /// مقدار والد در همین ویژگی؛ تهی یعنی سطح اول
+  parentId    String?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  attribute StatisticsAttribute        @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  parent    StatisticsAttributeValue?  @relation("StatisticsValueTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  StatisticsAttributeValue[] @relation("StatisticsValueTree")
+
+  @@index([attributeId, parentId])
+  @@map("statistics_attribute_values")
+}
+
+/// یک رکورد ریز (مثلاً یک انجمن علمی) در یک نسخهٔ گزارش
+///
+/// مقادیر ویژگی‌ها در values به شکل { attributeId: valueId } نگه داشته
+/// می‌شود. رکوردها به نسخهٔ گزارش گره خورده‌اند، پس تاریخچه دست‌نخورده
+/// می‌ماند: اصلاح فهرست، نسخهٔ جدید می‌سازد و نسخهٔ قبلی رکوردهای خودش
+/// را حفظ می‌کند.
+model StatisticsRecord {
+  id        String   @id @default(cuid())
+  reportId  String
+  /// ترتیب ورود — فقط برای نمایش پایدار
+  position  Int      @default(0)
+  /// برچسب اختیاری برای شناسایی رکورد در فهرست (مثل نام انجمن)
+  label     String   @default("")
+  /// نگاشت شناسهٔ ویژگی به شناسهٔ مقدار انتخاب‌شده
+  values    Json
+  createdAt DateTime @default(now())
+
+  report StatisticsReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("statistics_records")
+}
+
+model StatisticsReport {
+  id            String                        @id @default(cuid())
+  topicId       String
+  revision      Int
+  referenceDate DateTime                      @db.Timestamp(3)
+  total         Int
+  snapshot      Json
+  description   String                        @default("")
+  source        String                        @default("")
+  authorId      String
+  createdAt     DateTime                      @default(now())
+  topic         StatisticsTopic               @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  author        User                          @relation("StatisticsReportAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  invalidation  StatisticsReportInvalidation?
+  records       StatisticsRecord[]
+
+  @@unique([topicId, revision])
+  @@index([topicId, referenceDate, revision])
+  @@map("statistics_reports")
+}
+
+model StatisticsReportInvalidation {
+  id        String           @id @default(cuid())
+  reportId  String           @unique
+  actorId   String
+  reason    String
+  createdAt DateTime         @default(now())
+  report    StatisticsReport @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  actor     User             @relation("StatisticsInvalidationActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@map("statistics_report_invalidations")
+}
+
+model AssignmentImportBatch {
+  id          String   @id @default(cuid())
+  actorId     String
+  requestKey  String
+  requestHash String
+  result      Json
+  createdAt   DateTime @default(now())
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@unique([actorId, requestKey])
+  @@map("assignment_import_batches")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// قالب گزارش آماری — طراحی جدا از ورود داده
+//
+// مسئله‌ای که این مدل حل می‌کند: در مدل قبلی، «ساختار تفکیک» با «ویژگی‌های
+// ثابت موضوع» یکی بود (StatisticsAttribute). نتیجه: هر موضوع فقط می‌توانست
+// مجموعه‌ای تخت از ویژگی‌ها داشته باشد. همچنین «عنوان» به معنی «سطح» گره
+// خورده بود و همهٔ موضوع‌ها مجبور بودند همان سطوح را داشته باشند.
+//
+// مدل جدید سه مفهوم را از هم جدا می‌کند:
+//   ۱. درخت عنوان‌ها (Node) — عمق و معنای هر سطح کاملاً آزاد است؛ عنوان
+//      متعلق به خود گره است، نه به شمارهٔ سطح. دو شاخه در عمق یکسان
+//      می‌توانند زیرعنوان‌هایی با معنای کاملاً متفاوت داشته باشند.
+//   ۲. نقطهٔ ورود داده = گره‌ای که فرزند ندارد. مهم نیست در چه عمقی است.
+//      برای همین گره، فیلدها تعریف می‌شود (عدد، متن، …).
+//   ۳. نسخهٔ قالب (Template) — هر انتشار، نسخه‌ای افزایشی است. ورودی‌ها
+//      نسخه و مسیر خود را نگه می‌دارند، پس تغییر قالب هرگز گزارش‌های
+//      قبلی را خراب نمی‌کند.
+// ════════════════════════════════════════════════════════════════════════════
+
+/// نوع دادهٔ یک فیلد ورودی. حداقل و کافی برای نیازهای گزارش‌های اداری.
+enum StatisticsFieldKind {
+  number
+  text
+}
+
+/// یک گزارش آماری (مثل «پژوهشگران» یا «نشریات») برای یک ادارهٔ کل.
+///
+/// `version` شمارهٔ آخرین نسخهٔ منتشرشده است؛ صفر یعنی هنوز منتشر نشده
+/// (پیش‌نویس). کاربران ثبت آمار فقط قالب منتشرشده را می‌بینند.
+model StatisticsTemplate {
+  id          String @id @default(cuid())
+  unitId      String
+  /// عنوان گزارش — مثل «پژوهشگران»
+  title       String
+  /// واحد شمارش برای نمایش جمع‌ها (مثل «نفر»)
+  unitLabel   String @default("")
+  /// شرح اختیاری برای کاربر ثبت‌کننده
+  description String @default("")
+
+  /// آخرین شمارهٔ نسخهٔ منتشرشده؛ صفر یعنی پیش‌نویس
+  version       Int       @default(0)
+  publishedAt   DateTime?
+  publishedById String?
+  createdById   String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  unit        OrgUnit                  @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  createdBy   User                     @relation("StatisticsTemplateAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  publishedBy User?                    @relation("StatisticsTemplatePublisher", fields: [publishedById], references: [id], onDelete: Restrict)
+  nodes       StatisticsTemplateNode[]
+  entries     StatisticsEntry[]
+
+  @@unique([id, unitId])
+  @@index([unitId, updatedAt])
+  @@map("statistics_templates")
+}
+
+/// گره درخت عنوان‌ها.
+///
+/// `parentId` تهی یعنی عنوان ریشه. گره‌ای که هیچ فرزندی ندارد «نقطهٔ ورود
+/// داده» است و برایش فیلد تعریف می‌شود؛ گره دارای فرزند فقط برای انتخاب
+/// مسیر است و فیلد ندارد. این قاعده در سرور اعمال می‌شود تا ساختار
+/// متناقض (گره‌ای که هم فرزند دارد هم فیلد) ممکن نباشد.
+///
+/// `introducedInVersion` نسخه‌ای را نگه می‌دارد که گره در آن پدید آمده؛
+/// برای اینکه داشبورد بتواند ورودی‌های قبل از افزودن زیرعنوان را با مسیر
+/// قدیمی بخواند.
+model StatisticsTemplateNode {
+  id         String  @id @default(cuid())
+  templateId String
+  parentId   String?
+  /// عنوان این گره — متعلق به خود گره، نه به شمارهٔ سطح آن
+  title      String
+  /// ترتیب بین هم‌نیاها
+  position   Int     @default(0)
+  introducedInVersion Int @default(0)
+
+  createdAt DateTime @default(now())
+
+  template StatisticsTemplate       @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  parent   StatisticsTemplateNode?  @relation("StatisticsNodeTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children StatisticsTemplateNode[] @relation("StatisticsNodeTree")
+  fields   StatisticsTemplateField[]
+  entries  StatisticsEntry[]
+
+  @@index([templateId, parentId, position])
+  @@map("statistics_template_nodes")
+}
+
+/// فیلد ورودی یک نقطهٔ ورود داده.
+///
+/// `key` شناسهٔ پایدار ماشینی (مانند `count`) است که در فایل اکسل و در
+/// payload ذخیره استفاده می‌شود؛ `label` عنوان فارسی قابل ویرایش است.
+/// جدا کردن این دو باعث می‌شود تغییر نام فیلد، دادهٔ قبلی را نشکند.
+model StatisticsTemplateField {
+  id       String @id @default(cuid())
+  nodeId   String
+  /// شناسهٔ پایدار — در اکسل و API استفاده می‌شود
+  key      String
+  /// عنوان فارسی نمایشی
+  label    String
+  kind     StatisticsFieldKind @default(number)
+  required Boolean @default(true)
+  /// متن راهنما زیر فیلد (اختیاری)
+  hint     String @default("")
+  position Int @default(0)
+
+  createdAt DateTime @default(now())
+
+  node StatisticsTemplateNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+
+  @@unique([nodeId, key])
+  @@index([nodeId, position])
+  @@map("statistics_template_fields")
+}
+
+
+/// یک رکورد ثبت‌شده برای یک نقطهٔ ورود داده در یک دوره.
+///
+/// `pathTitles` اسنپ‌شات مسیر عنوان‌ها در لحظهٔ ثبت است. چرا اسنپ‌شات و نه
+/// فقط nodeId: اگر مسئول اداره بعداً عنوانی را تغییر نام دهد یا جابه‌جا کند،
+/// گزارش قبلی باید با مسیر زمان خودش خوانده شود. این همان الزام «تغییر
+/// قالب نباید گزارش‌های قبلی را خراب کند» است.
+///
+/// `period` به شکل YYYY-MM میلادی ذخیره و شمسی نمایش داده می‌شود؛ همان
+/// قاعدهٔ ذخیره/نمایش تاریخ در بقیهٔ پروژه.
+model StatisticsEntry {
+  id         String   @id @default(cuid())
+  templateId String
+  unitId     String
+  /// گره‌ای که این رکورد در آن ثبت شده (نقطهٔ ورود داده)
+  nodeId     String
+  /// نسخهٔ قالب در لحظهٔ ثبت
+  version    Int
+  /// دورهٔ گزارش به شکل YYYY-MM
+  period     String
+  /// اسنپ‌شات مسیر عنوان‌ها از ریشه تا همین گره
+  pathTitles Json
+  /// مقادیر فیلدها به شکل { fieldKey: value }
+  values     Json
+  /// برچسب اختیاری رکورد — مثل نام مرکز یا نام شخص
+  label      String   @default("")
+  authorId   String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  template StatisticsTemplate     @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  unit     OrgUnit                @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  node     StatisticsTemplateNode @relation(fields: [nodeId], references: [id], onDelete: Restrict)
+  author   User                   @relation("StatisticsEntryAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([templateId, period])
+  @@index([unitId, period])
+  @@index([nodeId, period])
+  @@map("statistics_entries")
+}
+
+/// لاگ دسته‌ای ورود از اکسل — برای جلوگیری از ثبت تکراری در تکرار درخواست.
+///
+/// همان الگوی AssignmentImportBatch: کلاینت یک requestKey یکتا می‌سازد؛
+/// اگر شبکه قطع شود و درخواست تکرار شود، سرور همان نتیجهٔ قبلی را برمی‌گرداند
+/// و رکورد دوباره ساخته نمی‌شود.
+model StatisticsEntryBatch {
+  id          String   @id @default(cuid())
+  actorId     String
+  requestKey  String
+  requestHash String
+  templateId  String
+  period      String
+  result      Json
+  createdAt   DateTime @default(now())
+
+  actor User @relation("StatisticsEntryBatchAuthor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@unique([actorId, requestKey])
+  @@index([templateId, period])
+  @@map("statistics_entry_batches")
 }
 
 /// جلسات مشترک: پیوند چندبه‌چند رویداد ↔ واحد مرتبط
@@ -549,17 +937,17 @@ model MeetingOrgUnit {
 /// مهمان بیرونی جلسه — نام الزامی؛ موبایل فقط برای پیامک لازم است؛
 /// بدون ساخت حساب کاربری. حذف جلسه → حذف همراه جلسه (Cascade)
 model EventGuest {
-  id        String           @id @default(cuid())
-  meeting   Meeting          @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  id        String          @id @default(cuid())
+  meeting   Meeting         @relation(fields: [meetingId], references: [id], onDelete: Cascade)
   meetingId String
   name      String
   position  String?
   org       String?
   mobile    String?
-  role      ParticipantRole  @default(member)
+  role      ParticipantRole @default(member)
   /// اگر از دفترچه مخاطبین انتخاب شده باشد — حذف مخاطب از دفترچه سابقهٔ جلسات را نمی‌شکند (رشتهٔ مستقل، بدون FK)
   contactId String?
-  createdAt DateTime         @default(now())
+  createdAt DateTime        @default(now())
 
   @@index([meetingId])
   @@map("event_guests")
@@ -604,14 +992,14 @@ enum SmsStatus {
 /// رکورد هر پیامک — به‌ازای هر گیرنده یک ردیف؛ پس از حذف فیزیکی رویداد،
 /// سابقهٔ مالی/حسابرسی حفظ می‌شود (meetingTitle snapshot، پیوند SetNull)
 model SmsMessage {
-  id                String    @id @default(cuid())
-  meeting           Meeting?  @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  id                String       @id @default(cuid())
+  meeting           Meeting?     @relation(fields: [meetingId], references: [id], onDelete: SetNull)
   meetingId         String?
-  meetingTitle      String    @default("")
+  meetingTitle      String       @default("")
   phone             String
   message           String
-  kind              SmsKind   @default(custom)
-  status            SmsStatus @default(queued)
+  kind              SmsKind      @default(custom)
+  status            SmsStatus    @default(queued)
   providerMessageId String?
   error             String?
   /// اگر این پیامک برای اجرای یک یادآوری زمان‌بندی‌شده باشد — پس از گزارش دستگاه،
@@ -623,8 +1011,8 @@ model SmsMessage {
   sentAt            DateTime?
   deliveredAt       DateTime?
   createdById       String?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
   @@index([meetingId])
   @@index([status, scheduledFor])
@@ -1037,38 +1425,38 @@ enum ThemeName {
 
 model AppSetting {
   /// همیشه «global» — تنظیمات سطح سازمان
-  id            String    @id @default("global")
+  id                  String    @id @default("global")
   /// 0=شنبه ... 6=جمعه
-  workDays      Json
+  workDays            Json
   /// دقیقه از نیمه‌شب
-  workStart     Int       @default(480)
-  workEnd       Int       @default(900)
-  specialAlert  Boolean   @default(true)
-  theme         ThemeName @default(dark)
-  autoSync      Boolean   @default(true)
-  sysReminders  Boolean   @default(true)
-  reminderLead  Int       @default(10)
-  morningDigest Boolean   @default(true)
-  digestMin     Int       @default(480)
+  workStart           Int       @default(480)
+  workEnd             Int       @default(900)
+  specialAlert        Boolean   @default(true)
+  theme               ThemeName @default(dark)
+  autoSync            Boolean   @default(true)
+  sysReminders        Boolean   @default(true)
+  reminderLead        Int       @default(10)
+  morningDigest       Boolean   @default(true)
+  digestMin           Int       @default(480)
   /// یادآور پیامکی خودکار پیش از رویداد — در صورت فعال‌بودن، هنگام ثبت رویداد یادآور پیش‌فرض ساخته می‌شود
-  autoSmsReminder     Boolean @default(false)
+  autoSmsReminder     Boolean   @default(false)
   /// فاصلهٔ یادآور خودکار قبل از شروع رویداد (دقیقه) — ۵ تا ۱۰۰۸۰
-  autoSmsReminderLead Int     @default(60)
+  autoSmsReminderLead Int       @default(60)
   /// توکن اتصال اختیاری به مخاطبین گوگل (OAuth refresh token) — فقط با رضایت صریح کاربر
   googleContactsToken Json?
   /// پل دستگاه پیامک — توکن دستگاه (گوشی شخصی به‌عنوان درگاه ارسال بدون پنل)؛ null یعنی غیرفعال
-  smsDeviceToken    String?
+  smsDeviceToken      String?
   /// آخرین ارتباط موفق دستگاه پیامک (heartbeat هنگام برداشتن صف)
-  smsDeviceLastSeen DateTime?
+  smsDeviceLastSeen   DateTime?
   /// پنل پیامک سازمانی — آدرس REST ارسال؛ از صفحهٔ تنظیمات مقداردهی می‌شود (اگر خالی باشد از متغیر محیطی SMS_PROVIDER_URL استفاده می‌شود)
-  smsPanelUrl       String?
+  smsPanelUrl         String?
   /// پنل پیامک — کلید/توکن احراز هویت (هدر Authorization: Bearer)
-  smsPanelApiKey    String?
+  smsPanelApiKey      String?
   /// پنل پیامک — شمارهٔ خط ارسال (اختیاری)
-  smsPanelSender    String?
+  smsPanelSender      String?
   /// عناوین جلسات پرتکرار برای نوع سند «مصوبه» — در فرم تکلیف جدید به‌صورت انتخاب سریع نمایش داده می‌شود
-  councilTitles Json?
-  updatedAt     DateTime  @updatedAt
+  councilTitles       Json?
+  updatedAt           DateTime  @updatedAt
 
   @@map("app_settings")
 }
