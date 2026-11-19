@@ -6,16 +6,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
-import { Check, ChevronLeft, Download, FileSpreadsheet, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Check, ChevronLeft, Download, FileSpreadsheet, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
 import { apiRequest, errorMessage } from "@/lib/api";
 import { toFa } from "@/lib/format";
 import { toFaDigits } from "@/lib/digits";
 import { toJalali } from "@/lib/jalali";
 import { isNative, saveNativeTemplate } from "@/lib/native";
 import {
-  duplicateLabels,
   readStatsRows,
-  STATS_LABEL_COLUMN,
   statsColumns,
   statsGuideLines,
   statsSheetMarker,
@@ -117,10 +115,12 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
   const [excelPreview, setExcelPreview] = useState<DraftRow[] | null>(null);
   const [excelIssues, setExcelIssues] = useState<ExcelIssue[]>([]);
   const [excelFileName, setExcelFileName] = useState("");
+  const [optionSearch, setOptionSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const fileInput = useRef<HTMLInputElement | null>(null);
+  const previewApplied = useRef(false);
 
   const dirty = rows.some((row) => Object.values(row.values).some((value) => String(value ?? "").trim() !== ""));
 
@@ -154,7 +154,6 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
 
   const templates = useMemo(() => (list ? list.templates.filter((item) => !unitId || item.unitId === unitId) : []), [list, unitId]);
 
-
   const chooseTemplate = useCallback(
     async (item: TemplateOption) => {
       confirmLeave(() => {
@@ -183,36 +182,25 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
     [confirmLeave],
   );
 
-  const openNode = useCallback(
-    async (nodeId: string, title: string) => {
-      if (!template) return;
-      setBusy(true);
-      try {
-        const data = await apiRequest<OptionsResponse>("/api/statistics/entry", "GET", { query: { templateId: template.id, parentId: nodeId } });
-        setPathIds((current) => [...current, nodeId]);
-        setPathTitles((current) => [...current, title]);
-        setOptions(data.options);
-        setError("");
-        if (data.options.length === 0) {
-          await openLeaf(nodeId, [...pathTitles, title]);
-        }
-      } catch (err) {
-        setError(errorMessage(err));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [template, pathTitles],
-  );
+  useEffect(() => {
+    if (!initialTemplateId || !list || template || previewApplied.current) return;
+    const initial = list.templates.find((item) => item.id === initialTemplateId);
+    if (initial) {
+      previewApplied.current = true;
+      void chooseTemplate(initial);
+    }
+  }, [initialTemplateId, list, template, chooseTemplate]);
 
   const openLeaf = useCallback(
-    async (nodeId: string, path: string[]) => {
+    async (nodeId: string, path: string[], ids: string[] = pathIds, selectedPeriod = period) => {
       if (!template) return;
       setBusy(true);
       try {
-        const data = await apiRequest<LeafResponse>("/api/statistics/entry", "GET", { query: { templateId: template.id, nodeId, period } });
+        const data = await apiRequest<LeafResponse>("/api/statistics/entry", "GET", { query: { templateId: template.id, nodeId, period: selectedPeriod } });
         setLeaf(data);
         setPathTitles(path);
+        setPathIds(ids);
+        setCurrentStep(2);
         const existing = data.rows.map((row) => {
           const values: Record<string, string> = {};
           for (const field of data.fields) {
@@ -233,21 +221,89 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
         setBusy(false);
       }
     },
-    [template, period],
+    [template, period, pathIds],
   );
+
+  const openNode = useCallback(
+    async (nodeId: string, title: string) => {
+      if (!template) return;
+      const nextIds = [...pathIds, nodeId];
+      const nextTitles = [...pathTitles, title];
+      setBusy(true);
+      try {
+        const data = await apiRequest<OptionsResponse>("/api/statistics/entry", "GET", { query: { templateId: template.id, parentId: nodeId } });
+        setPathIds(nextIds);
+        setPathTitles(nextTitles);
+        setOptions(data.options);
+        setOptionSearch("");
+        setError("");
+        if (data.options.length === 0) {
+          await openLeaf(nodeId, nextTitles, nextIds);
+        }
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [template, pathTitles, pathIds, openLeaf],
+  );
+
+  const navigatePath = (index: number) => {
+    if (!template) return;
+    confirmLeave(() => {
+      const ids = pathIds.slice(0, index + 1);
+      const titles = pathTitles.slice(0, index + 1);
+      if (leaf && ids.at(-1) === leaf.node.id) {
+        setPathIds(ids);
+        setPathTitles(titles);
+        return;
+      }
+      setBusy(true);
+      void apiRequest<OptionsResponse>("/api/statistics/entry", "GET", {
+        query: { templateId: template.id, parentId: ids[index] },
+      }).then((data) => {
+        setPathIds(ids);
+        setPathTitles(titles);
+        setOptions(data.options);
+        setLeaf(null);
+        setRows([]);
+        setCurrentStep(1);
+      }).catch((err) => setError(errorMessage(err))).finally(() => setBusy(false));
+    });
+  };
+
+  const backToCategories = () => {
+    if (!template) return;
+    confirmLeave(() => {
+      const parentIds = leaf ? pathIds.slice(0, -1) : pathIds;
+      const parentTitles = leaf ? pathTitles.slice(0, -1) : pathTitles;
+      const parentId = parentIds.at(-1) ?? null;
+      setBusy(true);
+      void apiRequest<OptionsResponse>("/api/statistics/entry", "GET", {
+        query: { templateId: template.id, parentId: parentId ?? undefined },
+      }).then((data) => {
+        setPathIds(parentIds);
+        setPathTitles(parentTitles);
+        setOptions(data.options);
+        setOptionSearch("");
+        setLeaf(null);
+        setRows([]);
+        setCurrentStep(1);
+      }).catch((err) => setError(errorMessage(err))).finally(() => setBusy(false));
+    });
+  };
 
 
   const setValue = (rowKey: string, fieldKey: string, value: string) => {
     setRows((current) =>
-      current.map((row) =>
-        row.key === rowKey ? { ...row, values: { ...row.values, [fieldKey]: value } } : row,
-      ),
+      current.map((row) => {
+        if (row.key !== rowKey) return row;
+        const nextValues = { ...row.values, [fieldKey]: value };
+        const nextLabel = leaf?.fields.find((field) => field.key === fieldKey && field.label === "نام مرکز") ? value : row.label;
+        return { ...row, label: nextLabel, values: nextValues };
+      }),
     );
-    setNotice("");
-  };
-
-  const setLabel = (rowKey: string, value: string) => {
-    setRows((current) => current.map((row) => (row.key === rowKey ? { ...row, label: value } : row)));
     setNotice("");
   };
 
@@ -299,7 +355,7 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
         },
       });
       setNotice(
-        `آمار «${data.pathLabel}» برای ${periodLabel(data.period)} ثبت شد — ${toFa(data.count)} ردیف.`,
+        `آمار «${template.title} / ${data.pathLabel}» برای ${periodLabel(data.period)} ثبت شد — ${toFa(data.count)} ردیف.`,
       );
       await openLeaf(leaf.node.id, data.path);
     } catch (err) {
@@ -317,7 +373,7 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([columns.map((column) => column.label)]), "داده");
     const sheet = workbook.Sheets["داده"];
-    XLSX.utils.sheet_add_aoa(sheet, [[statsSheetMarker(template.id, leaf.template.version, leaf.node.id)]], { origin: "A2" });
+    XLSX.utils.sheet_add_aoa(sheet, [[statsSheetMarker(template.id, leaf.template.version, leaf.node.id, period)]], { origin: "A2" });
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(statsGuideLines(leaf.fields, path, periodLabel(period)).map((line) => [line])), "راهنما");
     const name = `stats-${leaf.node.id.slice(-6)}-${period}.xlsx`;
     if (isNative()) {
@@ -352,26 +408,16 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
         return;
       }
       const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: false, defval: "", blankrows: true });
-      const parsed = readStatsRows(matrix as unknown[][], leaf.fields);
+      const parsed = readStatsRows(matrix as unknown[][], leaf.fields, {
+        templateId: template.id,
+        version: leaf.template.version,
+        nodeId: leaf.node.id,
+        period,
+      });
       const issues: ExcelIssue[] = [...parsed.issues];
-
-      if (parsed.marker) {
-        if (parsed.marker.templateId !== template.id) {
-          issues.push({ rowNumber: 2, column: "نشانگر فایل", message: "این فایل مخصوص گزارش دیگری است؛ فایل نمونهٔ همین عنوان را دانلود کنید" });
-        } else if (parsed.marker.nodeId !== leaf.node.id) {
-          issues.push({ rowNumber: 2, column: "نشانگر فایل", message: "این فایل مخصص عنوان دیگری است؛ فایل نمونهٔ همین عنوان را دانلود کنید" });
-        } else if (parsed.marker.version !== leaf.template.version) {
-          issues.push({ rowNumber: 2, column: "نسخهٔ قالب", message: "نسخهٔ قالب این فایل قدیمی است؛ فایل نمونه را دوباره دانلود کنید" });
-        }
-      }
       issues.push(...validateStatsRows(leaf.fields, parsed.rows));
 
-      const duplicates = duplicateLabels(parsed.rows);
-      for (const [label, lines] of duplicates) {
-        issues.push({ rowNumber: lines[1], column: STATS_LABEL_COLUMN, message: `برچسب «${label}» در سطرهای ${lines.join("، ")} تکراری است` });
-      }
-
-      setExcelPreview(parsed.rows.map((row) => ({ key: newRowKey(), label: row.label, values: Object.fromEntries(leaf.fields.map((field) => [field.key, row.values[field.key] ?? ""])) })));
+      setExcelPreview(parsed.rows.map((row) => ({ key: newRowKey(), label: "", values: Object.fromEntries(leaf.fields.map((field) => [field.key, row.values[field.key] ?? ""])) })));
       setExcelIssues(issues);
       setExcelFileName(file.name);
       if (issues.length === 0) {
@@ -401,11 +447,12 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
           requestKey,
           markerVersion: leaf.template.version,
           markerNodeId: leaf.node.id,
+          markerPeriod: period,
           rows: excelPreview.map((row) => ({ label: row.label, values: row.values })),
         },
       });
       setNotice(
-        `آمار «${data.pathLabel}» برای ${periodLabel(data.period)} از فایل اکسل ثبت شد — ${toFa(data.count)} ردیف.`,
+       `آمار «${template.title} / ${data.pathLabel}» برای ${periodLabel(data.period)} از فایل اکسل ثبت شد — ${toFa(data.count)} ردیف.`,
       );
       setExcelPreview(null);
       setExcelIssues([]);
@@ -462,13 +509,7 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
               confirmLeave(restart);
               return;
             }
-            if (index === 1) {
-              confirmLeave(() => {
-                setLeaf(null);
-                setRows([]);
-                setCurrentStep(1);
-              });
-            }
+            if (index === 1) backToCategories();
           }}
         />
 
@@ -497,12 +538,8 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
               <span key={`${title}-${index}`} className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() =>
-                    confirmLeave(() => {
-                      void openLeaf(pathTitles.slice(0, index + 1) && pathIds[index] ? pathIds[index] : "", pathTitles.slice(0, index + 1));
-                    })
-                  }
-                  className="rounded-lg bg-ccard2 px-2 py-1 text-[11px] font-bold text-csoft"
+                  onClick={() => navigatePath(index)}
+                  className="min-h-9 rounded-lg border border-cborder bg-ccard2 px-2.5 py-1 text-[11px] font-bold text-csoft"
                 >
                   {title}
                 </button>
@@ -534,12 +571,11 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
               className={uiField}
               value={period}
               onChange={(event) => {
-                setPeriod(event.target.value);
-                if (leaf) {
-                  confirmLeave(() => {
-                    void openLeaf(leaf.node.id, pathTitles);
-                  });
-                }
+                const selectedPeriod = event.target.value;
+                confirmLeave(() => {
+                  setPeriod(selectedPeriod);
+                  if (leaf) void openLeaf(leaf.node.id, pathTitles, pathIds, selectedPeriod);
+                });
               }}
               disabled={busy}
             >
@@ -622,19 +658,37 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
             </div>
           ) : (
             <div className="mt-3 space-y-2">
-              {options.map((option) => (
+              {options.length > 6 && (
+                <label className="relative block">
+                  <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-cmuted" aria-hidden />
+                  <input className={`${uiField} pr-10`} value={optionSearch} onChange={(event) => setOptionSearch(event.target.value)} placeholder="جست‌وجو در دسته‌ها" aria-label="جست‌وجوی دسته" />
+                </label>
+              )}
+              {(options.length <= 6
+                ? options
+                : options.filter((option) => option.title.toLocaleLowerCase().includes(optionSearch.trim().toLocaleLowerCase()))
+              ).map((option) => (
                 <ChoiceCard
                   key={option.id}
                   title={option.title}
-                  hint={option.isLeaf ? "نقطهٔ ورود داده" : `${toFa(option.childrenCount)} زیرعنوان`}
+                  hint={option.isLeaf ? "فرم ثبت اطلاعات" : "ادامهٔ انتخاب دسته"}
                   onClick={() => confirmLeave(() => void openNode(option.id, option.title))}
                 />
               ))}
+              {options.length > 6 && options.filter((option) => option.title.toLocaleLowerCase().includes(optionSearch.trim().toLocaleLowerCase())).length === 0 && (
+                <p className="rounded-xl border border-cborder p-3 text-sm text-cmuted">دسته‌ای با این عنوان پیدا نشد.</p>
+              )}
             </div>
           )}
 
           <div className="mt-3">
-            <BackButton onClick={() => confirmLeave(restart)} label="بازگشت به انتخاب گزارش" />
+            <BackButton
+              onClick={() => {
+                if (pathIds.length > 0) navigatePath(pathIds.length - 1);
+                else confirmLeave(restart);
+              }}
+              label={pathIds.length > 0 ? "بازگشت به دستهٔ قبلی" : "بازگشت به انتخاب گزارش"}
+            />
           </div>
         </section>
       )}
@@ -688,7 +742,10 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
           {tab === "manual" && (
             <section className={uiCard}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[13px] font-extrabold text-ctext">ردیف‌های این دسته</h3>
+                <div>
+                  <h3 className="text-[13px] font-extrabold text-ctext">ورود دستی برای «{leaf.path.join(" / ")}»</h3>
+                  <p className="mt-1 text-xs font-semibold text-cmuted">دورهٔ {periodLabel(period)} · هر ردیف یک رکورد</p>
+                </div>
                 {leaf.writable && (
                   <button type="button" className={uiQuiet} onClick={addRow}>
                     <Plus size={15} aria-hidden /> افزودن ردیف
@@ -698,7 +755,7 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
 
               <div className="mt-3 space-y-3">
                 {rows.map((row, rowIndex) => (
-                  <div key={row.key} className="rounded-xl border border-cborder bg-ccard2 p-3">
+                  <div key={row.key} className="border-t border-cborder py-4 first:border-t-0 first:pt-0">
                     <div className="flex items-center justify-between gap-2">
                       <span className="num text-[11px] font-bold text-csoft">ردیف {toFa(rowIndex + 1)}</span>
                       {rows.length > 1 && leaf.writable && (
@@ -714,20 +771,6 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
                     </div>
 
                     <div className="mt-2 space-y-2.5">
-                      <div>
-                        <label className={uiLabel} htmlFor={`row-label-${row.key}`}>
-                          نام / برچسب ردیف
-                        </label>
-                        <input
-                          id={`row-label-${row.key}`}
-                          className={uiField}
-                          placeholder="مثلاً نام انجمن یا شخص"
-                          value={row.label}
-                          onChange={(event) => setLabel(row.key, event.target.value)}
-                          disabled={!leaf.writable}
-                        />
-                      </div>
-
                       {leaf.fields.map((field) => {
                         const issue = rowIssues(row)[field.key];
                         const id = `field-${row.key}-${field.key}`;
@@ -798,7 +841,7 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
               </p>
 
               <ol className="mt-3 space-y-2">
-                {["دریافت فایل نمونهٔ همین عنوان", "بارگذاری فایل تکمیل‌شده", "بررسی پیش‌نمایش و خطاها", "تأیید و ثبت"].map(
+                {["دانلود نمونهٔ همین عنوان و دوره", "بارگذاری فایل تکمیل‌شده", "بررسی و تأیید ثبت"].map(
                   (text, index) => (
                     <li key={text} className="flex items-center gap-2.5">
                       <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cprimary-soft text-[11px] font-bold text-cprimary">
@@ -812,7 +855,7 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
 
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" className={uiSecondary} onClick={() => void downloadTemplate()}>
-                  <Download size={16} aria-hidden /> دریافت فایل نمونه
+                  <Download size={16} aria-hidden /> دانلود نمونهٔ عنوان و دوره
                 </button>
                 <label className={uiSecondary + " cursor-pointer"}>
                   <Upload size={16} aria-hidden /> انتخاب فایل تکمیل‌شده
@@ -861,7 +904,6 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
                     <table className="w-full min-w-max text-start text-[12px]">
                       <thead className="bg-ccard2">
                         <tr>
-                          <th className="px-3 py-2 text-start font-bold text-csoft">نام / برچسب</th>
                           {leaf.fields.map((field) => (
                             <th key={field.key} className="px-3 py-2 text-start font-bold text-csoft">
                               {field.label}
@@ -872,7 +914,6 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
                       <tbody>
                         {excelPreview.map((row) => (
                           <tr key={row.key} className="border-t border-cborder">
-                            <td className="px-3 py-2 font-semibold text-ctext">{row.label}</td>
                             {leaf.fields.map((field) => (
                               <td key={field.key} className="num px-3 py-2 text-ctext">
                                 {String(row.values[field.key] ?? "")}

@@ -57,9 +57,7 @@ import { Switch } from "@/components/shared/Switch";
 import { Avatar } from "./Avatar";
 import { Sheet, TimePickerSheet } from "./Pickers";
 import { SmsSettingsSheet } from "./meeting-sms/SmsSettingsSheet";
-import { StatisticsDashboard } from "@/components/shared/StatisticsDashboard";
-import { StatisticsAggregate } from "@/components/shared/StatisticsAggregate";
-import { StatisticsGrants } from "@/components/admin/StatisticsGrants";
+import { StatisticsTab } from "@/components/admin/tabs/StatisticsTab";
 
 /** برچسب نقش کاربر فعال — نمایش در کارت پروفایل */
 const ROLE_LABEL: Record<string, string> = {
@@ -172,7 +170,6 @@ export function SettingsScreen() {
   // ---- دسترسی‌های من (همهٔ کاربران — فقط اطلاعات خودشان) ----
   const [accessOpen, setAccessOpen] = useState(false);
   const [statisticsOpen, setStatisticsOpen] = useState(false);
-  const [statisticsDirty, setStatisticsDirty] = useState(false);
   const [accessData, setAccessData] = useState<EffectiveAccess | null>(null);
   const [accessErr, setAccessErr] = useState<string | null>(null);
 
@@ -639,13 +636,9 @@ export function SettingsScreen() {
         <MyAccessBody data={accessData} error={accessErr} />
       </Sheet>
 
-      <Sheet open={statisticsOpen} onClose={() => { if (!statisticsDirty || window.confirm("تغییرات ذخیره‌نشده از بین می‌رود. ادامه می‌دهید؟")) { setStatisticsDirty(false); setStatisticsOpen(false); } }} title="آمار اداره‌ها">
-        <div className="space-y-6 p-4">
-          {hasAnyPerm(me?.permissions, ["access.users.set_permissions"]) && <StatisticsGrants />}
-          {/* داشبورد: مشاهده، تاریخچه و مقایسه (فقط خواندنی) */}
-          <StatisticsDashboard />
-          {/* تنها فرم ثبت: ریز داده با تجمیع خودکار (پایین به بالا) */}
-          <StatisticsAggregate onDirtyChange={setStatisticsDirty} />
+      <Sheet open={statisticsOpen} onClose={() => setStatisticsOpen(false)} title="آمار اداره‌ها">
+        <div className="p-4">
+          {me && <StatisticsTab me={me} />}
         </div>
       </Sheet>
 

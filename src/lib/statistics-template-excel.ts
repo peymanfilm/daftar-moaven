@@ -7,8 +7,8 @@
 // قاعدهٔ متفاوت پدید می‌آید. اینجا همان TemplateField منبع حقیقت است.
 //
 // ساختار فایل:
-//   سطر ۱ — سرستون‌های فارسی (label) برای انسان
-//   سطر ۲ — نشانگر ماشینی: karsaz-stat:{templateId}:v{version}:{nodeId}
+//   سطر ۱ — سرستون‌های فیلدهای تعریف‌شده در گره نهایی
+//   سطر ۲ — نشانگر ماشینی: karsaz-stat:{templateId}:v{version}:{nodeId}:{period}
 //   سطر ۳ — راهنما (هنگام خواندن نادیده گرفته می‌شود)
 //   سطر ۴+ — دادهٔ هر رکورد
 //
@@ -23,14 +23,11 @@ import { validateEntryValues, type TemplateField } from "./statistics-template";
 /** پیشوند ثابت نشانگر — اگر تغییر کند، فایل‌های قدیمی باید صریحاً رد شوند */
 export const STATS_SHEET_MARKER_PREFIX = "karsaz-stat";
 
-/** ستون ثابت کنار فیلدهای قالب */
-export const STATS_LABEL_COLUMN = "برچسب";
-
-export function statsSheetMarker(templateId: string, version: number, nodeId: string): string {
-  return `${STATS_SHEET_MARKER_PREFIX}:${templateId}:v${version}:${nodeId}`;
+export function statsSheetMarker(templateId: string, version: number, nodeId: string, period: string): string {
+  return `${STATS_SHEET_MARKER_PREFIX}:${templateId}:v${version}:${nodeId}:${period}`;
 }
 
-export type ParsedMarker = { templateId: string; version: number; nodeId: string };
+export type ParsedMarker = { templateId: string; version: number; nodeId: string; period: string };
 
 /**
  * خواندن نشانگر فایل.
@@ -44,21 +41,18 @@ export function parseStatsSheetMarker(value: unknown): ParsedMarker | null {
   const text = value.trim();
   if (!text.startsWith(`${STATS_SHEET_MARKER_PREFIX}:`)) return null;
   const parts = text.split(":");
-  if (parts.length !== 4) return null;
-  const [, templateId, versionPart, nodeId] = parts;
-  if (!templateId || !nodeId) return null;
+  if (parts.length !== 5) return null;
+  const [, templateId, versionPart, nodeId, period] = parts;
+  if (!templateId || !nodeId || !/^\d{4}-\d{2}$/.test(period)) return null;
   const version = Number(versionPart.replace(/^v/, ""));
   if (!Number.isInteger(version) || version < 0) return null;
-  return { templateId, version, nodeId };
+  return { templateId, version, nodeId, period };
 }
 
 /** ستون‌های اکسل برای یک گره — همان فیلدهای فرم دستی به‌علاوهٔ برچسب */
 export function statsColumns(fields: TemplateField[]): { key: string; label: string; kind: string }[] {
   const ordered = [...fields].sort((a, b) => a.position - b.position);
-  return [
-    { key: "label", label: STATS_LABEL_COLUMN, kind: "text" },
-    ...ordered.map((field) => ({ key: field.key, label: field.label, kind: field.kind })),
-  ];
+  return ordered.map((field) => ({ key: field.key, label: field.label, kind: field.kind }));
 }
 
 /** سطرهای راهنما که در شیت «راهنما» نوشته می‌شود */
@@ -67,8 +61,7 @@ export function statsGuideLines(fields: TemplateField[], path: string, periodLab
   const required = ordered.filter((field) => field.required).map((field) => field.label);
   const lines = [
     `این فایل مخصوص عنوان «${path}» و دورهٔ «${periodLabel}» است.`,
-    "هر سطر یک رکورد است؛ سه سطر اول فایل را تغییر ندهید.",
-    "ستون «برچسب» اختیاری است و برای شناسایی رکورد (مثل نام مرکز) به‌کار می‌رود.",
+    "سطر عنوان ستون‌ها و نشانگر فایل را تغییر ندهید؛ از ردیف سوم، هر سطر یک رکورد است.",
   ];
   if (required.length) lines.push(`ستون‌های الزامی: ${required.join("، ")}.`);
   const numbers = ordered.filter((field) => field.kind === "number").map((field) => field.label);
@@ -98,6 +91,7 @@ export type ExcelIssue = { rowNumber: number; column: string; message: string };
 export function readStatsRows(
   matrix: unknown[][],
   fields: TemplateField[],
+  expected: { templateId: string; version: number; nodeId: string; period: string },
 ): { marker: ParsedMarker | null; rows: ParsedRow[]; issues: ExcelIssue[] } {
   const issues: ExcelIssue[] = [];
   const marker = parseStatsSheetMarker(matrix[1]?.[0]);
@@ -110,16 +104,43 @@ export function readStatsRows(
         "این فایل قالب گزارش‌های این سامانه نیست یا نسخهٔ آن قدیمی است؛ قالب را دوباره دانلود کنید",
     });
   }
+  if (marker) {
+    if (marker.templateId !== expected.templateId) {
+      issues.push({ rowNumber: 2, column: "نشانگر فایل", message: "این فایل مخصوص گزارش دیگری است؛ فایل نمونهٔ همین عنوان را دانلود کنید" });
+    }
+    if (marker.nodeId !== expected.nodeId) {
+      issues.push({ rowNumber: 2, column: "نشانگر فایل", message: "این فایل مخصوص دستهٔ دیگری است؛ فایل نمونهٔ همین عنوان را دانلود کنید" });
+    }
+    if (marker.version !== expected.version) {
+      issues.push({ rowNumber: 2, column: "نسخهٔ قالب", message: "نسخهٔ قالب این فایل قدیمی است؛ فایل نمونه را دوباره دانلود کنید" });
+    }
+    if (marker.period !== expected.period) {
+      issues.push({ rowNumber: 2, column: "دوره", message: "این فایل برای دورهٔ دیگری است؛ فایل نمونهٔ دورهٔ انتخاب‌شده را دانلود کنید" });
+    }
+  }
 
   const columns = statsColumns(fields);
   const header = (matrix[0] ?? []).map((cell) => String(cell ?? "").trim());
   const indexOf = new Map<string, number>();
+  const firstIndex = new Map<string, number>();
   header.forEach((label, index) => {
-    if (label) indexOf.set(label, index);
+    if (!label) return;
+    if (firstIndex.has(label)) {
+      issues.push({ rowNumber: 1, column: label, message: "سرستون تکراری است؛ فقط یک ستون با این عنوان نگه دارید" });
+      return;
+    }
+    firstIndex.set(label, index);
+    indexOf.set(label, index);
   });
 
+  const expectedHeaders = new Set(columns.map((column) => column.label));
+  const unknown = [...new Set(header.filter((label) => label && !expectedHeaders.has(label)))];
+  if (unknown.length) {
+    issues.push({ rowNumber: 1, column: "سرستون‌ها", message: `ستون‌های تعریف‌نشده وجود دارد: ${unknown.join("، ")}` });
+  }
+
   const missing = columns
-    .filter((column) => column.key !== "label" && !indexOf.has(column.label))
+    .filter((column) => !indexOf.has(column.label))
     .map((column) => column.label);
   if (missing.length) {
     issues.push({
@@ -130,20 +151,17 @@ export function readStatsRows(
   }
 
   const rows: ParsedRow[] = [];
-  for (let index = 3; index < matrix.length; index += 1) {
+  for (let index = 2; index < matrix.length; index += 1) {
     const line = matrix[index] ?? [];
     const rowNumber = index + 1;
     if (line.every((cell) => String(cell ?? "").trim() === "")) continue;
 
     const values: Record<string, string> = {};
     for (const column of columns) {
-      if (column.key === "label") continue;
       const columnIndex = indexOf.get(column.label);
       values[column.key] = columnIndex === undefined ? "" : String(line[columnIndex] ?? "").trim();
     }
-    const labelIndex = indexOf.get(STATS_LABEL_COLUMN);
-    const label = labelIndex === undefined ? "" : String(line[labelIndex] ?? "").trim();
-    rows.push({ rowNumber, label, values });
+    rows.push({ rowNumber, label: "", values });
   }
 
   if (rows.length === 0) {

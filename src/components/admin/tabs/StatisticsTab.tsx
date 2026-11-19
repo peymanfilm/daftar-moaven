@@ -41,6 +41,7 @@ export function StatisticsTab({ me }: { me: ServerUser }) {
   const canRead = hasAnyPerm(perms, ["statistics.read", "statistics.write"]);
   const canDesign = hasAnyPerm(perms, ["statistics.write"]);
   const [view, setView] = useState<"overview" | "entry" | "design" | "manage">("overview");
+  const [previewTemplateId, setPreviewTemplateId] = useState("");
 
   if (!canRead && !canGrant) {
     return (
@@ -109,8 +110,8 @@ export function StatisticsTab({ me }: { me: ServerUser }) {
       </header>
 
       {activeView === "overview" && <StatisticsDashboard />}
-      {activeView === "entry" && <StatisticsEntryWizard />}
-      {activeView === "design" && <StatisticsTemplateDesigner onPreview={() => setView("entry")} />}
+      {activeView === "entry" && <StatisticsEntryWizard initialTemplateId={previewTemplateId} />}
+      {activeView === "design" && <StatisticsTemplateDesigner onPreview={(templateId) => { setPreviewTemplateId(templateId); setView("entry"); }} />}
       {activeView === "manage" && (
         <div className="space-y-4">
           <OrgUnitsManager canCreate={canManageUnits} />

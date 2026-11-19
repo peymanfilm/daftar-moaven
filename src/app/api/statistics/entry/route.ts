@@ -59,6 +59,7 @@ const inputSchema = z.discriminatedUnion("action", [
     requestKey: z.string().min(8).max(120),
     markerVersion: z.number().int().nonnegative(),
     markerNodeId: z.string().min(1).max(100),
+    markerPeriod: periodSchema,
     rows: z.array(rowSchema).max(5000),
   }),
 ]);
@@ -73,7 +74,11 @@ async function loadPublished(templateId: string) {
   });
   if (!template) return null;
 
-  const nodes: TemplateNode[] = template.nodes.map((node) => ({
+  const revision = await prisma.statisticsTemplateRevision.findUnique({
+    where: { templateId_version: { templateId: template.id, version: template.version } },
+  });
+  const snapshotNodes = (revision?.snapshot as { nodes?: TemplateNode[] } | null)?.nodes;
+  const nodes: TemplateNode[] = (snapshotNodes ?? template.nodes.map((node) => ({
     id: node.id,
     parentId: node.parentId,
     title: node.title,
@@ -89,9 +94,21 @@ async function loadPublished(templateId: string) {
         hint: field.hint,
         position: field.position,
       })),
+  }))).map((node) => ({
+    ...node,
+    fields: [...node.fields].sort((a, b) => a.position - b.position),
   }));
 
-  return { template, nodes, user };
+  return {
+    template: {
+      ...template,
+      title: revision?.title ?? template.title,
+      unitLabel: revision?.unitLabel ?? template.unitLabel,
+      description: revision?.description ?? template.description,
+    },
+    nodes,
+    user,
+  };
 }
 
 /** مسیر عنوان‌ها از ریشه تا گره — همان چیزی که بالای فرم نمایش داده می‌شود */
@@ -173,7 +190,7 @@ export const GET = handler(async (req: Request) => {
 
     const entries = period
       ? await prisma.statisticsEntry.findMany({
-          where: { templateId: template.id, nodeId, period },
+          where: { templateId: template.id, nodeId, period, version: template.version },
           orderBy: { createdAt: "asc" },
           select: {
             id: true,
@@ -258,9 +275,9 @@ export const POST = handler(async (req: Request) => {
   }
 
   if (input.action === "import") {
-    if (input.markerVersion !== template.version || input.markerNodeId !== input.nodeId) {
+    if (input.markerVersion !== template.version || input.markerNodeId !== input.nodeId || input.markerPeriod !== input.period) {
       throw ApiError.badRequest(
-        "این فایل برای همین عنوان یا همین نسخهٔ قالب نیست؛ فایل نمونهٔ همین عنوان را دانلود کنید",
+        "این فایل برای همین گزارش، عنوان، دوره یا نسخهٔ قالب نیست؛ فایل نمونهٔ همین عنوان و دوره را دانلود کنید",
       );
     }
     const existing = await prisma.statisticsEntryBatch.findUnique({
@@ -295,7 +312,7 @@ export const POST = handler(async (req: Request) => {
     async (tx) => {
       if (input.action === "save" && input.replace) {
         await tx.statisticsEntry.deleteMany({
-          where: { templateId: template.id, nodeId: target.id, period: input.period },
+          where: { templateId: template.id, nodeId: target.id, period: input.period, version: template.version },
         });
       }
 

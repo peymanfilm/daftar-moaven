@@ -100,15 +100,32 @@ export const GET = handler(async (req: Request) => {
     take: 24,
   });
   const selectedPeriod = period ?? periods[0]?.period ?? null;
+  const selectedVersion = selectedPeriod
+    ? await prisma.statisticsEntry.findFirst({
+        where: { templateId: template.id, period: selectedPeriod },
+        orderBy: [{ version: "desc" }, { createdAt: "desc" }],
+        select: { version: true },
+      }).then((entry) => entry?.version ?? null)
+    : null;
+  const revision = selectedVersion
+    ? await prisma.statisticsTemplateRevision.findUnique({
+        where: { templateId_version: { templateId: template.id, version: selectedVersion } },
+      })
+    : null;
+  const reportTemplate = {
+    ...template,
+    title: revision?.title ?? template.title,
+    unitLabel: revision?.unitLabel ?? template.unitLabel,
+  };
 
   const entries = selectedPeriod
     ? await prisma.statisticsEntry.findMany({
-        where: { templateId: template.id, period: selectedPeriod },
+        where: { templateId: template.id, period: selectedPeriod, ...(selectedVersion ? { version: selectedVersion } : {}) },
         select: { nodeId: true, values: true },
       })
     : [];
 
-  const nodes: TemplateNode[] = template.nodes.map((node) => ({
+  const nodes: TemplateNode[] = ((revision?.snapshot as { nodes?: TemplateNode[] } | undefined)?.nodes ?? template.nodes.map((node) => ({
     id: node.id,
     parentId: node.parentId,
     title: node.title,
@@ -121,7 +138,7 @@ export const GET = handler(async (req: Request) => {
       hint: field.hint,
       position: field.position,
     })),
-  }));
+  }))).map((node) => ({ ...node, fields: [...node.fields].sort((a, b) => a.position - b.position) }));
 
   const tree = summarizeTree(
     nodes,
@@ -148,12 +165,12 @@ export const GET = handler(async (req: Request) => {
 
   return ok({
     template: {
-      id: template.id,
-      title: template.title,
-      unitLabel: template.unitLabel,
-      unitId: template.unitId,
-      unitName: template.unit.name,
-      version: template.version,
+      id: reportTemplate.id,
+      title: reportTemplate.title,
+      unitLabel: reportTemplate.unitLabel,
+      unitId: reportTemplate.unitId,
+      unitName: reportTemplate.unit.name,
+      version: selectedVersion ?? template.version,
     },
     periods: periods.map((item) => item.period),
     period: selectedPeriod,

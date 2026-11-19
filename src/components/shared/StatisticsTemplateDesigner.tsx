@@ -100,6 +100,8 @@ export function StatisticsTemplateDesigner({ onPreview }: { onPreview?: (templat
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [dirty, setDirty] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewPath, setPreviewPath] = useState<string[]>([]);
 
   // ---- ساخت قالب جدید ----
   const [creating, setCreating] = useState(false);
@@ -157,6 +159,9 @@ export function StatisticsTemplateDesigner({ onPreview }: { onPreview?: (templat
   const selected = nodes.find((node) => node.id === selectedId) ?? null;
   const selectedChildren = selected ? directChildren(nodes as TemplateNode[], selected.id) : [];
   const isLeaf = selected ? selectedChildren.length === 0 : false;
+  const previewOptions = directChildren(nodes as TemplateNode[], previewPath.at(-1) ?? null);
+  const previewSelected = nodes.find((node) => node.id === previewPath.at(-1)) ?? null;
+  const previewIsLeaf = Boolean(previewSelected && !nodes.some((node) => node.parentId === previewSelected.id));
   const writable = list ? list.writable.includes(template?.unitId ?? "") : false;
 
   const mutate = (updater: (current: DraftNode[]) => DraftNode[]) => {
@@ -185,7 +190,7 @@ export function StatisticsTemplateDesigner({ onPreview }: { onPreview?: (templat
         position: current.filter((node) => node.parentId === parentId).length,
         fields: [],
       },
-    ]);
+    ].map((node) => node.id === parentId ? { ...node, fields: [] } : node));
     setSelectedId(id);
   };
 
@@ -512,7 +517,7 @@ export function StatisticsTemplateDesigner({ onPreview }: { onPreview?: (templat
       {template && (
         <div className="grid gap-3 lg:grid-cols-[1.35fr_1fr]">
           {/* ── راست: درخت عنوان‌ها ── */}
-          <section className={uiCard}>
+          <section className={`${uiCard} lg:order-1`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-extrabold text-ctext">{template.title}</h2>
@@ -528,9 +533,12 @@ export function StatisticsTemplateDesigner({ onPreview }: { onPreview?: (templat
                 <button type="button" className={uiSecondary} onClick={addRoot}>
                   <FolderPlus size={16} aria-hidden /> افزودن عنوان
                 </button>
-                {onPreview && template.version > 0 && (
-                  <button type="button" className={uiQuiet} onClick={() => onPreview(template.id)}>
-                    <Eye size={15} aria-hidden /> پیش‌نمایش از دید کاربر
+                <button type="button" className={uiQuiet} onClick={() => { setPreviewPath([]); setPreviewOpen(true); }}>
+                  <Eye size={15} aria-hidden /> پیش‌نمایش از دید کاربر
+                </button>
+                {onPreview && template.version > 0 && !dirty && (
+                  <button type="button" className={uiSecondary} onClick={() => onPreview(template.id)}>
+                    <Eye size={15} aria-hidden /> ورود به فرم منتشرشده
                   </button>
                 )}
               </div>
@@ -610,7 +618,7 @@ export function StatisticsTemplateDesigner({ onPreview }: { onPreview?: (templat
 
 
           {/* ── چپ: تنظیمات عنوان انتخاب‌شده ── */}
-          <section className={uiCard}>
+          <section className={`${uiCard} lg:order-2`}>
             {!selected ? (
               <p className="py-6 text-center text-xs font-semibold leading-6 text-muted">
                 یک عنوان را از درخت انتخاب کنید تا نام، ترتیب و فیلدهای آن را ویرایش کنید.
@@ -736,6 +744,64 @@ export function StatisticsTemplateDesigner({ onPreview }: { onPreview?: (templat
               </button>
             </div>
           </div>
+        </section>
+      )}
+
+      {previewOpen && template && (
+        <section className={`${uiCard} border-cprimary/40`} aria-label="پیش‌نمایش فرم ثبت">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cborder pb-3">
+            <div>
+              <p className="text-xs font-bold text-cprimary">پیش‌نمایش از دید کاربر</p>
+              <h2 className="mt-0.5 text-base font-extrabold text-ctext">{template.title}</h2>
+            </div>
+            <button type="button" className={uiSecondary} onClick={() => setPreviewOpen(false)}>بستن پیش‌نمایش</button>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="font-bold text-cmuted">مسیر:</span>
+            {previewPath.map((id, index) => {
+              const node = nodes.find((item) => item.id === id);
+              return node ? (
+                <button key={id} type="button" className="min-h-9 rounded-lg border border-cborder px-2.5 font-bold text-ctext" onClick={() => setPreviewPath(previewPath.slice(0, index + 1))}>
+                  {node.title}
+                </button>
+              ) : null;
+            })}
+          </div>
+          {!previewSelected || !previewIsLeaf ? (
+            <div className="mt-4 space-y-3">
+              <h3 className="text-sm font-bold text-ctext">{previewSelected ? `زیرعنوان‌های «${previewSelected.title}»` : "چه گزارشی را می‌خواهید ثبت کنید؟"}</h3>
+              {previewOptions.length === 0 ? (
+                <p className="rounded-xl border border-cborder bg-ccard2 p-4 text-sm text-cmuted">برای پیش‌نمایش، ابتدا عنوان‌های گزارش را کامل کنید.</p>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {previewOptions.map((option) => (
+                    <button key={option.id} type="button" className="flex min-h-12 items-center justify-between rounded-xl border border-cborder px-4 text-right text-sm font-bold text-ctext hover:bg-ccard2" onClick={() => setPreviewPath((current) => [...current, option.id])}>
+                      {option.title}<ChevronLeft size={16} aria-hidden />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="mt-4 max-w-xl space-y-3">
+              <div>
+                <h3 className="text-base font-extrabold text-ctext">ثبت اطلاعات برای «{previewSelected.title}»</h3>
+                <p className="mt-1 text-xs text-cmuted">{template.title} / {previewPath.map((id) => nodes.find((node) => node.id === id)?.title).filter(Boolean).join(" / ")}</p>
+              </div>
+              {previewSelected.fields.length === 0 ? (
+                <p className="rounded-xl border border-cwarn/30 bg-cwarn/10 p-3 text-sm text-cwarn">برای این عنوان هنوز فیلدی تعریف نشده است.</p>
+              ) : previewSelected.fields.map((field) => (
+                <label key={field.key} className="block">
+                  <span className={uiLabel}>{field.label}{field.required ? " *" : ""}</span>
+                  <input className={uiField} type={field.kind === "number" ? "number" : "text"} placeholder={field.hint || field.label} />
+                </label>
+              ))}
+              <button type="button" disabled className={uiPrimary}>ثبت آمار (پیش‌نمایش)</button>
+            </div>
+          )}
+          {previewPath.length > 0 && !previewIsLeaf && (
+            <button type="button" className={`${uiSecondary} mt-3`} onClick={() => setPreviewPath((current) => current.slice(0, -1))}>بازگشت به زیرعنوان‌های قبلی</button>
+          )}
         </section>
       )}
 
