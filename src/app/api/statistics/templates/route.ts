@@ -218,10 +218,29 @@ export const GET = handler(async (req: Request) => {
   if (templateId) {
     const found = await prisma.statisticsTemplate.findFirst({
       where: { id: templateId, unitId: { in: allowed } },
-      select: { unitId: true },
+      select: { unitId: true, version: true },
     });
     if (!found) throw ApiError.notFound();
-    const full = await loadTemplate(templateId);
+    const requestedVersion = params.get("version");
+    if (requestedVersion && !/^\d+$/.test(requestedVersion)) throw ApiError.badRequest("نسخهٔ قالب نامعتبر است");
+    if (requestedVersion && Number(requestedVersion) > found.version) throw ApiError.notFound();
+    const full = requestedVersion
+      ? await prisma.statisticsTemplateRevision.findUnique({
+          where: { templateId_version: { templateId, version: Number(requestedVersion) } },
+          include: { template: { include: { unit: { select: { id: true, name: true } } } } },
+        }).then((revision) => revision ? {
+          id: revision.templateId,
+          unitId: revision.template.unitId,
+          unitName: revision.template.unit.name,
+          title: revision.title,
+          unitLabel: revision.unitLabel,
+          description: revision.description,
+          version: revision.version,
+          publishedAt: revision.publishedAt,
+          nodes: ((revision.snapshot as { nodes: TemplateNode[] }).nodes ?? []),
+        } : null)
+      : await loadTemplate(templateId);
+    if (!full) throw ApiError.notFound();
     return ok({ template: full, writable: writable.includes(found.unitId) });
   }
 
@@ -319,9 +338,52 @@ export const POST = handler(async (req: Request) => {
   const issues = validateTemplate(nodes);
   if (issues.length) throw ApiError.badRequest("ساختار قالب کامل نیست", issues);
 
-  const published = await prisma.statisticsTemplate.update({
-    where: { id: existing.id },
-    data: { version: { increment: 1 }, publishedAt: new Date(), publishedById: user.id },
+  const published = await prisma.$transaction(async (tx) => {
+    const nextVersion = existing.version + 1;
+    const updated = await tx.statisticsTemplate.update({
+      where: { id: existing.id },
+      data: { version: nextVersion, publishedAt: new Date(), publishedById: user.id },
+      include: {
+        nodes: {
+          orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+          include: { fields: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] } },
+        },
+      },
+    });
+    await tx.statisticsTemplateRevision.create({
+      data: {
+        templateId: updated.id,
+        version: nextVersion,
+        title: updated.title,
+        unitLabel: updated.unitLabel,
+        description: updated.description,
+        publishedById: user.id,
+        snapshot: {
+          nodes: updated.nodes.map((node) => ({
+            id: node.id,
+            parentId: node.parentId,
+            title: node.title,
+            position: node.position,
+            fields: node.fields.map((field) => ({
+              key: field.key,
+              label: field.label,
+              kind: field.kind,
+              required: field.required,
+              hint: field.hint,
+              position: field.position,
+            })),
+          })),
+        },
+      },
+    });
+    const introduced = updated.nodes.filter((node) => !current.nodes.some((previous) => previous.id === node.id)).map((node) => node.id);
+    if (introduced.length) {
+      await tx.statisticsTemplateNode.updateMany({
+        where: { id: { in: introduced } },
+        data: { introducedInVersion: nextVersion },
+      });
+    }
+    return updated;
   });
 
   return ok({ template: await loadTemplate(existing.id), version: published.version });

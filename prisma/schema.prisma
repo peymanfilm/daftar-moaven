@@ -83,6 +83,7 @@ model User {
   assignmentImportBatches        AssignmentImportBatch[]
   statisticsTemplatesCreated     StatisticsTemplate[]           @relation("StatisticsTemplateAuthor")
   statisticsTemplatePublications StatisticsTemplate[]           @relation("StatisticsTemplatePublisher")
+  statisticsTemplateRevisionPublications StatisticsTemplateRevision[] @relation("StatisticsTemplateRevisionPublisher")
   statisticsEntries              StatisticsEntry[]              @relation("StatisticsEntryAuthor")
   statisticsEntryBatches         StatisticsEntryBatch[]         @relation("StatisticsEntryBatchAuthor")
 
@@ -793,10 +794,32 @@ model StatisticsTemplate {
   publishedBy User?                    @relation("StatisticsTemplatePublisher", fields: [publishedById], references: [id], onDelete: Restrict)
   nodes       StatisticsTemplateNode[]
   entries     StatisticsEntry[]
+  revisions   StatisticsTemplateRevision[]
 
   @@unique([id, unitId])
   @@index([unitId, updatedAt])
   @@map("statistics_templates")
+}
+
+/// Snapshot immutable هر انتشار قالب. ورودی‌های نسخه‌های قبلی با همین
+/// ساختار و عنوان‌های لحظهٔ انتشار قابل بازخوانی می‌مانند.
+model StatisticsTemplateRevision {
+  id            String   @id @default(cuid())
+  templateId    String
+  version       Int
+  title         String
+  unitLabel     String
+  description   String
+  snapshot      Json
+  publishedAt   DateTime @default(now())
+  publishedById String
+
+  template   StatisticsTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  publishedBy User              @relation("StatisticsTemplateRevisionPublisher", fields: [publishedById], references: [id], onDelete: Restrict)
+
+  @@unique([templateId, version])
+  @@index([templateId, publishedAt])
+  @@map("statistics_template_revisions")
 }
 
 /// گره درخت عنوان‌ها.
