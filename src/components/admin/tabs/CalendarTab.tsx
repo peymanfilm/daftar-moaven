@@ -63,7 +63,7 @@ import {
 } from "@/lib/jalali";
 import { fmtDuration, fmtTime, toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
-import { DayChips } from "@/components/dashboard/DayChips";
+import { JalaliDatePicker } from "@/components/app/Pickers";
 import { EmptyDay } from "@/components/dashboard/EmptyDay";
 import { AdminButton, AdminCard, CardHeader, EmptyState } from "../ui";
 import { MeetingFormDialog } from "../meetings/MeetingFormDialog";
@@ -82,6 +82,7 @@ export function CalendarTab() {
   const [view, setView] = useState<"day" | "week">("day");
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedDg, setSelectedDg] = useState<string>("");
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Meeting | null>(null);
@@ -134,6 +135,10 @@ export function CalendarTab() {
   const scoped = useMemo(
     () => (selectedDg ? meetings.filter((m) => m.owners.includes(selectedDg)) : meetings),
     [meetings, selectedDg],
+  );
+  const directorMeetings = useMemo(
+    () => selectedDg ? scoped.filter((meeting) => (meeting.status ?? "scheduled") === "scheduled").sort((first, second) => first.dateKey.localeCompare(second.dateKey) || first.start - second.start) : [],
+    [scoped, selectedDg],
   );
 
   const todayWeekStart = useMemo(
@@ -230,7 +235,7 @@ export function CalendarTab() {
           title="تقویم"
           subtitle={
             selectedDg
-              ? `نمای فیلترشده · ${weekLabel}`
+              ? `رویدادهای تنظیم‌شدهٔ ${directors.find((director) => director.id === selectedDg)?.name ?? "مدیر انتخاب‌شده"}`
               : view === "day"
                 ? `نمای روز · ${fmtJDate(selectedDate, { withWeekday: true })}`
                 : `نمای هفته · ${weekLabel}`
@@ -244,7 +249,7 @@ export function CalendarTab() {
         />
 
         {/* ——— هدر تاریخ + سنجه‌های هفته ——— */}
-        <div className="grid gap-3 border-b border-cborder p-4 sm:grid-cols-[minmax(0,210px)_1fr]">
+        <div className="grid gap-4 border-b border-cborder bg-cbg p-4 sm:grid-cols-[minmax(0,220px)_1fr] sm:p-5">
           <div
             className="overflow-hidden rounded-2xl border"
             style={{
@@ -297,7 +302,7 @@ export function CalendarTab() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Metric
               label="رویدادهای این هفته"
               value={toFa(weekSummary.total)}
@@ -338,7 +343,7 @@ export function CalendarTab() {
         </div>
 
         {/* ——— نوار ابزار: نمای روز/هفته + پیمایش ——— */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cborder px-4 py-3">
+        {!selectedDg && <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cborder px-4 py-4 sm:px-5">
           <div className="flex rounded-xl border border-cborder bg-ccard2 p-1">
             <button
               type="button"
@@ -370,7 +375,7 @@ export function CalendarTab() {
             <button
               type="button"
               onClick={() => setWeekOffset((w) => w - 1)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
               aria-label="هفتهٔ قبل"
             >
               <ChevronRight size={16} />
@@ -381,7 +386,7 @@ export function CalendarTab() {
             <button
               type="button"
               onClick={() => setWeekOffset((w) => w + 1)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
               aria-label="هفتهٔ بعد"
             >
               <ChevronLeft size={16} />
@@ -399,10 +404,10 @@ export function CalendarTab() {
               امروز
             </button>
           </div>
-        </div>
+        </div>}
 
         {/* ——— فیلتر مدیران کل ——— */}
-        <div className="border-b border-cborder px-4 py-3">
+        <div className="border-b border-cborder px-4 py-4 sm:px-5">
           <div className="mb-2 flex items-center gap-1.5 text-[12.5px] font-bold text-cmuted">
             <Users size={13} />
             مدیران کل
@@ -411,6 +416,7 @@ export function CalendarTab() {
             <button
               type="button"
               onClick={() => setSelectedDg("")}
+              aria-pressed={selectedDg === ""}
               className={
                 "flex min-h-[34px] shrink-0 items-center gap-2 rounded-full border px-3 text-[12.5px] font-bold transition-colors " +
                 (selectedDg === ""
@@ -420,22 +426,20 @@ export function CalendarTab() {
             >
               همهٔ مدیران
               <span className="num rounded-full bg-ccard px-1.5 py-0.5 text-[11px] font-black text-cmuted">
-                {toFa(scoped.length)}
+                {toFa(meetings.filter((meeting) => (meeting.status ?? "scheduled") === "scheduled").length)}
               </span>
             </button>
             {directors.map((d) => {
               const sel = selectedDg === d.id;
-              const list = weekDayKeys.reduce(
-                (n, k) => n + (weekByDay[k] ?? []).filter((m) => m.owners.includes(d.id)).length,
-                0,
-              );
+              const list = meetings.filter((meeting) => meeting.owners.includes(d.id) && (meeting.status ?? "scheduled") === "scheduled").length;
               return (
                 <button
                   key={d.id}
                   type="button"
-                  onClick={() => setSelectedDg(sel ? "" : d.id)}
+                onClick={() => setSelectedDg(sel ? "" : d.id)}
+                aria-pressed={sel}
                   className={
-                    "flex min-h-[34px] shrink-0 items-center gap-2 rounded-full border px-2.5 text-[12.5px] font-bold transition-colors " +
+                    "flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-[12.5px] font-bold transition-colors " +
                     (sel
                       ? "border-cprimary bg-cprimary-soft text-cprimary"
                       : "border-cborder bg-ccard2 text-csoft hover:border-cprimary/40")
@@ -454,118 +458,22 @@ export function CalendarTab() {
         </div>
 
         {/* ——— نوار روزها ——— */}
-        <div className="border-b border-cborder px-4 py-3">
-          <DayChips todayKey={todayKey} selectedDate={selectedDate} onSelect={openDay} />
-        </div>
+        {!selectedDg && <div className="flex items-center justify-between gap-3 border-b border-cborder bg-ccard2/40 px-4 py-3 sm:px-5"><span className="text-sm text-csoft">برای نمایش برنامهٔ هر روز، تاریخ را انتخاب کنید.</span><button type="button" onClick={() => setDatePickerOpen(true)} className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-cborder bg-ccard px-3 text-sm font-bold text-cprimary"><CalendarDays size={16} /> انتخاب تاریخ</button></div>}
 
         {loading ? (
           <EmptyState icon={<CalendarRange size={20} />} title="در حال بارگذاری تقویم..." />
+        ) : selectedDg ? (
+          <div className="space-y-3 bg-cbg p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-base font-bold text-ctext">رویدادهای تنظیم‌شده</h3><span className="num text-sm text-cmuted">{toFa(directorMeetings.length)} رویداد</span></div>
+            {directorMeetings.length === 0 ? <EmptyState icon={<CalendarDays size={20} />} title="رویداد تنظیم‌شده‌ای برای این مدیر ثبت نشده است" /> : directorMeetings.map((meeting) => {
+              const tone = meetingTone(meeting.type);
+              return <button key={meeting.id} type="button" onClick={() => openMeeting(meeting.id)} className="flex w-full flex-wrap items-center gap-3 rounded-2xl border border-cborder bg-ccard p-4 text-right transition-colors hover:border-cprimary/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cprimary"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary"><CalendarDays size={19} /></span><span className="min-w-0 flex-1"><span className="block break-words text-base font-bold leading-7 text-ctext [overflow-wrap:anywhere]">{meeting.title}</span><span className="num mt-1 block text-xs text-cmuted">{fmtJDate(meeting.dateKey, { withWeekday: true, withYear: true })} · {fmtTime(meeting.start)} تا {fmtTime(meeting.end)}</span></span><span className="rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: tone.soft, color: tone.color }}>{meetingBadgeLabel(meeting.type)}</span><ChevronLeft size={17} className="text-cmuted" /></button>;
+            })}
+          </div>
         ) : view === "week" ? (
           <>
-            {/* نمای هفته — دسکتاپ: شبکهٔ هفت‌ستونه */}
-            <div className="hidden gap-2 p-4 lg:grid lg:grid-cols-7">
-              {weekDayKeys.map((k) => {
-                const list = weekByDay[k] ?? [];
-                const j = parseJKey(k);
-                const wd = jalaliDow(keyToDate(k));
-                const isT = k === todayKey;
-                const isPast = k < todayKey;
-                const isWeekend = wd === 6;
-                return (
-                  <div
-                    key={k}
-                    className="flex min-h-[220px] min-w-0 flex-col rounded-xl border"
-                    style={{
-                      borderColor: isT
-                        ? "color-mix(in srgb, var(--primary) 45%, transparent)"
-                        : "var(--card-border)",
-                      background: isT
-                        ? "color-mix(in srgb, var(--primary) 6%, transparent)"
-                        : isPast
-                          ? "var(--card-2)"
-                          : "var(--card)",
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => openDay(k)}
-                      className="flex items-center justify-between gap-1 rounded-t-xl px-2 py-1.5 text-right transition-colors hover:bg-cprimary-soft/40"
-                      title={fmtJDate(k, { withWeekday: true })}
-                    >
-                      <span
-                        className={
-                          "truncate text-[11.5px] font-extrabold " +
-                          (isT ? "text-cprimary" : isWeekend ? "text-cwarn" : isPast ? "text-cmuted" : "text-csoft")
-                        }
-                      >
-                        {WEEKDAY_SHORT[wd]}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-1">
-                        {list.length > 0 && (
-                          <span className="num rounded-full bg-cmuted/12 px-1.5 text-[10px] font-black text-cmuted">
-                            {toFa(list.length)}
-                          </span>
-                        )}
-                        <span
-                          className={
-                            "num flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11.5px] font-black " +
-                            (isT ? "bg-cprimary text-white" : isPast ? "text-cmuted" : "text-ctext")
-                          }
-                        >
-                          {toFa(j.jd)}
-                        </span>
-                      </span>
-                    </button>
-
-                    <div className="flex flex-1 flex-col gap-1 px-1.5 pb-2">
-                      {list.length === 0 ? (
-                        <span className="mt-2 text-center text-[11px] font-semibold text-cmuted/70">
-                          {isWeekend ? "تعطیل" : "—"}
-                        </span>
-                      ) : (
-                        list.map((m) => {
-                          const t = meetingTone(m.type);
-                          const Icon = MEETING_TYPE_ICONS[m.type];
-                          return (
-                            /* کارت کوچک هفته — نوار رنگ | ساعت+نوع | عنوان دوم‌خطی با متن کامل در title */
-                            <button
-                              key={m.id}
-                              type="button"
-                              onClick={() => openMeeting(m.id)}
-                              className="group relative flex overflow-hidden rounded-lg border text-right transition-colors hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary"
-                              style={{ background: t.soft, borderColor: t.line }}
-                              title={`${fmtTime(m.start)} تا ${fmtTime(m.end)} · ${meetingBadgeLabel(m.type)} · ${m.title}`}
-                            >
-                              <span
-                                aria-hidden
-                                className="absolute inset-y-0 start-0 w-[3px]"
-                                style={{ background: t.color }}
-                              />
-                              <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-1 pe-1.5 ps-2">
-                                <span className="flex items-center justify-between gap-1">
-                                  <span className="num text-[10.5px] font-black" style={{ color: t.color }}>
-                                    {fmtTime(m.start)}
-                                  </span>
-                                  <span style={{ color: t.color }} aria-hidden>
-                                    <Icon size={10} />
-                                  </span>
-                                </span>
-                                <span className="block max-h-[2.6em] overflow-hidden text-[11.5px] font-bold leading-[1.3] text-ctext">
-                                  {m.title}
-                                </span>
-                              </span>
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
             {/* نمای هفته — موبایل: فهرست روزها */}
-            <div className="space-y-2.5 p-4 lg:hidden">
+            <div className="space-y-3 bg-cbg p-4 sm:p-5">
               {weekDayKeys.map((k) => {
                 const list = weekByDay[k] ?? [];
                 const j = parseJKey(k);
@@ -585,7 +493,7 @@ export function CalendarTab() {
                     <button
                       type="button"
                       onClick={() => openDay(k)}
-                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-right"
+                      className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-right"
                     >
                       <span className="flex items-center gap-2">
                         <span
@@ -609,7 +517,7 @@ export function CalendarTab() {
                       </span>
                     </button>
                     {list.length > 0 && (
-                      <div className="border-t border-cborder px-2 py-1">
+                      <div className="space-y-2 border-t border-cborder p-3">
                         {list.map((m) => {
                           const t = meetingTone(m.type);
                           return (
@@ -618,7 +526,7 @@ export function CalendarTab() {
                               key={m.id}
                               type="button"
                               onClick={() => openMeeting(m.id)}
-                              className="flex w-full items-center gap-2 border-b border-cborder py-1.5 text-right transition-colors last:border-b-0 hover:bg-cprimary-soft/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary"
+                              className="flex min-h-14 w-full flex-wrap items-center gap-2 rounded-xl border border-cborder bg-ccard p-3 text-right transition-colors hover:border-cprimary/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary"
                             >
                               <span className="num w-10 shrink-0 text-[12.5px] font-bold text-csoft">
                                 {fmtTime(m.start)}
@@ -628,9 +536,10 @@ export function CalendarTab() {
                                 style={{ background: t.color }}
                                 aria-hidden
                               />
-                              <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-ctext" title={m.title}>
+                              <span className="min-w-0 flex-1 break-words text-sm font-bold leading-6 text-ctext [overflow-wrap:anywhere]" title={m.title}>
                                 {m.title}
                               </span>
+                              {m.participants.length > 0 && <span className="flex items-center" aria-label={`${toFa(m.participants.length)} شرکت‌کننده`}>{m.participants.slice(0, 4).map((participant, index) => { const person = users.find((user) => user.id === participant.personId); return <span key={participant.personId} title={person?.name ?? "شرکت‌کننده"} style={{ marginInlineStart: index ? -7 : 0 }}><Avatar name={person?.name ?? "؟"} color={person?.color ?? "var(--muted)"} src={person?.photo ?? undefined} size={28} ring="var(--card)" /></span>; })}</span>}
                               <span
                                 className="shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-bold"
                                 style={{ background: t.soft, color: t.color }}
@@ -648,7 +557,7 @@ export function CalendarTab() {
             </div>
           </>
         ) : (
-          <div className="p-4">
+          <div className="p-4 sm:p-5">
             {/* سرفصل روز */}
             <div
               className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5"
@@ -716,7 +625,7 @@ export function CalendarTab() {
                         onClick={() => openMeeting(m.id)}
                         aria-label={`جزئیات ${m.title} — ${fmtTime(m.start)}`}
                         className={
-                          "group relative flex w-full cursor-pointer items-stretch gap-3 overflow-hidden rounded-2xl border px-3.5 py-3 text-right transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary " +
+                          "group relative flex w-full cursor-pointer items-start gap-3 overflow-hidden rounded-2xl border p-4 text-right transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cprimary " +
                           (ongoing ? "" : "hover:border-cprimary/40")
                         }
                         style={{
@@ -724,7 +633,7 @@ export function CalendarTab() {
                           // حاشیهٔ رنگی فقط برای رویداد در جریان (هم‌راستا با موبایل)
                           borderColor: ongoing ? t.color : "var(--card-border)",
                           background: "var(--card-2)",
-                          opacity: past && !ongoing ? 0.62 : 1,
+                          opacity: past && !ongoing ? 0.85 : 1,
                         }}
                       >
                         {/* نوار رنگ نوع رویداد */}
@@ -735,7 +644,7 @@ export function CalendarTab() {
                         />
 
                         {/* ناحیهٔ ساعت — ستون ثابت، وسط‌چین عمودی */}
-                        <div className="flex w-[52px] shrink-0 flex-col items-center justify-center gap-0.5">
+                        <div className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-xl bg-ccard px-2 py-3">
                           <span className="num ltr text-[14.5px] font-extrabold leading-5 text-ctext">
                             {fmtTime(m.start)}
                           </span>
@@ -745,8 +654,8 @@ export function CalendarTab() {
                         </div>
 
                         {/* ناحیهٔ محتوا — دو ردیف منظم و تک‌خطی: عنوان/وضعیت + متادیتا */}
-                        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
-                          <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
                             <span
                               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
                               style={{ background: t.soft, color: t.color }}
@@ -755,7 +664,7 @@ export function CalendarTab() {
                               <Icon size={13} />
                             </span>
                             {/* عنوان تک‌خطی — کوتاه‌شده با «…»؛ متن کامل با title و دیالوگ جزئیات */}
-                            <span className="min-w-0 flex-1 truncate text-[14.5px] font-extrabold text-ctext" title={m.title}>
+                            <span className="min-w-0 flex-1 break-words text-base font-bold leading-7 text-ctext [overflow-wrap:anywhere]" title={m.title}>
                               {m.title}
                             </span>
                             {ongoing && (
@@ -790,7 +699,7 @@ export function CalendarTab() {
                           </div>
 
                           {/* متادیتا تک‌خطی — هر بخش min-w-0 و کوتاه‌شده؛ شکستن خط نداریم */}
-                          <div className="flex min-w-0 items-center gap-x-2.5 text-[11.5px] font-semibold text-cmuted">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-[12px] text-cmuted">
                             <span
                               className="shrink-0 rounded-md px-1.5 py-0.5 font-bold"
                               style={{ background: t.soft, color: t.color }}
@@ -817,6 +726,7 @@ export function CalendarTab() {
                                       key={u.id}
                                       name={u.name}
                                       color={u.color ?? "var(--primary)"}
+                                      src={u.photo ?? undefined}
                                       size={16}
                                       ring="var(--card-2)"
                                     />
@@ -879,6 +789,8 @@ export function CalendarTab() {
         )}
       </AdminCard>
 
+      <JalaliDatePicker open={datePickerOpen} onClose={() => setDatePickerOpen(false)} value={selectedDate} onChange={openDay} />
+
       {(formOpen || editTarget) && (
         <MeetingFormDialog
           meeting={editTarget}
@@ -933,10 +845,10 @@ function Metric({
 }) {
   return (
     <div
-      className="rounded-xl border px-2.5 py-2"
+      className="rounded-2xl border px-4 py-4"
       style={{
-        borderColor: `color-mix(in srgb, var(${token}) 28%, transparent)`,
-        background: `color-mix(in srgb, var(${token}) 8%, transparent)`,
+        borderColor: "var(--card-border)",
+        background: "var(--card)",
       }}
     >
       <div className="flex items-center gap-1.5">

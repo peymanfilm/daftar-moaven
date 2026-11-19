@@ -11,7 +11,7 @@
 //  - زبان طراحی تخت کارساز: بدون گرادیان، بدون سایه، تاچ تارگت ≥۴۰px
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Meeting } from "@/lib/types";
 import { addDaysKey, J_MONTHS, J_WEEKDAYS, J_WEEKDAYS_SHORT, jalaliDow, keyToDate, parseJKey } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
@@ -109,10 +109,10 @@ export function WeekStrip({
   }, []);
 
   return (
-    <div>
+    <div className="rounded-2xl border border-cborder bg-ccard p-3 sm:p-4">
       {/* ردیف ماه + پرش با تقویم + «امروز» — دکمه‌های هفتهٔ قبل/بعد حذف شدند */}
       <div className="flex items-center gap-2">
-        <span className="min-w-0 truncate text-[15.5px] font-extrabold leading-5 text-ctext">{monthLabel}</span>
+        <div className="min-w-0 flex-1"><span className="block text-xs font-medium text-cmuted">تقویم هفتگی</span><span className="num mt-1 block truncate text-base font-bold text-ctext">{monthLabel}</span></div>
         {!isToday && (
           <button
             onClick={onGoToday}
@@ -122,11 +122,12 @@ export function WeekStrip({
             امروز
           </button>
         )}
-        <span className="flex-1" />
+        <button type="button" onClick={() => onShiftWeek(-1)} aria-label="هفتهٔ قبل" className="flex h-11 w-11 items-center justify-center rounded-xl border border-cborder text-csoft hover:bg-ccard2"><ChevronRight size={17} /></button>
+        <button type="button" onClick={() => onShiftWeek(1)} aria-label="هفتهٔ بعد" className="flex h-11 w-11 items-center justify-center rounded-xl border border-cborder text-csoft hover:bg-ccard2"><ChevronLeft size={17} /></button>
         {/* مسیر دسترس‌پذیر جابه‌جایی هفته برای کسانی که از ژست استفاده نمی‌کنند */}
         <button
           onClick={onOpenPicker}
-          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-cborder bg-ccard text-csoft transition-colors active:bg-cprimary-soft active:text-cprimary min-h-[40px] min-w-[40px]"
+          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-cborder bg-ccard text-csoft transition-colors active:bg-cprimary-soft active:text-cprimary"
           aria-label="انتخاب تاریخ با تقویم شمسی — پرش آزاد به هر روز و هفته"
         >
           <CalendarDays size={17} aria-hidden />
@@ -135,7 +136,7 @@ export function WeekStrip({
 
       {/* شبکهٔ ۷ روزه — قابل کشیدن افقی برای تعویض هفته */}
       <div
-        className="mt-2 grid grid-cols-7 gap-1 transition-transform"
+        className="mt-4 grid grid-cols-7 gap-1 sm:gap-2 transition-transform"
         style={{
           transform: `translateX(${weekDrag}px)`,
           touchAction: "pan-y",
@@ -163,14 +164,14 @@ export function WeekStrip({
               aria-pressed={sel}
               aria-label={`${J_WEEKDAYS[dow]} ${toFa(j.jd)} ${J_MONTHS[j.jm - 1]}${today ? " — امروز" : ""}${dots.length ? ` — ${toFa(dots.length)} رویداد` : ""}`}
               className={
-                "flex min-h-[60px] cursor-pointer flex-col items-center gap-1 rounded-2xl px-0.5 py-1.5 transition-all active:scale-95 " +
+                "flex min-h-[72px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border px-0.5 py-2 transition-colors active:scale-95 " +
                 (sel
-                  ? "bg-cprimary text-white"
+                  ? "border-cprimary bg-cprimary text-white"
                   : today
                     ? "border border-cprimary/45 bg-cprimary-soft text-cprimary"
                     : dow === 6
-                      ? "text-cdanger/80 hover:bg-ccard2"
-                      : "text-csoft hover:bg-ccard2")
+                      ? "border-transparent bg-ccard2 text-cdanger/80 hover:border-cborder"
+                      : "border-transparent bg-ccard2 text-csoft hover:border-cborder")
               }
             >
               <span className={"text-[11px] font-bold leading-none " + (sel ? "text-white/85" : "")}>
@@ -181,7 +182,7 @@ export function WeekStrip({
               </span>
               <span className="flex h-1.5 items-center gap-0.5" aria-hidden>
                 {dots.map((c, i) => (
-                  <span key={i} className="h-1 w-1 rounded-full" style={{ background: sel ? "rgba(255,255,255,0.9)" : c }} />
+                  <span key={i} className={"h-1 w-1 rounded-full " + (sel ? "bg-white" : "")} style={sel ? undefined : { background: c }} />
                 ))}
               </span>
             </button>

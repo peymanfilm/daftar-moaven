@@ -169,6 +169,24 @@ export const MENU_ITEMS: readonly MenuItemDef[] = [
     permissions: ["settings.manage"],
     web: { tab: "locations" },
   },
+  {
+    // آمار اداره‌های کل — ثبت و مشاهده در وب و موبایل.
+    // کنترل اینکه کاربر به آمار «کدام» اداره دسترسی دارد در سرور با
+    // StatisticsGrant اعمال می‌شود؛ این مجوز فقط دروازهٔ دیده‌شدن بخش است
+    // تا مدیرکل بدون مجوز مدیریت دسترسی هم مسیر ثبت آمار ادارهٔ خودش را
+    // داشته باشد.
+    id: "statistics",
+    title: "آمار اداره‌ها",
+    icon: "statistics",
+    order: 105,
+    group: "org",
+    status: "ready",
+    permissions: ["statistics.read", "statistics.write"],
+    mode: "any",
+    web: { tab: "statistics" },
+    // موبایل: بخش «آمار و شاخص‌های اداره‌ها» در صفحهٔ تنظیمات باز می‌شود
+    // (ناوبری پایین ثابت و ۶ تبی است و بدون تأیید مالک تغییر نمی‌کند).
+  },
 
   // ─── سامانه ───
   {

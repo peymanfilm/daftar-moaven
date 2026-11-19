@@ -23,18 +23,36 @@ if (existsSync(outDir)) {
   rmSync(outDir, { recursive: true, force: true });
 }
 
+// ---------------------------------------------------------------------------
+// NODE_ENV اجباری production
+// ---------------------------------------------------------------------------
+// اگر NODE_ENV روی development (یا هر مقدار غیراستاندارد) باشد، Next هشدار
+// «non-standard NODE_ENV» می‌دهد و بیلد با workerهای ناسازگار اجرا می‌شود؛
+// نتیجهٔ واقعیِ آن در static export این است که صفحات خودکار Next
+// (`_global-error` و `_not-found`) با خطای
+// «Cannot read properties of null (reading 'useContext')» prerender نمی‌شوند و
+// کل build استاتیک — یعنی مبنای APK اندروید — شکست می‌خورد.
+// این مقدار به‌صورت صریح اینجا ست می‌شود تا بیلد مستقل از شل کاربر باشد.
+const buildEnv = {
+  ...process.env,
+  NODE_ENV: "production",
+  STATIC_EXPORT: "1",
+  NEXT_PUBLIC_API_BASE: apiBase,
+};
+
 console.log(`[build-static] شروع بیلد استاتیک — API: ${apiBase}`);
+if (process.env.NODE_ENV && process.env.NODE_ENV !== "production") {
+  console.log(
+    `[build-static] توجه: NODE_ENV محیط «${process.env.NODE_ENV}» بود؛ برای بیلد به production تغییر کرد.`,
+  );
+}
 
 const result = spawnSync(
   process.execPath,
   ["--max-old-space-size=2048", "./node_modules/next/dist/bin/next", "build"],
   {
     stdio: "inherit",
-    env: {
-      ...process.env,
-      STATIC_EXPORT: "1",
-      NEXT_PUBLIC_API_BASE: apiBase,
-    },
+    env: buildEnv,
   },
 );
 

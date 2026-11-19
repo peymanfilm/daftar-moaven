@@ -22,6 +22,7 @@ import { meetingBadgeLabel, MEETING_STATUS_META, type MeetingStatus } from "@/li
 import { PrayerMark } from "./PrayerMark";
 import { pushBackHandler } from "@/lib/back-handler";
 import { useMeetingStatus } from "@/hooks/use-meeting-status";
+import { dayKeyInTz } from "@/lib/now";
 
 export function MeetingCard({
   m,
@@ -41,7 +42,8 @@ export function MeetingCard({
   const personById = usePersonLookup();
   const tone = meetingTone(m.type);
   const TypeIcon = MEETING_TYPE_ICONS[m.type] ?? MEETING_TYPE_ICONS.internal_deputy;
-  const { isPrayer, ongoing, past } = useMeetingStatus(m, nowMin, isToday);
+  const { isPrayer, ongoing } = useMeetingStatus(m, nowMin, isToday);
+  const ended = m.dateKey < dayKeyInTz(new Date()) || (isToday && m.end <= nowMin);
   // وضعیت چرخهٔ عمر — انجام‌شده کم‌رنگ اما خوانا؛ لغوشده با خط خوردگی عنوان
   const lifeStatus: MeetingStatus = m.status ?? "scheduled";
   const isDone = lifeStatus === "done";
@@ -64,15 +66,15 @@ export function MeetingCard({
       tabIndex={0}
       onClick={() => onOpen(m.id)}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onOpen(m.id);
         }
       }}
       className={
-        "relative block w-full cursor-pointer overflow-hidden rounded-2xl border text-right transition-all duration-200 active:scale-[0.985] " +
-        (past || isDone ? "opacity-75 saturate-[.6] " : "") +
-        (isCancelled ? "opacity-60 " : "")
+        "relative block w-full min-w-0 cursor-pointer overflow-hidden rounded-2xl border text-right transition-colors hover:border-cprimary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cprimary " +
+        (ended || isCancelled ? "opacity-70 " : "")
       }
       style={{ background: bg, borderColor: border }}
       aria-label={`${m.title}، ${fmtTime(m.start)} تا ${fmtTime(m.end)}`}
@@ -83,10 +85,9 @@ export function MeetingCard({
       <div className="flex items-stretch">
         {/* ستون زمان — عرض ثابت برای نظم شبکه؛ همهٔ داده‌های زمانی فقط اینجا */}
         <div
-          className="flex w-[80px] shrink-0 flex-col items-center justify-center gap-1 py-2.5"
-          style={ongoing ? { background: tone.softer } : undefined}
+          className="flex w-[64px] shrink-0 flex-col items-center justify-start gap-2 border-l border-cborder bg-ccard2 px-1 py-5 sm:w-[88px]"
         >
-          <span dir="ltr" className="num text-[16px] font-black leading-none text-ctext">
+          <span dir="ltr" className="num text-base font-bold leading-none text-ctext">
             {fmtTime(m.start)}
           </span>
           <span className="num text-[10.5px] font-bold leading-none text-cmuted">
@@ -103,12 +104,11 @@ export function MeetingCard({
         </div>
 
         {/* جداکنندهٔ ستون‌ها — خط ظریف برای تفکیک دو ناحیه */}
-        <span className="w-px self-stretch" style={{ background: "var(--card-border)" }} aria-hidden />
 
         {/* ستون محتوا — ردیف‌های تک‌معنا با فاصلهٔ یکنواخت */}
-        <div className="flex min-w-0 flex-1 flex-col gap-1 py-2.5 pe-2.5 ps-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 p-4 sm:p-5">
           {/* ردیف ۱ (هدر): نوع رویداد + «با رئیس» — وضعیت در لبهٔ مقابل */}
-          <div className="flex min-h-[24px] items-center gap-1.5">
+          <div className="flex min-h-[24px] flex-wrap items-center gap-1.5">
             <span
               className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-lg"
               style={{ background: tone.soft, color: tone.color }}
@@ -124,7 +124,7 @@ export function MeetingCard({
                 با رئیس
               </span>
             )}
-            <span className="flex-1" />
+            <span className="min-w-1 flex-1" />
             <StatusChip
               ongoing={ongoing}
               isPrayer={isPrayer}
@@ -138,7 +138,7 @@ export function MeetingCard({
           {/* ردیف ۲: عنوان — تا دو خط؛ متن کامل در صفحهٔ جزئیات در دسترس است */}
           <h3
             className={
-              "line-clamp-2 text-[15.5px] font-extrabold leading-6 text-ctext " +
+              "min-w-0 break-words text-base font-bold leading-7 text-ctext [overflow-wrap:anywhere] " +
               (isCancelled ? "line-through decoration-cdanger/60" : "")
             }
           >
@@ -152,7 +152,7 @@ export function MeetingCard({
 
           {/* ردیف ۳ (زمینه): مکان + مدت — داده‌های توصیفی کنار هم؛ در جریان، مدت در ستون زمان است */}
           {(m.location || !ongoing) && (
-            <div className="flex items-center gap-1.5 text-[12px] font-semibold text-csoft">
+            <div className="flex flex-wrap items-center gap-2 text-[13px] text-csoft">
               {m.location && (
                 <span className="flex min-w-0 items-center gap-1">
                   <MapPin size={11} className="shrink-0 text-cmuted" aria-hidden />
@@ -165,14 +165,14 @@ export function MeetingCard({
           )}
 
           {/* ردیف ۴ (مخاطبان): آواتارها + شمارش — ویرایش سریع در لبهٔ مقابل با هدف لمس کامل */}
-          <div className="flex min-h-[32px] items-center gap-2">
+          <div className="mt-1 flex min-h-11 items-center gap-2 border-t border-cborder pt-2">
             {m.participants.length > 0 ? (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   onShowMembers(m);
                 }}
-                className="flex min-h-[32px] shrink-0 cursor-pointer items-center transition-opacity active:opacity-60"
+                className="flex min-h-11 shrink-0 cursor-pointer items-center transition-opacity active:opacity-60"
                 aria-label={"اعضای رویداد، " + toFa(m.participants.length) + " نفر"}
               >
                 <span className="flex items-center">
@@ -210,7 +210,7 @@ export function MeetingCard({
                   e.stopPropagation();
                   onEdit(m);
                 }}
-                className="-me-1 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-cmuted transition-colors hover:bg-ccard2 hover:text-cprimary active:scale-90"
+                className="-me-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-cmuted transition-colors hover:bg-ccard2 hover:text-cprimary active:scale-90"
                 aria-label={"ویرایش سریع " + m.title}
               >
                 <Pencil size={13} />

@@ -367,6 +367,7 @@ function MainApp({
             <DashboardScreen
               onOpenMeeting={openMeeting}
               onCreate={openCreate}
+              onOpenDirectors={openDirectors}
               onEditMeeting={(id) => setOverlay({ kind: "create", editId: id })}
             />
           )}
