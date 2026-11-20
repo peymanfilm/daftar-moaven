@@ -520,18 +520,11 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
               •
             </span>
             <span className="font-bold text-csoft">{periodLabel(period)}</span>
-            {pathTitles.length > 0 && (
-              <>
-                <span className="text-cmuted" aria-hidden>
-                  •
-                </span>
-                <span className="font-semibold text-csoft">{pathTitles.join(" / ")}</span>
-              </>
-            )}
+
           </div>
         )}
 
-        {template && (
+        {template && pathTitles.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold text-cmuted">مسیر:</span>
             {pathTitles.map((title, index) => (
@@ -587,8 +580,9 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
             </select>
           </div>
 
-          <div className="mt-3">
-            <label className={uiLabel} htmlFor="entry-unit">
+          <details className="mt-3 rounded-xl border border-cborder p-3">
+            <summary className="cursor-pointer text-xs font-bold text-csoft">محدود کردن فهرست به یک اداره{unitId ? `: ${list?.units.find((unit) => unit.id === unitId)?.name ?? ""}` : " (اختیاری)"}</summary>
+            <label className={uiLabel + " mt-3"} htmlFor="entry-unit">
               ادارهٔ کل (اختیاری — برای فیلتر کردن)
             </label>
             <select
@@ -613,9 +607,10 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
                 </option>
               ))}
             </select>
-          </div>
+          </details>
 
-          <div className="mt-3 space-y-2">
+          <div className="mt-5 space-y-2">
+            <h3 className="text-sm font-bold text-ctext">گزارش‌های قابل انتخاب</h3>
             {templates.length === 0 ? (
               <EmptyState
                 title="گزارشی برای ثبت در دسترس نیست"
@@ -700,7 +695,7 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
               <div className="min-w-0">
                 <h2 className="text-sm font-extrabold text-ctext">{leaf.node.title}</h2>
                 <p className="mt-1 text-[12px] font-semibold leading-6 text-cmuted">
-                  {template.title} — {leaf.path.join(" / ")} — {periodLabel(period)}
+                  برای چند مورد، فرم دستی را پر کنید. برای ورود گروهی، از فایل اکسل استفاده کنید.
                 </p>
               </div>
               {!leaf.writable && (
@@ -743,8 +738,8 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
             <section className={uiCard}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-[13px] font-extrabold text-ctext">ورود دستی برای «{leaf.path.join(" / ")}»</h3>
-                  <p className="mt-1 text-xs font-semibold text-cmuted">دورهٔ {periodLabel(period)} · هر ردیف یک رکورد</p>
+                  <h3 className="text-[13px] font-extrabold text-ctext">اطلاعات ردیف‌ها</h3>
+                  <p className="mt-1 text-xs font-semibold text-cmuted">هر مورد را در یک ردیف بنویسید. تکمیل فیلدهای ستاره‌دار الزامی است.</p>
                 </div>
                 {leaf.writable && (
                   <button type="button" className={uiQuiet} onClick={addRow}>
@@ -755,7 +750,7 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
 
               <div className="mt-3 space-y-3">
                 {rows.map((row, rowIndex) => (
-                  <div key={row.key} className="border-t border-cborder py-4 first:border-t-0 first:pt-0">
+                  <div key={row.key} className="rounded-2xl border border-cborder bg-ccard2 p-4">
                     <div className="flex items-center justify-between gap-2">
                       <span className="num text-[11px] font-bold text-csoft">ردیف {toFa(rowIndex + 1)}</span>
                       {rows.length > 1 && leaf.writable && (
@@ -770,7 +765,7 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
                       )}
                     </div>
 
-                    <div className="mt-2 space-y-2.5">
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       {leaf.fields.map((field) => {
                         const issue = rowIssues(row)[field.key];
                         const id = `field-${row.key}-${field.key}`;
@@ -808,6 +803,9 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
                 ))}
               </div>
 
+              {leaf.writable && hasIssues && (
+                <p role="status" className="mt-4 rounded-xl bg-ccard2 p-3 text-xs font-bold text-csoft">برای فعال شدن «ثبت آمار»، فیلدهایی را که پیام خطا دارند کامل یا اصلاح کنید.</p>
+              )}
               {leaf.writable && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" className={uiPrimary} onClick={() => void save()} disabled={busy || hasIssues}>

@@ -64,7 +64,7 @@ export function StatisticsTab({ me }: { me: ServerUser }) {
 
   return (
     <div className="space-y-5" dir="rtl">
-      <header className="rounded-2xl border border-cborder bg-ccard p-5 sm:p-6">
+      <header className="rounded-2xl border border-cborder border-s-4 border-s-cprimary bg-ccard p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cprimary-soft text-cprimary">
@@ -78,6 +78,11 @@ export function StatisticsTab({ me }: { me: ServerUser }) {
               </p>
             </div>
           </div>
+        {activeView === "overview" && canRead && (
+            <button type="button" onClick={() => setView("entry")} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cprimary px-5 text-sm font-bold text-white">
+              <FilePlus2 size={18} aria-hidden /> شروع ثبت آمار
+            </button>
+          )}
         </div>
 
         <nav aria-label="بخش‌های آمار" className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -90,7 +95,7 @@ export function StatisticsTab({ me }: { me: ServerUser }) {
                 onClick={() => setView(id)}
                 aria-current={selected ? "page" : undefined}
                 className={
-                  "flex min-h-[4.5rem] items-center gap-3 rounded-xl border px-3 text-right transition-colors " +
+                  "flex min-h-12 items-center gap-3 rounded-xl border px-3 text-right transition-colors " +
                   (selected
                     ? "border-cprimary bg-cprimary-soft text-cprimary"
                     : "border-cborder bg-ccard text-ctext hover:bg-ccard2")
@@ -99,7 +104,7 @@ export function StatisticsTab({ me }: { me: ServerUser }) {
                 <Icon size={18} className="shrink-0" aria-hidden />
                 <span className="min-w-0">
                   <span className="block text-sm font-bold">{label}</span>
-                  <span className={"mt-0.5 block truncate text-[11px] " + (selected ? "text-cprimary" : "text-cmuted")}>
+                  <span className={"mt-0.5 hidden sm:block truncate text-[11px] " + (selected ? "text-cprimary" : "text-cmuted")}>
                     {hint}
                   </span>
                 </span>
