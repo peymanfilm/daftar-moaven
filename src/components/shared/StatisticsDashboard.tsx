@@ -19,6 +19,7 @@ import { dateToKey, fmtJDate, parseJKey, toGregorian } from "@/lib/jalali";
 import { parseJalaliDate } from "@/lib/assignment-import";
 import type { ComparisonRow } from "@/lib/statistics-comparison";
 import { StatisticsOrgChart } from "@/components/shared/StatisticsOrgChart";
+import { ACCENT, cycleAccent } from "@/components/shared/statistics-ui";
 
 
 type Category = { id: string; name: string; value: number | null; exhaustive: boolean; children: Category[] };
@@ -75,7 +76,7 @@ function Tree({ nodes, unitLabel, total, depth = 0 }: { nodes: Category[]; unitL
               </span>
             </div>
             {share !== null && (
-              <div aria-hidden="true" className="my-1 h-1.5 overflow-hidden rounded-full bg-ccard2">
+              <div aria-hidden="true" className="my-1 h-1.5 overflow-hidden rounded-full border ca1-soft bg-ca1-soft">
                 <div className="h-full rounded-full bg-cprimary" style={{ width: `${Math.min(100, share)}%` }} />
               </div>
             )}
@@ -243,13 +244,13 @@ export function StatisticsDashboard() {
 
   return (
     <section className="space-y-4 text-ctext" dir="rtl">
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-cborder bg-ccard p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-ca1-soft bg-ca1-soft p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cprimary-soft text-cprimary">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ca1-line text-ca1">
             <LineChart size={20} aria-hidden />
           </span>
           <div className="min-w-0">
-            <p className="text-xs font-bold text-cprimary">مرور و تحلیل</p>
+            <p className="text-xs font-bold text-ca1">مرور و تحلیل</p>
             <h2 className="mt-0.5 text-lg font-extrabold text-ctext">داشبورد آمار</h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-cmuted">
               گزارش‌های معتبر، تاریخچهٔ نسخه‌ها و مقایسهٔ تغییرات را یک‌جا دنبال کنید.
@@ -337,10 +338,10 @@ export function StatisticsDashboard() {
                   <p className="text-xs font-bold text-cprimary">فهرست گزارش‌ها</p>
                   <h3 className="mt-0.5 text-lg font-extrabold">موضوع‌های آماری</h3>
                 </div>
-                <span className="rounded-lg bg-ccard2 px-3 py-1.5 text-xs text-csoft">{toFa(data.topics?.length ?? 0)} موضوع</span>
+                <span className="rounded-lg border ca1-soft bg-ca1-soft px-3 py-1.5 text-xs text-ca1">{toFa(data.topics?.length ?? 0)} موضوع</span>
               </div>
               {(data.topics?.length ?? 0) === 0 ? (
-                <p className="rounded-xl border border-cborder bg-ccard2 p-4 text-sm text-cmuted">برای این اداره هنوز موضوعی ثبت نشده است.</p>
+                <p className="rounded-xl border border-cborder ca1-soft bg-ca1-soft p-4 text-sm leading-6 text-cmuted">برای این اداره هنوز موضوعی ثبت نشده است.</p>
               ) : (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {(data.topics ?? []).map((item) => (
