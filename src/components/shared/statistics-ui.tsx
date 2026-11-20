@@ -1,33 +1,92 @@
 "use client";
 
 // ============================================================================
-// اجزای مشترک هر دو محیط آمار
+// کیت رابط آماری — اجزای مشترک «طراحی قالب»، «ثبت اطلاعات» و «نمای کلی»
 //
-// چرا جدا: «طراحی قالب» و «ورود اطلاعات» دو محیط مستقل‌اند اما به همان
-// اجزای پایه نیاز دارند — نوار گام، مسیر پیمایش، کارت انتخاب. تکرار آن‌ها
-// در دو فایل باعث می‌شود ظاهر و رفتار دو محیط از هم دور شود.
+// چرا جدا: هر سه محیط به همان اجزای پایه نیاز دارند — نوار گام، مسیر پیمایش،
+// کارت انتخاب، کارت شاخص و نوار سهم. تکرار آن‌ها ظاهر سه محیط را از هم دور
+// می‌کرد و صفحه‌ها تک‌رنگ می‌شدند.
 //
 // الزامات طراحی که اینجا رعایت شده:
 //   • تخت: هیچ سایه یا گرادیانی نیست؛ عمق فقط با border و رنگ نرم.
+//   • رنگ از توکن‌های globals.css (--a1..--a5) می‌آید، نه hex در کامپوننت.
 //   • RTL و راست‌چین.
 //   • انتخاب فعلی علاوه بر رنگ، با متن/علامت مشخص می‌شود (دسترس‌پذیری).
 //   • اقلام لمسی دست‌کم ۴۴ پیکسل.
+//   • احترام به prefers-reduced-motion (کلاس‌های rise/grow-x در globals.css).
 // ============================================================================
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { toFa } from "@/lib/format";
 
 export const uiField =
   "min-h-12 w-full rounded-xl border border-cborder bg-ccard px-3 text-sm text-ctext placeholder:text-cmuted focus:outline-none focus-visible:border-cprimary";
 export const uiPrimary =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-cprimary px-5 text-sm font-bold text-white disabled:opacity-50";
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-cprimary px-5 text-sm font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-50";
 export const uiSecondary =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard px-4 text-sm font-bold text-ctext disabled:opacity-50";
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard px-4 text-sm font-bold text-ctext transition-colors hover:border-cprimary disabled:opacity-50";
 export const uiQuiet =
-  "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-csoft disabled:opacity-50";
+  "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-csoft transition-colors hover:text-cprimary disabled:opacity-50";
 export const uiCard = "rounded-2xl border border-cborder bg-ccard p-4";
 export const uiLabel = "mb-1.5 block text-xs font-bold text-csoft";
+
+// ─── پالت تأکیدی ────────────────────────────────────────────────────────────
+// پنج رنگ تخت (آبی، بنفش، کهربایی، صورتی، سبز) برای شکستن تک‌رنگی صفحه.
+// هر رنگ سه نقش دارد: متن، زمینهٔ نرم، و لبه — تا روی هر دو تم خوانا بماند.
+
+export type Accent = 1 | 2 | 3 | 4 | 5;
+
+export const ACCENT: Record<
+  Accent,
+  { text: string; soft: string; border: string; solid: string; bar: string }
+> = {
+  1: { text: "text-ca1", soft: "bg-ca1-soft", border: "border-ca1-line", solid: "bg-ca1", bar: "bg-ca1" },
+  2: { text: "text-ca2", soft: "bg-ca2-soft", border: "border-ca2-line", solid: "bg-ca2", bar: "bg-ca2" },
+  3: { text: "text-ca3", soft: "bg-ca3-soft", border: "border-ca3-line", solid: "bg-ca3", bar: "bg-ca3" },
+  4: { text: "text-ca4", soft: "bg-ca4-soft", border: "border-ca4-line", solid: "bg-ca4", bar: "bg-ca4" },
+  5: { text: "text-ca5", soft: "bg-ca5-soft", border: "border-ca5-line", solid: "bg-ca5", bar: "bg-ca5" },
+};
+
+/** چرخش رنگ‌ها بر اساس اندیس — تا کارت‌های هم‌سطح رنگ‌های متفاوت بگیرند */
+export const cycleAccent = (index: number): Accent => ((index % 5) + 1) as Accent;
+
+// ─── عدد شمارشی ────────────────────────────────────────────────────────────
+// چرا: عدد وقتی از صفر بالا می‌رود، چشم کاربر را به خودش می‌کشد و حس زنده
+// بودن داشبورد را می‌سازد. با «کاهش حرکت» بی‌درنگ مقدار نهایی نمایش داده می‌شود.
+
+export function CountUp({
+  value,
+  duration = 700,
+  className = "",
+}: {
+  value: number;
+  duration?: number;
+  className?: string;
+}) {
+  const [shown, setShown] = useState(value);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(value);
+      return;
+    }
+    let frame = 0;
+    let start: number | null = null;
+    const tick = (now: number) => {
+      if (start === null) start = now;
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setShown(value * eased);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration]);
+
+  return <span className={`num ${className}`}>{toFa(Math.round(shown))}</span>;
+}
 
 /** نوار گام — همیشه می‌گوید کجاییم و چند گام مانده */
 export function StepBar({

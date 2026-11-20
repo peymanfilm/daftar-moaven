@@ -468,3 +468,102 @@ button {
 .loading-logo-pulse {
   animation: logo-breathe 1.4s ease-in-out infinite;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   پالت تأکیدی — برای شکستن تک‌رنگی صفحه‌های آماری
+   قاعده: همه‌چیز تخت است (بدون گرادیان و بدون سایه)؛ رنگ از همین توکن‌ها می‌آید.
+   هر رنگ یک «لبه» (border) و یک «زمینهٔ نرم» دارد تا کارت/PDF/چاپ خوانا بماند.
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --a1: #0ea5e9;
+  --a1-soft: rgba(14, 165, 233, 0.12);
+  --a1-line: rgba(14, 165, 233, 0.38);
+  --a2: #8b5cf6;
+  --a2-soft: rgba(139, 92, 246, 0.12);
+  --a2-line: rgba(139, 92, 246, 0.38);
+  --a3: #f59e0b;
+  --a3-soft: rgba(245, 158, 11, 0.14);
+  --a3-line: rgba(245, 158, 11, 0.4);
+  --a4: #ec4899;
+  --a4-soft: rgba(236, 72, 153, 0.12);
+  --a4-line: rgba(236, 72, 153, 0.36);
+  --a5: #10b981;
+  --a5-soft: rgba(16, 185, 129, 0.12);
+  --a5-line: rgba(16, 185, 129, 0.36);
+}
+
+.dark {
+  --a1: #38bdf8;
+  --a1-soft: rgba(56, 189, 248, 0.14);
+  --a1-line: rgba(56, 189, 248, 0.42);
+  --a2: #a78bfa;
+  --a2-soft: rgba(167, 139, 250, 0.16);
+  --a2-line: rgba(167, 139, 250, 0.44);
+  --a3: #fbbf24;
+  --a3-soft: rgba(251, 191, 36, 0.15);
+  --a3-line: rgba(251, 191, 36, 0.42);
+  --a4: #f472b6;
+  --a4-soft: rgba(244, 114, 182, 0.15);
+  --a4-line: rgba(244, 114, 182, 0.42);
+  --a5: #34d399;
+  --a5-soft: rgba(52, 211, 153, 0.15);
+  --a5-line: rgba(52, 211, 153, 0.42);
+}
+
+@theme inline {
+  --color-ca1: var(--a1);
+  --color-ca1-soft: var(--a1-soft);
+  --color-ca1-line: var(--a1-line);
+  --color-ca2: var(--a2);
+  --color-ca2-soft: var(--a2-soft);
+  --color-ca2-line: var(--a2-line);
+  --color-ca3: var(--a3);
+  --color-ca3-soft: var(--a3-soft);
+  --color-ca3-line: var(--a3-line);
+  --color-ca4: var(--a4);
+  --color-ca4-soft: var(--a4-soft);
+  --color-ca4-line: var(--a4-line);
+  --color-ca5: var(--a5);
+  --color-ca5-soft: var(--a5-soft);
+  --color-ca5-line: var(--a5-line);
+}
+
+/* ورود مرحله‌ای کارت‌ها — با تأخیر کوتاه (d1..d6) تا حس «چینش» بسازد */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rise {
+  animation: rise-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.d1 { animation-delay: 40ms; }
+.d2 { animation-delay: 80ms; }
+.d3 { animation-delay: 120ms; }
+.d4 { animation-delay: 160ms; }
+.d5 { animation-delay: 200ms; }
+.d6 { animation-delay: 240ms; }
+
+/* رشد نوار افقی از راست (RTL) — برای سهم هر دسته */
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.grow-x {
+  transform-origin: right center;
+  animation: grow-x 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+/* تأکید کوتاه روی کارت انتخاب‌شده */
+@keyframes pop-in {
+  0% { transform: scale(0.97); opacity: 0.6; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.pop {
+  animation: pop-in 0.22s ease-out backwards;
+}
