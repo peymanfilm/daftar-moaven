@@ -18,6 +18,8 @@ import { toFa } from "@/lib/format";
 import { dateToKey, fmtJDate, parseJKey, toGregorian } from "@/lib/jalali";
 import { parseJalaliDate } from "@/lib/assignment-import";
 import type { ComparisonRow } from "@/lib/statistics-comparison";
+import { StatisticsOrgChart } from "@/components/shared/StatisticsOrgChart";
+
 
 type Category = { id: string; name: string; value: number | null; exhaustive: boolean; children: Category[] };
 type Dimension = { id: string; name: string; exhaustive: boolean; categories: Category[] };
@@ -413,20 +415,14 @@ export function StatisticsDashboard() {
                       <span className="block text-xs">{topic.unitLabel}</span>
                     </div>
                   </div>
-                  <p className="text-xs text-cmuted">
+                   <p className="text-xs text-cmuted">
                     ثبت‌کننده: {current.author?.name ?? "نامشخص"} · {stamp(current.createdAt)}
                   </p>
-                  {current.snapshot.map((dimension) => (
-                    <div key={dimension.id} className="rounded-xl border border-cborder bg-ccard2 p-4">
-                      <p className="border-b border-cborder pb-2 text-sm font-bold">
-                        {dimension.name}{" "}
-                        <span className="text-xs font-normal text-cmuted">
-                          ({dimension.exhaustive ? "تفکیک کامل" : "تفکیک ناقص"})
-                        </span>
-                      </p>
-                      <Tree nodes={dimension.categories} unitLabel={topic.unitLabel} total={current.total} />
-                    </div>
-                  ))}
+                  <StatisticsOrgChart
+                    total={current.total}
+                    unitLabel={topic.unitLabel}
+                    dimensions={current.snapshot}
+                  />
                   <p className="text-sm text-cmuted">
                     منبع: {current.source || "ثبت نشده"} · توضیح: {current.description || "ثبت نشده"}
                   </p>
