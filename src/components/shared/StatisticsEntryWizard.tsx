@@ -9,7 +9,6 @@ import * as XLSX from "xlsx";
 import { Check, ChevronLeft, Download, FileSpreadsheet, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
 import { apiRequest, errorMessage } from "@/lib/api";
 import { toFa } from "@/lib/format";
-import { toFaDigits } from "@/lib/digits";
 import { toJalali } from "@/lib/jalali";
 import { isNative, saveNativeTemplate } from "@/lib/native";
 import {
@@ -25,6 +24,7 @@ import {
   BackButton,
   Breadcrumb,
   ChoiceCard,
+  CountUp,
   EmptyState,
   InlineNotice,
   StepBar,
@@ -34,6 +34,8 @@ import {
   uiPrimary,
   uiQuiet,
   uiSecondary,
+  cycleAccent,
+  ACCENT,
 } from "@/components/shared/statistics-ui";
 
 type UnitOption = { id: string; name: string };
@@ -94,6 +96,33 @@ function periodOptions(): { value: string; label: string }[] {
   }
   return options;
 }
+
+// ─── CountUp نشانگر ──────────────────────────────────────────────────────────
+const useCounted = (value: number | null | undefined, duration = 700) => {
+  const [shown, setShown] = useState(value ?? 0);
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      setShown(value ?? 0);
+      return;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(value ?? 0);
+      return;
+    }
+    let frame = 0;
+    let start: number | null = null;
+    const tick = (now: number) => {
+      if (start === null) start = now;
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setShown(Math.round((value ?? 0) * eased));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration]);
+  return shown;
+};
 
 function emptyRow(fields: TemplateField[]): DraftRow {
   return { key: newRowKey(), label: "", values: Object.fromEntries(fields.map((field) => [field.key, ""])) };
@@ -697,6 +726,10 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
                 <p className="mt-1 text-[12px] font-semibold leading-6 text-cmuted">
                   برای چند مورد، فرم دستی را پر کنید. برای ورود گروهی، از فایل اکسل استفاده کنید.
                 </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <CountUp value={leaf.fields.filter((f) => f.kind === "number").length} duration={300} className="num text-ca1"/>
+                  <span className="text-[11px] text-cmuted">{leaf.fields.length} فیلد</span>
+                </div>
               </div>
               {!leaf.writable && (
                 <span className="shrink-0 rounded-xl bg-ccard2 px-2.5 py-1.5 text-[11px] font-bold text-csoft">
