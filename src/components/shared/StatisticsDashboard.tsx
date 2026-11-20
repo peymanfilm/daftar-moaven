@@ -348,7 +348,7 @@ export function StatisticsDashboard() {
                     <button
                       type="button"
                       key={item.id}
-                      className="group flex min-h-[5.25rem] items-center justify-between gap-3 rounded-xl border border-cborder bg-ccard px-4 py-3 text-right transition-colors hover:border-cprimary hover:bg-cprimary-soft"
+                      className="group flex min-h-21 items-center justify-between gap-3 rounded-xl border border-cborder bg-ccard px-4 py-3 text-right transition-colors hover:border-cprimary hover:bg-cprimary-soft"
                       onClick={() => void openTopic(item.id)}
                     >
                       <span className="min-w-0">
