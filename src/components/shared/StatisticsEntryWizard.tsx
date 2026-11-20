@@ -9,6 +9,7 @@ import * as XLSX from "xlsx";
 import { Check, ChevronLeft, Download, FileSpreadsheet, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
 import { apiRequest, errorMessage } from "@/lib/api";
 import { toFa } from "@/lib/format";
+import { toFaDigits } from "@/lib/digits";
 import { toJalali } from "@/lib/jalali";
 import { isNative, saveNativeTemplate } from "@/lib/native";
 import {
