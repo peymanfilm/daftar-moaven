@@ -15,15 +15,8 @@ export {
 export type { AssignmentFacets } from "./queries";
 
 export {
-  ackCircular,
-  addFollowUp,
   createAssignment,
-  createAttachment,
   deleteAssignment,
-  deleteAttachment,
-  isStakeholder,
-  listAttachments,
-  listFollowUps,
   recordProgress,
   requestExtension,
   resolveClosure,
@@ -31,9 +24,19 @@ export {
   reopenAssignment,
   sendReminder,
   setAssignmentMission,
-  setRecipientAction,
   submitClosure,
   terminateAssignment,
   updateAssignment,
-  updateMemoPlanSteps,
 } from "./mutations";
+
+export {
+  ackCircular,
+  addFollowUp,
+  createAttachment,
+  deleteAttachment,
+  isStakeholder,
+  listAttachments,
+  listFollowUps,
+  setRecipientAction,
+  updateMemoPlanSteps,
+} from "./records";
