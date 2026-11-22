@@ -15,7 +15,7 @@
 // همهٔ اعداد از دادهٔ واقعی (useApp/usePeople) می‌آیند؛ هیچ عدد ساختگی‌ای در
 // صفحه نیست و هیچ سنجهٔ بی‌داده رندر نمی‌شود.
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Archive,
@@ -484,13 +484,20 @@ export function OverviewScreen({
   }, [assignments]);
 
   // ===== گزارش‌های مدیریتی (تب گزارش‌ها) — همه از دادهٔ محلی همگام‌شده =====
-  const execNameOf = (a: (typeof assignments)[number]): string =>
-    a.mainDgNames?.[0] ?? people.find((p) => p.id === a.mainDgId)?.name ?? "—";
-  const andMoreOf = (a: (typeof assignments)[number]): string => {
-    const base = execNameOf(a);
-    const n = a.mainDgIds?.length ?? 1;
-    return n > 1 ? `${base} و ${toFa(n - 1)} نفر دیگر` : base;
-  };
+  // توابع کمکی ردیف‌های گزارش — با useCallback پایدار می‌شوند تا وابستگی‌های
+  // استنباطی React Compiler با آرایهٔ دستی memoها بخواند (preserve-manual-memoization)
+  const execNameOf = useCallback<(a: (typeof assignments)[number]) => string>(
+    (a) => a.mainDgNames?.[0] ?? people.find((p) => p.id === a.mainDgId)?.name ?? "—",
+    [people],
+  );
+  const andMoreOf = useCallback<(a: (typeof assignments)[number]) => string>(
+    (a) => {
+      const base = execNameOf(a);
+      const n = a.mainDgIds?.length ?? 1;
+      return n > 1 ? `${base} و ${toFa(n - 1)} نفر دیگر` : base;
+    },
+    [execNameOf],
+  );
 
   // درخواست‌های معلق — قدیمی‌ترین نخست؛ سن درخواست از آخرین به‌روزرسانی
   const pendingExtRows = useMemo<ReportRowData[]>(
@@ -505,7 +512,7 @@ export function OverviewScreen({
           meta: `${andMoreOf(a)} · در انتظار تصمیم معاون`,
           chip: null,
         })),
-    [live, people],
+    [live, people, andMoreOf],
   );
   const pendingClosureRows = useMemo<ReportRowData[]>(
     () =>
@@ -519,7 +526,7 @@ export function OverviewScreen({
           meta: `${andMoreOf(a)} · در انتظار تصمیم دبیرخانه`,
           chip: null,
         })),
-    [live, people],
+    [live, people, andMoreOf],
   );
 
   // تکالیف راکد — فعال با بیش از ۱۴ روز بی‌به‌روزرسانی، کهنه‌ترین نخست
@@ -535,7 +542,7 @@ export function OverviewScreen({
           meta: `${andMoreOf(a)}${a.lastAction ? ` · آخرین اقدام: ${a.lastAction}` : ""}`,
           chip: { text: `${toFa(Math.floor((nowMs - a.updatedAt) / DAY_MS))} روز رکود`, tone: C.warn },
         })),
-    [live, people, nowMs],
+    [live, people, nowMs, andMoreOf],
   );
 
   // بیشترین تأخیرها — فعال با مهلت گذشته، بزرگ‌ترین تأخیر نخست
@@ -553,7 +560,7 @@ export function OverviewScreen({
           meta: andMoreOf(a),
           chip: { text: `${toFa(Math.max(1, Math.ceil(-min / 1440)))} روز تأخیر`, tone: C.danger },
         })),
-    [live, people, now],
+    [live, people, now, andMoreOf],
   );
 
   // بحرانی در جریان — اهمیت «آنی و حائز اهمیت»، نزدیک‌ترین مهلت نخست
@@ -578,7 +585,7 @@ export function OverviewScreen({
             chip,
           };
         }),
-    [live, people, now],
+    [live, people, now, andMoreOf],
   );
 
   // پیگیری‌های هفتهٔ جاری — تعیین‌شده برای ۷ روز آینده
@@ -597,7 +604,7 @@ export function OverviewScreen({
             chip: { text: d === 0 ? "امروز" : `${toFa(d)} روز دیگر`, tone: d === 0 ? C.warn : C.cyan },
           };
         }),
-    [live, people, todayKey],
+    [live, people, todayKey, andMoreOf],
   );
 
   // بیشترین تذکر پیامکی — کاندیدای مداخله
@@ -613,7 +620,7 @@ export function OverviewScreen({
           meta: `${andMoreOf(a)} · آخرین اقدام: ${a.lastAction || "—"}`,
           chip: { text: `${toFa(a.remindersSent)} تذکر`, tone: C.warn },
         })),
-    [live, people],
+    [live, people, andMoreOf],
   );
 
   const kpis = [
