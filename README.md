@@ -180,13 +180,57 @@ npm start                   # node node_modules/prisma/build/index.js migrate de
 
 ## 📱 ساخت APK اندروید
 
-خلاصهٔ مراحل؛ راهنمای گام‌به‌گام کامل (شامل امضا، AAB و نکات انتشار) در [ANDROID-BUILD.md](ANDROID-BUILD.md):
+### روی رایانهٔ محلی
 
 ```bash
 npm run build:android      # خروجی استاتیک → out/ و سپس sync با Capacitor
 cd android && ./gradlew assembleRelease
 # خروجی: android/app/build/outputs/apk/
 ```
+
+### خودکار با GitHub Actions (پیشنهادی)
+
+هر push به `main`، ورک‌فلو [`.github/workflows/ci.yml`](.github/workflows/ci.yml) را اجرا می‌کند که
+دو کار موازی انجام می‌دهد: **استقرار وب روی چابکان (ghestet.ir)** و **ساخت APK
+امضاشدهٔ release**. خروجی APK در دو جا منتشر می‌شود:
+
+- **GitHub Releases** — فایل `Karsaz-<نسخه>.apk` در ریلیز همان نسخه
+- **سایت** — `https://ghestet.ir/apk/Karsaz-<نسخه>.apk` (گیت به‌روزرسانی درون‌اپ)
+
+`versionCode` به‌صورت پویا `1000 + شمارهٔ اجرا` است تا به‌روزرسانی روی گوشی‌ها
+همیشه پذیرفته شود؛ گام «Verify release APK signature» نیز پیش از انتشار، امضای
+فایل خروجی را با `apksigner` راستی‌آزمایی می‌کند.
+
+**Secretهای امضا** (Settings → Secrets and variables → Actions) — هر دو خانوادهٔ
+نام به‌طور خودکار پذیرفته می‌شود:
+
+| Secret اصلی | جایگزین معتبر | توضیح |
+|---|---|---|
+| `ANDROID_KEYSTORE_BASE64` | — | فایل `release.jks` انکودشده با base64 |
+| `KEYSTORE_PASSWORD` | `ANDROID_KS_PASS` | رمز keystore |
+| `KEY_ALIAS` | `ANDROID_KEY_ALIAS` | نام alias |
+| `KEY_PASSWORD` | `ANDROID_KEY_PASS` | رمز کلید |
+
+اگر `ANDROID_KEYSTORE_BASE64` تنظیم نشده باشد، CI یک **کلید موقت** می‌سازد که در
+cache نگه داشته می‌شود تا امضای بیلدهای متوالی ثابت بماند؛ اما برای انتشار پایدار
+حتماً کلید رسمی را به‌عنوان Secret تنظیم کنید.
+
+### عیب‌یابی «نصب نمی‌شود»
+
+| نشانه | علت | راه‌حل |
+|---|---|---|
+| پیام **App not installed** هنگام نصب نسخهٔ جدید | نسخهٔ قبلی روی گوشی با **کلید دیگری** امضا شده (مثلاً بیلدهای قدیمیِ کلید موقت CI با `CN=Karsaz` به‌جای کلید رسمی `CN=Daftar Moaven`) | یک‌بار اپ قبلی را **حذف** و نسخهٔ جدید را نصب کنید؛ پس از آن به‌روزرسانی‌ها عادی می‌شوند |
+| پیام **There was a problem parsing the package** | فایل ناقص/خراب دانلود شده | دانلود را دوباره و فقط از لینک رسمی (Releases یا `ghestet.ir/apk/`) انجام دهید |
+| اجرای Actions بدون شروع jobها شکست می‌خورد | پیام `The job was not started because recent account payments have failed or your spending limit needs to be increased` — صورتحساب یا سقف هزینهٔ حساب گیت‌هاب | Settings → **Billing and plans** → سقف Spending limit را بالا ببرید یا بدهی را تسویه کنید؛ سپس از تب Actions با **Re-run jobs** همان اجرا را تکرار کنید |
+
+راستی‌آزمایی امضای فایل خروجی:
+
+```bash
+keytool -printcert -jarfile Karsaz-1.8.1.apk
+# کلید رسمی پروژه: CN=Daftar Moaven, OU=Deputyship Office, O=PeymanFilm
+```
+
+راهنمای گام‌به‌گام کامل (امضا، AAB و نکات انتشار) در [ANDROID-BUILD.md](ANDROID-BUILD.md).
 
 - شناسهٔ اپ: `ir.karsaz.app`
 - نام اپ: «کارساز»
@@ -217,7 +261,7 @@ src/
 ├─ server/               # منطق دامنهٔ سرور (جدا از لایهٔ HTTP)
 │   ├─ auth.ts             نشست کوکی HttpOnly + کنترل نقش
 │   ├─ crypto.ts           هش رمز عبور (scrypt) و نرمال‌سازی نام کاربری
-│   ├─ validators.ts       اعتبارسنجی ورودی همهٔ endpointها با zod
+│   ├─ validators/         اعتبارسنجی ورودی همهٔ endpointها با zod (ماژول فولدری)
 │   └─ services/           سرویس‌های دامنه (جلسات، تکالیف، ماموریت‌ها، …)
 ├─ components/app/       # صفحات اپلیکیشن + کامپوننت‌های مشترک
 │   ├─ HomeScreen          صفحهٔ خانه داشبوردی (کارت‌های وضعیت + کاشی‌های لانچر)
