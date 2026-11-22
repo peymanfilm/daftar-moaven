@@ -69,7 +69,8 @@ export function CountUp({
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setShown(value);
+      // کاهش حرکت — پرش به مقدار نهایی در callback (فراخوانی همگام setState در effect مجاز نیست)
+      queueMicrotask(() => setShown(value));
       return;
     }
     let frame = 0;
