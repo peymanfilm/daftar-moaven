@@ -261,12 +261,28 @@ jobs:
           echo "APK version: versionName=${VER} versionCode=${CODE}"
           grep -n "versionCode\|versionName" android/app/build.gradle
 
+      # تشخیص حالت امضا: کلید رسمی (Secret) یا کلید موقت CI.
+      # نکته: کانتکست secrets در شرط‌های if مجاز نیست — پس اینجا در env خوانده
+      # و به‌صورت output گام برای گام بعدی منتشر می‌شود.
+      - name: Detect signing mode
+        id: signmode
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "mode=official" >> "$GITHUB_OUTPUT"
+            echo "امضا با کلید رسمی (Secret)."
+          else
+            echo "mode=temp" >> "$GITHUB_OUTPUT"
+            echo "امضا با کلید موقت CI."
+          fi
+
       # کلید موقت CI بین اجراها کش می‌شود تا همهٔ بیلدهای بدون Secret رسمی با
       # «همان» امضا ساخته شوند — وگرنه هر اجرا کلید تازه‌ای می‌سازد و نصب
       # نسخهٔ جدید روی گوشی‌هایی که بیلد قبلی را دارند با «App not installed»
       # رد می‌شود (تغییر امضا). با تنظیم Secret رسمی، مسیر کش بی‌اثر است.
       - name: Reuse CI temp signing key between runs
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' }}
+        if: steps.signmode.outputs.mode == 'temp'
         uses: actions/cache@v4
         with:
           path: |
