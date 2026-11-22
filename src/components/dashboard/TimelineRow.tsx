@@ -16,7 +16,6 @@ import type { CSSProperties } from "react";
 import { Coffee, Plus } from "lucide-react";
 import type { Meeting } from "@/lib/types";
 import { fmtTime, fmtDuration } from "@/lib/format";
-import { meetingTone } from "@/lib/constants";
 import { MeetingCard } from "./MeetingCard";
 
 type TItem =

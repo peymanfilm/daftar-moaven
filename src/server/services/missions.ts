@@ -5,7 +5,6 @@
 // به خودِ سازنده محدود می‌کند (هر مدیرکل ماموریت خودش را ثبت می‌کند). خواندن
 // برای همه باز است — بنر ماموریت و صفحهٔ مدیران به دید سازمانی وابسته‌اند.
 
-import type { Mission } from "@prisma/client";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "../http";

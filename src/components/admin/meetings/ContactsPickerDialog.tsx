@@ -9,7 +9,7 @@ import { fetchContacts } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import type { Contact } from "@/lib/types";
 import { norm } from "@/lib/persian";
-import { AdminButton, AdminDialog, AdminInput } from "../ui";
+import { AdminButton, AdminDialog } from "../ui";
 
 export function ContactsPickerDialog({
   open,

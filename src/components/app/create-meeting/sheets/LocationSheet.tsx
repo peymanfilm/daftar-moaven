@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Check, MapPin } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { Sheet } from "../../Pickers";
-import React from "react";
 
 export interface LocationSheetProps {
   open: boolean;

@@ -4,7 +4,7 @@
 // توابع خالص و بدون وابستگی به رابط — در نمای «فعال» و «آرشیو» استفاده می‌شود و
 // در صورت اتصال آینده به سرور (اعمال واقعی مجوزها) قابل استفاده در سمت سرور است.
 
-import { CORR_REPLY_LABEL, type Assignment, type AssignmentStatus, type CorrReplyState, type CouncilInfo, type DocType, type Importance, type CircularInfo, type CircularStatus, type CircularAckStatus, type CircularRecipient, type VerbalInfo } from "./types";
+import { CORR_REPLY_LABEL, type Assignment, type AssignmentStatus, type CorrReplyState, type CouncilInfo, type DocType, type Importance,  type CircularStatus,  type CircularRecipient } from "./types";
 import { personById } from "./data";
 import { diffDaysKeys, dateToKey } from "./jalali";
 import { toEnDigits } from "./format";

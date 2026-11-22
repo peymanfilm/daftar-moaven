@@ -17,22 +17,22 @@
 
 import { useCallback, useMemo, useState } from "react";
 import {
-  AlertTriangle,
-  Archive,
-  BarChart3,
-  BellRing,
-  CalendarClock,
-  CalendarDays,
-  CheckCircle2,
-  ChevronLeft,
-  ClipboardList,
-  Flame,
-  Gavel,
-  Hourglass,
-  PauseCircle,
-  Timer,
-  Users,
-  Workflow,
+ AlertTriangle,
+ Archive,
+ BarChart3,
+ BellRing,
+ CalendarClock,
+ CalendarDays,
+ CheckCircle2,
+ ChevronLeft,
+ ClipboardList,
+ Flame,
+ Gavel,
+ Hourglass,
+ PauseCircle,
+ Timer,
+ Users,
+ Workflow,
 } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { usePeople } from "@/hooks/use-people";
@@ -41,14 +41,12 @@ import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { minutesToDeadline } from "@/lib/deadlines";
 import { toFa } from "@/lib/format";
 import {
-  ASSIGNMENT_STATUS_LABEL,
-  DOC_TYPE_LABEL,
-  IMPORTANCE_LABEL,
-  isPrayerMeeting,
-  type AssignmentStatus,
-  type DocType,
-  type Meeting,
-} from "@/lib/types";
+ ASSIGNMENT_STATUS_LABEL,
+ DOC_TYPE_LABEL,
+ IMPORTANCE_LABEL,
+ isPrayerMeeting,
+ type DocType,
+  type Meeting } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import type { Tab } from "./BottomNav";
 import { CATS, C, DAY_MS, INSIGHT_TAKE, MAX_EVENT_ROWS, ReportRowData, STALE_DAYS, STATUSES, dayLabelFor, tonal } from "./overview/constants";

@@ -1,6 +1,6 @@
 // پیامک رویدادها، پل دستگاه و تنظیمات پیامک — از admin-api.ts جدا شده (طرح تقسیم، ردیف ۱۸)
 import { apiGet, apiPost, apiPut } from "../api";
-import type { ReminderInput, SmsMessage, SmsRecipient, SmsReminder } from "../types";
+import type { ReminderInput, SmsMessage,  SmsReminder } from "../types";
 
 // ---------------- پیامک و یادآوری رویداد ----------------
 

@@ -1,13 +1,12 @@
 "use client";
 
 import { Avatar } from "@/components/app/Avatar";
-import { Check, Plus, Users, X } from "lucide-react";
+import { Check,  Users } from "lucide-react";
 import { conflictsFor } from "@/lib/scheduling";
-import { useMe, usePeople, usePersonLookup } from "@/hooks/use-people";
+import { useMe, usePeople } from "@/hooks/use-people";
 import { useApp, isAdminRole } from "@/lib/store";
 import { Sheet } from "../../Pickers";
-import { fmtTime } from "@/lib/format";
-import React, { useCallback, useMemo, useState } from "react";
+import  { useCallback, useMemo, useState } from "react";
 
 export interface PeopleSheetProps {
   open: boolean;
@@ -36,7 +35,6 @@ export function PeopleSheet({
 }: PeopleSheetProps) {
   const meetings = useApp((s) => s.meetings);
   const people = usePeople();
-  const personById = usePersonLookup();
   // نقش کاربر جاری — مبنای محدودیت دعوت (دفتر همه را دعوت می‌کند)
   const me = useMe();
   const isOffice = isAdminRole(me);

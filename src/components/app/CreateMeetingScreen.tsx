@@ -15,7 +15,6 @@
 import { useState } from "react";
 import { Bookmark, CheckCircle2, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
-import { useApp } from "@/lib/store";
 import { usePersonLookup } from "@/hooks/use-people";
 import { meetingBadgeLabel } from "@/lib/types";
 import { createMeetingTemplate, type MeetingTemplateInput } from "@/lib/endpoints";
@@ -47,10 +46,6 @@ export function CreateMeetingScreen({
   fromId?: string;
 }) {
   const personById = usePersonLookup();
-  const missions = useApp((s) => s.missions);
-  const refreshOrgUnits = useApp((s) => s.syncNow);
-  const people = useApp((s) => s.people);
-  const me = useApp((s) => s.me);
 
   const c = useCreateMeeting({ onDone, editId, initialMissionId, fromId });
 

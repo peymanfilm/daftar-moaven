@@ -1,37 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo,  useState } from "react";
 import { toast } from "sonner";
 import { useApp, newId, isAdminRole } from "@/lib/store";
-import { conflictsFor } from "@/lib/scheduling";
-import { useMe, usePeople, usePersonLookup } from "@/hooks/use-people";
+import { useMe, usePeople } from "@/hooks/use-people";
 import { useMeetingConflicts } from "@/hooks/use-meeting-conflicts";
 import {
-  MEETING_TYPE_LABEL,
-  type Meeting,
-  type MeetingTemplate,
-  type MeetingScope,
-  type MeetingType,
-  type MealType,
-  type Mission,
-  type ParticipantRole,
-} from "@/lib/types";
+ type Meeting,
+ type MeetingTemplate,
+ type MeetingScope,
+ type MeetingType,
+ type MealType,
+ type Mission,
+  type ParticipantRole } from "@/lib/types";
 import { MEETING_TYPE_ICONS } from "@/lib/constants";
-import { fetchMeetingTemplates, fetchOrgUnits, touchMeetingTemplate, type OrgUnit } from "@/lib/endpoints";
+import { fetchOrgUnits, touchMeetingTemplate, type OrgUnit } from "@/lib/endpoints";
 import {
-  CATEGORIES,
-  DURATIONS,
-  JALASEH_SUBTYPES,
-  LEGACY_TYPE_MAP,
-  SUBTYPE_SHORT,
-  TYPE_FOR,
-  TopCategory,
-  categoryOf,
-  durationChipLabel,
-} from "./config";
-import { addDaysKey, dateToKey, jalaliDow, keyToDate, fmtJDate, fmtJFull } from "@/lib/jalali";
+ JALASEH_SUBTYPES,
+ LEGACY_TYPE_MAP,
+ TYPE_FOR,
+ TopCategory,
+  categoryOf } from "./config";
+import { addDaysKey,  jalaliDow, keyToDate } from "@/lib/jalali";
 import { dayKeyInTz } from "@/lib/now";
-import { fmtTime, fmtDuration, toFa } from "@/lib/format";
+import { toFa } from "@/lib/format";
 import { norm } from "@/lib/persian";
 
 /** ردیف مهمان بیرونی در فرم موبایل — snapshot مستقل، بدون حساب کاربری */
@@ -173,7 +165,6 @@ export function useCreateMeeting({
   const addMeeting = useApp((s) => s.addMeeting);
   const updateMeeting = useApp((s) => s.updateMeeting);
   const people = usePeople();
-  const personById = usePersonLookup();
   // نقش کاربر جاری — مبنای فهرست قابل انتخاب حاضرین
   const me = useMe();
   const isOffice = isAdminRole(me);

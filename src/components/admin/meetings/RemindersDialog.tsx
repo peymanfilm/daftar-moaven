@@ -16,7 +16,7 @@ import type { Meeting, ReminderInput, SmsReminder } from "@/lib/types";
 import { REMINDER_KIND_LABEL, computeReminderSendAtMs, toFa } from "@/lib/sms-templates";
 import { dateToKey, fmtJDateLong } from "@/lib/jalali";
 import { fmtTime } from "@/lib/format";
-import { AdminButton, AdminDialog, AdminInput, Field, inputClass } from "../ui";
+import { AdminButton, AdminDialog, AdminInput, Field } from "../ui";
 
 const REMINDER_STATUS_CLS: Record<string, string> = {
   pending: "bg-cwarn/10 text-cwarn",

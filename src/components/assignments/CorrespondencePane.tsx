@@ -15,7 +15,6 @@ import { useMe, usePersonLookup } from "@/hooks/use-people";
 import { CORR_KIND_LABEL, type CorrReplyState, type DocType, type Assignment } from "@/lib/types";
 import { corrReplyStateOf, queryAssignments, type AssignmentQuery } from "@/lib/assignment-query";
 import { dateToKey, diffDaysKeys, parseJKey } from "@/lib/jalali";
-import { norm } from "@/lib/persian";
 import { toFa } from "@/lib/format";
 import { deadlineInfo } from "@/lib/deadlines";
 import { useNow } from "@/hooks/use-now";

@@ -1,48 +1,31 @@
 "use client";
 
 // زیردیالوگ‌های جزئیات ماموریت — از MissionDetailDialog جدا شده (طرح تقسیم، ردیف ۱۹)
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
-  BedDouble,
-  Briefcase,
-  CalendarPlus,
-  CarFront,
-  Check,
-  ClipboardList,
-  Coffee,
-  Landmark,
-  Link2,
-  MapPin,
-  PhoneCall,
-  Plane,
-  Plus,
-  TrainFront,
-  Trash2,
-  Unlink,
-} from "lucide-react";
+ Check,
+ ClipboardList,
+  Link2 } from "lucide-react";
 import { toast } from "sonner";
-import { DAY_ORDINAL, KIND_ICON, KIND_TONE } from "./meta";
-import { addTripStop, linkAssignmentMission, removeTripStop } from "@/lib/endpoints";
-import { createMeeting, updateMission } from "@/lib/admin-api";
+import { DAY_ORDINAL, KIND_ICON } from "./meta";
+import { createMeeting } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import {
-  ASSIGNMENT_STATUS_LABEL,
-  MISSION_STATUS,
-  TRIP_STOP_LABEL,
-  type Assignment,
-  type Meeting,
-  type Mission,
-  type TripStop,
-  type TripStopKind,
+ ASSIGNMENT_STATUS_LABEL,
+ TRIP_STOP_LABEL,
+ type Assignment,
+ type Mission,
+ type TripStop,
+ type TripStopKind,
 } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
-import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate, fmtJDateLong } from "@/lib/jalali";
+import { fmtJDate, fmtJDateLong } from "@/lib/jalali";
 import { clockToMin, fmtTime, minToClock, toFa } from "@/lib/format";
-import { AdminButton, AdminDialog, AdminInput, AdminSelect, AdminTextarea, Badge, EmptyState, Field, inputClass } from "../../ui";
+import { AdminButton, AdminDialog, AdminInput, AdminSelect, AdminTextarea,  EmptyState, Field } from "../../ui";
 import { TimeField } from "../../TimeField";
 import {
-  DURATIONS,
-  durationChipLabel,
+ DURATIONS,
+ durationChipLabel,
 } from "@/components/app/create-meeting/config";
 
 export function AddStopDialog({

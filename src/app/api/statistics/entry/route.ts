@@ -2,13 +2,11 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import {
-  directChildren,
-  indexTemplate,
-  normalizeEntryValues,
-  pathLabel,
-  validateEntryValues,
-  type TemplateNode,
-} from "@/lib/statistics-template";
+ directChildren,
+ normalizeEntryValues,
+ pathLabel,
+ validateEntryValues,
+  type TemplateNode } from "@/lib/statistics-template";
 import { requireUser } from "@/server/auth";
 import { ApiError, handler, ok, parseBody } from "@/server/http";
 import { assertStatisticsUnit, statisticsUnitIds } from "@/server/services/statistics-access";

@@ -9,11 +9,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, MessageSquareText, RefreshCw, Send, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import {
-  fetchMeetingSms,
-  fetchSmsRecipients,
-  sendMeetingInvites,
-  type SmsMode,
-  type SmsRecipientItem,
+ fetchMeetingSms,
+ fetchSmsRecipients,
+ sendMeetingInvites,
+ type SmsMode,
+ type SmsRecipientItem,
 } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import type { Meeting } from "@/lib/types";
@@ -91,13 +91,11 @@ export function InviteSmsDialog({
           try {
             const { messages } = await fetchMeetingSms(meeting.id);
             const byId = new Map(messages.map((m) => [m.id, m]));
-            let pending = false;
             setState((prev) => {
               if (prev.phase !== "done") return prev;
               const results = prev.results.map((r) => {
                 const m = byId.get(r.id);
                 if (!m) return r;
-                if (m.status === "queued" || m.status === "submitted") pending = true;
                 return m.status !== r.status || m.error !== r.error
                   ? { ...r, status: m.status, error: m.error ?? undefined }
                   : r;

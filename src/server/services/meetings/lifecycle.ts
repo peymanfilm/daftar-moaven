@@ -4,7 +4,6 @@ import { prisma } from "@/lib/db";
 import { ApiError } from "../../http";
 import { keyToDateUTC, todayKey } from "../../date";
 import { getMeeting, meetingInclude } from "./crud";
-import { computeReminderSendAt } from "./recurrence";
 
 export async function cancelMeeting(id: string, reason?: string) {
   const current = await getMeeting(id);

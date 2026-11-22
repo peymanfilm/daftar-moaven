@@ -48,7 +48,6 @@ export const PATCH = handler(async (req: Request, { params }: Params) => {
   await assertPermission(user, "assignments.update");
   const { id } = await params;
   const patch = await parseBody(req, updateAssignmentSchema);
-  const { cc, followUpDate, missionId, docContext, orderMin, mainDgId, ...rest } = patch;
   // ثبت‌کنندهٔ دستور شفاهی همیشه از نشست سرور گرفته می‌شود
   return ok({ assignment: serializeAssignment(await updateAssignment(id, patch, user.id)) });
 });

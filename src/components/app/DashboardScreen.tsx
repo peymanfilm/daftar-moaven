@@ -14,7 +14,7 @@ import { CalendarX2, ChevronLeft, ChevronRight, Clock, Plus, Search, SlidersHori
 import { useApp } from "@/lib/store";
 import type { Meeting } from "@/lib/types";
 import { addDaysKey, addMonthsKey, fmtJDate, jalaliDow, keyToDate, parseJKey, J_MONTHS } from "@/lib/jalali";
-import { fmtDuration, fmtTime, toFa } from "@/lib/format";
+import { fmtDuration,  toFa } from "@/lib/format";
 import { minutesInDay, dayKeyInTz } from "@/lib/now";
 import { useLiveDate } from "@/hooks/use-live-date";
 import { JalaliDatePicker } from "./Pickers";
@@ -77,7 +77,7 @@ export function DashboardScreen({
   }, [selectedDate]);
 
   // عرض محتوا — اندازه‌گیری در state نگه داشته می‌شود، نه خواندن ref در رندر
-  const [contentW, setContentW] = useState(360);
+  const [, setContentW] = useState(360);
   useEffect(() => {
     const el = contentRef.current;
     if (!el) return;

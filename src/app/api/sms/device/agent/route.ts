@@ -1,7 +1,7 @@
 // GET /api/sms/device/agent — دانلود اسکریپت عامل گوشی (Termux) با پیکربندی آماده
 // آدرس سرور و توکن دستگاه داخل اسکریپت جای‌گذاری می‌شود (نقش دفتر).
 
-import { handler, ApiError } from "@/server/http";
+import { handler } from "@/server/http";
 import { NextResponse } from "next/server";
 import { requireUser } from "@/server/auth";
 import { assertPermission } from "@/server/access";

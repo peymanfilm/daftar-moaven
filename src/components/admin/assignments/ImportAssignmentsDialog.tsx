@@ -11,27 +11,25 @@
 import { useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import {
-  AlertTriangle,
-  CheckCircle2,
-  ClipboardList,
-  Download,
-  FileSpreadsheet,
-  Loader2,
-  Upload,
-} from "lucide-react";
+ AlertTriangle,
+ CheckCircle2,
+ ClipboardList,
+ Download,
+ FileSpreadsheet,
+  Loader2 } from "lucide-react";
 import { AdminButton, AdminDialog } from "@/components/admin/ui";
 import { ServerUser } from "@/lib/endpoints";
 import { toFa } from "@/lib/format";
 import { DOC_TYPE_LABEL } from "@/lib/types";
 import {
-  IMPORT_COLS,
-  MIN_MATCHED_HEADERS,
-  buildRowPayload,
-  mapDocType,
-  matchHeaders,
-  type ImportRow,
-  type ImportRowKey,
-  type RowBuildResult,
+ IMPORT_COLS,
+ MIN_MATCHED_HEADERS,
+ buildRowPayload,
+ mapDocType,
+ matchHeaders,
+ type ImportRow,
+ type ImportRowKey,
+ type RowBuildResult,
 } from "@/lib/assignment-import";
 
 type Stage = "pick" | "preview" | "done";
