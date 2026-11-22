@@ -1,4 +1,5 @@
 // تایپ‌ها و کمک‌تابع‌های طراح قالب آمار — از StatisticsTemplateDesigner جدا شده (طرح تقسیم، ردیف ۱۶)
+import type { TemplateNode } from "@/lib/statistics-template";
 export type DraftField = { key: string; label: string; kind: "number" | "text"; required: boolean; hint: string };
 export type DraftNode = { id: string; parentId: string | null; title: string; position: number; fields: DraftField[] };
 
