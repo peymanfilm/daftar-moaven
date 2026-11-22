@@ -13,25 +13,19 @@
 // (وضعیت در useCreateMeeting و بالای ویزارد زندگی می‌کند).
 
 import { useState } from "react";
-import { Bookmark, CheckCircle2, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { usePersonLookup } from "@/hooks/use-people";
-import { meetingBadgeLabel } from "@/lib/types";
 import { createMeetingTemplate, type MeetingTemplateInput } from "@/lib/endpoints";
-import { addDaysKey } from "@/lib/jalali";
-import { fmtTime, toFa } from "@/lib/format";
-import { JalaliDatePicker, TimePickerSheet, Sheet } from "./Pickers";
-import { LocationSheet } from "./create-meeting/sheets/LocationSheet";
-import { MissionSheet } from "./create-meeting/sheets/MissionSheet";
-import { PeopleSheet } from "./create-meeting/sheets/PeopleSheet";
-import { GuestsSheet } from "./create-meeting/sheets/GuestsSheet";
-import { TemplateSheet } from "./create-meeting/sheets/TemplateSheet";
 import { useCreateMeeting } from "./create-meeting/useCreateMeeting";
 import { STEPS, StepBar } from "./create-meeting/steps/StepBar";
 import { TypeStep } from "./create-meeting/steps/TypeStep";
 import { WhenStep } from "./create-meeting/steps/WhenStep";
 import { PeopleStep } from "./create-meeting/steps/PeopleStep";
 import { ExtraStep } from "./create-meeting/steps/ExtraStep";
+import { ScreenHeader } from "./create-meeting/ScreenHeader";
+import { ActionBar } from "./create-meeting/ActionBar";
+import { ScreenSheets } from "./create-meeting/ScreenSheets";
+import { SaveTemplateSheet } from "./create-meeting/SaveTemplateSheet";
 
 export function CreateMeetingScreen({
   onDone,
@@ -197,28 +191,7 @@ export function CreateMeetingScreen({
 
   return (
     <div className="slide-in flex h-full flex-col bg-cbg">
-      {/* ===== هدر ===== */}
-      <header className="flex shrink-0 items-center gap-2.5 border-b border-cborder px-4 py-3">
-        <button
-          type="button"
-          onClick={onDone}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary active:scale-95"
-          aria-label="بستن فرم"
-        >
-          <ChevronRight size={18} aria-hidden />
-        </button>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[17px] font-extrabold">
-            {c.editing ? "ویرایش رویداد" : c.fromMeeting ? "ثبت دوبارهٔ رویداد" : "ثبت رویداد جدید"}
-          </h1>
-          <p className="truncate text-[12px] text-cmuted">
-            مرحلهٔ {toFa(step + 1)} از {toFa(STEPS.length)} · {activeStep.title}
-          </p>
-        </div>
-        <span className="shrink-0 rounded-full bg-cprimary-soft px-2.5 py-1 text-[13px] font-bold text-cprimary">
-          {meetingBadgeLabel(c.meetingType)}
-        </span>
-      </header>
+      <ScreenHeader onDone={onDone} c={c} step={step} activeStep={activeStep} />
 
       {/* ===== نوار مراحل — با وضعیت واقعی فرم هماهنگ، بدون بریدگی/اسکرول افقی ===== */}
       <StepBar
@@ -253,176 +226,34 @@ export function CreateMeetingScreen({
         )}
       </div>
 
-      {/* ===== نوار اقدام ثابت — در جریان flex، هرگز روی محتوا نمی‌افتد ===== */}
-      <div
-        className="shrink-0 border-t border-cborder bg-cbg px-4 pt-2.5"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
-      >
-        {!isLast && stepOk[step] && (
-          <p className="mb-1.5 text-center text-[11.5px] font-bold text-csuccess">
-            این مرحله کامل است — به مرحلهٔ بعد بروید
-          </p>
-        )}
-        {!isLast && !stepOk[step] && step > 0 && (
-          <p className="mb-1.5 text-center text-[11.5px] font-bold text-cmuted">{c.blockReason ?? "فیلدهای الزامی این مرحله را کامل کنید"}</p>
-        )}
-        {isLast && c.blockReason && (
-          <p className="mb-1.5 text-center text-[11.5px] font-bold text-cmuted">{c.blockReason}</p>
-        )}
-        <div className="flex items-center gap-2">
-          {step > 0 ? (
-            <button
-              type="button"
-              onClick={goPrev}
-              className="flex min-h-[50px] shrink-0 cursor-pointer items-center justify-center gap-1 rounded-2xl border border-cborder bg-ccard2 px-4 text-[14.5px] font-extrabold text-csoft transition-transform active:scale-[0.98]"
-              aria-label="مرحلهٔ قبل"
-            >
-              <ChevronRight size={16} aria-hidden />
-              قبلی
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onDone}
-              className="flex min-h-[50px] shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-cborder bg-ccard2 px-4 text-[14.5px] font-extrabold text-csoft transition-transform active:scale-[0.98]"
-            >
-              انصراف
-            </button>
-          )}
-          {!isLast ? (
-            <button
-              type="button"
-              onClick={goNext}
-              className="flex min-h-[50px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-cprimary px-4 text-[16px] font-extrabold text-white transition-transform active:scale-[0.99]"
-            >
-              مرحلهٔ بعد
-              <span aria-hidden>←</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={submit}
-              disabled={!c.canSubmit || busy}
-              className={
-                "flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-2xl px-4 text-[16px] font-extrabold text-white transition-transform active:scale-[0.99] " +
-                (c.canSubmit && !busy ? "cursor-pointer bg-cprimary" : "cursor-not-allowed bg-cmuted/40")
-              }
-              aria-busy={busy}
-            >
-              <CheckCircle2 size={17} aria-hidden />
-              {busy ? "در حال ثبت…" : c.editing ? "ذخیرهٔ تغییرات" : "ثبت رویداد در تقویم"}
-              {!busy && (
-                <span className="num text-[13px] font-bold opacity-80">
-                  {fmtTime(c.start)}–{fmtTime(c.end)}
-                </span>
-              )}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* ===== برگه‌های انتخاب ===== */}
-      <JalaliDatePicker
-        open={c.pickDate}
-        onClose={() => c.setPickDate(false)}
-        value={c.dateKey}
-        onChange={c.setDateKey}
-      />
-      <TimePickerSheet
-        open={c.pickStart}
-        onClose={() => c.setPickStart(false)}
-        value={c.start}
-        onChange={c.setStart}
-        showPresets={false}
-      />
-      <TimePickerSheet
-        open={c.pickEnd}
-        onClose={() => c.setPickEnd(false)}
-        value={c.end}
-        onChange={c.setEnd}
-        showPresets={false}
-      />
-      <JalaliDatePicker
-        open={c.pickRecurEnd}
-        onClose={() => c.setPickRecurEnd(false)}
-        value={c.recurEndDateKey || addDaysKey(c.dateKey, 30)}
-        onChange={c.setRecurEndDateKey}
+      <ActionBar
+        isLast={isLast}
+        step={step}
+        stepOk={stepOk}
+        busy={busy}
+        c={c}
+        goPrev={goPrev}
+        goNext={goNext}
+        submit={submit}
+        onDone={onDone}
       />
 
-      <LocationSheet open={c.pickLoc} onClose={() => c.setPickLoc(false)} value={c.location} onChange={c.setLocation} />
-
-      <MissionSheet open={c.pickMission} onClose={() => c.setPickMission(false)} value={c.missionId} onChange={c.setMissionId} />
-
-      <PeopleSheet
-        open={c.pickPeople}
-        onClose={() => c.setPickPeople(false)}
-        participants={c.participants}
-        setParticipants={c.setParticipants}
-        requiredParticipants={c.requiredParticipants}
-        setRequiredParticipants={c.setRequiredParticipants}
-        dateKey={c.dateKey}
-        start={c.start}
-        end={c.end}
-        editingId={c.editing?.id}
+      <ScreenSheets
+        c={c}
+        templateOpen={templateOpen}
+        setTemplateOpen={setTemplateOpen}
+        setShowErrors={setShowErrors}
+        setStep={setStep}
       />
 
-      <GuestsSheet open={c.pickGuests} onClose={() => c.setPickGuests(false)} guests={c.guests} setGuests={c.setGuests} />
-
-      {/* کتابخانهٔ الگوها — ثبت سریع رویدادهای پرتکرار */}
-      <TemplateSheet
-        open={templateOpen}
-        onClose={() => setTemplateOpen(false)}
-        onSelect={(t) => {
-          c.applyTemplate(t);
-          toast.success(`الگوی «${t.name}» اعمال شد`, {
-            description: "تاریخ و ساعت اجرای جدید را در مرحلهٔ بعد تأیید کنید",
-          });
-          setShowErrors(false);
-          setStep(1); // پرش به زمان برای تأیید تاریخ/ساعت جدید
-        }}
+      <SaveTemplateSheet
+        saveTplOpen={saveTplOpen}
+        setSaveTplOpen={setSaveTplOpen}
+        templateName={templateName}
+        setTemplateName={setTemplateName}
+        savingTpl={savingTpl}
+        saveAsTemplate={saveAsTemplate}
       />
-
-      {/* ذخیرهٔ به‌عنوان الگو */}
-      <Sheet open={saveTplOpen} onClose={() => setSaveTplOpen(false)} title="ذخیره به‌عنوان الگو">
-        <div className="space-y-3 pb-4">
-          <p className="text-[12.5px] leading-5 text-cmuted">
-            عنوان، اعضا، مکان و تنظیمات فعلی در کتابخانهٔ الگوها ذخیره می‌شود تا ثبت دوبارهٔ
-            رویدادهای مشابه در چند ثانیه انجام شود. وضعیت برگزاری، حضور و یادداشت‌های اختصاصی
-            هر اجرا در الگو ذخیره نمی‌شود.
-          </p>
-          <div>
-            <label htmlFor="tpl-name" className="mb-1 block text-[11.5px] font-bold text-cmuted">
-              نام الگو (مثال: شورای مدیران)
-            </label>
-            <input
-              id="tpl-name"
-              value={templateName}
-              onChange={(e) => setTemplateName(e.target.value)}
-              placeholder="نام نمایشی الگو"
-              className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-right text-[15px] font-bold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
-            />
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setSaveTplOpen(false)}
-              className="min-h-[48px] flex-1 rounded-xl border border-cborder bg-ccard2 text-[14.5px] font-extrabold text-csoft"
-            >
-              انصراف
-            </button>
-            <button
-              type="button"
-              onClick={() => void saveAsTemplate()}
-              disabled={savingTpl}
-              className="flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[14.5px] font-extrabold text-white disabled:opacity-60"
-              aria-busy={savingTpl}
-            >
-              <Bookmark size={15} aria-hidden />
-              {savingTpl ? "در حال ذخیره…" : "ذخیرهٔ الگو"}
-            </button>
-          </div>
-        </div>
-      </Sheet>
     </div>
   );
 }
