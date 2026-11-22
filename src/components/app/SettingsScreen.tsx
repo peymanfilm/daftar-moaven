@@ -23,14 +23,12 @@ import {
   LogOut,
   MessageSquareText,
   Moon,
-  Plus,
   RefreshCw,
   Server,
   ShieldCheck,
   Sun,
   Sunrise,
   Volume2,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
@@ -59,6 +57,9 @@ import { Sheet, TimePickerSheet } from "./Pickers";
 import { SmsSettingsSheet } from "./meeting-sms/SmsSettingsSheet";
 import { StatisticsTab } from "@/components/admin/tabs/StatisticsTab";
 
+import { Group, Row, SectionLabel } from "./settings/parts";
+import { CouncilTitlesEditor, WorkHoursEditor } from "./settings/editors";
+import { MyAccessBody } from "./settings/access-view";
 /** برچسب نقش کاربر فعال — نمایش در کارت پروفایل */
 const ROLE_LABEL: Record<string, string> = {
   boss: "رئیس سازمان",
@@ -68,81 +69,6 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 /* ---------------- اجزای مشترک گروه‌بندی ---------------- */
-
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="mb-1.5 mt-4 px-1 text-[11px] font-bold text-cmuted">{children}</p>;
-}
-
-/** کارت گروه با ردیف‌های جدا‌شده — کلید خلوت‌ماندن صفحه */
-function Group({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="overflow-hidden rounded-2xl border border-cborder bg-ccard divide-y divide-cborder">
-      {children}
-    </div>
-  );
-}
-
-function Row({
-  icon: Icon,
-  tone,
-  title,
-  sub,
-  action,
-  onClick,
-  danger,
-  chevron,
-}: {
-  icon: React.ElementType;
-  tone: string;
-  title: string;
-  sub?: React.ReactNode;
-  action?: React.ReactNode;
-  onClick?: () => void;
-  danger?: boolean;
-  chevron?: boolean;
-}) {
-  const clickable = !!onClick;
-  return (
-    <div
-      {...(clickable
-        ? {
-            role: "button" as const,
-            tabIndex: 0,
-            onClick,
-            onKeyDown: (e: React.KeyboardEvent) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onClick?.();
-              }
-            },
-          }
-        : {})}
-      className={
-        "flex min-h-[60px] items-center gap-3 px-3.5 py-2.5 " +
-        (clickable
-          ? `cursor-pointer transition-colors ${danger ? "hover:bg-cdanger/5" : "hover:bg-ccard2/60"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40 focus-visible:ring-inset`
-          : "")
-      }
-      aria-label={clickable ? title : undefined}
-    >
-      <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-        style={{ color: danger ? "var(--danger)" : tone, background: danger ? "color-mix(in srgb, var(--danger) 12%, transparent)" : `color-mix(in srgb, ${tone} 13%, transparent)` }}
-        aria-hidden
-      >
-        <Icon size={17} strokeWidth={1.9} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h3 className={"text-[14px] font-extrabold leading-5 " + (danger ? "text-cdanger" : "text-ctext")}>{title}</h3>
-        {sub && <p className="mt-0.5 text-[11.5px] font-semibold leading-[1.45] text-cmuted">{sub}</p>}
-      </div>
-      {action}
-      {chevron && <ChevronLeft size={16} className="shrink-0 text-cmuted" aria-hidden />}
-    </div>
-  );
-}
-
-/* ---------------- صفحهٔ تنظیمات ---------------- */
 
 export function SettingsScreen() {
   const settings = useApp((s) => s.settings);
@@ -677,185 +603,6 @@ export function SettingsScreen() {
   );
 }
 
-function WorkHoursEditor({
-  initial,
-  onClose,
-}: {
-  initial: number[];
-  onClose: () => void;
-}) {
-  const settings = useApp((s) => s.settings);
-  const updateSettings = useApp((s) => s.updateSettings);
-  const [days, setDays] = useState<number[]>(initial);
-  const [start, setStart] = useState(settings.workStart);
-  const [end, setEnd] = useState(settings.workEnd);
-  const [pickStart, setPickStart] = useState(false);
-  const [pickEnd, setPickEnd] = useState(false);
-
-  return (
-    <div className="space-y-4">
-      <div>
-        <p className="mb-2 text-[14px] font-bold text-csoft">روزهای کاری</p>
-        <div className="flex flex-wrap gap-2">
-          {J_WEEKDAYS.map((d, i) => {
-            const sel = days.includes(i);
-            return (
-              <button
-                key={d}
-                onClick={() => setDays((ds) => (sel ? ds.filter((x) => x !== i) : [...ds, i]))}
-                className={
-                  "rounded-xl border px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
-                  (sel ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-cmuted")
-                }
-              >
-                {d}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="flex gap-2">
-        <button
-          onClick={() => setPickStart(true)}
-          className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
-        >
-          <span className="text-[13px] text-cmuted">شروع کار</span>
-          <span className="flex items-center gap-1.5 text-[15.5px] font-extrabold">
-            <Clock size={13} className="text-cprimary" />
-            {fmtTime(start)}
-          </span>
-        </button>
-        <button
-          onClick={() => setPickEnd(true)}
-          className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
-        >
-          <span className="text-[13px] text-cmuted">پایان کار</span>
-          <span className="flex items-center gap-1.5 text-[15.5px] font-extrabold">
-            <Clock size={13} className="text-cprimary" />
-            {fmtTime(end)}
-          </span>
-        </button>
-      </div>
-
-      <button
-        onClick={() => {
-          if (days.length === 0) {
-            toast.error("حداقل یک روز کاری انتخاب کنید");
-            return;
-          }
-          if (end - start < 120) {
-            toast.error("بازه کاری حداقل ۲ ساعت باشد");
-            return;
-          }
-          updateSettings({ workDays: days, workStart: start, workEnd: end });
-          toast.success("ساعات کاری ذخیره شد");
-          onClose();
-        }}
-        className="w-full rounded-xl bg-cprimary py-3 text-[15.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
-      >
-        ذخیره تنظیمات
-      </button>
-
-      <TimePickerSheet open={pickStart} onClose={() => setPickStart(false)} value={start} onChange={setStart} />
-      <TimePickerSheet open={pickEnd} onClose={() => setPickEnd(false)} value={end} onChange={setEnd} />
-    </div>
-  );
-}
-
-/** برگهٔ ویرایش عناوین جلسات مصوبه — چیپ‌های قابل حذف + افزودن؛ ذخیره با updateSettings */
-function CouncilTitlesEditor({
-  initial,
-  onClose,
-}: {
-  initial: string[];
-  onClose: () => void;
-}) {
-  const updateSettings = useApp((s) => s.updateSettings);
-  const [titles, setTitles] = useState<string[]>(initial);
-  const [draft, setDraft] = useState("");
-
-  const addTitle = () => {
-    const t = draft.trim();
-    if (!t) return;
-    if (titles.includes(t)) {
-      toast.info("این عنوان قبلاً ثبت شده است");
-      return;
-    }
-    setTitles((list) => [...list, t]);
-    setDraft("");
-  };
-
-  return (
-    <div className="space-y-4">
-      <p className="text-[12.5px] leading-5 text-cmuted">
-        این عناوین هنگام ثبت «تکلیف جدید» با نوع سند مصوبه، بالای فیلد «عنوان جلسه» به‌صورت دکمهٔ انتخاب سریع نمایش
-        داده می‌شوند؛ عنوان دلخواه هم قابل تایپ است.
-      </p>
-
-      {titles.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {titles.map((t) => (
-            <span
-              key={t}
-              className="flex min-h-[38px] max-w-full items-center gap-1.5 rounded-full border border-cborder bg-ccard2 px-3 py-1.5 text-[13.5px] font-bold text-csoft"
-            >
-              <span className="truncate">{t}</span>
-              <button
-                onClick={() => setTitles((list) => list.filter((x) => x !== t))}
-                aria-label={`حذف عنوان ${t}`}
-                className="shrink-0 rounded-full p-0.5 text-cmuted transition-colors hover:text-cdanger"
-              >
-                <X size={13} aria-hidden />
-              </button>
-            </span>
-          ))}
-        </div>
-      ) : (
-        <p className="rounded-xl border border-dashed border-cborder px-3 py-3 text-center text-[12.5px] font-bold text-cmuted">
-          هنوز عنوانی ثبت نشده است
-        </p>
-      )}
-
-      <div className="flex gap-2">
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              addTitle();
-            }
-          }}
-          placeholder="عنوان جلسهٔ جدید (مثال: شورای مدیران معاونت)"
-          aria-label="عنوان جلسهٔ جدید"
-          className="min-w-0 flex-1 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] outline-none focus:border-cprimary/60"
-        />
-        <button
-          onClick={addTitle}
-          aria-label="افزودن عنوان"
-          className="flex min-h-[42px] shrink-0 items-center gap-1 rounded-xl border border-cborder bg-ccard2 px-3 text-[13.5px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
-        >
-          <Plus size={14} aria-hidden />
-          افزودن
-        </button>
-      </div>
-
-      <button
-        onClick={() => {
-          updateSettings({ councilTitles: titles });
-          toast.success("عناوین جلسات ذخیره شد");
-          onClose();
-        }}
-        className="w-full rounded-xl bg-cprimary py-3 text-[15.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
-      >
-        ذخیره عناوین جلسات
-      </button>
-    </div>
-  );
-}
-
-/** زنگ هشدار رویدادها فوق‌العاده (WebAudio، بدون فایل صوتی) */
 export function playChime() {
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -881,77 +628,3 @@ export function playChime() {
 
 /* ---------------- برگهٔ «دسترسی‌های من» ---------------- */
 
-function MyAccessBody({ data, error }: { data: EffectiveAccess | null; error: string | null }) {
-  if (error) {
-    return (
-      <p className="rounded-xl border border-cdanger/30 bg-cdanger/10 px-3 py-4 text-center text-[13px] font-bold text-cdanger">
-        {error}
-      </p>
-    );
-  }
-  if (!data) {
-    return <p className="py-8 text-center text-[13px] font-bold text-cmuted">در حال بارگذاری…</p>;
-  }
-
-  const groups = new Map<string, typeof data.permissions>();
-  for (const p of data.permissions) {
-    if (!groups.has(p.groupTitle)) groups.set(p.groupTitle, []);
-    groups.get(p.groupTitle)!.push(p);
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
-        <span className="text-[13px] font-bold text-csoft">نقش فعال:</span>
-        {data.roleLabel ? (
-          <span className="rounded-full bg-cprimary-soft px-2 py-0.5 text-[12px] font-black text-cprimary">
-            {data.roleLabel}
-          </span>
-        ) : (
-          <span className="rounded-full bg-cwarn/12 px-2 py-0.5 text-[12px] font-black text-cwarn">بدون نقش فعال</span>
-        )}
-        <span className="text-[12px] font-semibold text-cmuted">({data.user.roleTitle})</span>
-      </div>
-
-      {data.permissions.length === 0 ? (
-        <p className="rounded-xl border border-cborder bg-ccard2 px-3 py-4 text-center text-[13px] font-semibold text-cmuted">
-          شما مجوز سازمانی فعالی ندارید.
-        </p>
-      ) : (
-        [...groups.entries()].map(([group, perms]) => (
-          <div key={group} className="rounded-xl border border-cborder bg-ccard2 p-3">
-            <p className="mb-1.5 text-[12px] font-black text-csoft">{group}</p>
-            <ul className="space-y-1">
-              {perms.map((p) => (
-                <li key={p.id} className="text-[12.5px] leading-5">
-                  <span className="font-bold text-ctext">{p.title}</span>
-                  <span className="font-semibold text-cmuted"> — دامنه: {p.domainLabel}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))
-      )}
-
-      {data.constraints.length > 0 && (
-        <div className="rounded-xl border border-cwarn/30 bg-cwarn/8 p-3">
-          <p className="mb-1 text-[12px] font-black text-cwarn">محدودیت‌های مهم</p>
-          <ul className="list-inside list-disc space-y-1 text-[11.5px] font-semibold leading-5 text-csoft">
-            {data.constraints.map((c, i) => (
-              <li key={i}>{c}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="rounded-xl border border-cborder bg-ccard2 p-3">
-        <p className="mb-1 text-[12px] font-black text-cmuted">قابلیت‌های هنوز پیاده‌سازی‌نشده</p>
-        <ul className="list-inside list-disc space-y-1 text-[11px] font-semibold leading-5 text-cmuted">
-          {data.pending.map((c, i) => (
-            <li key={i}>{c}</li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
