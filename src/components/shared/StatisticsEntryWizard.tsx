@@ -102,12 +102,10 @@ function periodOptions(): { value: string; label: string }[] {
 const useCounted = (value: number | null | undefined, duration = 700) => {
   const [shown, setShown] = useState(value ?? 0);
   useEffect(() => {
-    if (typeof window === "undefined") {
-      setShown(value ?? 0);
-      return;
-    }
+    if (typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setShown(value ?? 0);
+      // کاهش حرکت — پرش به مقدار نهایی در callback (فراخوانی همگام setState در effect مجاز نیست)
+      queueMicrotask(() => setShown(value ?? 0));
       return;
     }
     let frame = 0;
