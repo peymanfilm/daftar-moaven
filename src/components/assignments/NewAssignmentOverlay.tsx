@@ -1180,7 +1180,6 @@ export function NewAssignmentOverlay({
                   ? "border-cdanger/60 hover:border-cdanger/50"
                   : "border-cborder hover:border-cprimary/50")
               }
-              aria-invalid={Boolean(errors.deadlineDateKey)}
             >
               <CalendarClock size={14} className="text-cprimary" aria-hidden />
               {fmtJFull(deadlineDateKey)}
