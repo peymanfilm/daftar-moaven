@@ -9,8 +9,6 @@ import * as XLSX from "xlsx";
 import { Check, ChevronLeft, Download, FileSpreadsheet, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
 import { apiRequest, errorMessage } from "@/lib/api";
 import { toFa } from "@/lib/format";
-import { toFaDigits } from "@/lib/digits";
-import { toJalali } from "@/lib/jalali";
 import { isNative, saveNativeTemplate } from "@/lib/native";
 import {
   readStatsRows,
@@ -20,7 +18,7 @@ import {
   validateStatsRows,
   type ExcelIssue,
 } from "@/lib/statistics-template-excel";
-import { validateEntryValues, type TemplateField } from "@/lib/statistics-template";
+import { validateEntryValues } from "@/lib/statistics-template";
 import {
   BackButton,
   Breadcrumb,
@@ -39,93 +37,9 @@ import {
   ACCENT,
 } from "@/components/shared/statistics-ui";
 
-type UnitOption = { id: string; name: string };
-type TemplateOption = {
-  id: string;
-  unitId: string;
-  unitName: string;
-  title: string;
-  unitLabel: string;
-  description: string;
-  version: number;
-};
-type ListResponse = { units: UnitOption[]; writable: string[]; templates: TemplateOption[] };
-type Option = { id: string; title: string; isLeaf: boolean; childrenCount: number };
-type OptionsResponse = {
-  template: { id: string; title: string; unitLabel: string; unitId: string };
-  writable: boolean;
-  parent: { id: string; path: string[] } | null;
-  options: Option[];
-};
-type Row = { id: string; label: string; values: Record<string, string | number | null>; authorName: string; createdAt: string };
-type LeafResponse = {
-  template: { id: string; title: string; unitLabel: string; unitId: string; version: number };
-  writable: boolean;
-  node: { id: string; title: string };
-  path: string[];
-  fields: TemplateField[];
-  period: string | null;
-  rows: Row[];
-};
-type DraftRow = { key: string; label: string; values: Record<string, string> };
-type SaveResponse = { count: number; path: string[]; pathLabel: string; period: string; version: number };
+import { currentPeriod, STEPS, emptyRow, newRowKey, periodLabel, periodOptions } from "./statistics/wizard/meta";
+import type { DraftRow, LeafResponse, ListResponse, Option, OptionsResponse, SaveResponse, TemplateOption } from "./statistics/wizard/meta";
 
-const STEPS = ["گزارش و دوره", "انتخاب دسته", "ثبت اطلاعات"];
-const newRowKey = () => `r-${Math.random().toString(36).slice(2, 10)}`;
-
-function currentPeriod(): string {
-  const now = new Date();
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-const J_MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
-
-function periodLabel(period: string): string {
-  const [year, month] = period.split("-").map(Number);
-  if (!year || !month) return period;
-  const jalali = toJalali(new Date(Date.UTC(year, month - 1, 15)));
-  return `${J_MONTHS[jalali.jm - 1] ?? month} ${toFaDigits(String(jalali.jy))}`;
-}
-
-function periodOptions(): { value: string; label: string }[] {
-  const now = new Date();
-  const options: { value: string; label: string }[] = [];
-  for (let back = 0; back < 12; back += 1) {
-    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1));
-    const value = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-    options.push({ value, label: periodLabel(value) });
-  }
-  return options;
-}
-
-// ─── CountUp نشانگر ──────────────────────────────────────────────────────────
-const useCounted = (value: number | null | undefined, duration = 700) => {
-  const [shown, setShown] = useState(value ?? 0);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      // کاهش حرکت — پرش به مقدار نهایی در callback (فراخوانی همگام setState در effect مجاز نیست)
-      queueMicrotask(() => setShown(value ?? 0));
-      return;
-    }
-    let frame = 0;
-    let start: number | null = null;
-    const tick = (now: number) => {
-      if (start === null) start = now;
-      const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setShown(Math.round((value ?? 0) * eased));
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [value, duration]);
-  return shown;
-};
-
-function emptyRow(fields: TemplateField[]): DraftRow {
-  return { key: newRowKey(), label: "", values: Object.fromEntries(fields.map((field) => [field.key, ""])) };
-}
 
 
 export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId?: string }) {
