@@ -210,7 +210,6 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
       alive = false;
     };
     // buildFilter هر رندر نو ساخته می‌شود — وابستگی‌ها صریح نگه داشته می‌شوند
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, status, importance, docType, debouncedQuery, assignee, range, sort]);
 
   // تغییر هر فیلتر → صفحهٔ اول (سرور با همان فیلتر جدید پاسخ می‌دهد)
