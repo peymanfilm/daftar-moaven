@@ -68,7 +68,7 @@ import { EmptyDay } from "@/components/dashboard/EmptyDay";
 import { AdminButton, AdminCard, CardHeader, EmptyState } from "../ui";
 import { MeetingFormDialog } from "../meetings/MeetingFormDialog";
 import { MeetingDetailDialog } from "../meetings/MeetingDetailDialog";
-import { Metric } from "./calendar/parts";
+import { Metric } from "../calendar/parts";
 
 const WEEKDAY_SHORT = J_WEEKDAYS;
 
