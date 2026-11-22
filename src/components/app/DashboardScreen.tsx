@@ -10,11 +10,11 @@
 //  - فقط اپ موبایل؛ کامپوننت‌های مشترک وب/ادمین دست‌نخورده مانده‌اند
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarX2, ChevronLeft, ChevronRight, Clock, Plus, Search, SlidersHorizontal, Users, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
 import { useApp } from "@/lib/store";
 import type { Meeting } from "@/lib/types";
 import { addDaysKey, addMonthsKey, fmtJDate, jalaliDow, keyToDate, parseJKey, J_MONTHS } from "@/lib/jalali";
-import { fmtDuration,  toFa } from "@/lib/format";
+import { toFa } from "@/lib/format";
 import { minutesInDay, dayKeyInTz } from "@/lib/now";
 import { useLiveDate } from "@/hooks/use-live-date";
 import { JalaliDatePicker } from "./Pickers";
@@ -22,9 +22,10 @@ import { SearchScreen } from "./SearchScreen";
 import { categoryOf } from "./create-meeting/config";
 import { FilterSheet, countActiveFilters, type EventFilterValue } from "./events/FilterSheet";
 
-import { TimelineView } from "@/components/dashboard/TimelineRow";
 import { MeetingCard, MemberSheet } from "@/components/dashboard/MeetingCard";
 import { WeekStrip } from "@/components/dashboard/WeekStrip";
+import { EmptyStateModern, FilterChips, ScreenHeader } from "./DashboardScreenParts";
+import { DayContent } from "./DashboardScreenDay";
 
 const SWIPE_THRESHOLD = 50;
 const ANIM_DURATION = 280;
@@ -99,63 +100,6 @@ export function DashboardScreen({
     setEnterFx(true);
     setSelectedDate(key);
   }, []);
-
-  const renderDay = useCallback(
-    (dateKey: string) => {
-      const list = meetings
-        .filter((m) => m.dateKey === dateKey)
-        .filter((m) => (filter.type ? categoryOf(m.type) === filter.type : true))
-        .filter((m) =>
-          filter.domain === "internal"
-            ? !m.type.startsWith("external")
-            : filter.domain === "external"
-              ? m.type.startsWith("external")
-              : true,
-        )
-        .filter((m) => (filter.status ? (m.status ?? "scheduled") === filter.status : true))
-        .sort((a, b) => a.start - b.start);
-      const isThisToday = dateKey === todayKey;
-      if (list.length === 0) {
-        return (
-          <EmptyStateModern
-            filteredOut={filterCount > 0}
-            dateLabel={fmtJDate(dateKey, { withYear: false, withWeekday: true })}
-            onCreate={onCreate}
-            onClearFilters={clearFilters}
-          />
-        );
-      }
-      // جمع مدت رویدادهای روز — نمای کلی برنامه در یک نگاه
-      const totalMin = list.reduce((n, m) => n + (m.end - m.start), 0);
-      return (
-        <>
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-            <div><p className="num text-xs text-cmuted">{fmtJDate(dateKey, { withWeekday: true, withYear: false })}</p><h2 className="mt-1 text-lg font-bold text-ctext">برنامهٔ روز</h2></div>
-            <div className="flex items-center gap-2">
-              {totalMin > 0 && (
-                <span className="num flex items-center gap-1 rounded-full bg-ccard2 px-2.5 py-1 text-[11.5px] font-extrabold text-cmuted">
-                  <Clock size={11} aria-hidden />
-                  {fmtDuration(totalMin)}
-                </span>
-              )}
-              <span className="num text-[12.5px] font-bold text-cmuted">{toFa(list.length)} رویداد</span>
-            </div>
-          </div>
-          <TimelineView
-            meetings={list}
-            isToday={isThisToday}
-            nowMin={nowMin}
-            workStart={settings.workStart}
-            workEnd={settings.workEnd}
-            onOpenMeeting={onOpenMeeting}
-            onShowMembers={setMembersOf}
-            onEditMeeting={(m) => onEditMeeting(m.id)}
-          />
-        </>
-      );
-    },
-    [meetings, todayKey, nowMin, settings.workStart, settings.workEnd, onOpenMeeting, onCreate, onEditMeeting, filter, filterCount, clearFilters],
-  );
 
   const navigate = useCallback(
     (dir: "next" | "prev", fromOffset = 0) => {
@@ -266,66 +210,17 @@ export function DashboardScreen({
     <div className="flex h-full flex-col bg-cbg">
       <div className="slim-scroll min-h-0 flex-1 overflow-y-auto pb-28">
         {/* سرتیتر — کنترل‌های جست‌وجو/فیلتر در همان ردیف عنوان (الگوی استاندارد تقویم) */}
-        <div className="flex items-start justify-between gap-2 px-4 pt-5 sm:px-6">
-          <div className="min-w-0">
-            <p className="mb-1 text-xs font-bold text-cprimary">برنامه‌ریزی روزانه</p><h1 className="text-2xl font-bold leading-8 text-ctext">رویدادها</h1>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="num text-[12.5px] font-bold text-cmuted">
-                {fmtJDate(selectedDate, { withWeekday: true, withYear: false })}
-                {isToday ? " · امروز" : ""}
-              </span>
-            </div>
-          </div>
-          {/* جست‌وجو + فیلتر — آیکن‌های جمع‌وجور در لبهٔ هدر، بدون اشغال ارتفاع محتوا */}
-          <div className="flex shrink-0 items-center gap-2" role="group" aria-label="جست‌وجو و فیلتر رویدادها">
-            <button
-              onClick={() => setSearchOpen(true)}
-              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-cborder bg-ccard text-csoft transition-colors hover:border-cprimary/40 hover:text-cprimary active:scale-95 min-h-[44px] min-w-[44px]"
-              aria-label="جستجوی رویدادها"
-            >
-              <Search size={18} aria-hidden />
-            </button>
-            <button
-              onClick={() => setFilterOpen(true)}
-              className={
-                "relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border transition-colors active:scale-95 min-h-[44px] min-w-[44px] " +
-                (filterCount > 0
-                  ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
-                  : "border-cborder bg-ccard text-csoft hover:border-cprimary/40 hover:text-cprimary")
-              }
-              aria-label={"فیلتر پیشرفته" + (filterCount > 0 ? ` — ${filterCount} فیلتر فعال` : "")}
-            >
-              <SlidersHorizontal size={17} aria-hidden />
-              {filterCount > 0 && (
-                <span className="num absolute -top-1 -left-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-cprimary px-1 text-[10.5px] font-black text-white">
-                  {toFa(filterCount)}
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
+        <ScreenHeader
+          selectedDate={selectedDate}
+          isToday={isToday}
+          filterCount={filterCount}
+          setSearchOpen={setSearchOpen}
+          setFilterOpen={setFilterOpen}
+        />
 
         {/* چیپ‌های فیلتر فعال — حذف سریع بدون بازکردن پنل */}
         {filterCount > 0 && (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 px-4">
-            {(
-              [
-                { key: "type" as const, label: filter.type },
-                { key: "domain" as const, label: filter.domain },
-                { key: "status" as const, label: filter.status },
-              ].filter((f) => f.label)
-            ).map((f) => (
-              <button
-                key={f.key}
-                onClick={() => setFilter((prev) => ({ ...prev, [f.key]: "" }))}
-                className="flex cursor-pointer items-center gap-1 rounded-full border border-cprimary/40 bg-cprimary-soft py-1 pl-1 pr-2.5 text-[11.5px] font-bold text-cprimary transition-all active:scale-95"
-                aria-label="حذف این فیلتر"
-              >
-                <span className="max-w-[120px] truncate">{filterChipLabel(f.key, f.label)}</span>
-                <X size={11} aria-hidden />
-              </button>
-            ))}
-          </div>
+          <FilterChips filter={filter} setFilter={setFilter} />
         )}
 
         {/* نوار هفته — چسبان زیر سرتیتر */}
@@ -367,7 +262,22 @@ export function DashboardScreen({
                 pointerEvents: "none",
               }}
             >
-              <div className="px-4 sm:px-6">{renderDay(previewDate)}</div>
+              <div className="px-4 sm:px-6">
+                <DayContent
+                  dateKey={previewDate}
+                  meetings={meetings}
+                  filter={filter}
+                  filterCount={filterCount}
+                  clearFilters={clearFilters}
+                  todayKey={todayKey}
+                  nowMin={nowMin}
+                  settings={settings}
+                  onOpenMeeting={onOpenMeeting}
+                  onCreate={onCreate}
+                  onEditMeeting={onEditMeeting}
+                  setMembersOf={setMembersOf}
+                />
+              </div>
             </div>
           )}
 
@@ -380,7 +290,7 @@ export function DashboardScreen({
               transition: isAnimating ? `transform ${ANIM_DURATION}ms ${ANIM_EASING}` : "none",
             }}
           >
-            {period === "day" ? renderDay(selectedDate) : periodDates.length === 0 ? <EmptyStateModern filteredOut={filterCount > 0} dateLabel={period === "week" ? "این هفته" : "این ماه"} onCreate={onCreate} onClearFilters={clearFilters} /> : <div className="space-y-5">{periodDates.map((date) => <section key={date}><h2 className="num mb-2 text-sm font-bold text-csoft">{fmtJDate(date, { withWeekday: true, withYear: true })}</h2><div className="space-y-3">{periodRows.filter((meeting) => meeting.dateKey === date).map((meeting) => <MeetingCard key={meeting.id} m={meeting} isToday={date === todayKey} nowMin={nowMin} onOpen={onOpenMeeting} onShowMembers={setMembersOf} onEdit={(item) => onEditMeeting(item.id)} />)}</div></section>)}</div>}
+            {period === "day" ? <DayContent dateKey={selectedDate} meetings={meetings} filter={filter} filterCount={filterCount} clearFilters={clearFilters} todayKey={todayKey} nowMin={nowMin} settings={settings} onOpenMeeting={onOpenMeeting} onCreate={onCreate} onEditMeeting={onEditMeeting} setMembersOf={setMembersOf} /> : periodDates.length === 0 ? <EmptyStateModern filteredOut={filterCount > 0} dateLabel={period === "week" ? "این هفته" : "این ماه"} onCreate={onCreate} onClearFilters={clearFilters} /> : <div className="space-y-5">{periodDates.map((date) => <section key={date}><h2 className="num mb-2 text-sm font-bold text-csoft">{fmtJDate(date, { withWeekday: true, withYear: true })}</h2><div className="space-y-3">{periodRows.filter((meeting) => meeting.dateKey === date).map((meeting) => <MeetingCard key={meeting.id} m={meeting} isToday={date === todayKey} nowMin={nowMin} onOpen={onOpenMeeting} onShowMembers={setMembersOf} onEdit={(item) => onEditMeeting(item.id)} />)}</div></section>)}</div>}
           </div>
         </div>
       </div>
@@ -414,61 +324,6 @@ export function DashboardScreen({
           (شرطی mount می‌شود تا پیش‌نویس همیشه از فیلتر فعلی شروع شود) */}
       {filterOpen && (
         <FilterSheet onClose={() => setFilterOpen(false)} value={filter} onApply={setFilter} />
-      )}
-    </div>
-  );
-}
-
-/** برچسب فارسی چیپ فیلتر فعال روی صفحهٔ اصلی */
-function filterChipLabel(key: "type" | "domain" | "status", value: string): string {
-  if (key === "type") return value;
-  if (key === "domain") return value === "internal" ? "درون‌سازمانی" : "برون‌سازمانی";
-  if (key === "status") return value === "scheduled" ? "تنظیم‌شده" : "انجام شد";
-  return value;
-}
-
-/** حالت خالی روز — مدرن و دارای اقدام درست: ثبت رویداد یا پاک‌کردن فیلترها */
-function EmptyStateModern({
-  filteredOut,
-  dateLabel,
-  onCreate,
-  onClearFilters,
-}: {
-  filteredOut: boolean;
-  dateLabel: string;
-  onCreate: () => void;
-  onClearFilters: () => void;
-}) {
-  return (
-    <div className="card-in flex flex-col items-center gap-3 rounded-3xl border border-dashed border-cborder bg-ccard px-6 py-9 text-center">
-      {/* سطح خنثی — آبی فقط برای اقدام اصلی (دکمهٔ ثبت) نگه داشته می‌شود */}
-      <span className="flex h-[72px] w-[72px] items-center justify-center rounded-[1.75rem] border border-cborder bg-ccard2 text-cmuted">
-        <CalendarX2 size={30} strokeWidth={1.7} aria-hidden />
-      </span>
-      <div className="mt-1 text-[16.5px] font-extrabold text-ctext">
-        {filteredOut ? "با این فیلتر رویدادی نیست" : "این روز خالی است"}
-      </div>
-      <p className="max-w-[280px] text-[13px] leading-6 text-cmuted">
-        {filteredOut
-          ? "برای این روز رویداد ثبت شده است، اما با فیلتر فعلی چیزی نمایش داده نمی‌شود."
-          : `هنوز رویدادی برای ${dateLabel} ثبت نشده است؛ همین حالا برنامهٔ این روز را بچینید.`}
-      </p>
-      {filteredOut ? (
-        <button
-          onClick={onClearFilters}
-          className="mt-1 flex min-h-[46px] cursor-pointer items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-5 text-[14px] font-extrabold text-csoft transition-all active:scale-95"
-        >
-          <X size={15} aria-hidden />
-          پاک‌کردن فیلترها
-        </button>
-      ) : (
-        <button
-          onClick={onCreate}
-          className="mt-1 flex min-h-[46px] cursor-pointer items-center gap-2 rounded-xl bg-cprimary px-5 text-[14px] font-extrabold text-white transition-all active:scale-95"
-        >
-          <Plus size={17} strokeWidth={2.5} aria-hidden />
-          ثبت رویداد جدید
-        </button>
       )}
     </div>
   );
