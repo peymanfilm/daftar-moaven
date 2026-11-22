@@ -17,13 +17,9 @@ import {
   ChevronRight,
   Clock,
   FileText,
-  Gavel,
   ListChecks,
-  Mic,
   Send,
-  StickyNote,
   UserCheck,
-  MessageCircle,
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -32,7 +28,6 @@ import { useApp } from "@/lib/store";
 import { useMe, usePeople } from "@/hooks/use-people";
 import {
   DOC_TYPE_LABEL,
-  IMPORTANCE_LABEL,
   type Assignment,
   type DocType,
   type Importance,
@@ -46,47 +41,17 @@ import {
 } from "@/lib/types";
 import { DOC_FIELD, IMPORTANCE_STYLE } from "@/lib/constants";
 import { fetchAssignmentDetail } from "@/lib/endpoints";
-import { addDaysKey, addMonthsKey, dateToKey, fmtJDate, fmtJFull } from "@/lib/jalali";
+import { addDaysKey, dateToKey, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
 import { JalaliDatePicker, Sheet, TimePickerSheet } from "@/components/app/Pickers";
 import { Avatar } from "@/components/app/Avatar";
 
-const DOC_TYPES: { key: DocType; label: string; icon: React.ElementType }[] = [
-  { key: "note", label: "نامه", icon: StickyNote },
-  { key: "verbal", label: "دستور شفاهی", icon: Mic },
-  { key: "council", label: "مصوبه", icon: Gavel },
-  { key: "memo", label: "ابلاغیه", icon: MessageCircle },
-];
+import { DOC_TYPES, QUICK_DEADLINE_LABELS, quickDeadlineKey } from "./new/doc-types";
+import { ImportanceBadge } from "./new/shared";
 
 /** نقش فعلی یک نامزد در چیپ سه‌حالته */
 type RoleState = "none" | "exec" | "cc";
 
-/** برچسب‌های گزینهٔ سریع مهلت — مقصد هر گزینه نسبت به «تاریخ سند» حساب می‌شود، نه امروز */
-const QUICK_DEADLINE_LABELS = ["۱ روز", "۳ روز", "۱ هفته", "۱ ماه"] as const;
-
-/** تاریخ مقصد یک گزینهٔ سریع نسبت به تاریخ پایه (تاریخ سند/مصوبه) */
-function quickDeadlineKey(label: string, base: string): string {
-  switch (label) {
-    case "۱ روز":
-      return addDaysKey(base, 1);
-    case "۳ روز":
-      return addDaysKey(base, 3);
-    case "۱ هفته":
-      return addDaysKey(base, 7);
-    default:
-      // یک ماهِ تقویمی شمسی — نه ۳۰ روز ثابت؛ روزِ مازاد بر طول ماه مقصد به پایان ماه گیر می‌افتد
-      return addMonthsKey(base, 1);
-  }
-}
-
-function ImportanceBadge({ importance }: { importance: Importance }) {
-  const st = IMPORTANCE_STYLE[importance];
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-bold border-cborder/40`} style={{ color: st.color, background: st.soft }}>
-      {IMPORTANCE_LABEL[importance]}
-    </span>
-  );
-}
 
 export function NewAssignmentOverlay({
   onDone,
