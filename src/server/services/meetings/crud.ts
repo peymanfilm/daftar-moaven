@@ -1,8 +1,15 @@
-// منطق دامنهٔ رویدادها — چرخهٔ عمر، شرکت‌کنندگان، مهمانان، واحدها، پذیرایی، تکرار و حذف فیزیکی
-
+// CRUD رویدادها — فهرست، جزئیات، ثبت، ویرایش — از meetings.ts جدا شده (طرح تقسیم، ردیف ۲۲)
 import type { MeetingStatus, MeetingType, ParticipantRole, ParticipantStatus, Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { ApiError } from "../../http";
+import { canManage, meetingVisibility, type Viewer } from "../../scope";
+import { keyToDateUTC, dateUTCToKey, todayKey, meetingStartUTC } from "../../date";
+import type { CreateMeetingInput } from "../../validators";
+import { resolveLocationId } from "../locations";
+import { normalizeMobile } from "../../sms";
+import { maybeAutoScheduleReminder } from "../meeting-sms";
+import { computeReminderSendAt, dedupeGuests, recurrenceInstanceDateKeys } from "./recurrence";
 
-/**Mapping old MeetingType values to new ones for backward compatibility */
 const TYPE_LEGACY_MAP: Record<string, MeetingType> = {
   urgent: "internal_external_deputy",
   internal: "internal_deputy",
@@ -16,15 +23,6 @@ const TYPE_LEGACY_MAP: Record<string, MeetingType> = {
 function mapType(type?: string): MeetingType | undefined {
   return type ? (TYPE_LEGACY_MAP[type] ?? (type as MeetingType)) : undefined;
 }
-import { prisma } from "@/lib/db";
-import { ApiError } from "../http";
-import { canManage, meetingVisibility, type Viewer } from "../scope";
-import { keyToDateUTC, dateUTCToKey, todayKey, meetingStartUTC } from "../date";
-import { addDaysKey, diffDaysKeys, jalaliDow, jalaliMonthLength, keyToDate, parseJKey } from "@/lib/jalali";
-import type { CreateMeetingInput } from "../validators";
-import { resolveLocationId } from "./locations";
-import { normalizeMobile } from "../sms";
-import { maybeAutoScheduleReminder } from "./meeting-sms";
 
 /**
  * محدودیت دعوت برای غیر-دفتری‌ها: مدیرکل فقط برای خودش رویداد ثبت می‌کند، پس
@@ -95,31 +93,7 @@ function participantData(
  * حذف تکراری مهمانان — کلید یکتایی: نام نرمال + موبایل نرمال.
  * از افزودن دو ردیف یکسان به همان جلسه جلوگیری می‌شود.
  */
-export function dedupeGuests(
-  guests: NonNullable<CreateMeetingInput["guests"]>,
-): { name: string; position?: string | null; org?: string | null; mobile?: string | null; role?: ParticipantRole; contactId?: string | null }[] {
-  const seen = new Set<string>();
-  const out: { name: string; position?: string | null; org?: string | null; mobile?: string | null; role?: ParticipantRole; contactId?: string | null }[] = [];
-  for (const g of guests) {
-    const name = g.name.trim();
-    if (!name) continue;
-    const mobile = normalizeMobile(g.mobile);
-    const key = `${name}::${mobile ?? ""}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({
-      name,
-      position: g.position?.trim() || null,
-      org: g.org?.trim() || null,
-      mobile,
-      role: g.role,
-      contactId: g.contactId ?? null,
-    });
-  }
-  return out;
-}
 
-/** اعتبارسنجی واحدها و برگرداندن شناسه‌های معتبر */
 async function validUnitIds(organizerUnitId?: string | null, hostUnitId?: string | null, relatedUnitIds?: string[]): Promise<{
   organizerUnitId: string | null | undefined;
   hostUnitId: string | null | undefined;
@@ -153,66 +127,7 @@ function guestCreate(guests: ReturnType<typeof dedupeGuests>) {
 export type MeetingRecord = Prisma.MeetingGetPayload<{ include: typeof meetingInclude }>;
 
 /** سقف امن تعداد نمونه‌های تولیدشده برای یک سری تکراری */
-const MAX_INSTANCES = 104;
 
-export type RecurrenceSpec = {
-  pattern: "weekly" | "monthly";
-  daysOfWeek?: number[];
-  dayOfMonth?: number | null;
-  endDate?: string | null;
-  occurrences?: number | null;
-};
-
-/**
- * تاریخ‌های شمسی «نمونه‌های آینده» یک رویداد تکراری — از روز بعد از ریشه تا
- * پایان تکرار/تعداد. ریشه خودش نمونهٔ اول است و در خروجی نمی‌آید.
- *
- * • weekly: هر روز هفتهٔ انتخاب‌شده (۰=شنبه … ۶=جمعه)
- * • monthly: روز مشخص هر ماه (ماهی که آن روز را ندارد رد می‌شود)
- * • بدون endDate/occurrences: پیش‌فرض تا یک سال، حداکثر MAX_INSTANCES نمونه
- */
-export function recurrenceInstanceDateKeys(rootDateKey: string, rec: RecurrenceSpec): string[] {
-  const keys: string[] = [];
-  const horizon = rec.endDate ?? addDaysKey(rootDateKey, 370);
-  const budget = rec.occurrences ? Math.max(0, rec.occurrences - 1) : MAX_INSTANCES;
-
-  if (rec.pattern === "weekly") {
-    const days = Array.from(new Set(rec.daysOfWeek ?? [])).sort((a, b) => a - b);
-    if (days.length === 0) return keys;
-    let k = addDaysKey(rootDateKey, 1);
-    let guard = 0;
-    while (keys.length < budget && guard < 800) {
-      guard += 1;
-      if (diffDaysKeys(k, horizon) > 0) break;
-      if (days.includes(jalaliDow(keyToDate(k)))) keys.push(k);
-      k = addDaysKey(k, 1);
-    }
-    return keys;
-  }
-
-  const dom = rec.dayOfMonth ?? null;
-  if (!dom) return keys;
-  const start = parseJKey(rootDateKey);
-  let jy = start.jy;
-  let jm = start.jm;
-  let guard = 0;
-  while (keys.length < budget && guard < 48) {
-    guard += 1;
-    jm += 1;
-    if (jm > 12) {
-      jm = 1;
-      jy += 1;
-    }
-    if (dom > jalaliMonthLength(jy, jm)) continue;
-    const key = `${jy}-${String(jm).padStart(2, "0")}-${String(dom).padStart(2, "0")}`;
-    if (diffDaysKeys(key, rootDateKey) <= 0) continue;
-    if (diffDaysKeys(key, horizon) > 0) break;
-    keys.push(key);
-  }
-  return keys;
-}
-
-/** لیست رویدادها — به‌صورت پیش‌فرض لغوشده‌ها حذف می‌شوند (حفظ تاریخچه در دیتابیس) */
 export async function listMeetings(
   filter: {
   fromKey?: string;
@@ -606,36 +521,7 @@ export async function updateMeeting(
 // یادآوری پیامکی زمان‌بندی‌شده
 // ---------------------------------------------------------------------------
 
-export type ReminderSpec = {
-  kind: "hours_24" | "night_before" | "custom_minutes";
-  nightHour?: number | null;
-  leadMinutes?: number | null;
-};
 
-/** زمان دقیق ارسال یادآوری (UTC) بر اساس تنظیم و زمان جلسه */
-export function computeReminderSendAt(
-  spec: ReminderSpec,
-  dateKey: string,
-  startMin: number,
-): Date {
-  const startUtc = meetingStartUTC(dateKey, startMin);
-  if (spec.kind === "hours_24") {
-    return new Date(startUtc.getTime() - 24 * 60 * 60000);
-  }
-  if (spec.kind === "night_before") {
-    // «شب قبل در ساعت مشخص» — ساعت مشخص به وقت تهران، در ۲۴ ساعت منتهی به جلسه
-    const hourMin = spec.nightHour ?? 18 * 60;
-    // نیمه‌شب تهرانِ روز جلسه به UTC = startUtc − startMin دقیقه
-    const midnightUtcMs = startUtc.getTime() - startMin * 60000;
-    const sendUtc = midnightUtcMs - 24 * 60 * 60000 + hourMin * 60000;
-    // هرگز بعد از شروع جلسه ارسال نشود
-    return new Date(Math.min(sendUtc, startUtc.getTime() - 60 * 60000));
-  }
-  const lead = Math.max(0, spec.leadMinutes ?? 60);
-  return new Date(startUtc.getTime() - lead * 60000);
-}
-
-/** بازمحاسبهٔ sendAt یادآوری‌های در صف پس از تغییر زمان جلسه */
 async function reschedulePendingReminders(
   tx: Prisma.TransactionClient,
   meetingId: string,
@@ -659,147 +545,3 @@ async function reschedulePendingReminders(
 // ---------------------------------------------------------------------------
 
 /** لغو رویداد — حفظ رکورد با وضعیت «لغوشده»؛ صف پیامک/یادآوری متوقف می‌شود */
-export async function cancelMeeting(id: string, reason?: string) {
-  const current = await getMeeting(id);
-  if (current.status === "cancelled") throw ApiError.conflict("این رویداد قبلاً لغو شده است");
-
-  const cancelled = await prisma.$transaction(async (tx) => {
-    const updated = await tx.meeting.update({
-      where: { id },
-      data: {
-        status: "cancelled",
-        cancelledAt: new Date(),
-        cancelReason: reason?.trim() ? reason.trim() : null,
-      },
-      include: meetingInclude,
-    });
-
-    // توقف یادآوری‌های در صف و پیامک‌های زمان‌بندی‌شدهٔ ارسال‌نشده
-    await tx.smsReminder.updateMany({
-      where: { meetingId: id, status: "pending" },
-      data: { status: "cancelled" },
-    });
-    await tx.smsMessage.updateMany({
-      where: { meetingId: id, status: "queued" },
-      data: { status: "cancelled" },
-    });
-
-    return updated;
-  });
-
-  // لغو ریشهٔ یک سری تکراری → همهٔ نمونه‌های آیندهٔ تنظیم‌شده هم لغو می‌شوند
-  // (نمونه‌های «انجام شد»/«انجام نشد» به‌عنوان تاریخچه دست‌نخورده می‌مانند)
-  if (current.recurrence) {
-    await prisma.meeting.updateMany({
-      where: { recurrenceOfId: id, status: "scheduled" },
-      data: {
-        status: "cancelled",
-        cancelledAt: new Date(),
-        cancelReason: reason?.trim() ? `لغو سری: ${reason.trim()}` : "لغو رویداد ریشهٔ سری تکراری",
-      },
-    });
-    // صف یادآوری نمونه‌های لغوشده هم متوقف می‌شود
-    await prisma.smsReminder.updateMany({
-      where: { meeting: { recurrenceOfId: id }, status: "pending" },
-      data: { status: "cancelled" },
-    });
-  }
-
-  return cancelled;
-}
-
-/**
- * حذف فیزیکی و دائمی رویداد از پایگاه داده — فقط معاون/مسئول دفتر.
- *
- * تصمیم شفاف نگهداشت داده:
- *  • رکوردهای پیامک ارسال‌شده به‌عنوان سابقهٔ مالی/حسابرسی سازمانی «حفظ» می‌شوند
- *    (پیوندشان با SetNull باز می‌شود و عنوان رویداد در خود رکورد snapshot شده است).
- *  • یادآوری‌های در صف و پیامک‌های ارسال‌نشده «لغو» می‌شوند.
- *  • مهمانان، شرکت‌کنندگان و واحدهای مرتبط همراه جلسه حذف می‌شوند.
- *  • برای سری تکراری، نمونه‌های آیندهٔ تنظیم‌شده هم حذف می‌شوند (تاریخچه می‌ماند).
- */
-export async function purgeMeeting(id: string, confirmTitle: string): Promise<{ deleted: true; title: string }> {
-  const current = await getMeeting(id);
-  if (current.title.trim() !== confirmTitle.trim()) {
-    throw ApiError.badRequest("عنوان واردشده با عنوان رویداد یکسان نیست");
-  }
-
-  await prisma.$transaction(async (tx) => {
-    // توقف صف‌ها قبل از حذف
-    await tx.smsReminder.updateMany({
-      where: { meetingId: id, status: "pending" },
-      data: { status: "cancelled" },
-    });
-    await tx.smsMessage.updateMany({
-      where: { meetingId: id, status: "queued" },
-      data: { status: "cancelled" },
-    });
-    await tx.meeting.delete({ where: { id } });
-  });
-
-  return { deleted: true, title: current.title };
-}
-
-/** ثبت «انجام شد» — جلسه برگزار و تمام شده است (تاریخچه حفظ می‌شود) */
-export async function markMeetingDone(id: string) {
-  const current = await getMeeting(id);
-  if (current.status === "done") throw ApiError.conflict("این رویداد قبلاً «انجام شد» ثبت شده است");
-
-  return prisma.meeting.update({
-    where: { id },
-    data: { status: "done", cancelledAt: null, cancelReason: null },
-    include: meetingInclude,
-  });
-}
-
-/** احیای رویداد — بازگردانی رویدادٔ لغوشده یا انجام‌شده به حالت تنظیم‌شده */
-export async function restoreMeeting(id: string) {
-  const current = await getMeeting(id);
-  if (current.status === "scheduled") throw ApiError.badRequest("این رویداد از قبل فعال است");
-
-  return prisma.meeting.update({
-    where: { id },
-    data: { status: "scheduled", cancelledAt: null, cancelReason: null },
-    include: meetingInclude,
-  });
-}
-
-/** پاسخ شرکت‌کننده به دعوت (حاضر / عذرخواهی) */
-export async function respondToInvite(
-  meetingId: string,
-  userId: string,
-  status: ParticipantStatus,
-) {
-  const participant = await prisma.participant.findUnique({
-    where: { meetingId_userId: { meetingId, userId } },
-  });
-  if (!participant) throw ApiError.notFound("شما در فهرست شرکت‌کنندگان این رویداد نیستید");
-
-  // معاون پژوهش (boss) نیازی به پاسخ ندارد — هر پاسخی برایش «تأیید» ثبت می‌شود
-  const actor = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { userRole: true },
-  });
-  const effective: ParticipantStatus =
-    actor?.userRole === "boss" ? "accepted" : status;
-
-  await prisma.participant.update({
-    where: { meetingId_userId: { meetingId, userId } },
-    data: { status: effective, respondedAt: new Date() },
-  });
-
-  return getMeeting(meetingId);
-}
-
-/** ثبت یادآوری ارسال‌شده — هر روز برای هر نوع یادآوری یک‌بار */
-export async function markReminderDispatched(
-  meetingId: string,
-  kind: "pre_15_minutes" | "start",
-  dateKey = todayKey(),
-) {
-  await prisma.reminderDispatch.upsert({
-    where: { meetingId_kind_date: { meetingId, kind, date: keyToDateUTC(dateKey) } },
-    create: { meetingId, kind, date: keyToDateUTC(dateKey) },
-    update: {},
-  });
-}
