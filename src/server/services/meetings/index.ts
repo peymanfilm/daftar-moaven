@@ -3,4 +3,6 @@
 
 export * from "./recurrence";
 export * from "./crud";
+export * from "./create";
+export * from "./update";
 export * from "./lifecycle";

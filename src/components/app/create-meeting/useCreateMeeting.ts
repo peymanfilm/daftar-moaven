@@ -1,156 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useMemo,  useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useApp, newId, isAdminRole } from "@/lib/store";
 import { useMe, usePeople } from "@/hooks/use-people";
 import { useMeetingConflicts } from "@/hooks/use-meeting-conflicts";
-import {
- type Meeting,
- type MeetingTemplate,
- type MeetingScope,
- type MeetingType,
- type MealType,
- type Mission,
-  type ParticipantRole } from "@/lib/types";
+import type { Meeting, MeetingTemplate, MeetingType, MealType } from "@/lib/types";
 import { MEETING_TYPE_ICONS } from "@/lib/constants";
-import { fetchOrgUnits, touchMeetingTemplate, type OrgUnit } from "@/lib/endpoints";
-import {
- JALASEH_SUBTYPES,
- LEGACY_TYPE_MAP,
- TYPE_FOR,
- TopCategory,
-  categoryOf } from "./config";
-import { addDaysKey,  jalaliDow, keyToDate } from "@/lib/jalali";
+import { touchMeetingTemplate } from "@/lib/endpoints";
+import { LEGACY_TYPE_MAP, categoryOf } from "./config";
+import { addDaysKey } from "@/lib/jalali";
 import { dayKeyInTz } from "@/lib/now";
-import { toFa } from "@/lib/format";
 import { norm } from "@/lib/persian";
+import { useCreateMeetingBase } from "./useCreateMeetingBase";
+import { useCreateMeetingRecurring } from "./useCreateMeetingRecurring";
+import { useCreateMeetingMeta } from "./useCreateMeetingMeta";
+import { useCreateMeetingPickers } from "./useCreateMeetingPickers";
+import type { UseCreateMeetingProps, UseCreateMeetingReturn } from "./useCreateMeetingTypes";
 
-/** ردیف مهمان بیرونی در فرم موبایل — snapshot مستقل، بدون حساب کاربری */
-export interface GuestRow {
-  name: string;
-  position: string;
-  org: string;
-  mobile: string;
-  role: ParticipantRole;
-  contactId?: string | null;
-}
-
-export interface UseCreateMeetingProps {
-  onDone: () => void;
-  editId?: string;
-  initialMissionId?: string;
-  /** ثبت دوباره از روی رویداد قبلی — دادهٔ قابل استفادهٔ مجدد پیش‌پر می‌شود */
-  fromId?: string;
-}
-
-export interface UseCreateMeetingReturn {
-  title: string;
-  setTitle: (v: string) => void;
-  dateKey: string;
-  setDateKey: (v: string) => void;
-  start: number;
-  setStart: (v: number) => void;
-  end: number;
-  setEnd: (v: number) => void;
-  participants: string[];
-  setParticipants: React.Dispatch<React.SetStateAction<string[]>>;
-  location: string;
-  setLocation: (v: string) => void;
-  missionId: string;
-  setMissionId: (v: string) => void;
-  topCategory: TopCategory;
-  setTopCategory: (v: TopCategory) => void;
-  scope: MeetingScope;
-  setScope: (v: MeetingScope) => void;
-  meetingType: MeetingType;
-  setMeetingType: (v: MeetingType) => void;
-  term: string;
-  setTerm: (v: string) => void;
-  courseName: string;
-  setCourseName: (v: string) => void;
-  requiredParticipants: string[];
-  setRequiredParticipants: React.Dispatch<React.SetStateAction<string[]>>;
-  isRecurring: boolean;
-  setIsRecurring: (v: boolean) => void;
-  recurPattern: "weekly" | "monthly";
-  setRecurPattern: (v: "weekly" | "monthly") => void;
-  recurDays: number[];
-  setRecurDays: React.Dispatch<React.SetStateAction<number[]>>;
-  recurDayOfMonth: number | undefined;
-  setRecurDayOfMonth: (v: number | undefined) => void;
-  recurEndDateKey: string;
-  setRecurEndDateKey: (v: string) => void;
-  pickDate: boolean;
-  setPickDate: (v: boolean) => void;
-  pickStart: boolean;
-  setPickStart: (v: boolean) => void;
-  pickEnd: boolean;
-  setPickEnd: (v: boolean) => void;
-  pickLoc: boolean;
-  setPickLoc: (v: boolean) => void;
-  pickPeople: boolean;
-  setPickPeople: (v: boolean) => void;
-  pickMission: boolean;
-  setPickMission: (v: boolean) => void;
-  pickRecurEnd: boolean;
-  setPickRecurEnd: (v: boolean) => void;
-  editing: Meeting | undefined;
-  /** مبدأ «ثبت دوباره» — در صورت باز شدن فرم از روی رویداد قبلی */
-  fromMeeting: Meeting | undefined;
-  selectedMission: any;
-  conflicts: any[];
-  suggested: any;
-  selectable: any[];
-  isTeaching: boolean;
-  TimeIcon: React.ElementType;
-  timeError: string | null;
-  dateShortcuts: { key: string; label: string }[];
-  recurringConfig: Meeting["recurring"] | undefined;
-  recurSummary: string;
-  titleError: string | null;
-  setTitleError: (v: string | null) => void;
-  /** فوکوس روی فیلد عنوان (بدون عبور ref بین مرز کامپوننت‌ها) */
-  focusTitle: () => void;
-  canSubmit: boolean;
-  blockReason: string | null;
-  applyCategory: (cat: TopCategory) => void;
-  applyScope: (s: MeetingScope) => void;
-  toggleRecurring: (v: boolean) => void;
-  applySuggested: () => void;
-  /** اعمال الگوی رویداد روی فرم — برای ثبت سریع */
-  applyTemplate: (t: MeetingTemplate) => void;
-  handleSubmit: () => void;
-  // ---- شرح و پذیرایی و واحدها و مهمانان ----
-  agenda: string;
-  setAgenda: (v: string) => void;
-  locationAddress: string;
-  setLocationAddress: (v: string) => void;
-  locationNotes: string;
-  setLocationNotes: (v: string) => void;
-  mealEnabled: boolean;
-  setMealEnabled: (v: boolean) => void;
-  mealType: MealType;
-  setMealType: (v: MealType) => void;
-  mealNotes: string;
-  setMealNotes: (v: string) => void;
-  guests: GuestRow[];
-  setGuests: React.Dispatch<React.SetStateAction<GuestRow[]>>;
-  units: OrgUnit[];
-  organizerUnitId: string;
-  setOrganizerUnitId: (v: string) => void;
-  hostUnitId: string;
-  setHostUnitId: (v: string) => void;
-  relatedUnitIds: string[];
-  setRelatedUnitIds: React.Dispatch<React.SetStateAction<string[]>>;
-  pickGuests: boolean;
-  setPickGuests: (v: boolean) => void;
-  /** فهرست ماموریت‌ها برای پرش انتخاب ماموریت */
-  missions: Mission[];
-  /** همگام‌سازی فهرست واحدها پس از ثبت واحد جدید */
-  refreshOrgUnits: () => void;
-}
-
+export type { GuestRow, UseCreateMeetingProps, UseCreateMeetingReturn } from "./useCreateMeetingTypes";
 
 export function useCreateMeeting({
   onDone,
@@ -180,77 +48,31 @@ export function useCreateMeeting({
     ? (LEGACY_TYPE_MAP[base.type] ?? (base.type as MeetingType))
     : "internal_deputy";
 
-  const [title, setTitle] = useState(base?.title ?? "");
-  // تاریخ رویداد جدید همیشه امروز شروع می‌شود — حتی در «ثبت دوباره» (تاریخ اجرای جدید
-  // تصمیم کاربر است و از رویداد مبدأ کپی نمی‌شود). مبنا «امروزِ تهران» است نه ساعت دستگاه.
-  const [dateKey, setDateKey] = useState(editing?.dateKey ?? dayKeyInTz(new Date()));
-  // ساعت پیشنهادی از مبدأ (ویرایش/ثبت دوباره) — کاربر در مرحلهٔ زمان آن را تأیید/اصلاح می‌کند
-  const [start, setStart] = useState(base?.start ?? 10 * 60);
-  const [end, setEnd] = useState(base?.end ?? 11 * 60 + 30);
-  const [participants, setParticipants] = useState<string[]>(
-    (base?.participants ?? []).map((p) => p.personId),
-  );
-  const [location, setLocation] = useState(base?.location ?? locations[0]?.name ?? "");
-  // ماموریت اختصاصی همان اجرا است — از رویداد مبدأِ «ثبت دوباره» کپی نمی‌شود
-  const [missionId, setMissionId] = useState(editing?.missionId ?? initialMissionId ?? "");
+  const form = useCreateMeetingBase({ base, editing, locations, initialMissionId, initialType });
+  const {
+    title, setTitle, dateKey, start, setStart, end, setEnd,
+    participants, setParticipants, location, setLocation, missionId, setMissionId,
+    meetingType, setMeetingType, setTopCategory, setScope,
+    term, setTerm, courseName, setCourseName,
+    requiredParticipants, setRequiredParticipants,
+  } = form;
 
-  const [topCategory, setTopCategory] = useState<TopCategory>(categoryOf(initialType));
-  const [scope, setScope] = useState<MeetingScope>(initialType.startsWith("external") ? "external" : "internal");
-  const [meetingType, setMeetingType] = useState<MeetingType>(initialType);
+  const recur = useCreateMeetingRecurring(editing, dateKey);
+  const { isRecurring, recurPattern, recurDays, recurringConfig } = recur;
 
-  const [term, setTerm] = useState(base?.term ?? "");
-  const [courseName, setCourseName] = useState(base?.courseName ?? "");
-  const [requiredParticipants, setRequiredParticipants] = useState<string[]>(base?.requiredParticipants ?? []);
+  const pickers = useCreateMeetingPickers();
+  const { setPickGuests } = pickers;
 
-  const [isRecurring, setIsRecurring] = useState(!!editing?.recurring);
-  const [recurPattern, setRecurPattern] = useState<"weekly" | "monthly">(editing?.recurring?.pattern ?? "weekly");
-  const [recurDays, setRecurDays] = useState<number[]>(editing?.recurring?.daysOfWeek ?? []);
-  const [recurDayOfMonth, setRecurDayOfMonth] = useState<number | undefined>(editing?.recurring?.dayOfMonth);
-  const [recurEndDateKey, setRecurEndDateKey] = useState(editing?.recurring?.endDateKey ?? "");
-
-  const [pickDate, setPickDate] = useState(false);
-  const [pickStart, setPickStart] = useState(false);
-  const [pickEnd, setPickEnd] = useState(false);
-  const [pickLoc, setPickLoc] = useState(false);
-  const [pickPeople, setPickPeople] = useState(false);
-  const [pickMission, setPickMission] = useState(false);
-  const [pickRecurEnd, setPickRecurEnd] = useState(false);
-  const [pickGuests, setPickGuests] = useState(false);
-
-  // ---- شرح، پذیرایی، مکان تفصیلی، واحدها و مهمانان ----
-  const [agenda, setAgenda] = useState(base?.agenda ?? "");
-  const [locationAddress, setLocationAddress] = useState(base?.locationAddress ?? "");
-  const [locationNotes, setLocationNotes] = useState(base?.locationNotes ?? "");
-  const [mealEnabled, setMealEnabled] = useState(Boolean(base?.mealEnabled));
-  const [mealType, setMealType] = useState<MealType>(base?.mealType ?? "lunch");
-  const [mealNotes, setMealNotes] = useState(base?.mealNotes ?? "");
-  const [guests, setGuests] = useState<GuestRow[]>(() =>
-    (base?.guests ?? []).map((g) => ({
-      name: g.name,
-      position: g.position ?? "",
-      org: g.org ?? "",
-      mobile: g.mobile ?? "",
-      role: g.role ?? "member",
-      contactId: g.contactId ?? null,
-    })),
-  );
-  const [units, setUnits] = useState<OrgUnit[]>([]);
-  const [organizerUnitId, setOrganizerUnitId] = useState(base?.organizerUnitId ?? "");
-  const [hostUnitId, setHostUnitId] = useState(base?.hostUnitId ?? "");
-  const [relatedUnitIds, setRelatedUnitIds] = useState<string[]>(base?.relatedUnitIds ?? []);
+  const meta = useCreateMeetingMeta(base);
+  const {
+    agenda, setAgenda, locationAddress, setLocationAddress, locationNotes, setLocationNotes,
+    mealEnabled, setMealEnabled, mealType, setMealType, mealNotes, setMealNotes,
+    guests, setGuests, organizerUnitId, setOrganizerUnitId, hostUnitId, setHostUnitId,
+    relatedUnitIds, setRelatedUnitIds,
+  } = meta;
 
   // الگوی استفاده‌شده برای این فرم — پس از ثبت موفق، lastUsedAt الگو به‌روز می‌شود
   const [sourceTemplateId, setSourceTemplateId] = useState<string | null>(null);
-
-  useEffect(() => {
-    void (async () => {
-      try {
-        setUnits(await fetchOrgUnits());
-      } catch {
-        /* فهرست واحدها بحرانی نیست */
-      }
-    })();
-  }, []);
 
   const [titleError, setTitleError] = useState<string | null>(null);
   const focusTitle = useCallback(() => {
@@ -293,45 +115,6 @@ export function useCreateMeeting({
     ];
   }, []);
 
-  const recurringConfig: Meeting["recurring"] | undefined = isRecurring
-    ? recurPattern === "weekly"
-      ? { pattern: "weekly", daysOfWeek: recurDays, endDateKey: recurEndDateKey || undefined }
-      : { pattern: "monthly", dayOfMonth: recurDayOfMonth, endDateKey: recurEndDateKey || undefined }
-    : undefined;
-
-  const recurSummary = !isRecurring
-    ? ""
-    : recurPattern === "weekly"
-      ? "هفتگی • " + (recurDays.length
-          ? recurDays.map((d) => ["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنج‌شنبه","جمعه"][d]).join("، ")
-          : "بدون روز انتخاب‌شده")
-      : "ماهانه • روز " + (recurDayOfMonth ? toFa(recurDayOfMonth) : "—");
-
-  const applyCategory = (cat: TopCategory) => {
-    setTopCategory(cat);
-    if (cat === "jalaseh" && scope === "internal") {
-      if (!JALASEH_SUBTYPES.includes(meetingType)) setMeetingType("internal_deputy");
-    } else {
-      setMeetingType(TYPE_FOR[cat][scope]);
-    }
-  };
-
-  const applyScope = (s: MeetingScope) => {
-    setScope(s);
-    if (topCategory === "jalaseh" && s === "internal") {
-      if (!JALASEH_SUBTYPES.includes(meetingType)) setMeetingType("internal_deputy");
-    } else {
-      setMeetingType(TYPE_FOR[topCategory][s]);
-    }
-  };
-
-  const toggleRecurring = (v: boolean) => {
-    setIsRecurring(v);
-    if (!v) return;
-    if (recurDays.length === 0) setRecurDays([jalaliDow(keyToDate(dateKey))]);
-    if (!recurEndDateKey) setRecurEndDateKey(addDaysKey(dateKey, 30));
-  };
-
   const applySuggested = () => {
     if (!suggested) return;
     setStart(suggested.start);
@@ -344,40 +127,40 @@ export function useCreateMeeting({
    * با نشان «نیاز به تأیید» در مرحلهٔ زمان یادآوری می‌شود).
    */
   const applyTemplate = (t: MeetingTemplate) => {
-      setTitle(t.title);
-      setMeetingType(t.type);
-      setTopCategory(categoryOf(t.type));
-      setScope(t.type.startsWith("external") ? "external" : "internal");
-      setStart(t.start);
-      setEnd(t.end);
-      setLocation(t.location || locations[0]?.name || "");
-      setLocationAddress(t.locationAddress ?? "");
-      setLocationNotes(t.locationNotes ?? "");
-      setAgenda(t.agenda ?? "");
-      setMealEnabled(Boolean(t.mealEnabled));
-      setMealType((t.mealType ?? "lunch") as MealType);
-      setMealNotes(t.mealNotes ?? "");
-      setTerm(t.term ?? "");
-      setCourseName(t.courseName ?? "");
-      // اعضا — وضعیت پاسخ جدید همیشه pending است (در handleSubmit از editing نمی‌آید)
-      setParticipants((t.participants ?? []).map((p) => p.userId).filter((id) => id));
-      setRequiredParticipants([]);
-      setGuests(
-        (t.guests ?? []).map((g) => ({
-          name: g.name,
-          position: g.position ?? "",
-          org: g.org ?? "",
-          mobile: g.mobile ?? "",
-          role: g.role ?? "member",
-          contactId: g.contactId ?? null,
-        })),
-      );
-      setOrganizerUnitId(t.organizerUnitId ?? "");
-      setHostUnitId(t.hostUnitId ?? "");
-      setRelatedUnitIds(t.relatedUnitIds ?? []);
-      setMissionId("");
-      setSourceTemplateId(t.id);
-      setTitleError(null);
+    setTitle(t.title);
+    setMeetingType(t.type);
+    setTopCategory(categoryOf(t.type));
+    setScope(t.type.startsWith("external") ? "external" : "internal");
+    setStart(t.start);
+    setEnd(t.end);
+    setLocation(t.location || locations[0]?.name || "");
+    setLocationAddress(t.locationAddress ?? "");
+    setLocationNotes(t.locationNotes ?? "");
+    setAgenda(t.agenda ?? "");
+    setMealEnabled(Boolean(t.mealEnabled));
+    setMealType((t.mealType ?? "lunch") as MealType);
+    setMealNotes(t.mealNotes ?? "");
+    setTerm(t.term ?? "");
+    setCourseName(t.courseName ?? "");
+    // اعضا — وضعیت پاسخ جدید همیشه pending است (در handleSubmit از editing نمی‌آید)
+    setParticipants((t.participants ?? []).map((p) => p.userId).filter((id) => id));
+    setRequiredParticipants([]);
+    setGuests(
+      (t.guests ?? []).map((g) => ({
+        name: g.name,
+        position: g.position ?? "",
+        org: g.org ?? "",
+        mobile: g.mobile ?? "",
+        role: g.role ?? "member",
+        contactId: g.contactId ?? null,
+      })),
+    );
+    setOrganizerUnitId(t.organizerUnitId ?? "");
+    setHostUnitId(t.hostUnitId ?? "");
+    setRelatedUnitIds(t.relatedUnitIds ?? []);
+    setMissionId("");
+    setSourceTemplateId(t.id);
+    setTitleError(null);
   };
 
   const handleSubmit = () => {
@@ -486,56 +269,11 @@ export function useCreateMeeting({
     : (timeError ?? (conflicts.length ? "این بازه با رویدادها موجود تداخل دارد" : null));
 
   return {
-    title,
-    setTitle,
-    dateKey,
-    setDateKey,
-    start,
-    setStart,
-    end,
-    setEnd,
-    participants,
-    setParticipants,
-    location,
-    setLocation,
-    missionId,
-    setMissionId,
-    topCategory,
-    setTopCategory,
-    scope,
-    setScope,
-    meetingType,
-    setMeetingType,
-    term,
-    setTerm,
-    courseName,
-    setCourseName,
-    requiredParticipants,
-    setRequiredParticipants,
-    isRecurring,
-    setIsRecurring,
-    recurPattern,
-    setRecurPattern,
-    recurDays,
-    setRecurDays,
-    recurDayOfMonth,
-    setRecurDayOfMonth,
-    recurEndDateKey,
-    setRecurEndDateKey,
-    pickDate,
-    setPickDate,
-    pickStart,
-    setPickStart,
-    pickEnd,
-    setPickEnd,
-    pickLoc,
-    setPickLoc,
-    pickPeople,
-    setPickPeople,
-    pickMission,
-    setPickMission,
-    pickRecurEnd,
-    setPickRecurEnd,
+    ...form,
+    ...recur,
+    ...pickers,
+    ...meta,
+    missions,
     editing,
     fromMeeting,
     selectedMission,
@@ -546,52 +284,14 @@ export function useCreateMeeting({
     TimeIcon,
     timeError,
     dateShortcuts,
-    recurringConfig,
-    recurSummary,
     titleError,
     setTitleError,
     focusTitle,
     canSubmit,
     blockReason,
-    applyCategory,
-    applyScope,
-    toggleRecurring,
     applySuggested,
     applyTemplate,
     handleSubmit,
-    agenda,
-    setAgenda,
-    locationAddress,
-    setLocationAddress,
-    locationNotes,
-    setLocationNotes,
-    mealEnabled,
-    setMealEnabled,
-    mealType,
-    setMealType,
-    mealNotes,
-    setMealNotes,
-    guests,
-    setGuests,
-    units,
-    organizerUnitId,
-    setOrganizerUnitId,
-    hostUnitId,
-    setHostUnitId,
-    relatedUnitIds,
-    setRelatedUnitIds,
-    pickGuests,
-    setPickGuests,
-    missions,
-    refreshOrgUnits: () => {
-      void (async () => {
-        try {
-          setUnits(await fetchOrgUnits());
-        } catch {
-          /* همگام‌سازی واحدها بحرانی نیست */
-        }
-      })();
-    },
   };
 }
 
