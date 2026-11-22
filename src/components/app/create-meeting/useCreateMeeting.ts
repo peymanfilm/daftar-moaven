@@ -603,3 +603,5 @@ export function useCreateMeeting({
     },
   };
 }
+
+export type WizardCtl = ReturnType<typeof useCreateMeeting>;
