@@ -15,7 +15,6 @@ export function LoadingLogo({
 }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 bg-cbg">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/icon.svg"
         alt=""
