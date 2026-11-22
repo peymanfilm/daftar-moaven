@@ -14,6 +14,12 @@ name: Deploy + APK
 #
 # ابزارهای عملیاتی چابکان (لاگ/ری‌استارت/پروب/تغییر منابع) به‌صورت دستی از پنل
 # چابکان انجام می‌شود — این ورک‌فلو فقط استقرار و ساخت APK است.
+#
+# ⚠️ اگر jobها اصلاً شروع نشوند و پیام «The job was not started because recent
+# account payments have failed or your spending limit needs to be increased»
+# ببینید، مشکل از صورتحساب/سقف هزینهٔ حساب گیت‌هاب است (Settings → Billing):
+# سقف Spending limit را بالا ببرید یا بدهی را تسویه کنید و سپس از تب Actions
+# همان اجرا را با «Re-run jobs» دوباره راه بیندازید — مشکل کد یا ورک‌فلو نیست.
 
 on:
   workflow_dispatch:
@@ -255,12 +261,25 @@ jobs:
           echo "APK version: versionName=${VER} versionCode=${CODE}"
           grep -n "versionCode\|versionName" android/app/build.gradle
 
+      # کلید موقت CI بین اجراها کش می‌شود تا همهٔ بیلدهای بدون Secret رسمی با
+      # «همان» امضا ساخته شوند — وگرنه هر اجرا کلید تازه‌ای می‌سازد و نصب
+      # نسخهٔ جدید روی گوشی‌هایی که بیلد قبلی را دارند با «App not installed»
+      # رد می‌شود (تغییر امضا). با تنظیم Secret رسمی، مسیر کش بی‌اثر است.
+      - name: Reuse CI temp signing key between runs
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' }}
+        uses: actions/cache@v4
+        with:
+          path: |
+            android/app/release.jks
+            android/keystore.properties
+          key: karsaz-temp-signkey-v1
+
       - name: Prepare signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || secrets.ANDROID_KS_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.ANDROID_KEY_PASS }}
         run: |
           set -euo pipefail
           STORE_PASS="${KEYSTORE_PASSWORD:-karsaz-ci-store}"
@@ -274,6 +293,8 @@ jobs:
             fi
             echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.jks
             echo "استفاده از کلید امضای رسمی پروژه."
+          elif [ -s android/app/release.jks ] && [ -s android/keystore.properties ]; then
+            echo "کلید موقت CI از کش اجرای قبلی بازیابی شد — امضا بین اجراها ثابت می‌ماند."
           else
             keytool -genkeypair -v \
               -keystore android/app/release.jks \
