@@ -155,9 +155,13 @@ export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => v
       }
     };
     // کش تازه → رندر فوری؛ سپس تازه‌سازی بی‌صدا در پس‌زمینه
+    // (snapshot کش در callback صف می‌شود — فراخوانی همگام setState در بدنهٔ effect مجاز نیست)
     if (dashCache && Date.now() - dashCache.at < DASH_CACHE_TTL) {
-      setStats(dashCache.stats);
-      setMeetings(dashCache.meetings);
+      const fresh = dashCache;
+      queueMicrotask(() => {
+        setStats(fresh.stats);
+        setMeetings(fresh.meetings);
+      });
     }
     void load();
     return () => {
