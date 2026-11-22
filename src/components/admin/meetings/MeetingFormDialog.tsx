@@ -6,7 +6,7 @@
 // داخلی با نقش، مهمانان بیرونی (دفترچه/گوشی/دستی)، پذیرایی، تدریس، تکرار
 // و یادداشت محرمانه.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Bookmark,
