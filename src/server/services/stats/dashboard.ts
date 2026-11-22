@@ -1,209 +1,36 @@
-// منطق دامنهٔ «گزارش‌ها و آمار» — تحلیل تحقق تکالیف، تأخیرها و بار کاری
-//
-// همهٔ محاسبات روی دیتابیس انجام می‌شود (aggregate) تا پنل مدیریت سریع بماند.
-// مرجع «تأخیر» = تکلیف فعال با مهلت گذشته (بر پایهٔ dateKey امروز).
-
+// مسیرهای محاسبهٔ داشبورد آمار — aggregate و مسیر ردیفی (طرح تقسیم، ردیف ۱۷)
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
-import { addDaysKey } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
-import { assignmentVisibility, meetingVisibility, isOffice, type Viewer } from "../scope";
-import { canUser } from "../access";
-import { todayKey } from "../date";
-import { keyToDateUTC, dateUTCToKey } from "../date";
-
-export interface AssignmentStats {
-  total: number;
-  active: number;
-  awaitingExt: number;
-  awaitingClosure: number;
-  archived: number;
-  overdue: number;
-  dueSoon: number;
-  byImportance: { normal: number; urgent: number; critical: number };
-  onTimeRate: number;
-  avgDelayDays: number;
-}
-
-export interface MeetingStats {
-  total: number;
-  scheduled: number;
-  cancelled: number;
-  upcoming: number;
-  today: number;
-  byType: { type: string; count: number }[];
-}
-
-export interface UserLoad {
-  userId: string;
-  name: string;
-  roleTitle: string;
-  active: number;
-  overdue: number;
-  archived: number;
-  /** نرخ تحقق به‌موقع این مجری (٪) — تا بایگانی‌شده نداشته باشد null */
-  onTime: number | null;
-}
-
-/** نقطهٔ روند هفتگی — بازهٔ شمسی بسته + شمارش ثبت و خاتمه در همان بازه */
-export interface WeekTrendPoint {
-  from: string;
-  to: string;
-  created: number;
-  closed: number;
-}
-
-/** توزیع نوع سند — کل و فعالِ هر دسته */
-export interface DocTypeStat {
-  docType: string;
-  total: number;
-  active: number;
-}
-
-/** یک رخداد اخیر چرخهٔ تکلیف — فید «فعالیت‌های اخیر» داشبورد */
-export interface ActivityItem {
-  id: string;
-  at: number;
-  action: string;
-  detail: string;
-  assignmentTitle: string;
-  actorName: string | null;
-}
-
-/** یک ردیف گزارش مدیریتی — days عدد کلیدی گزارش بر حسب روز (منفی = گذشته) */
-export interface InsightRow {
-  id: string;
-  title: string;
-  executor: string;
-  days: number | null;
-  meta?: string;
-}
-
-/** سلامت چرخهٔ اختتام و تمدید — بر پایهٔ رویدادهای پنجرهٔ ۹۰ روزه در دامنهٔ دید */
-export interface CycleHealth {
-  closureSubmitted: number;
-  closureApproved: number;
-  closureRejected: number;
-  /** نرخ نقص = رد اختتام ÷ ثبت اختتام — تا ثبت اختتامی نباشد null */
-  closureDefectRate: number | null;
-  extApproved: number;
-  extRejected: number;
-}
-
-/** گزارش‌های استخراجی داشبورد — هر فهرست حداکثر ۵ ردیف اولویت‌دار */
-export interface DashboardInsights {
-  /** درخواست‌های تمدید معلق — قدیمی‌ترین نخست (سن درخواست از updatedAt) */
-  pendingExt: InsightRow[];
-  /** درخواست‌های اختتام معلق — قدیمی‌ترین نخست */
-  pendingClosure: InsightRow[];
-  /** تکالیف راکد — فعال با بیش از ۱۴ روز بی‌به‌روزرسانی */
-  stale: InsightRow[];
-  /** بیشترین تأخیرها — فعال، قدیمی‌ترین مهلت نخست (days = روز تأخیر) */
-  topOverdue: InsightRow[];
-  /** بحرانی در جریان — نزدیک‌ترین مهلت نخست (days = روز تا مهلت، منفی = گذشته) */
-  criticalActive: InsightRow[];
-  /** پیگیری‌های هفتهٔ جاری — تعیین‌شده برای ۷ روز آینده (days = روز تا پیگیری) */
-  followUpsWeek: InsightRow[];
-  /** بیشترین تذکر پیامکی — تکالیف فعالی که بیشترین یادآوری را خورده‌اند */
-  topReminders: InsightRow[];
-  cycle: CycleHealth;
-}
-
-/** وضعیت واقعی یادآوری‌های پیامکی — فقط برای نقش‌های دفتر (رئیس/مسئول دفتر) */
-export interface ReminderStats {
-  pending: number;
-  sentToday: number;
-  failed: number;
-}
-
-export interface AdminStats {
-  assignments: AssignmentStats;
-  meetings: MeetingStats;
-  workload: UserLoad[];
-  /** روند هفتگی ثبت/خاتمه — ۸ هفتهٔ اخیر تا امروز */
-  trend: WeekTrendPoint[];
-  /** توزیع کل/فعال هر نوع سند */
-  byDocType: DocTypeStat[];
-  /** آخرین رخدادهای چرخهٔ تکالیف در دامنهٔ دید کاربر */
-  activity: ActivityItem[];
-  /** گزارش‌های مدیریتی استخراجی — معلق‌ها، رکود، تأخیر، بحرانی، پیگیری، تذکر، سلامت چرخه */
-  insights: DashboardInsights;
-  /** فقط دفتر — برای سایر نقش‌ها null است (دادهٔ خارج از مجوز افشا نمی‌شود) */
-  reminders: ReminderStats | null;
-  generatedAt: number;
-  todayKey: string;
-}
-
-/** بازهٔ «نزدیک به مهلت» — ۳ روز آینده */
-const DUE_SOON_DAYS = 3;
-/** عمق روند داشبورد — هشت هفتهٔ اخیر */
-const TREND_WEEKS = 8;
-/** سقف فید فعالیت‌ها */
-const ACTIVITY_TAKE = 15;
-/** آستانهٔ رکود — تکلیف فعال با بیش از این تعداد روز بی‌به‌روزرسانی */
-const STALE_DAYS = 14;
-/** سقف ردیف هر گزارش مدیریتی */
-const INSIGHT_TAKE = 5;
-/** پنجرهٔ سلامت چرخه — رویدادهای این روزهای اخیر */
-const CYCLE_WINDOW_DAYS = 90;
-/** رخدادهای مؤثر در سلامت چرخهٔ اختتام/تمدید */
-const CYCLE_ACTIONS = ["submit_closure", "approve_closure", "reject_closure", "terminate", "approve_ext", "reject_ext"] as const;
-
-/** فاصلهٔ دو تاریخ UTC به روز (to - from) */
-function daysBetweenUTC(from: Date, to: Date): number {
-  return Math.floor((to.getTime() - from.getTime()) / 86400000);
-}
-
-/** برچسب مجری ردیف گزارش — «نام» یا «نام و N نفر دیگر» بر پایهٔ تعداد مجریان */
-function executorLabelOf(mainName: string | null, executorCount: number): string {
-  const base = mainName ?? "—";
-  return executorCount > 1 ? `${base} و ${executorCount - 1} نفر دیگر` : base;
-}
-
-/** سلامت چرخه از شمارش رخدادها — ورودی: نقشهٔ action → count در پنجرهٔ ۹۰ روزه */
-function cycleHealthOf(counts: Map<string, number>): CycleHealth {
-  const submitted = counts.get("submit_closure") ?? 0;
-  const approved = (counts.get("approve_closure") ?? 0) + (counts.get("terminate") ?? 0);
-  const rejected = counts.get("reject_closure") ?? 0;
-  return {
-    closureSubmitted: submitted,
-    closureApproved: approved,
-    closureRejected: rejected,
-    closureDefectRate: submitted > 0 ? Math.round((rejected / submitted) * 100) : null,
-    extApproved: counts.get("approve_ext") ?? 0,
-    extRejected: counts.get("reject_ext") ?? 0,
-  };
-}
-
-/** پنجره‌های هفتگی روند — هر بازهٔ ۷ روزهٔ بسته، آخرین آن امروز است */
-function trendWindows(today: string): { from: string; to: string }[] {
-  const out: { from: string; to: string }[] = [];
-  for (let w = TREND_WEEKS - 1; w >= 0; w--) {
-    const to = addDaysKey(today, -7 * w);
-    out.push({ from: addDaysKey(to, -6), to });
-  }
-  return out;
-}
-
-/** شمارش ردیف‌ها در پنجره‌های هفتگی بر پایهٔ کلید شمسی استخراج‌شده از تاریخ میلادی */
-function bucketIntoWindows(
-  windows: { from: string; to: string }[],
-  dates: (Date | null)[],
-): number[] {
-  const counts = windows.map(() => 0);
-  for (const d of dates) {
-    const key = dateUTCToKey(d);
-    if (!key) continue;
-    const idx = windows.findIndex((w) => key >= w.from && key <= w.to);
-    if (idx >= 0) counts[idx] += 1;
-  }
-  return counts;
-}
-
-/** نرخ تحقق به‌موقع یک مجری — تا بایگانی‌شده نداشته باشد null */
-function onTimeRateOf(onTime: number, archived: number): number | null {
-  return archived > 0 ? Math.round((onTime / archived) * 100) : null;
-}
+import { assignmentVisibility, meetingVisibility, isOffice, type Viewer } from "../../scope";
+import { canUser } from "../../access";
+import { todayKey, keyToDateUTC } from "../../date";
+import {
+  ACTIVITY_TAKE,
+  bucketIntoWindows,
+  CYCLE_ACTIONS,
+  CYCLE_WINDOW_DAYS,
+  daysBetweenUTC,
+  DUE_SOON_DAYS,
+  executorLabelOf,
+  cycleHealthOf,
+  INSIGHT_TAKE,
+  onTimeRateOf,
+  STALE_DAYS,
+  trendWindows,
+} from "./helpers";
+import type {
+  ActivityItem,
+  AdminStats,
+  AssignmentStats,
+  DashboardInsights,
+  DocTypeStat,
+  InsightRow,
+  MeetingStats,
+  ReminderStats,
+  UserLoad,
+  WeekTrendPoint,
+} from "./types";
 
 export async function getAdminStats(viewer?: Viewer): Promise<AdminStats> {
   // دامنهٔ دیدِ دفتر (رئیس/مسئول دفتر) = کل سامانه بدون شرط OR → مسیر aggregate
