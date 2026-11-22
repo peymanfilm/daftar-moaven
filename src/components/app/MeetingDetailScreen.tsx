@@ -2,18 +2,16 @@
 
 // صفحه ۴: شناسنامه و اتاق وضعیت رویداد (Meeting Detail & Action)
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   AlarmClock,
   Bookmark,
   CalendarDays,
   ChevronRight,
   Clock,
-  Timer,
   MapPin,
   Lock,
   CheckCircle2,
-  Clock3,
   XCircle,
   ShieldCheck,
   MessageSquareText,
@@ -35,7 +33,7 @@ import { useApp, isAdminRole } from "@/lib/store";
 import { useMe } from "@/hooks/use-people";
 import { usePersonLookup } from "@/hooks/use-people";
 import type { ParticipantStatus, ParticipantRole } from "@/lib/types";
-import { MEETING_STATUS_META, meetingBadgeLabel } from "@/lib/types";
+import { meetingBadgeLabel } from "@/lib/types";
 import { MEAL_TYPE_LABEL, PARTICIPANT_ROLE_LABEL, buildCancelMessage } from "@/lib/sms-templates";
 import { sendCancelSms } from "@/lib/endpoints";
 import { dateToKey, fmtJFull, meetingStartMs } from "@/lib/jalali";
@@ -46,33 +44,7 @@ import { Avatar } from "./Avatar";
 import { useNow } from "@/hooks/use-now";
 import { InviteSmsSheet } from "./meeting-sms/InviteSmsSheet";
 import { RemindersSheet } from "./meeting-sms/RemindersSheet";
-
-const STATUS_META: Record<ParticipantStatus, { label: string; color: string; icon: React.ElementType; bg: string }> = {
-  accepted: { label: "حاضر", color: "var(--success)", icon: CheckCircle2, bg: "color-mix(in srgb, var(--success) 10%, transparent)" },
-  pending: { label: "منتظر پاسخ", color: "var(--warn)", icon: Clock3, bg: "color-mix(in srgb, var(--warn) 10%, transparent)" },
-  declined: { label: "عذرخواهی کرده", color: "var(--danger)", icon: XCircle, bg: "color-mix(in srgb, var(--danger) 10%, transparent)" },
-};
-
-/** نشان وضعیت چرخهٔ عمر رویداد — جمع‌وجور، همیشه آیکون + متن (بدون وابستگی صرف به رنگ) */
-function LifecycleBadge({ status }: { status: "scheduled" | "done" | "cancelled" }) {
-  const meta =
-    status === "done"
-      ? { label: MEETING_STATUS_META.done.short, color: "var(--success)", icon: CheckCircle2 }
-      : status === "cancelled"
-        ? { label: MEETING_STATUS_META.cancelled.short, color: "var(--danger)", icon: XCircle }
-        : { label: MEETING_STATUS_META.scheduled.short, color: "var(--muted)", icon: Clock3 };
-  const Icon = meta.icon;
-  return (
-    <span
-      className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold"
-      style={{ color: meta.color, background: `color-mix(in srgb, ${meta.color} 10%, transparent)` }}
-      role="status"
-    >
-      <Icon size={12} aria-hidden />
-      {meta.label}
-    </span>
-  );
-}
+import { LifecycleBadge, STATUS_META } from "./meeting-detail/parts";
 
 export function MeetingDetailScreen({
   meetingId,
@@ -921,11 +893,3 @@ export function MeetingDetailScreen({
   );
 }
 
-function Row({ icon, text }: { icon: React.ReactNode; text: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2">
-      {icon}
-      <span className="font-semibold">{text}</span>
-    </div>
-  );
-}
