@@ -8,87 +8,29 @@
 //  • پیش‌نمایش ردیف‌به‌ردیف با خطای فارسی هر ردیف — فقط ردیف‌های معتبر ثبت می‌شوند
 //  • «دانلود قالب» همان قالب رسمی را می‌سازد (هدر + شیت راهنما) تا کاربر بی‌گو шабیر نماند
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import * as XLSX from "xlsx";
-import {
- AlertTriangle,
- CheckCircle2,
- ClipboardList,
- Download,
- FileSpreadsheet,
-  Loader2 } from "lucide-react";
+import { AlertTriangle, ClipboardList, Download, Loader2 } from "lucide-react";
 import { AdminButton, AdminDialog } from "@/components/admin/ui";
 import { ServerUser } from "@/lib/endpoints";
 import { toFa } from "@/lib/format";
-import { DOC_TYPE_LABEL } from "@/lib/types";
 import {
- IMPORT_COLS,
- MIN_MATCHED_HEADERS,
- buildRowPayload,
- mapDocType,
- matchHeaders,
- type ImportRow,
- type ImportRowKey,
- type RowBuildResult,
+  MIN_MATCHED_HEADERS,
+  buildRowPayload,
+  matchHeaders,
+  type ImportRow,
+  type ImportRowKey,
+  type RowBuildResult,
 } from "@/lib/assignment-import";
+import { TEMPLATE_SHEET, LEGACY_SHEET, downloadTemplate } from "./importTemplate";
+import {
+  ImportDoneStage,
+  ImportPickStage,
+  ImportPreviewStage,
+  type ImportResultRow,
+} from "./ImportStages";
 
 type Stage = "pick" | "preview" | "done";
-
-interface ImportResultRow {
-  index: number;
-  ok: boolean;
-  title?: string;
-  errors?: string[];
-}
-
-const TEMPLATE_SHEET = "تکالیف";
-/** شیت قالب قدیمی «ورود مصوبات» — برای سازگاری با فایل‌های قبلی هم پذیرفته می‌شود */
-const LEGACY_SHEET = "مصوبات";
-
-/** توضیح یک‌خطی هر ستون برای راهنمای درون‌دیالوگ و شیت راهنمای قالب */
-const COL_GUIDE: Record<ImportRowKey, { req: boolean; hint: string; sample: string }> = {
-  type: { req: false, hint: "مکاتبات، مصوبه، ابلاغیه، دستور شفاهی — خالی بماند تا «مصوبه» ثبت شود", sample: "مصوبه" },
-  subject: { req: true, hint: "موضوع تکلیف — در مصوبه اگر پر شود عنوان کارتابل همین است (جدا از عنوان جلسه)", sample: "سامانه‌سازی فرآیند درخواست‌های پژوهشی" },
-  session: { req: false, hint: "فقط مصوبه — عنوان جلسه/رویداد (نقش مرجع تصویب و زمینهٔ سند)", sample: "جلسهٔ شورای معاونت" },
-  text: { req: false, hint: "فقط مصوبه — متن کامل مصوبه (اختیاری)", sample: "تدوین برنامهٔ سالانهٔ پژوهشی تا پایان سال" },
-  action: { req: true, hint: "اقدامی که مجری باید انجام دهد", sample: "تهیهٔ گزارش عملکرد و ارسال به دبیرخانه" },
-  letterNo: { req: false, hint: "شماره سند — خالی بماند تا «—» ثبت شود", sample: "۱۲۳۴/۵" },
-  regDate: { req: true, hint: "تاریخ سند — شمسی با قالب ۱۴۰۵/۰۸/۲۴", sample: "۱۴۰۵/۰۸/۲۴" },
-  deadlineDate: { req: true, hint: "تاریخ شمسی یا نسبی نسبت به تاریخ سند (۳ روز، ۲ هفته، ۱ ماه)", sample: "۱ هفته" },
-  deadlineTime: { req: false, hint: "ساعت مهلت — خالی بماند تا ۱۲:۰۰ ثبت شود", sample: "۱۲:۰۰" },
-  executors: { req: true, hint: "نام سمت مدیرکل‌ها یا «دفتر»، جدا با «،» — باید با فهرست سیستم یکی باشد", sample: "مدیرکل پژوهش، دفتر" },
-  cc: { req: false, hint: "رونوشت‌ها — مثل مجریان، جدا با «،» (در ابلاغیه گیرندگان اقدام می‌شوند)", sample: "مدیرکل فناوری اطلاعات" },
-  importance: { req: false, hint: "عادی، فوری، آنی و حائز اهمیت — خالی بماند تا عادی شود", sample: "فوری" },
-  steps: { req: false, hint: "فقط مصوبه — مراحل اجرا، جدا با «،» یا «|»", sample: "مطالعهٔ اسناد|تدوین گزارش" },
-  sender: { req: false, hint: "فقط مکاتبات — فرستنده نامه", sample: "سازمان برنامه و بودجه" },
-  issuer: { req: false, hint: "فقط ابلاغیه — صادرکننده ابلاغیه", sample: "معاونت پژوهش" },
-  place: { req: false, hint: "فقط دستور شفاهی — محل صدور دستور", sample: "بازدید از سالن کنفرانس" },
-  orderTime: { req: false, hint: "فقط دستور شفاهی — ساعت دستور؛ خالی بماند تا ۱۰:۰۰ ثبت شود", sample: "۱۰:۳۰" },
-};
-
-/** ساخت فایل قالب رسمی — هدر + شیت راهنما؛ ستون‌های تاریخ متنی تا اکسل تاریخ را تبدیل نکند */
-function downloadTemplate() {
-  const header = (Object.keys(COL_GUIDE) as ImportRowKey[]).map((k) => IMPORT_COLS[k]);
-  const guideRows = (Object.keys(COL_GUIDE) as ImportRowKey[]).map((k) => [
-    IMPORT_COLS[k],
-    COL_GUIDE[k].req ? "الزامی" : "اختیاری",
-    COL_GUIDE[k].hint,
-    COL_GUIDE[k].sample,
-  ]);
-  const data = XLSX.utils.aoa_to_sheet([header]);
-  data["!cols"] = header.map((h) => ({ wch: Math.max(14, h.length + 4) }));
-  data["!views"] = [{ RTL: true }];
-  const guide = XLSX.utils.aoa_to_sheet([
-    ["ستون", "الزام", "توضیح", "نمونه"],
-    ...guideRows,
-  ]);
-  guide["!cols"] = [{ wch: 22 }, { wch: 8 }, { wch: 60 }, { wch: 34 }];
-  guide["!views"] = [{ RTL: true }];
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, data, TEMPLATE_SHEET);
-  XLSX.utils.book_append_sheet(wb, guide, "راهنما");
-  XLSX.writeFile(wb, "قالب-ورود-تکالیف.xlsx");
-}
 
 export function ImportAssignmentsDialog({
   users,
@@ -108,7 +50,6 @@ export function ImportAssignmentsDialog({
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<ImportResultRow[]>([]);
   const [created, setCreated] = useState(0);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const validCount = built.filter((b) => b.ok).length;
   const invalidCount = built.length - validCount;
@@ -255,168 +196,13 @@ export function ImportAssignmentsDialog({
         </div>
       )}
 
-      {stage === "pick" && (
-        <div className="space-y-4">
-          {/* انتخاب فایل */}
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => fileRef.current?.click()}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                fileRef.current?.click();
-              }
-            }}
-            className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed border-cborder bg-ccard2 px-6 py-7 text-center transition-colors hover:border-cprimary/50"
-          >
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cprimary-soft text-cprimary">
-              <FileSpreadsheet size={22} aria-hidden />
-            </span>
-            <span className="text-[14.5px] font-extrabold">فایل اکسل را انتخاب کنید</span>
-            <span className="text-[12.5px] text-cmuted">فرمت‌های xlsx، xls و csv — حداکثر ۲۰۰ تکلیف در هر بار</span>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (f) void handleFile(f);
-              }}
-            />
-          </div>
-
-          {/* راهنمای ستون‌ها — همان قالب رسمی */}
-          <div className="rounded-2xl border border-cborder">
-            <div className="flex items-center justify-between gap-2 border-b border-cborder px-3.5 py-2.5">
-              <span className="text-[13.5px] font-extrabold">ستون‌های قالب</span>
-              <button
-                onClick={downloadTemplate}
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-cborder bg-ccard2 px-2.5 py-1.5 text-[12.5px] font-bold text-cprimary transition-colors hover:border-cprimary/50"
-              >
-                <Download size={13} aria-hidden />
-                دانلود قالب
-              </button>
-            </div>
-            <ul className="divide-y divide-cborder">
-              {(Object.keys(COL_GUIDE) as ImportRowKey[]).map((k) => (
-                <li key={k} className="flex items-start gap-2 px-3.5 py-2 text-[12.5px] leading-5">
-                  <span className="min-w-0 flex-1">
-                    <span className="font-extrabold text-ctext">{IMPORT_COLS[k]}</span>
-                    <span className={"ms-1.5 rounded-md px-1.5 py-0.5 text-[10.5px] font-bold " + (COL_GUIDE[k].req ? "bg-cdanger/10 text-cdanger" : "bg-ccard2 text-cmuted")}>
-                      {COL_GUIDE[k].req ? "الزامی" : "اختیاری"}
-                    </span>
-                    <span className="mt-0.5 block text-cmuted">{COL_GUIDE[k].hint}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
+      {stage === "pick" && <ImportPickStage onFile={handleFile} />}
 
       {stage === "preview" && (
-        <div className="space-y-3">
-          {/* خلاصهٔ وضعیت */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-1.5 rounded-full bg-csuccess/10 px-2.5 py-1 text-[12.5px] font-extrabold text-csuccess">
-              <CheckCircle2 size={13} aria-hidden />
-              {toFa(validCount)} ردیف آمادهٔ ثبت
-            </span>
-            {invalidCount > 0 && (
-              <span className="flex items-center gap-1.5 rounded-full bg-cdanger/10 px-2.5 py-1 text-[12.5px] font-extrabold text-cdanger">
-                <AlertTriangle size={13} aria-hidden />
-                {toFa(invalidCount)} ردیف نامعتبر — ثبت نمی‌شود
-              </span>
-            )}
-            <span className="text-[12px] text-cmuted">خطای هر ردیف زیر همان ردیف آمده است؛ اصلاح را در فایل انجام دهید و دوباره بارگذاری کنید.</span>
-          </div>
-
-          {/* جدول پیش‌نمایش */}
-          <div className="slim-scroll max-h-[46dvh] overflow-y-auto rounded-2xl border border-cborder">
-            <table className="w-full text-right text-[12.5px]">
-              <thead className="sticky top-0 bg-ccard2">
-                <tr>
-                  <th className="px-2.5 py-2 font-extrabold text-cmuted">#</th>
-                  <th className="px-2.5 py-2 font-extrabold text-cmuted">نوع</th>
-                  <th className="px-2.5 py-2 font-extrabold text-cmuted">موضوع</th>
-                  <th className="px-2.5 py-2 font-extrabold text-cmuted">مجریان</th>
-                  <th className="px-2.5 py-2 font-extrabold text-cmuted">مهلت</th>
-                  <th className="px-2.5 py-2 font-extrabold text-cmuted">وضعیت</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-cborder">
-                {rows.map((r, i) => {
-                  const b = built[i];
-                  const deadline = b.ok ? b.payload?.deadlineDate : r.deadlineDate || "—";
-                  const typeKey = mapDocType(r.type ?? "") === "empty" ? "council" : mapDocType(r.type ?? "");
-                  return (
-                    <tr key={i} className={b.ok ? "" : "bg-cdanger/5"}>
-                      <td className="num px-2.5 py-2 text-cmuted">{toFa(i + 1)}</td>
-                      <td className="shrink-0 px-2.5 py-2 text-[12px] font-bold text-cmuted">
-                        {typeKey ? DOC_TYPE_LABEL[typeKey] : "نامعتبر"}
-                      </td>
-                      <td className="max-w-[220px] truncate px-2.5 py-2 font-bold">{r.subject || r.session || "—"}</td>
-                      <td className="max-w-[160px] truncate px-2.5 py-2 text-cmuted">{r.executors || "—"}</td>
-                      <td className="num px-2.5 py-2 text-cmuted">{deadline}</td>
-                      <td className="min-w-[220px] px-2.5 py-2">
-                        {b.ok ? (
-                          <span className="flex items-center gap-1 font-extrabold text-csuccess">
-                            <CheckCircle2 size={13} aria-hidden />
-                            آماده
-                          </span>
-                        ) : (
-                          <span className="flex items-start gap-1.5 font-bold text-cdanger">
-                            <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden />
-                            <span className="min-w-0">{b.errors.join("؛ ")}</span>
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <ImportPreviewStage rows={rows} built={built} validCount={validCount} invalidCount={invalidCount} />
       )}
 
-      {stage === "done" && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-1.5 rounded-full bg-csuccess/10 px-3 py-1.5 text-[13.5px] font-extrabold text-csuccess">
-              <CheckCircle2 size={14} aria-hidden />
-              {toFa(created)} تکلیف ثبت و ابلاغ شد
-            </span>
-            {results.some((r) => !r.ok) && (
-              <span className="flex items-center gap-1.5 rounded-full bg-cdanger/10 px-3 py-1.5 text-[13.5px] font-extrabold text-cdanger">
-                <AlertTriangle size={14} aria-hidden />
-                {toFa(results.filter((r) => !r.ok).length)} ردیف ثبت نشد
-              </span>
-            )}
-          </div>
-          <ul className="slim-scroll max-h-[46dvh] space-y-1.5 overflow-y-auto rounded-2xl border border-cborder p-3">
-            {results.map((r) => (
-              <li key={r.index} className="flex items-start gap-2 text-[13px] leading-5">
-                {r.ok ? (
-                  <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-csuccess" aria-hidden />
-                ) : (
-                  <AlertTriangle size={14} className="mt-0.5 shrink-0 text-cdanger" aria-hidden />
-                )}
-                <span className="min-w-0">
-                  <span className="num me-1 text-cmuted">{toFa(r.index + 1)}.</span>
-                  <span className={"font-bold " + (r.ok ? "text-ctext" : "text-cdanger")}>
-                    {r.title || "—"}
-                  </span>
-                  {!r.ok && <span className="block text-cmuted">{r.errors?.join("؛ ")}</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {stage === "done" && <ImportDoneStage results={results} created={created} />}
     </AdminDialog>
   );
 }

@@ -11,42 +11,20 @@
 // کلید API فقط ماسک نمایش داده می‌شود و هرگز کامل به مرورگر برنمی‌گردد.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  CheckCircle2,
-  Copy,
-  Download,
-  Eraser,
-  FlaskConical,
-  HelpCircle,
-  KeyRound,
-  RefreshCw,
-  Save,
-  Smartphone,
-  Trash2,
-} from "lucide-react";
+import { CheckCircle2, FlaskConical } from "lucide-react";
 import { toast } from "sonner";
 import {
   fetchSmsSettings,
   sendSmsTest,
   setSmsDevice,
-  smsDeviceAgentUrl,
   updateSmsPanel,
   type SmsSettingsStatus,
 } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import { toFa } from "@/lib/format";
-import { AdminButton, AdminCard, AdminInput, Badge, CardHeader, Field, inputClass } from "../ui";
-
-function fmtRelative(iso: string | null): string {
-  if (!iso) return "—";
-  const diff = Date.now() - new Date(iso).getTime();
-  const min = Math.floor(diff / 60000);
-  if (min < 1) return "همین حالا";
-  if (min < 60) return `${toFa(min)} دقیقه پیش`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `${toFa(h)} ساعت پیش`;
-  return `${toFa(Math.floor(h / 24))} روز پیش`;
-}
+import { AdminButton, AdminCard, Badge, CardHeader, Field, inputClass } from "../ui";
+import { SmsSettingsPanel } from "./SmsSettingsPanel";
+import { SmsSettingsDevice } from "./SmsSettingsDevice";
 
 function modeBadge(mode: SmsSettingsStatus["mode"]) {
   if (mode === "panel") return <Badge tone="primary">پنل پیامک سازمانی</Badge>;
@@ -226,179 +204,29 @@ export function SmsSettingsCard() {
       </div>
 
       {/* ۱) پنل پیامک سازمانی */}
-      <div className="border-b border-cborder px-4 py-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
-            <KeyRound size={15} className="text-cprimary" aria-hidden />
-            پنل پیامک سازمانی
-          </p>
-          {status.panel.source === "db" && <Badge tone="primary">از تنظیمات (ذخیره‌شده)</Badge>}
-          {status.panel.source === "env" && <Badge tone="neutral">از متغیر محیطی سرور</Badge>}
-        </div>
-        <p className="mb-3 text-[12.5px] font-semibold leading-5 text-cmuted">
-          اگر پنل پیامکی خریداری کرده‌اید، آدرس سرویس و کلید را همین‌جا ذخیره کنید — دیگر نیازی به
-          تغییر تنظیمات سرور نیست. کلید فعلی{" "}
-          {status.panel.apiKeySet ? (
-            <span className="text-csuccess">ذخیره شده ({status.panel.apiKeyMasked})</span>
-          ) : (
-            <span className="text-cmuted">ذخیره نشده</span>
-          )}
-          .
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="آدرس سرویس ارسال (URL)" className="sm:col-span-2">
-            <AdminInput
-              dir="ltr"
-              inputMode="url"
-              placeholder="https://api.example.com/sms/send"
-              value={panelUrl}
-              onChange={(e) => setPanelUrl(e.target.value)}
-            />
-          </Field>
-          <Field
-            label="کلید API"
-            hint={status.panel.apiKeySet ? "خالی بماند = کلید فعلی حفظ می‌شود" : "توکن احراز هویت پنل"}
-          >
-            <AdminInput
-              dir="ltr"
-              type="password"
-              autoComplete="off"
-              placeholder={status.panel.apiKeySet ? status.panel.apiKeyMasked : "کلید API"}
-              value={panelKey}
-              onChange={(e) => setPanelKey(e.target.value)}
-            />
-          </Field>
-          <Field label="خط ارسال (اختیاری)">
-            <AdminInput
-              dir="ltr"
-              inputMode="numeric"
-              placeholder="+98... یا 1000..."
-              value={panelSender}
-              onChange={(e) => setPanelSender(e.target.value)}
-            />
-          </Field>
-        </div>
-        <div className="mt-3 flex flex-wrap justify-end gap-2">
-          {status.panel.source === "db" && (
-            <AdminButton busy={savingPanel} onClick={() => void savePanel(true)}>
-              <Eraser size={14} />
-              پاک کردن پیکربندی
-            </AdminButton>
-          )}
-          <AdminButton tone="primary" busy={savingPanel} disabled={!panelUrl.trim()} onClick={() => void savePanel(false)}>
-            <Save size={14} />
-            ذخیرهٔ پنل پیامک
-          </AdminButton>
-        </div>
-      </div>
+      <SmsSettingsPanel
+        panel={status.panel}
+        panelUrl={panelUrl}
+        setPanelUrl={setPanelUrl}
+        panelKey={panelKey}
+        setPanelKey={setPanelKey}
+        panelSender={panelSender}
+        setPanelSender={setPanelSender}
+        savingPanel={savingPanel}
+        onSave={(clear) => void savePanel(clear)}
+      />
 
       {/* ۲) پل دستگاه */}
-      <div className="border-b border-cborder px-4 py-4">
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
-            <Smartphone size={15} className="text-cprimary" aria-hidden />
-            پل دستگاه — ارسال با سیم‌کارت گوشی شخصی
-          </p>
-          {device.deviceEnabled &&
-            (device.deviceOnline ? <Badge tone="success">● متصل</Badge> : <Badge tone="warn">آفلاین</Badge>)}
-        </div>
-
-        {!device.deviceEnabled ? (
-          <>
-            <p className="text-[12.5px] font-semibold leading-5 text-cmuted">
-              پیامک‌ها با سیم‌کارت گوشی اندروید خودتان ارسال می‌شود — بدون خرید پنل پیامکی و بدون هیچ
-              سرویس واسط. هزینهٔ هر پیامک طبق تعرفهٔ سیم‌کارت شماست.
-            </p>
-            <div className="mt-3 flex justify-end">
-              <AdminButton tone="primary" busy={busyDevice === "enable"} onClick={() => void deviceAct("enable")}>
-                <Smartphone size={14} />
-                فعال‌سازی پل دستگاه
-              </AdminButton>
-            </div>
-          </>
-        ) : (
-          <div className="space-y-2.5">
-            <div className="grid grid-cols-2 gap-2 text-[12.5px] font-semibold sm:grid-cols-3">
-              <p className="rounded-lg border border-cborder bg-ccard2 px-3 py-2">
-                آخرین ارتباط: <span className="text-csoft">{fmtRelative(device.deviceLastSeen)}</span>
-              </p>
-              <p className="num rounded-lg border border-cborder bg-ccard2 px-3 py-2">
-                در صف ارسال: <span className="text-csoft">{toFa(device.pendingCount)}</span>
-              </p>
-              <p className="rounded-lg border border-cborder bg-ccard2 px-3 py-2 max-sm:col-span-2">
-                فعال بودن پل: <span className={device.deviceOnline ? "text-csuccess" : "text-cwarn"}>{device.deviceOnline ? "در حال برداشت صف" : "در انتظار اتصال گوشی"}</span>
-              </p>
-            </div>
-
-            <div className="rounded-lg border border-cborder bg-ccard2 px-3 py-2.5">
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <p className="text-[12px] font-bold text-cmuted">توکن دستگاه</p>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void copyToken()}
-                    className="inline-flex items-center gap-1 rounded-lg border border-cborder bg-ccard px-2 py-1 text-[11.5px] font-bold text-csoft transition-colors hover:text-cprimary"
-                  >
-                    <Copy size={12} aria-hidden />
-                    کپی
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowToken((v) => !v)}
-                    className="rounded-lg border border-cborder bg-ccard px-2 py-1 text-[11.5px] font-bold text-csoft transition-colors hover:text-cprimary"
-                  >
-                    {showToken ? "پنهان" : "نمایش"}
-                  </button>
-                </div>
-              </div>
-              <p dir="ltr" className="truncate text-left font-mono text-[12px] text-csoft">
-                {showToken ? device.deviceToken : "•".repeat(Math.min(40, device.deviceToken?.length ?? 0))}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap justify-end gap-2">
-              <AdminButton onClick={() => setShowHelp((v) => !v)}>
-                <HelpCircle size={14} />
-                راهنمای فعال‌سازی
-              </AdminButton>
-              <AdminButton busy={busyDevice === "regenerate"} onClick={() => void deviceAct("regenerate")}>
-                <RefreshCw size={14} />
-                بازتولید توکن
-              </AdminButton>
-              <AdminButton tone="danger" busy={busyDevice === "disable"} onClick={() => void deviceAct("disable")}>
-                <Trash2 size={14} />
-                غیرفعال‌سازی
-              </AdminButton>
-              <AdminButton tone="primary" onClick={() => window.open(smsDeviceAgentUrl(), "_blank")}>
-                <Download size={14} />
-                دانلود اسکریپت عامل
-              </AdminButton>
-            </div>
-
-            {showHelp && (
-              <div className="space-y-2.5">
-                <div className="rounded-lg border border-csuccess/40 bg-csuccess/10 px-3.5 py-3 text-[12.5px] font-bold leading-6 text-csuccess">
-                  راه آسان (پیشنهادی): آخرین نسخهٔ برنامهٔ اندروید (APK) را نصب کنید — در تنظیمات
-                  برنامه فقط «فعال‌سازی روی این گوشی» را لمس کنید. تمام تنظیمات درگاه خودکار انجام
-                  می‌شود و نیازی به Termux و اسکریپت نیست.
-                </div>
-                <ol className="list-inside list-decimal space-y-1 rounded-lg border border-cborder bg-ccard2 px-3.5 py-3 text-[12.5px] font-semibold leading-6 text-csoft">
-                  <li>Termux را از F-Droid یا GitHub نصب کنید (نسخهٔ Play Store قدیمی است).</li>
-                  <li>Termux:API را نیز از همان منبع نصب کنید.</li>
-                  <li>
-                    در Termux بنویسید: <span dir="ltr" className="font-mono">pkg install -y termux-api jq</span>
-                  </li>
-                  <li>در تنظیمات اندروید به Termux:API مجوز SMS بدهید و سیم‌کارت پیش‌فرض پیامک را انتخاب کنید.</li>
-                  <li>
-                    اسکریپت عامل را دانلود و اجرا کنید: <span dir="ltr" className="font-mono">bash sms-device-agent.sh</span>
-                  </li>
-                  <li>دستگاه در همین کارت «متصل» نمایش داده می‌شود و پیامک‌ها خودکار ارسال می‌شود.</li>
-                </ol>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      <SmsSettingsDevice
+        device={device}
+        busyDevice={busyDevice}
+        showToken={showToken}
+        setShowToken={setShowToken}
+        showHelp={showHelp}
+        setShowHelp={setShowHelp}
+        onDeviceAct={(action) => void deviceAct(action)}
+        onCopyToken={() => void copyToken()}
+      />
 
       {/* ۳) پیامک آزمایشی */}
       <div className="px-4 py-4">

@@ -3,6 +3,7 @@
 // پنجرهٔ اختصاصی «دستورات شفاهی» — قالب مشترک صفحات اختصاصی تکالیف
 // ساختار: سربرگ + چیپ‌های شاخص (کلیک = فیلتر) + جستجو/فیلتر + فهرست (کارت/جدول) + گزارش
 // وضعیت دستور: باز، در حال انجام (نتیجه ثبت‌شده)، تکمیل‌شده، دارای تأخیر (بی‌نتیجه و مهلت‌گذشته).
+// (ثابت‌ها/کمکی‌ها در VerbalCommandsMeta، گزارش‌ها در VerbalCommandsReports)
 
 import { useMemo, useState } from "react";
 import { MessageSquareQuote, Plus } from "lucide-react";
@@ -10,47 +11,17 @@ import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { hasAnyPerm } from "@/lib/menu-registry";
 import { useMe, usePersonLookup } from "@/hooks/use-people";
-import { IMPORTANCE_LABEL, type Assignment, type DocType } from "@/lib/types";
+import { IMPORTANCE_LABEL, type DocType } from "@/lib/types";
 import { queryAssignments, verbalStateOf, averageHandlingDaysForVerbal, type AssignmentQuery } from "@/lib/assignment-query";
-import { dateToKey, diffDaysKeys, parseJKey, fmtJDate } from "@/lib/jalali";
+import { dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { toFa, fmtTime } from "@/lib/format";
 import { deadlineInfo } from "@/lib/deadlines";
 import { useNow } from "@/hooks/use-now";
 import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
 import { readRf, readDg } from "@/lib/url-route";
 import { AssignmentList, KpiChip, ListToolbar, SearchInput, type AssignmentRowSpec, ListEmptyState } from "./shared";
-
-type Period = "week" | "month" | "quarter" | "all";
-type StateFilter = "all" | "open" | "in_progress" | "completed" | "late";
-
-const PERIODS: { key: Period; label: string }[] = [
-  { key: "week", label: "این هفته" },
-  { key: "month", label: "این ماه" },
-  { key: "quarter", label: "سه ماهه" },
-  { key: "all", label: "همه" },
-];
-
-const STATE_FILTERS: { key: Exclude<StateFilter, "all">; label: string; tone: "warn" | "primary" | "success" | "late" }[] = [
-  { key: "open", label: "باز", tone: "warn" },
-  { key: "in_progress", label: "در حال انجام", tone: "primary" },
-  { key: "completed", label: "تکمیل‌شده", tone: "success" },
-  { key: "late", label: "دارای تأخیر", tone: "late" },
-];
-
-/** آیا تاریخ ثبت در بازهٔ انتخابی است؟ (همه = بدون محدودیت) */
-function inPeriod(a: Assignment, period: Period, todayKey: string): boolean {
-  if (period === "all") return true;
-  if (period === "week") {
-    const d = diffDaysKeys(a.regDateKey, todayKey);
-    return d >= -6 && d <= 0;
-  }
-  const reg = parseJKey(a.regDateKey);
-  const now = parseJKey(todayKey);
-  if (period === "month") return reg.jy === now.jy && reg.jm === now.jm;
-  const cur = now.jy * 12 + (now.jm - 1);
-  const r = reg.jy * 12 + (reg.jm - 1);
-  return r <= cur && r >= cur - 2;
-}
+import { PERIODS, STATE_FILTERS, inPeriod, type Period, type StateFilter } from "./VerbalCommandsMeta";
+import { VerbalAvgHandlingSection, VerbalOwnerSection, VerbalTrendSection } from "./VerbalCommandsReports";
 
 export function VerbalCommandsPane({
   onOpenDetail,
@@ -325,61 +296,11 @@ export function VerbalCommandsPane({
       />
 
       {/* ۴) گزارش اختصاصی */}
-      <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="text-[14px] font-extrabold">میانگین زمان رسیدگی</h3>
-        <p className="mt-1 text-[11.5px] leading-4 text-cmuted">
-          مبنای محاسبه: دستورهای خاتمه‌یافتهٔ همین فهرست؛ فاصلهٔ تاریخ صدور تا خاتمه. رکورد بدون تاریخ خاتمه وارد محاسبه نمی‌شود.
-        </p>
-        <p className="num mt-2 text-[22px] font-extrabold text-ctext">
-          {avgHandling != null ? `${toFa(avgHandling)} روز` : "دادهٔ کافی نیست"}
-        </p>
-      </section>
+      <VerbalAvgHandlingSection avgHandling={avgHandling} />
 
-      <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="text-[14px] font-extrabold">توزیع بر اساس مسئول اجرا</h3>
-        {byOwner.length === 0 ? (
-          <p className="py-3 text-center text-[12.5px] text-cmuted">داده‌ای برای نمایش نیست</p>
-        ) : (
-          <div className="mt-2 space-y-1.5">
-            {byOwner.slice(0, 6).map((row) => (
-              <button
-                key={row.id}
-                type="button"
-                onClick={() => setDg(row.id)}
-                className="flex w-full items-center gap-2 text-right"
-              >
-                <span className="w-24 shrink-0 truncate text-[12px] font-bold text-ctext">{personById(row.id).name}</span>
-                <span className="h-2 flex-1 overflow-hidden rounded-full bg-cmuted/15">
-                  <span className="block h-full rounded-full bg-cprimary" style={{ width: `${(row.count / maxOwner) * 100}%` }} />
-                </span>
-                <span className="num w-5 shrink-0 text-left text-[11.5px] font-bold text-cmuted">{toFa(row.count)}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
+      <VerbalOwnerSection byOwner={byOwner} maxOwner={maxOwner} personById={personById} onPick={setDg} />
 
-      <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-3.5">
-        <h3 className="text-[14px] font-extrabold">روند ثبت و تکمیل — ۶ هفته اخیر</h3>
-        <div className="mt-3 flex items-end gap-3">
-          {trend.map((t) => (
-            <div key={t.label} className="flex flex-1 flex-col items-center">
-              <span className="num h-5 text-[12.5px] font-extrabold text-ctext">
-                {toFa(t.regs)}/{toFa(t.completed)}
-              </span>
-              <div className="flex h-24 w-full items-end gap-1" role="img" aria-label={`ثبت: ${t.regs}، تکمیل: ${t.completed} — ${t.label}`}>
-                <span className="w-full rounded-t-md bg-cprimary" style={{ height: `${Math.max((t.regs / maxTrend) * 95, 2)}%`, minHeight: 2 }} />
-                <span className="w-full rounded-t-md bg-csuccess" style={{ height: `${Math.max((t.completed / maxTrend) * 95, 2)}%`, minHeight: 2 }} />
-              </div>
-              <span className="mt-1.5 text-center text-[11px] leading-4 text-cmuted">{t.label}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 flex items-center justify-center gap-4 text-[11px] text-cmuted">
-          <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm bg-cprimary" /> ثبت دستور</span>
-          <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm bg-csuccess" /> تکمیل</span>
-        </div>
-      </section>
+      <VerbalTrendSection trend={trend} maxTrend={maxTrend} />
     </div>
   );
 }

@@ -1,0 +1,194 @@
+"use client";
+
+// ردیف فهرست تکالیف — کارت موبایل + جدول دسکتاپ (استخراج‌شده از shared)
+
+import type { ReactNode } from "react";
+import { toFa } from "@/lib/format";
+import { Avatar } from "@/components/app/Avatar";
+import { ProgressRing } from "@/components/shared/ProgressRing";
+import type { Person } from "@/lib/types";
+import { StatusChip, chipToneClass, type ChipTone } from "./shared-chips";
+
+// ---------------- ردیف فهرست (کارت موبایل + جدول دسکتاپ) ----------------
+
+export interface AssignmentRowSpec {
+  id: string;
+  title: string;
+  /** خط توضیح نوع‌محور: فرستنده→گیرنده / مرجع تصویب / صادرکننده / شماره */
+  meta?: string;
+  /** برچسب کوتاه کنار عنوان (شماره نامه/اندیکاتور) */
+  badge?: string;
+  dg: Person;
+  /** تعداد کل مجریان — بیش از یکی یعنی تکلیف چندمجری و چیپ «+N مجری» نمایش داده می‌شود */
+  execCount?: number;
+  ccCount: number;
+  /** وضعیت اصلی نوع‌محور */
+  statusLabel: string;
+  statusTone: ChipTone;
+  /** مهلت به متن فارسی */
+  deadlineText: string;
+  deadlineTone: "ok" | "soon" | "late";
+  progress: number;
+  /** آخرین اقدام/پاسخ ثبت‌شده — اگر داده باشد */
+  lastAction?: string;
+  /** چیپ‌های کوچک اضافه (مثل شمارش رؤیت ابلاغیه) */
+  extraChips?: { label: string; tone: ChipTone }[];
+  /** عمل مستقیم پرتکرار روی ردیف — حداکثر دو دکمه؛ بقیه در جزئیات */
+  rowActions?: { label: string; onClick: () => void; tone?: "primary" | "success" | "danger" }[];
+}
+
+export function AssignmentList({
+  rows,
+  view,
+  onOpenDetail,
+  columns,
+  emptyState,
+}: {
+  rows: AssignmentRowSpec[];
+  view: "cards" | "table";
+  onOpenDetail: (id: string) => void;
+  /** ستون‌های اضافی جدول دسکتاپ (مثل فرستنده/گیرنده) */
+  columns?: { key: string; label: string; render: (r: AssignmentRowSpec) => ReactNode }[];
+  emptyState: ReactNode;
+}) {
+  if (rows.length === 0) return <>{emptyState}</>;
+  if (view === "table") {
+    return <Table rows={rows} onOpenDetail={onOpenDetail} columns={columns} />;
+  }
+  return (
+    <div className="space-y-2 pt-1">
+      {rows.map((r) => (
+        <RowCard key={r.id} row={r} onOpenDetail={onOpenDetail} />
+      ))}
+    </div>
+  );
+}
+
+function RowCard({ row, onOpenDetail }: { row: AssignmentRowSpec; onOpenDetail: (id: string) => void }) {
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-cborder bg-ccard2 text-right transition-transform active:scale-[0.985]">
+      <button type="button" onClick={() => onOpenDetail(row.id)} className="block w-full p-3.5 pl-4 text-right" aria-label={`جزئیات ${row.title}`}>
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="min-w-0 flex-1 text-[15.5px] font-bold leading-6">{row.title}</h3>
+          {row.progress > 0 && <ProgressRing value={row.progress} size={40} stroke={4} />}
+          {row.badge && (
+            <span className="num shrink-0 rounded-full bg-ccard px-2 py-0.5 text-[11px] font-bold text-cmuted">{row.badge}</span>
+          )}
+        </div>
+        {row.meta && <p className="mt-1 truncate text-[12.5px] text-cmuted">{row.meta}</p>}
+        <div className="mt-2 flex items-center gap-1.5">
+          <Avatar name={row.dg.name} color={row.dg.color} src={row.dg.photo} size={20} />
+          <span className="min-w-0 flex-1 truncate text-[12.5px] text-cmuted">{row.dg.name}</span>
+          {row.execCount !== undefined && row.execCount > 1 && (
+            <span className="num shrink-0 rounded-full bg-cprimary-soft px-2 py-0.5 text-[11px] font-bold text-cprimary">
+              +{toFa(row.execCount - 1)} مجری
+            </span>
+          )}
+          {row.ccCount > 0 && <span className="num shrink-0 text-[11.5px] text-cmuted">+{toFa(row.ccCount)}</span>}
+        </div>
+
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <StatusChip label={row.statusLabel} tone={row.statusTone} />
+          <span className={"num rounded-full px-2 py-0.5 text-[11.5px] font-bold " + chipToneClass(row.deadlineTone === "ok" ? "ok" : row.deadlineTone === "soon" ? "soon" : "late")}>
+            {row.deadlineText}
+          </span>
+          {row.extraChips?.map((c) => (
+            <StatusChip key={c.label} label={c.label} tone={c.tone} />
+          ))}
+        </div>
+
+
+        {row.lastAction && (
+          <p className="mt-2 truncate border-t border-cborder/60 pt-2 text-[12px] text-cmuted" title={row.lastAction}>
+            <span className="font-bold text-csoft">آخرین اقدام: </span>
+            {row.lastAction}
+          </p>
+        )}
+      </button>
+      {row.rowActions && row.rowActions.length > 0 && (
+        <div className="flex gap-2 border-t border-cborder/60 px-3.5 py-2">
+          {row.rowActions.map((act) => (
+            <button
+              key={act.label}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                act.onClick();
+              }}
+              className={
+                "min-h-[38px] flex-1 rounded-lg border text-[12.5px] font-bold transition-colors " +
+                (act.tone === "danger"
+                  ? "border-cdanger/50 bg-cdanger/5 text-cdanger hover:bg-cdanger/10"
+                  : act.tone === "success"
+                    ? "border-csuccess/50 bg-csuccess/10 text-csuccess hover:bg-csuccess/20"
+                    : "border-cprimary/50 bg-cprimary-soft text-cprimary hover:bg-cprimary/20")
+              }
+            >
+              {act.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Table({
+  rows,
+  onOpenDetail,
+  columns,
+}: {
+  rows: AssignmentRowSpec[];
+  onOpenDetail: (id: string) => void;
+  columns?: { key: string; label: string; render: (r: AssignmentRowSpec) => ReactNode }[];
+}) {
+  return (
+    <div className="slim-scroll mt-1 overflow-x-auto rounded-2xl border border-cborder bg-ccard2">
+      <table className="w-full min-w-[640px] border-collapse text-right text-[12.5px]">
+        <thead>
+          <tr className="border-b border-cborder bg-ccard text-[11.5px] text-cmuted">
+            <th className="px-2.5 py-2 font-bold">موضوع</th>
+            <th className="px-2.5 py-2 font-bold">مسئول</th>
+            {columns?.map((c) => (
+              <th key={c.key} className="px-2.5 py-2 font-bold">{c.label}</th>
+            ))}
+            <th className="px-2.5 py-2 font-bold">پیشرفت</th>
+            <th className="px-2.5 py-2 font-bold">وضعیت</th>
+            <th className="px-2.5 py-2 font-bold">مهلت</th>
+            <th className="px-2.5 py-2 font-bold">آخرین اقدام</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr
+              key={r.id}
+              onClick={() => onOpenDetail(r.id)}
+              className="cursor-pointer border-b border-cborder/50 transition-colors last:border-b-0 hover:bg-ccard"
+            >
+              <td className="max-w-[220px] px-2.5 py-2">
+                <span className="block truncate font-semibold">{r.title}</span>
+                {r.badge && <span className="num text-[10.5px] text-cmuted">{r.badge}</span>}
+              </td>
+              <td className="whitespace-nowrap px-2.5 py-2 text-cmuted">{r.dg.name}</td>
+              {columns?.map((c) => (
+                <td key={c.key} className="px-2.5 py-2">{c.render(r)}</td>
+              ))}
+              <td className="px-2.5 py-2">
+                {r.progress > 0 ? <ProgressRing value={r.progress} size={34} stroke={3.5} /> : <span className="text-cmuted">—</span>}
+              </td>
+              <td className="px-2.5 py-2">
+                <StatusChip label={r.statusLabel} tone={r.statusTone} />
+              </td>
+              <td className={"num whitespace-nowrap px-2.5 py-2 font-bold " + (r.deadlineTone === "late" ? "text-cdanger" : r.deadlineTone === "soon" ? "text-cwarn" : "text-cmuted")}>
+                {r.deadlineText}
+              </td>
+              <td className="max-w-[160px] px-2.5 py-2">
+                <span className="block truncate text-cmuted" title={r.lastAction || ""}>{r.lastAction || "—"}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
