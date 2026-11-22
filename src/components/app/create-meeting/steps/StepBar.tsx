@@ -33,8 +33,6 @@ export function StepBar({
           const active = i === step;
           // مرحلهٔ اختیاری بدون تکمیل هم «آماده» حساب می‌شود
           const done = i < step && (stepOk[i] || i === optionalIdx);
-          const blocked = i > step && !stepOk.slice(0, i).every((ok, k) => ok || k === optionalIdx);
-          const Icon = s.icon;
           return (
             <li key={s.key} className="flex min-w-0 flex-1 items-center">
               <button

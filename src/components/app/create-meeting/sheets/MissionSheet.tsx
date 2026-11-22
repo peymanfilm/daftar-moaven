@@ -4,7 +4,6 @@ import { Check } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { fmtJDate } from "@/lib/jalali";
 import { Sheet } from "../../Pickers";
-import React from "react";
 
 export interface MissionSheetProps {
   open: boolean;

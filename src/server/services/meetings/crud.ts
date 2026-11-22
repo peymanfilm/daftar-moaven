@@ -3,26 +3,12 @@ import type { MeetingStatus, MeetingType, ParticipantRole, ParticipantStatus, Pr
 import { prisma } from "@/lib/db";
 import { ApiError } from "../../http";
 import { canManage, meetingVisibility, type Viewer } from "../../scope";
-import { keyToDateUTC, dateUTCToKey, todayKey, meetingStartUTC } from "../../date";
+import { keyToDateUTC, dateUTCToKey } from "../../date";
 import type { CreateMeetingInput } from "../../validators";
 import { resolveLocationId } from "../locations";
-import { normalizeMobile } from "../../sms";
 import { maybeAutoScheduleReminder } from "../meeting-sms";
 import { computeReminderSendAt, dedupeGuests, recurrenceInstanceDateKeys } from "./recurrence";
 
-const TYPE_LEGACY_MAP: Record<string, MeetingType> = {
-  urgent: "internal_external_deputy",
-  internal: "internal_deputy",
-  guest: "internal_applicant",
-  prayer: "internal_training",
-  teaching: "internal_teaching",
-  council: "internal_presidency",
-};
-
-/**Get the new MeetingType from a potential old value */
-function mapType(type?: string): MeetingType | undefined {
-  return type ? (TYPE_LEGACY_MAP[type] ?? (type as MeetingType)) : undefined;
-}
 
 /**
  * محدودیت دعوت برای غیر-دفتری‌ها: مدیرکل فقط برای خودش رویداد ثبت می‌کند، پس

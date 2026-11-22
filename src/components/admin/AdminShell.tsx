@@ -8,27 +8,27 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  House,
-  LayoutDashboard,
-  Users,
-  BookUser,
-  CalendarDays,
-  CalendarRange,
-  ClipboardList,
-  ListChecks,
-  Plane,
-  Bell,
-  MapPin,
-  Settings2,
-  BarChart3,
-  TrendingUp,
-  ShieldCheck,
-  LogOut,
-  RefreshCw,
-  Sun,
-  Moon,
-  Menu,
-  X,
+ House,
+ LayoutDashboard,
+ Users,
+ BookUser,
+ CalendarDays,
+ CalendarRange,
+ ClipboardList,
+ ListChecks,
+ Plane,
+ Bell,
+ MapPin,
+ Settings2,
+ BarChart3,
+ TrendingUp,
+ ShieldCheck,
+ LogOut,
+ RefreshCw,
+ Sun,
+ Moon,
+ Menu,
+ X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { fetchMe, logoutSession, type ServerUser } from "@/lib/endpoints";
@@ -49,15 +49,12 @@ import { StatisticsTab } from "./tabs/StatisticsTab";
 import { AccessTab, EffectiveDialog } from "./tabs/AccessTab";
 import { AdminCard } from "./ui";
 import {
-  MENU_GROUP_LABEL,
-  MENU_ITEMS,
-  canEnterAdminPanel,
-  hasAnyPerm,
-  menuItemAllowed,
-  menuItemById,
-  visibleMenuItems,
-  type MenuItemDef,
-} from "@/lib/menu-registry";
+ MENU_GROUP_LABEL,
+ MENU_ITEMS,
+ canEnterAdminPanel,
+ menuItemAllowed,
+ menuItemById,
+  visibleMenuItems } from "@/lib/menu-registry";
 
 export type AdminTabKey =
   | "home"

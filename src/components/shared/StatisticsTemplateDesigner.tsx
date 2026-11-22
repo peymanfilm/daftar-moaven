@@ -20,45 +20,34 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  BookOpenCheck,
-  ChevronDown,
-  ChevronLeft,
-  ChevronUp,
-  CornerDownLeft,
-  Eye,
-  FileStack,
-  FolderPlus,
-  Plus,
-  RefreshCw,
-  Save,
-  Send,
-  Trash2,
-  TriangleAlert,
-} from "lucide-react";
+ ChevronDown,
+ ChevronLeft,
+ ChevronUp,
+ CornerDownLeft,
+ Eye,
+ FileStack,
+ FolderPlus,
+ Plus,
+ RefreshCw,
+ Save,
+ Send,
+  Trash2 } from "lucide-react";
 import { apiRequest, errorMessage } from "@/lib/api";
 import { toFa } from "@/lib/format";
 import {
-  directChildren,
-  hasDuplicateSibling,
-  indexTemplate,
-  pathLabel,
-  validateTemplate,
-  type TemplateField,
-  type TemplateNode,
-} from "@/lib/statistics-template";
+ directChildren,
+ hasDuplicateSibling,
+ validateTemplate,
+  type TemplateNode } from "@/lib/statistics-template";
 import {
-  BackButton,
-  ContinueButton,
-  EmptyState,
-  InlineNotice,
-  StepBar,
-  uiCard,
-  uiField,
-  uiLabel,
-  uiPrimary,
-  uiQuiet,
-  uiSecondary,
-} from "@/components/shared/statistics-ui";
+ EmptyState,
+ InlineNotice,
+ uiCard,
+ uiField,
+ uiLabel,
+ uiPrimary,
+ uiQuiet,
+  uiSecondary } from "@/components/shared/statistics-ui";
 
 import { nextFieldKey, newNodeId, type DraftField, type DraftNode, type ListResponse, type TemplateDto } from "./statistics/designer/meta";
 export function StatisticsTemplateDesigner({ onPreview }: { onPreview?: (templateId: string) => void }) {

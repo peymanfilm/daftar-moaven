@@ -4,27 +4,27 @@
 
 import { useMemo, useRef, useState } from "react";
 import {
-  AlarmClock,
-  Bookmark,
-  CalendarDays,
-  ChevronRight,
-  Clock,
-  MapPin,
-  Lock,
-  CheckCircle2,
-  XCircle,
-  ShieldCheck,
-  MessageSquareText,
-  StickyNote,
-  Trash2,
-  Pencil,
-  RotateCcw,
-  Coffee,
-  Network,
-  ScrollText,
-  Send,
-  Users,
-  Copy,
+ AlarmClock,
+ Bookmark,
+ CalendarDays,
+ ChevronRight,
+ Clock,
+ MapPin,
+ Lock,
+ CheckCircle2,
+ XCircle,
+ ShieldCheck,
+ MessageSquareText,
+ StickyNote,
+ Trash2,
+ Pencil,
+ RotateCcw,
+ Coffee,
+ Network,
+ ScrollText,
+ Send,
+ Users,
+ Copy,
 } from "lucide-react";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/api";
@@ -65,7 +65,6 @@ export function MeetingDetailScreen({
   const markMeetingDone = useApp((s) => s.markMeetingDone);
   const respondToMeeting = useApp((s) => s.respondToMeeting);
   const deleteMeeting = useApp((s) => s.deleteMeeting);
-  const settings = useApp((s) => s.settings);
   const personById = usePersonLookup();
   // مجوز مدیریت رویداد: دفتر (رئیس/مسئول دفتر) یا سازندهٔ همان رویداد.
   // گرداننده/شرکت‌کننده بودن به‌تنهایی مجوز ویرایش یا لغو نیست.

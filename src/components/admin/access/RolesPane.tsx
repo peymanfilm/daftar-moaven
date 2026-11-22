@@ -3,17 +3,17 @@
 // پن نقش‌ها و مجوزها + دیالوگ ذخیرهٔ مجوزها — از AccessTab جدا شده (طرح تقسیم، ردیف ۲)
 import { useCallback, useMemo, useState } from "react";
 import {
-  ChevronDown,
-  Layers,
-  Lock,
-  Minus,
-  Plus,
-  RotateCcw,
-  Search,
-  SlidersHorizontal,
-  UserRound,
-  Users,
-  X,
+ ChevronDown,
+ Layers,
+ Lock,
+ Minus,
+ Plus,
+ RotateCcw,
+ Search,
+ SlidersHorizontal,
+ UserRound,
+ Users,
+ X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/api";
@@ -21,13 +21,13 @@ import { toFaDigits as toFa } from "@/lib/digits";
 import { patchRolePermissions, type AccessOverview } from "@/lib/admin-api";
 import { AdminButton, AdminDialog, AdminInput, AdminTextarea, EmptyState } from "../ui";
 import {
-  GROUP_ICON,
-  Metric,
-  PermBadge,
-  ROLE_EFFECT_HINT,
-  ROLE_META,
-  Switch,
-  type PermState,
+ GROUP_ICON,
+ Metric,
+ PermBadge,
+ ROLE_EFFECT_HINT,
+ ROLE_META,
+ Switch,
+ type PermState,
 } from "./shared";
 function SavePermissionsDialog({
   role,
@@ -212,9 +212,7 @@ export function RolesPane({ overview, onChanged }: { overview: AccessOverview; o
   }).length;
   const pct = perms.length ? Math.round((onCount / perms.length) * 100) : 0;
   const meta = ROLE_META[role];
-  const RoleIcon = meta?.icon ?? UserRound;
   const roleColor = meta?.color ?? "var(--text-soft)";
-  const roleSoft = meta?.soft ?? "color-mix(in srgb, var(--text-soft) 12%, transparent)";
 
   /** پرش نرم به گروه مجوز */
   const jumpToGroup = (key: string) => {

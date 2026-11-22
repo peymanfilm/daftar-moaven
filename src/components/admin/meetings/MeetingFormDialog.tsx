@@ -8,54 +8,54 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle,
-  Bookmark,
-  Building2,
-  CalendarClock,
-  CalendarDays,
-  Check,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Circle,
-  Clock3,
-  Coffee,
-  Globe,
-  GraduationCap,
-  ListChecks,
-  MapPin,
-  Network,
-  Plus,
-  Repeat,
-  Search,
-  Settings2,
-  Tag,
-  UserPlus,
-  Users,
-  X,
+ AlertTriangle,
+ Bookmark,
+ Building2,
+ CalendarClock,
+ CalendarDays,
+ Check,
+ CheckCircle2,
+ ChevronLeft,
+ ChevronRight,
+ Circle,
+ Clock3,
+ Coffee,
+ Globe,
+ GraduationCap,
+ ListChecks,
+ MapPin,
+ Network,
+ Plus,
+ Repeat,
+ Search,
+ Settings2,
+ Tag,
+ UserPlus,
+ Users,
+ X,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  createMeeting,
-  createMeetingTemplate,
-  createOrgUnit,
-  fetchMeetingTemplates,
-  fetchOrgUnits,
-  touchMeetingTemplate,
-  updateMeeting,
-  type AdminLocation,
-  type MeetingTemplate,
-  type OrgUnit,
+ createMeeting,
+ createMeetingTemplate,
+ createOrgUnit,
+ fetchMeetingTemplates,
+ fetchOrgUnits,
+ touchMeetingTemplate,
+ updateMeeting,
+ type AdminLocation,
+ type MeetingTemplate,
+ type OrgUnit,
 } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import {
-  meetingBadgeLabel,
-  type Meeting,
-  type MeetingScope,
-  type MeetingType,
-  type MealType,
-  type Mission,
-  type ParticipantRole,
+ meetingBadgeLabel,
+ type Meeting,
+ type MeetingScope,
+ type MeetingType,
+ type MealType,
+ type Mission,
+ type ParticipantRole,
 } from "@/lib/types";
 import { MEAL_TYPE_LABEL } from "@/lib/sms-templates";
 import type { ServerUser } from "@/lib/endpoints";
@@ -65,24 +65,24 @@ import { norm } from "@/lib/persian";
 import { clockToMin, fmtTime, minToClock, toFa } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/app/Pickers";
 import {
-  CATEGORIES,
-  DURATIONS,
-  JALASEH_SUBTYPES,
-  SUBTYPE_SHORT,
-  TYPE_FOR,
-  categoryOf,
-  durationChipLabel,
-  type TopCategory,
+ CATEGORIES,
+ DURATIONS,
+ JALASEH_SUBTYPES,
+ SUBTYPE_SHORT,
+ TYPE_FOR,
+ categoryOf,
+ durationChipLabel,
+ type TopCategory,
 } from "@/components/app/create-meeting/config";
 import { pushBackHandler } from "@/lib/back-handler";
 import {
-  AdminButton,
-  AdminInput,
-  AdminSelect,
-  AdminTextarea,
-  Badge,
-  Field,
-  inputClass,
+ AdminButton,
+ AdminInput,
+ AdminSelect,
+ AdminTextarea,
+ Badge,
+ Field,
+ inputClass,
 } from "../ui";
 import { TimeField } from "../TimeField";
 import { GuestsEditor, type GuestRow } from "./GuestsEditor";
@@ -238,7 +238,6 @@ export function MeetingFormDialog({
     setStep(target);
   };
 
-  const stepReady = step !== 1 || requiredOk;
   const goNext = () => {
     if (!stepOk[step]) {
       setShowErrors(true);

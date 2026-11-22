@@ -3,7 +3,7 @@
 // پنل «آرشیو» — بانک سوابق و آرشیو مختومه (صفحه ۱۴ طرح، فاز ۲)
 // جستجو (شماره/موضوع/مدیرکل) + بازهٔ تاریخ خاتمه + بازگشایی دو-مرحله‌ای تکلیف
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo,  useState } from "react";
 import { Archive, CalendarDays, CheckCircle2, RotateCcw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";

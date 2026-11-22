@@ -10,7 +10,7 @@ import { Sheet } from "../Pickers";
 import { fetchMeetingReminders, setMeetingReminders } from "@/lib/endpoints";
 import { errorMessage } from "@/lib/api";
 import type { Meeting, ReminderInput, SmsReminder } from "@/lib/types";
-import { REMINDER_KIND_LABEL, computeReminderSendAtMs, toFa } from "@/lib/sms-templates";
+import { REMINDER_KIND_LABEL, computeReminderSendAtMs } from "@/lib/sms-templates";
 import { dateToKey, fmtJDateLong } from "@/lib/jalali";
 import { fmtTime } from "@/lib/format";
 

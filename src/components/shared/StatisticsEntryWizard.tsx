@@ -11,31 +11,27 @@ import { apiRequest, errorMessage } from "@/lib/api";
 import { toFa } from "@/lib/format";
 import { isNative, saveNativeTemplate } from "@/lib/native";
 import {
-  readStatsRows,
-  statsColumns,
-  statsGuideLines,
-  statsSheetMarker,
-  validateStatsRows,
-  type ExcelIssue,
+ readStatsRows,
+ statsColumns,
+ statsGuideLines,
+ statsSheetMarker,
+ validateStatsRows,
+ type ExcelIssue,
 } from "@/lib/statistics-template-excel";
 import { validateEntryValues } from "@/lib/statistics-template";
 import {
-  BackButton,
-  Breadcrumb,
-  ChoiceCard,
-  CountUp,
-  EmptyState,
-  InlineNotice,
-  StepBar,
-  uiCard,
-  uiField,
-  uiLabel,
-  uiPrimary,
-  uiQuiet,
-  uiSecondary,
-  cycleAccent,
-  ACCENT,
-} from "@/components/shared/statistics-ui";
+ BackButton,
+ ChoiceCard,
+ CountUp,
+ EmptyState,
+ InlineNotice,
+ StepBar,
+ uiCard,
+ uiField,
+ uiLabel,
+ uiPrimary,
+ uiQuiet,
+  uiSecondary } from "@/components/shared/statistics-ui";
 
 import { currentPeriod, STEPS, emptyRow, newRowKey, periodLabel, periodOptions } from "./statistics/wizard/meta";
 import type { DraftRow, LeafResponse, ListResponse, Option, OptionsResponse, SaveResponse, TemplateOption } from "./statistics/wizard/meta";
@@ -431,13 +427,6 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
       </div>
     );
   }
-
-  const canMoveStep = (target: number) => {
-    if (target === 0) return true;
-    if (!template) return false;
-    if (target === 1) return true;
-    return Boolean(leaf);
-  };
 
   return (
     <div dir="rtl" className="space-y-3">

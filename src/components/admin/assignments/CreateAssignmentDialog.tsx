@@ -13,22 +13,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CalendarDays, FileText, Megaphone, MessageSquareText, Plus, Stamp, Trash2 } from "lucide-react";
+import { CalendarDays,    Plus,  Trash2 } from "lucide-react";
 import { createAssignment, fetchSettings, updateAssignment } from "@/lib/admin-api";
 import { errorMessage } from "@/lib/api";
 import {
-  DOC_TYPE_LABEL,
-  IMPORTANCE_LABEL,
-  type Assignment,
-  type CouncilStep,
-  type DocType,
-  type Importance,
+ DOC_TYPE_LABEL,
+ IMPORTANCE_LABEL,
+ type Assignment,
+ type CouncilStep,
+ type DocType,
+ type Importance,
 } from "@/lib/types";
 import { DOC_FIELD } from "@/lib/constants";
-import { addDaysKey, addMonthsKey, dateToKey, fmtJDate, fmtJFull } from "@/lib/jalali";
+import { addDaysKey,  dateToKey, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { minToClock, toFa } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/app/Pickers";
-import { Avatar } from "@/components/app/Avatar";
 import type { ServerUser } from "@/lib/endpoints";
 import { AdminButton, AdminDialog, AdminInput, AdminTextarea, inputClass } from "../ui";
 import { TimeField } from "../TimeField";
@@ -157,7 +156,6 @@ export function CreateAssignmentDialog({
   }
   const candidateById = new Map(candidates.map((c) => [c.id, c]));
   const execLabels = mainDgIds.map((id) => candidateById.get(id)?.label ?? "—");
-  const ccLabels = ccDgIds.map((id) => candidateById.get(id)?.label ?? "—");
 
   const field = DOC_FIELD[docType];
 

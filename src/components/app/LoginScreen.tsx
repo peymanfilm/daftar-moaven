@@ -7,15 +7,15 @@
 
 import { useState } from "react";
 import {
-  AlertCircle,
-  Fingerprint,
-  Eye,
-  EyeOff,
-  Lock,
-  User,
-  LogIn,
-  ShieldCheck,
-  Loader2,
+ AlertCircle,
+ Fingerprint,
+ Eye,
+ EyeOff,
+ Lock,
+ User,
+ LogIn,
+ ShieldCheck,
+ Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
@@ -23,33 +23,6 @@ import { errorMessage } from "@/lib/api";
 import { LoginDecor } from "./PhoneFrame";
 import { shouldEnterAdminPanel } from "@/lib/web-entry";
 
-function Logo({ size = 84 }: { size?: number }) {
-  // لوگوی تخت — بدون گرادیان (رنگ‌های تخت سازمانی)
-  return (
-    <svg width={size} height={size} viewBox="0 0 128 128" aria-hidden>
-      <rect x="8" y="8" width="112" height="112" rx="28" fill="#0f766e" opacity="0.14" />
-      <rect x="38" y="66" width="12" height="26" rx="3" fill="#5ea2ff" />
-      <rect x="56" y="54" width="12" height="38" rx="3" fill="#0f766e" />
-      <rect x="74" y="42" width="12" height="50" rx="3" fill="#5ea2ff" />
-      <path
-        d="M60 62 L76 80 L100 50"
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth="9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M30 44 L46 30 L64 52"
-        fill="none"
-        stroke="#8fc0ff"
-        strokeWidth="7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 export function LoginScreen() {
   const login = useApp((s) => s.login);

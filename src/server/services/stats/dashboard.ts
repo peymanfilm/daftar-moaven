@@ -6,30 +6,30 @@ import { assignmentVisibility, meetingVisibility, isOffice, type Viewer } from "
 import { canUser } from "../../access";
 import { todayKey, keyToDateUTC } from "../../date";
 import {
-  ACTIVITY_TAKE,
-  bucketIntoWindows,
-  CYCLE_ACTIONS,
-  CYCLE_WINDOW_DAYS,
-  daysBetweenUTC,
-  DUE_SOON_DAYS,
-  executorLabelOf,
-  cycleHealthOf,
-  INSIGHT_TAKE,
-  onTimeRateOf,
-  STALE_DAYS,
-  trendWindows,
+ ACTIVITY_TAKE,
+ bucketIntoWindows,
+ CYCLE_ACTIONS,
+ CYCLE_WINDOW_DAYS,
+ daysBetweenUTC,
+ DUE_SOON_DAYS,
+ executorLabelOf,
+ cycleHealthOf,
+ INSIGHT_TAKE,
+ onTimeRateOf,
+ STALE_DAYS,
+ trendWindows,
 } from "./helpers";
 import type {
-  ActivityItem,
-  AdminStats,
-  AssignmentStats,
-  DashboardInsights,
-  DocTypeStat,
-  InsightRow,
-  MeetingStats,
-  ReminderStats,
-  UserLoad,
-  WeekTrendPoint,
+ ActivityItem,
+ AdminStats,
+ AssignmentStats,
+ DashboardInsights,
+ DocTypeStat,
+ InsightRow,
+ MeetingStats,
+ ReminderStats,
+ UserLoad,
+ WeekTrendPoint,
 } from "./types";
 
 export async function getAdminStats(viewer?: Viewer): Promise<AdminStats> {
@@ -408,7 +408,6 @@ async function getStatsInMemoryScope(viewer: Viewer): Promise<AdminStats> {
   dueSoonDate.setUTCDate(dueSoonDate.getUTCDate() + DUE_SOON_DAYS);
 
   const windows = trendWindows(today);
-  const trendFrom = keyToDateUTC(windows[0].from);
 
   // پارامترهای گزارش‌های مدیریتی (هم‌تراز با مسیر aggregate)
   const nowTs = new Date();

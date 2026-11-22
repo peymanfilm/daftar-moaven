@@ -15,7 +15,6 @@ import { ASSIGNMENT_STATUS_LABEL, DOC_TYPE_LABEL } from "@/lib/types";
 import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
 import { minutesToDeadline, deadlineInfo } from "@/lib/deadlines";
 import { norm } from "@/lib/persian";
-import { toFa } from "@/lib/format";
 import { usePeople, usePersonLookup } from "@/hooks/use-people";
 import { useNow } from "@/hooks/use-now";
 import { AssignmentList, KpiChip, ListToolbar, SearchInput, chipToneClass, type AssignmentRowSpec } from "./shared";

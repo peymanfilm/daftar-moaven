@@ -20,7 +20,6 @@
 // اصل deny-by-default: نقش یا مجوز ناشناخته → بدون دسترسی. نقش expert (خوابیده) صفر مجوز دارد.
 // ============================================================================
 
-import type { UserRole } from "@prisma/client";
 
 /** نقش‌های پایهٔ فعال سامانه — «معاون/رئیس» یک نقش است (boss) */
 export const BASE_ROLES = ["boss", "secretary", "director"] as const;

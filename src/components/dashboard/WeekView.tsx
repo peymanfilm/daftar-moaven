@@ -6,7 +6,7 @@
 //  ۳) تاچ تارگت ≥44px
 //  ۴) State Layer برای تعاملات
 
-import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { ChevronLeft,  MapPin } from "lucide-react";
 import { isPrayerMeeting, type Meeting } from "@/lib/types";
 import { jalaliDow, keyToDate, parseJKey, J_MONTHS, J_WEEKDAYS } from "@/lib/jalali";
 import { fmtTime, fmtDuration, toFa } from "@/lib/format";
