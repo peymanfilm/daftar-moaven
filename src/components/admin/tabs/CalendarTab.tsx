@@ -68,6 +68,7 @@ import { EmptyDay } from "@/components/dashboard/EmptyDay";
 import { AdminButton, AdminCard, CardHeader, EmptyState } from "../ui";
 import { MeetingFormDialog } from "../meetings/MeetingFormDialog";
 import { MeetingDetailDialog } from "../meetings/MeetingDetailDialog";
+import { Metric } from "./calendar/parts";
 
 const WEEKDAY_SHORT = J_WEEKDAYS;
 
@@ -829,41 +830,3 @@ export function CalendarTab() {
   );
 }
 
-/** کاشی سنجهٔ هفته — هر سنجه رنگ تأکید خودش را دارد */
-function Metric({
-  label,
-  value,
-  token,
-  icon,
-  hint,
-}: {
-  label: string;
-  value: string;
-  token: string;
-  icon: React.ReactNode;
-  hint?: string;
-}) {
-  return (
-    <div
-      className="rounded-2xl border px-4 py-4"
-      style={{
-        borderColor: "var(--card-border)",
-        background: "var(--card)",
-      }}
-    >
-      <div className="flex items-center gap-1.5">
-        <span style={{ color: `var(${token})` }} aria-hidden>
-          {icon}
-        </span>
-        <span className="min-w-0 truncate text-[11.5px] font-bold text-cmuted">{label}</span>
-      </div>
-      <p
-        className="num mt-1 text-[19px] font-black leading-none"
-        style={{ color: `var(${token})` }}
-      >
-        {value}
-      </p>
-      {hint && <p className="mt-0.5 truncate text-[10.5px] font-semibold text-cmuted">{hint}</p>}
-    </div>
-  );
-}
