@@ -67,9 +67,15 @@ export function AssignmentDetailOverlay({
   // ابلاغیه/ساعت دستور) — جزئیات کامل از مسیر جزئیات واکشی و جایگزین نمایش
   // می‌شود؛ تا رسیدن پاسخ، همان ردیف store (سریع‌رند) نشان داده می‌شود.
   const [fullA, setFullA] = useState<Assignment | null>(null);
+  // بازنشانی جزئیات هنگام تغییر شناسه یا به‌روزرسانی ردیف store — در زمان رندر
+  // (الگوی رسمی React به‌جای setState همگام در بدنهٔ effect؛ واکشی جزئیات همان effect پیشین است)
+  const [detailSync, setDetailSync] = useState({ id: assignmentId, at: storeA?.updatedAt });
+  if (detailSync.id !== assignmentId || detailSync.at !== storeA?.updatedAt) {
+    setDetailSync({ id: assignmentId, at: storeA?.updatedAt });
+    setFullA(null);
+  }
   useEffect(() => {
     let alive = true;
-    setFullA(null);
     void (async () => {
       try {
         const d = await fetchAssignmentDetail(assignmentId);
