@@ -60,36 +60,7 @@ import {
   uiSecondary,
 } from "@/components/shared/statistics-ui";
 
-type DraftField = { key: string; label: string; kind: "number" | "text"; required: boolean; hint: string };
-type DraftNode = { id: string; parentId: string | null; title: string; position: number; fields: DraftField[] };
-
-type TemplateDto = {
-  id: string;
-  unitId: string;
-  unitName: string;
-  title: string;
-  unitLabel: string;
-  description: string;
-  version: number;
-  nodes: TemplateNode[];
-};
-
-type ListResponse = {
-  units: { id: string; name: string }[];
-  writable: string[];
-  templates: TemplateDto[];
-};
-
-const newNodeId = () => `n-${Math.random().toString(36).slice(2, 10)}`;
-
-/** کلید ماشینی پایدار و یکتا برای فیلد — از شمارهٔ ترتیبی، چون عنوان فارسی است */
-const nextFieldKey = (fields: DraftField[]) => {
-  let index = fields.length + 1;
-  const used = new Set(fields.map((field) => field.key));
-  while (used.has(`field_${index}`)) index += 1;
-  return `field_${index}`;
-};
-
+import { nextFieldKey, newNodeId, type DraftField, type DraftNode, type ListResponse, type TemplateDto } from "./statistics/designer/meta";
 export function StatisticsTemplateDesigner({ onPreview }: { onPreview?: (templateId: string) => void }) {
   const [list, setList] = useState<ListResponse | null>(null);
   const [unitId, setUnitId] = useState("");
