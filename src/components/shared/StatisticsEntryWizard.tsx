@@ -6,37 +6,30 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
-import { Check, ChevronLeft, Download, FileSpreadsheet, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { apiRequest, errorMessage } from "@/lib/api";
 import { toFa } from "@/lib/format";
 import { isNative, saveNativeTemplate } from "@/lib/native";
 import {
- readStatsRows,
- statsColumns,
- statsGuideLines,
- statsSheetMarker,
- validateStatsRows,
- type ExcelIssue,
+  readStatsRows,
+  statsColumns,
+  statsGuideLines,
+  statsSheetMarker,
+  validateStatsRows,
+  type ExcelIssue,
 } from "@/lib/statistics-template-excel";
 import { validateEntryValues } from "@/lib/statistics-template";
-import {
- BackButton,
- ChoiceCard,
- CountUp,
- EmptyState,
- InlineNotice,
- StepBar,
- uiCard,
- uiField,
- uiLabel,
- uiPrimary,
- uiQuiet,
-  uiSecondary } from "@/components/shared/statistics-ui";
+import { BackButton, InlineNotice, uiSecondary } from "@/components/shared/statistics-ui";
 
-import { currentPeriod, STEPS, emptyRow, newRowKey, periodLabel, periodOptions } from "./statistics/wizard/meta";
+import { currentPeriod, emptyRow, newRowKey, periodLabel } from "./statistics/wizard/meta";
 import type { DraftRow, LeafResponse, ListResponse, Option, OptionsResponse, SaveResponse, TemplateOption } from "./statistics/wizard/meta";
 
-
+import { StatisticsEntryWizardExcelImport } from "./StatisticsEntryWizardExcelImport";
+import { StatisticsEntryWizardHeader } from "./StatisticsEntryWizardHeader";
+import { StatisticsEntryWizardManualRows } from "./StatisticsEntryWizardManualRows";
+import { StatisticsEntryWizardStep1 } from "./StatisticsEntryWizardStep1";
+import { StatisticsEntryWizardStep2 } from "./StatisticsEntryWizardStep2";
+import { StatisticsEntryWizardStep3Header } from "./StatisticsEntryWizardStep3Header";
 
 export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId?: string }) {
   const [list, setList] = useState<ListResponse | null>(null);
@@ -430,458 +423,91 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
 
   return (
     <div dir="rtl" className="space-y-3">
-      {/* ── سرصفحه: گزارش، دوره و مسیر — همیشه بالای صفحه ── */}
-      <section className={uiCard}>
-        <StepBar
-          steps={STEPS}
-          current={currentStep}
-          onGo={(index) => {
-            if (index === 0) {
-              confirmLeave(restart);
-              return;
-            }
-            if (index === 1) backToCategories();
-          }}
-        />
-
-        {template && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-cborder pt-3 text-[13px]">
-            <span className="font-extrabold text-ctext">{template.title}</span>
-            <span className="text-cmuted" aria-hidden>
-              •
-            </span>
-            <span className="font-bold text-csoft">{periodLabel(period)}</span>
-
-          </div>
-        )}
-
-        {template && pathTitles.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-bold text-cmuted">مسیر:</span>
-            {pathTitles.map((title, index) => (
-              <span key={`${title}-${index}`} className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => navigatePath(index)}
-                  className="min-h-9 rounded-lg border border-cborder bg-ccard2 px-2.5 py-1 text-[11px] font-bold text-csoft"
-                >
-                  {title}
-                </button>
-                <ChevronLeft size={12} className="text-cmuted" aria-hidden />
-              </span>
-            ))}
-            {pathTitles.length === 0 && <span className="text-[11px] font-semibold text-cmuted">انتخاب نشده</span>}
-          </div>
-        )}
-      </section>
+      <StatisticsEntryWizardHeader
+        currentStep={currentStep}
+        template={template}
+        period={period}
+        pathTitles={pathTitles}
+        confirmLeave={confirmLeave}
+        restart={restart}
+        backToCategories={backToCategories}
+        navigatePath={navigatePath}
+      />
 
       {error && <InlineNotice tone="error">{error}</InlineNotice>}
       {notice && <InlineNotice tone="success">{notice}</InlineNotice>}
 
       {/* ─────────── گام ۱: انتخاب گزارش و دوره ─────────── */}
       {currentStep === 0 && (
-        <section className={uiCard}>
-          <h2 className="text-sm font-extrabold text-ctext">چه گزارشی را می‌خواهید ثبت کنید؟</h2>
-          <p className="mt-1 text-[12px] font-semibold leading-6 text-cmuted">
-            دورهٔ گزارش را انتخاب کنید، سپس گزارش مورد نظر را باز کنید.
-          </p>
-
-          <div className="mt-3">
-            <label className={uiLabel} htmlFor="entry-period">
-              دورهٔ گزارش (ماه)
-            </label>
-            <select
-              id="entry-period"
-              className={uiField}
-              value={period}
-              onChange={(event) => {
-                const selectedPeriod = event.target.value;
-                confirmLeave(() => {
-                  setPeriod(selectedPeriod);
-                  if (leaf) void openLeaf(leaf.node.id, pathTitles, pathIds, selectedPeriod);
-                });
-              }}
-              disabled={busy}
-            >
-              {periodOptions().map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <details className="mt-3 rounded-xl border border-cborder p-3">
-            <summary className="cursor-pointer text-xs font-bold text-csoft">محدود کردن فهرست به یک اداره{unitId ? `: ${list?.units.find((unit) => unit.id === unitId)?.name ?? ""}` : " (اختیاری)"}</summary>
-            <label className={uiLabel + " mt-3"} htmlFor="entry-unit">
-              ادارهٔ کل (اختیاری — برای فیلتر کردن)
-            </label>
-            <select
-              id="entry-unit"
-              className={uiField}
-              value={unitId}
-              onChange={(event) => {
-                setUnitId(event.target.value);
-                setTemplate(null);
-                setPathIds([]);
-                setPathTitles([]);
-                setLeaf(null);
-                setRows([]);
-              }}
-              disabled={busy}
-            >
-              <option value="">همهٔ اداره‌ها</option>
-              {(list?.units ?? []).map((unit) => (
-                <option key={unit.id} value={unit.id}>
-                  {unit.name}
-                  {list?.writable.includes(unit.id) ? " — قابل ثبت" : ""}
-                </option>
-              ))}
-            </select>
-          </details>
-
-          <div className="mt-5 space-y-2">
-            <h3 className="text-sm font-bold text-ctext">گزارش‌های قابل انتخاب</h3>
-            {templates.length === 0 ? (
-              <EmptyState
-                title="گزارشی برای ثبت در دسترس نیست"
-                description="مسئول اداره باید ابتدا یک گزارش طراحی و منتشر کند، و برای شما دسترسی ثبت تخصیص داده شود."
-              />
-            ) : (
-              templates.map((item) => (
-                <ChoiceCard
-                  key={item.id}
-                  title={item.title}
-                  hint={`${item.unitName} — نسخهٔ ${toFa(item.version)}${item.unitLabel ? ` (${item.unitLabel})` : ""}`}
-                  onClick={() => confirmLeave(() => void chooseTemplate(item))}
-                  icon={<FileSpreadsheet size={17} className="shrink-0 text-csoft" aria-hidden />}
-                />
-              ))
-            )}
-          </div>
-        </section>
+        <StatisticsEntryWizardStep1
+          period={period}
+          setPeriod={setPeriod}
+          busy={busy}
+          unitId={unitId}
+          list={list}
+          templates={templates}
+          leaf={leaf}
+          pathIds={pathIds}
+          pathTitles={pathTitles}
+          confirmLeave={confirmLeave}
+          openLeaf={openLeaf}
+          setUnitId={setUnitId}
+          setTemplate={setTemplate}
+          setPathIds={setPathIds}
+          setPathTitles={setPathTitles}
+          setLeaf={setLeaf}
+          setRows={setRows}
+          chooseTemplate={chooseTemplate}
+        />
       )}
 
       {/* ─────────── گام ۲: انتخاب دسته ─────────── */}
       {currentStep === 1 && template && (
-        <section className={uiCard}>
-          <h2 className="text-sm font-extrabold text-ctext">انتخاب دسته</h2>
-          <p className="mt-1 text-[12px] font-semibold leading-6 text-cmuted">
-            فقط گزینه‌های همین مرحله را می‌بینید؛ با انتخاب هر مورد به مرحلهٔ بعد می‌روید.
-          </p>
-
-          {options.length === 0 ? (
-            <div className="mt-3">
-              <EmptyState
-                title="گزینه‌ای نیست"
-                description="این گزارش هنوز دسته‌بندی تعریف‌شده ندارد یا همهٔ دسته‌ها را طی کرده‌اید."
-                action={
-                  <button type="button" className={uiSecondary} onClick={() => void restart()}>
-                    بازگشت به فهرست گزارش‌ها
-                  </button>
-                }
-              />
-            </div>
-          ) : (
-            <div className="mt-3 space-y-2">
-              {options.length > 6 && (
-                <label className="relative block">
-                  <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-cmuted" aria-hidden />
-                  <input className={`${uiField} pr-10`} value={optionSearch} onChange={(event) => setOptionSearch(event.target.value)} placeholder="جست‌وجو در دسته‌ها" aria-label="جست‌وجوی دسته" />
-                </label>
-              )}
-              {(options.length <= 6
-                ? options
-                : options.filter((option) => option.title.toLocaleLowerCase().includes(optionSearch.trim().toLocaleLowerCase()))
-              ).map((option) => (
-                <ChoiceCard
-                  key={option.id}
-                  title={option.title}
-                  hint={option.isLeaf ? "فرم ثبت اطلاعات" : "ادامهٔ انتخاب دسته"}
-                  onClick={() => confirmLeave(() => void openNode(option.id, option.title))}
-                />
-              ))}
-              {options.length > 6 && options.filter((option) => option.title.toLocaleLowerCase().includes(optionSearch.trim().toLocaleLowerCase())).length === 0 && (
-                <p className="rounded-xl border border-cborder p-3 text-sm text-cmuted">دسته‌ای با این عنوان پیدا نشد.</p>
-              )}
-            </div>
-          )}
-
-          <div className="mt-3">
-            <BackButton
-              onClick={() => {
-                if (pathIds.length > 0) navigatePath(pathIds.length - 1);
-                else confirmLeave(restart);
-              }}
-              label={pathIds.length > 0 ? "بازگشت به دستهٔ قبلی" : "بازگشت به انتخاب گزارش"}
-            />
-          </div>
-        </section>
+        <StatisticsEntryWizardStep2
+          options={options}
+          restart={restart}
+          optionSearch={optionSearch}
+          setOptionSearch={setOptionSearch}
+          confirmLeave={confirmLeave}
+          openNode={openNode}
+          pathIds={pathIds}
+          navigatePath={navigatePath}
+        />
       )}
       {/* ─────────── گام ۳: ثبت اطلاعات ─────────── */}
       {currentStep === 2 && leaf && template && (
         <>
-          <section className={uiCard}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-sm font-extrabold text-ctext">{leaf.node.title}</h2>
-                <p className="mt-1 text-[12px] font-semibold leading-6 text-cmuted">
-                  برای چند مورد، فرم دستی را پر کنید. برای ورود گروهی، از فایل اکسل استفاده کنید.
-                </p>
-                <div className="mt-2 flex items-center gap-2">
-                  <CountUp value={leaf.fields.filter((f) => f.kind === "number").length} duration={300} className="num text-ca1"/>
-                  <span className="text-[11px] text-cmuted">{leaf.fields.length} فیلد</span>
-                </div>
-              </div>
-              {!leaf.writable && (
-                <span className="shrink-0 rounded-xl bg-ccard2 px-2.5 py-1.5 text-[11px] font-bold text-csoft">
-                  فقط مشاهده
-                </span>
-              )}
-            </div>
-
-            {/* دو روش ورود — از یک تعریف مشترک فیلدها */}
-            <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="روش ورود اطلاعات">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "manual"}
-                onClick={() => setTab("manual")}
-                className={
-                  "inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 text-[13px] font-bold " +
-                  (tab === "manual" ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard text-csoft")
-                }
-              >
-                ورود دستی
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "excel"}
-                onClick={() => setTab("excel")}
-                className={
-                  "inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 text-[13px] font-bold " +
-                  (tab === "excel" ? "border-cprimary bg-cprimary-soft text-cprimary" : "border-cborder bg-ccard text-csoft")
-                }
-              >
-                <FileSpreadsheet size={15} aria-hidden /> ورود از اکسل
-              </button>
-            </div>
-          </section>
-
+          <StatisticsEntryWizardStep3Header leaf={leaf} tab={tab} setTab={setTab} />
           {tab === "manual" && (
-            <section className={uiCard}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-[13px] font-extrabold text-ctext">اطلاعات ردیف‌ها</h3>
-                  <p className="mt-1 text-xs font-semibold text-cmuted">هر مورد را در یک ردیف بنویسید. تکمیل فیلدهای ستاره‌دار الزامی است.</p>
-                </div>
-                {leaf.writable && (
-                  <button type="button" className={uiQuiet} onClick={addRow}>
-                    <Plus size={15} aria-hidden /> افزودن ردیف
-                  </button>
-                )}
-              </div>
-
-              <div className="mt-3 space-y-3">
-                {rows.map((row, rowIndex) => (
-                  <div key={row.key} className="rounded-2xl border border-cborder bg-ccard2 p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="num text-[11px] font-bold text-csoft">ردیف {toFa(rowIndex + 1)}</span>
-                      {rows.length > 1 && leaf.writable && (
-                        <button
-                          type="button"
-                          className={uiQuiet}
-                          onClick={() => removeRow(row.key)}
-                          aria-label={`حذف ردیف ${toFa(rowIndex + 1)}`}
-                        >
-                          <Trash2 size={14} aria-hidden />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      {leaf.fields.map((field) => {
-                        const issue = rowIssues(row)[field.key];
-                        const id = `field-${row.key}-${field.key}`;
-                        return (
-                          <div key={field.key}>
-                            <label className={uiLabel} htmlFor={id}>
-                              {field.label}
-                              {field.required && <span className="text-cdanger"> *</span>}
-                            </label>
-                            <input
-                              id={id}
-                              type={field.kind === "number" ? "number" : "text"}
-                              inputMode={field.kind === "number" ? "numeric" : undefined}
-                              dir={field.kind === "number" ? "ltr" : undefined}
-                              className={uiField + (issue ? " border-cdanger" : "")}
-                              value={String(row.values[field.key] ?? "")}
-                              onChange={(event) => setValue(row.key, field.key, event.target.value)}
-                              disabled={!leaf.writable}
-                              aria-invalid={Boolean(issue)}
-                              aria-describedby={issue ? `${id}-err` : undefined}
-                            />
-                            {field.hint && !issue && (
-                              <p className="mt-1 text-[11px] font-semibold text-cmuted">{field.hint}</p>
-                            )}
-                            {issue && (
-                              <p id={`${id}-err`} className="mt-1 text-[11px] font-semibold text-cdanger">
-                                {issue}
-                              </p>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {leaf.writable && hasIssues && (
-                <p role="status" className="mt-4 rounded-xl bg-ccard2 p-3 text-xs font-bold text-csoft">برای فعال شدن «ثبت آمار»، فیلدهایی را که پیام خطا دارند کامل یا اصلاح کنید.</p>
-              )}
-              {leaf.writable && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" className={uiPrimary} onClick={() => void save()} disabled={busy || hasIssues}>
-                    {busy ? (
-                      <RefreshCw size={16} className="animate-spin" aria-hidden />
-                    ) : (
-                      <Check size={16} aria-hidden />
-                    )}
-                    ثبت آمار
-                  </button>
-                  <button
-                    type="button"
-                    className={uiSecondary}
-                    onClick={() => {
-                      setRows([emptyRow(leaf.fields)]);
-                      setNotice("");
-                    }}
-                    disabled={busy}
-                  >
-                    پاک کردن فرم
-                  </button>
-                </div>
-              )}
-            </section>
+            <StatisticsEntryWizardManualRows
+              leaf={leaf}
+              rows={rows}
+              addRow={addRow}
+              removeRow={removeRow}
+              rowIssues={rowIssues}
+              setValue={setValue}
+              hasIssues={hasIssues}
+              save={save}
+              busy={busy}
+              setRows={setRows}
+              setNotice={setNotice}
+            />
           )}
           {tab === "excel" && leaf.writable && (
-            <section className={uiCard}>
-              <h3 className="text-[13px] font-extrabold text-ctext">ورود از اکسل — مخصوص همین عنوان</h3>
-              <p className="mt-1 text-[12px] font-semibold leading-6 text-cmuted">
-                فایل نمونهٔ همین عنوان را دانلود کنید، تکمیل کنید و بارگذاری کنید. هر سطر یک رکورد و هر ستون یک فیلد است.
-              </p>
-
-              <ol className="mt-3 space-y-2">
-                {["دانلود نمونهٔ همین عنوان و دوره", "بارگذاری فایل تکمیل‌شده", "بررسی و تأیید ثبت"].map(
-                  (text, index) => (
-                    <li key={text} className="flex items-center gap-2.5">
-                      <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cprimary-soft text-[11px] font-bold text-cprimary">
-                        {toFa(index + 1)}
-                      </span>
-                      <span className="text-[13px] font-semibold leading-6 text-csoft">{text}</span>
-                    </li>
-                  ),
-                )}
-              </ol>
-
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className={uiSecondary} onClick={() => void downloadTemplate()}>
-                  <Download size={16} aria-hidden /> دانلود نمونهٔ عنوان و دوره
-                </button>
-                <label className={uiSecondary + " cursor-pointer"}>
-                  <Upload size={16} aria-hidden /> انتخاب فایل تکمیل‌شده
-                  <input
-                    ref={fileInput}
-                    type="file"
-                    accept=".xlsx"
-                    className="sr-only"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) void chooseFile(file);
-                      else if (fileInput.current) fileInput.current.value = "";
-                    }}
-                  />
-                </label>
-              </div>
-
-              {excelFileName && (
-                <p className="mt-2 text-[11px] font-semibold text-csoft">
-                  فایل انتخاب‌شده: <span className="font-bold text-ctext">{excelFileName}</span>
-                </p>
-              )}
-
-              {excelIssues.length > 0 && (
-                <div className="mt-3 rounded-xl border border-cdanger/40 bg-cdanger/5 p-3">
-                  <p className="text-[12px] font-extrabold text-cdanger">
-                    {toFa(excelIssues.length)} ایراد — تا رفع آن‌ها چیزی ثبت نمی‌شود
-                  </p>
-                  <ul className="mt-1.5 space-y-1">
-                    {excelIssues.map((issue, index) => (
-                      <li
-                        key={`${issue.rowNumber}-${issue.column}-${index}`}
-                        className="text-[12px] font-semibold leading-6 text-cdanger"
-                      >
-                        سطر {toFa(issue.rowNumber)}، ستون «{issue.column}»: {issue.message}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {excelPreview && excelIssues.length === 0 && (
-                <div className="mt-3">
-                  <p className="mb-2 text-[12px] font-extrabold text-ctext">پیش‌نمایش — {toFa(excelPreview.length)} ردیف</p>
-                  <div className="overflow-x-auto rounded-xl border border-cborder">
-                    <table className="w-full min-w-max text-start text-[12px]">
-                      <thead className="bg-ccard2">
-                        <tr>
-                          {leaf.fields.map((field) => (
-                            <th key={field.key} className="px-3 py-2 text-start font-bold text-csoft">
-                              {field.label}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {excelPreview.map((row) => (
-                          <tr key={row.key} className="border-t border-cborder">
-                            {leaf.fields.map((field) => (
-                              <td key={field.key} className="num px-3 py-2 text-ctext">
-                                {String(row.values[field.key] ?? "")}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" className={uiPrimary} onClick={() => void confirmExcel()} disabled={busy}>
-                      {busy ? (
-                        <RefreshCw size={16} className="animate-spin" aria-hidden />
-                      ) : (
-                        <Check size={16} aria-hidden />
-                      )}
-                      تأیید و ثبت {toFa(excelPreview.length)} ردیف
-                    </button>
-                    <button
-                      type="button"
-                      className={uiSecondary}
-                      onClick={() => {
-                        setExcelPreview(null);
-                        setExcelIssues([]);
-                        setExcelFileName("");
-                      }}
-                    >
-                      انصراف
-                    </button>
-                  </div>
-                </div>
-              )}
-            </section>
+            <StatisticsEntryWizardExcelImport
+              leaf={leaf}
+              fileInput={fileInput}
+              chooseFile={chooseFile}
+              downloadTemplate={downloadTemplate}
+              excelFileName={excelFileName}
+              excelIssues={excelIssues}
+              excelPreview={excelPreview}
+              busy={busy}
+              confirmExcel={confirmExcel}
+              setExcelPreview={setExcelPreview}
+              setExcelIssues={setExcelIssues}
+              setExcelFileName={setExcelFileName}
+            />
           )}
 
           <div className="flex flex-wrap items-center gap-2">
