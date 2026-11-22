@@ -9,59 +9,32 @@
 //
 // روی وب (مرورگر دسکتاپ) همان جریان قبلیِ توکن + اسکریپت عامل نمایش داده
 // می‌شود، چون مرورگر نمی‌تواند پیامک بفرستد.
+//
+// بخش‌های نمایشی به کامپوننت‌های خواهر در همین پوشه منتقل شده‌اند
+// (SmsSettingsSheetPanel/Gateway/Web/Test — به‌همراه SmsSettingsSheetMeta)
+//؛ وضعیت، واکشی و همهٔ کنش‌ها همین‌جا می‌مانند.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  CheckCircle2,
-  Copy,
-  Download,
-  Eraser,
-  FlaskConical,
-  KeyRound,
-  MessageSquareText,
-  RefreshCw,
-  Save,
-  Smartphone,
-  Square,
-  Trash2,
-} from "lucide-react";
 import { toast } from "sonner";
 import { Sheet } from "../Pickers";
 import {
   fetchSmsSettings,
   sendSmsTest,
   setSmsDevice,
-  smsDeviceAgentUrl,
   updateSmsPanel,
   type SmsDeviceStatus,
   type SmsPanelView,
   type SmsSettingsStatus,
 } from "@/lib/endpoints";
 import { errorMessage } from "@/lib/api";
-import { toFa } from "@/lib/format";
 import { SmsGateway, type SmsGatewayRuntime } from "@/lib/native-sms-gateway";
 import { apiBase } from "@/lib/api-base";
 import { isNative } from "@/lib/native";
-
-const EMPTY_RUNTIME: SmsGatewayRuntime = {
-  running: false,
-  configured: false,
-  serverUrl: null,
-  sentOk: 0,
-  sentFailed: 0,
-  lastPollAt: 0,
-};
-
-function fmtRelative(iso: string | number | null): string {
-  if (!iso) return "—";
-  const diff = Date.now() - new Date(iso).getTime();
-  const min = Math.floor(diff / 60000);
-  if (min < 1) return "همین حالا";
-  if (min < 60) return `${toFa(min)} دقیقه پیش`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `${toFa(h)} ساعت پیش`;
-  return `${toFa(Math.floor(h / 24))} روز پیش`;
-}
+import { EMPTY_RUNTIME } from "./SmsSettingsSheetMeta";
+import { SmsSettingsSheetPanel } from "./SmsSettingsSheetPanel";
+import { SmsSettingsSheetGateway } from "./SmsSettingsSheetGateway";
+import { SmsSettingsSheetWeb } from "./SmsSettingsSheetWeb";
+import { SmsSettingsSheetTest } from "./SmsSettingsSheetTest";
 
 export function SmsSettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const native = isNative();
@@ -326,98 +299,18 @@ export function SmsSettingsSheet({ open, onClose }: { open: boolean; onClose: ()
           </div>
 
           {/* پنل پیامک سازمانی — مقداردهی اولیه از همین برگه */}
-          <section className="space-y-2.5 rounded-2xl border border-cborder bg-ccard2 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
-                <KeyRound size={15} className="text-cprimary" aria-hidden />
-                پنل پیامک سازمانی
-              </p>
-              {panel?.source === "db" && (
-                <span className="rounded-full bg-cprimary-soft px-2 py-0.5 text-[11px] font-extrabold text-cprimary">
-                  ذخیره‌شده
-                </span>
-              )}
-              {panel?.source === "env" && (
-                <span className="rounded-full bg-ccard px-2 py-0.5 text-[11px] font-extrabold text-cmuted">
-                  متغیر سرور
-                </span>
-              )}
-            </div>
-            <p className="text-[12px] font-semibold leading-5 text-cmuted">
-              اگر پنل پیامکی خریداری کرده‌اید، آدرس سرویس و کلید را همین‌جا ذخیره کنید — دیگر نیازی
-              به تغییر تنظیمات سرور نیست. کلید فعلی{" "}
-              {panel?.apiKeySet ? (
-                <span className="text-csuccess">ذخیره شده ({panel.apiKeyMasked})</span>
-              ) : (
-                <span className="text-cmuted">ذخیره نشده</span>
-              )}
-              .
-            </p>
-            <input
-              dir="ltr"
-              inputMode="url"
-              placeholder="https://api.example.com/sms/send"
-              value={panelUrl}
-              onChange={(e) => {
-                formTouched.current = true;
-                setPanelUrl(e.target.value);
-              }}
-              className="w-full rounded-xl border border-cborder bg-ccard px-3.5 py-3 text-[14px] font-bold outline-none transition-colors placeholder:text-cmuted/60 focus:border-cprimary/60"
-              aria-label="آدرس سرویس ارسال پنل پیامک"
-            />
-            <input
-              dir="ltr"
-              type="password"
-              autoComplete="off"
-              placeholder={panel?.apiKeySet ? panel.apiKeyMasked : "کلید API"}
-              value={panelKey}
-              onChange={(e) => {
-                formTouched.current = true;
-                setPanelKey(e.target.value);
-              }}
-              className="w-full rounded-xl border border-cborder bg-ccard px-3.5 py-3 text-[14px] font-bold outline-none transition-colors placeholder:text-cmuted/60 focus:border-cprimary/60"
-              aria-label="کلید API پنل پیامک"
-            />
-            <input
-              dir="ltr"
-              inputMode="numeric"
-              placeholder="خط ارسال (اختیاری)"
-              value={panelSender}
-              onChange={(e) => {
-                formTouched.current = true;
-                setPanelSender(e.target.value);
-              }}
-              className="w-full rounded-xl border border-cborder bg-ccard px-3.5 py-3 text-[14px] font-bold outline-none transition-colors placeholder:text-cmuted/60 focus:border-cprimary/60"
-              aria-label="خط ارسال پنل پیامک"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              {panel?.source === "db" && (
-                <button
-                  type="button"
-                  disabled={busy === "clearPanel"}
-                  onClick={() => void savePanel(true)}
-                  className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard text-[13px] font-bold text-csoft disabled:opacity-60"
-                >
-                  <Eraser size={14} aria-hidden />
-                  پاک کردن
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={busy === "savePanel" || !panelUrl.trim()}
-                onClick={() => void savePanel(false)}
-                className={
-                  "flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl disabled:opacity-60 " +
-                  (panel?.source === "db"
-                    ? "border border-cborder bg-ccard text-[13px] font-bold text-csoft"
-                    : "bg-cprimary text-[13.5px] font-extrabold text-white")
-                }
-              >
-                <Save size={14} aria-hidden />
-                {busy === "savePanel" ? "در حال ذخیره..." : "ذخیرهٔ پنل"}
-              </button>
-            </div>
-          </section>
+          <SmsSettingsSheetPanel
+            panel={panel}
+            panelUrl={panelUrl}
+            panelKey={panelKey}
+            panelSender={panelSender}
+            busy={busy}
+            formTouchedRef={formTouched}
+            setPanelUrl={setPanelUrl}
+            setPanelKey={setPanelKey}
+            setPanelSender={setPanelSender}
+            savePanel={savePanel}
+          />
 
           {status?.mode === "panel" ? (
             <p className="rounded-xl bg-ccard2 px-3.5 py-3 text-[12.5px] font-semibold leading-5 text-cmuted">
@@ -425,259 +318,38 @@ export function SmsSettingsSheet({ open, onClose }: { open: boolean; onClose: ()
               پیکربندی پنل را «پاک کنید» و سپس درگاه را فعال کنید.
             </p>
           ) : native ? (
-            /* ---------------- APK: درگاه داخلی با یک لمس ---------------- */
-            !status?.deviceEnabled ? (
-              <section className="space-y-3 rounded-2xl border border-cborder bg-ccard2 p-4">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-csuccess/15 text-csuccess">
-                    <Smartphone size={20} aria-hidden />
-                  </span>
-                  <div>
-                    <p className="text-[14.5px] font-extrabold">ارسال با سیم‌کارت همین گوشی</p>
-                    <p className="mt-0.5 text-[12px] leading-5 text-cmuted">
-                      همهٔ تنظیمات خودکار داخل همین برنامه انجام می‌شود — بدون نصب چیز دیگری
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy === "activate"}
-                  onClick={() => void activateHere()}
-                  className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-cprimary text-[15px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-60"
-                >
-                  <MessageSquareText size={16} aria-hidden />
-                  {busy === "activate" ? "در حال فعال‌سازی..." : "فعال‌سازی روی این گوشی"}
-                </button>
-                <p className="rounded-xl bg-ccard px-3 py-2.5 text-[11.5px] font-semibold leading-5 text-cmuted">
-                  هنگام فعال‌سازی یک بار اجازهٔ ارسال پیامک از شما پرسیده می‌شود. هزینهٔ هر پیامک طبق
-                  تعرفهٔ سیم‌کارت شماست و ارسال حتی با بسته بودن برنامه ادامه پیدا می‌کند.
-                </p>
-              </section>
-            ) : (
-              <section className="space-y-3 rounded-2xl border border-cborder bg-ccard2 p-4">
-                <div className="flex items-center gap-3">
-                  <span
-                    className={
-                      "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl " +
-                      (gatewayActive ? "bg-csuccess/15 text-csuccess" : "bg-cwarn/10 text-cwarn")
-                    }
-                  >
-                    {gatewayActive ? <CheckCircle2 size={20} aria-hidden /> : <Smartphone size={20} aria-hidden />}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[14.5px] font-extrabold">درگاه روی این گوشی</p>
-                    <p
-                      className={
-                        "mt-0.5 text-[12.5px] font-bold " + (gatewayActive ? "text-csuccess" : "text-cwarn")
-                      }
-                    >
-                      {gatewayActive ? "فعال و در حال بررسی صف" : "متوقف است"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-xl border border-cborder bg-ccard px-2.5 py-2 text-center">
-                    <p className="text-[10.5px] font-bold text-cmuted">در صف سرور</p>
-                    <p className="num mt-0.5 text-[14px] font-extrabold">{toFa(status.pendingCount)}</p>
-                  </div>
-                  <div className="rounded-xl border border-cborder bg-ccard px-2.5 py-2 text-center">
-                    <p className="text-[10.5px] font-bold text-cmuted">ارسال موفق</p>
-                    <p className="num mt-0.5 text-[14px] font-extrabold text-csuccess">{toFa(runtime.sentOk)}</p>
-                  </div>
-                  <div className="rounded-xl border border-cborder bg-ccard px-2.5 py-2 text-center">
-                    <p className="text-[10.5px] font-bold text-cmuted">ناموفق</p>
-                    <p className="num mt-0.5 text-[14px] font-extrabold text-cdanger">{toFa(runtime.sentFailed)}</p>
-                  </div>
-                </div>
-
-                <p className="num text-center text-[11.5px] font-bold text-cmuted">
-                  آخرین بررسی صف: {runtime.running ? fmtRelative(runtime.lastPollAt || Date.now()) : "—"}
-                </p>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={busy === "regenerate"}
-                    onClick={() => void regenerate()}
-                    className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard text-[13px] font-bold text-csoft disabled:opacity-60"
-                  >
-                    <RefreshCw size={14} aria-hidden />
-                    توکن جدید
-                  </button>
-                  {runtime.running ? (
-                    <button
-                      type="button"
-                      disabled={busy === "stop"}
-                      onClick={() => void stopHere()}
-                      className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard text-[13px] font-bold text-csoft disabled:opacity-60"
-                    >
-                      <Square size={13} aria-hidden />
-                      توقف ارسال
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={busy === "activate"}
-                      onClick={() => void activateHere()}
-                      className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[13px] font-extrabold text-white disabled:opacity-60"
-                    >
-                      <Smartphone size={14} aria-hidden />
-                      فعال‌سازی دوباره
-                    </button>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  disabled={busy === "disable"}
-                  onClick={() => void disableAll()}
-                  className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-cdanger/40 bg-cdanger/10 text-[13px] font-bold text-cdanger disabled:opacity-60"
-                >
-                  <Trash2 size={14} aria-hidden />
-                  غیرفعال‌سازی کامل پل
-                </button>
-              </section>
-            )
-          ) : /* ---------------- وب: توکن + اسکریپت عامل (روش قبلی) ---------------- */
-            !status?.deviceEnabled ? (
-              <>
-                <p className="rounded-xl bg-ccard2 px-3.5 py-3 text-[12.5px] font-semibold leading-5 text-cmuted">
-                  ساده‌ترین راه: آخرین نسخهٔ برنامهٔ اندروید (APK) را روی گوشی نصب کنید — فعال‌سازی
-                  درگاه با یک لمس از داخل خود برنامه انجام می‌شود. این صفحه برای روش Termux است.
-                </p>
-                <button
-                  type="button"
-                  disabled={busy === "activate"}
-                  onClick={() => {
-                    setBusy("activate");
-                    setSmsDevice("enable")
-                      .then((s) => {
-                        setStatus(s);
-                        toast.success("پل دستگاه فعال شد — حالا اسکریپت عامل را روی گوشی نصب کنید");
-                      })
-                      .catch((e) => toast.error(errorMessage(e)))
-                      .finally(() => setBusy(""));
-                  }}
-                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-cprimary text-[15px] font-extrabold text-white active:scale-[0.98]"
-                >
-                  <Smartphone size={15} aria-hidden />
-                  {busy === "activate" ? "در حال فعال‌سازی..." : "فعال‌سازی پل دستگاه"}
-                </button>
-              </>
-            ) : (
-              <div className="space-y-2.5">
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
-                    <p className="text-[11px] font-bold text-cmuted">وضعیت دستگاه</p>
-                    <p className={"mt-0.5 text-[13px] font-extrabold " + (status.deviceOnline ? "text-csuccess" : "text-cwarn")}>
-                      {status.deviceOnline ? "● متصل" : "آفلاین"}
-                    </p>
-                  </div>
-                  <div className="num rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
-                    <p className="text-[11px] font-bold text-cmuted">در صف ارسال</p>
-                    <p className="mt-0.5 text-[13px] font-extrabold">{toFa(status.pendingCount)}</p>
-                  </div>
-                </div>
-                <div className="rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
-                  <p className="text-[11px] font-bold text-cmuted">آخرین ارتباط: {fmtRelative(status.deviceLastSeen)}</p>
-                </div>
-
-                <div className="rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
-                  <div className="mb-1 flex items-center justify-between">
-                    <p className="text-[11.5px] font-bold text-cmuted">توکن دستگاه</p>
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void copyToken()}
-                        className="flex items-center gap-1 rounded-lg border border-cborder bg-ccard px-2 py-1 text-[11px] font-bold text-csoft"
-                      >
-                        <Copy size={11} aria-hidden />
-                        کپی
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowToken((v) => !v)}
-                        className="rounded-lg border border-cborder bg-ccard px-2 py-1 text-[11px] font-bold text-csoft"
-                      >
-                        {showToken ? "پنهان" : "نمایش"}
-                      </button>
-                    </div>
-                  </div>
-                  <p dir="ltr" className="truncate text-left font-mono text-[11.5px] text-csoft">
-                    {showToken ? status.deviceToken : "•".repeat(Math.min(40, status.deviceToken?.length ?? 0))}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={busy === "regenerate"}
-                    onClick={() => void regenerate()}
-                    className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 text-[13.5px] font-bold text-csoft"
-                  >
-                    <RefreshCw size={14} aria-hidden />
-                    بازتولید توکن
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy === "disable"}
-                    onClick={() => void disableAll()}
-                    className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-cdanger/40 bg-cdanger/10 text-[13.5px] font-bold text-cdanger"
-                  >
-                    <Trash2 size={14} aria-hidden />
-                    غیرفعال‌سازی
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => window.open(smsDeviceAgentUrl(), "_blank")}
-                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard2 text-[14px] font-bold text-csoft"
-                >
-                  <Download size={15} aria-hidden />
-                  دانلود اسکریپت عامل گوشی
-                </button>
-
-                <ol className="list-inside list-decimal space-y-1 rounded-xl bg-ccard2 px-3.5 py-3 text-[12px] font-semibold leading-6 text-cmuted">
-                  <li>Termux و Termux:API را از F-Droid نصب کنید.</li>
-                  <li>
-                    در Termux: <span dir="ltr" className="font-mono">pkg install -y termux-api jq</span>
-                  </li>
-                  <li>به Termux:API مجوز SMS بدهید.</li>
-                  <li>اسکریپت را دانلود و اجرا کنید: <span dir="ltr" className="font-mono">bash sms-device-agent.sh</span></li>
-                </ol>
-              </div>
-            )}
+            <SmsSettingsSheetGateway
+              status={status}
+              busy={busy}
+              runtime={runtime}
+              gatewayActive={gatewayActive}
+              activateHere={activateHere}
+              stopHere={stopHere}
+              regenerate={regenerate}
+              disableAll={disableAll}
+            />
+          ) : (
+            /* ---------------- وب: توکن + اسکریپت عامل (روش قبلی) ---------------- */
+            <SmsSettingsSheetWeb
+              status={status}
+              busy={busy}
+              showToken={showToken}
+              setShowToken={setShowToken}
+              setBusy={setBusy}
+              setStatus={setStatus}
+              copyToken={copyToken}
+              regenerate={regenerate}
+              disableAll={disableAll}
+            />
+          )}
 
           {/* پیامک آزمایشی — راستی‌آزمایی تنظیمات */}
-          <section className="space-y-2.5 rounded-2xl border border-cborder bg-ccard2 p-4">
-            <p className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
-              <FlaskConical size={15} className="text-cprimary" aria-hidden />
-              پیامک آزمایشی
-            </p>
-            <p className="text-[12px] font-semibold leading-5 text-cmuted">
-              تنظیمات را با یک شمارهٔ واقعی بیازمایید — نتیجهٔ ارسال همان‌جا صادقانه نمایش داده
-              می‌شود (در حالت پل دستگاه، پیام در صف ثبت و با گوشی متصل ارسال می‌شود).
-            </p>
-            <input
-              dir="ltr"
-              inputMode="tel"
-              placeholder="09123456789"
-              value={testPhone}
-              onChange={(e) => setTestPhone(e.target.value)}
-              className="num w-full rounded-xl border border-cborder bg-ccard px-3.5 py-3 text-left text-[14px] font-bold outline-none transition-colors placeholder:text-cmuted/60 focus:border-cprimary/60"
-              aria-label="شمارهٔ همراه گیرندهٔ پیامک آزمایشی"
-            />
-            <button
-              type="button"
-              disabled={busy === "test" || !testPhone.trim()}
-              onClick={() => void runTest()}
-              className="flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[14px] font-extrabold text-white disabled:opacity-60"
-            >
-              <CheckCircle2 size={15} aria-hidden />
-              {busy === "test" ? "در حال ارسال..." : "ارسال آزمایشی"}
-            </button>
-          </section>
+          <SmsSettingsSheetTest
+            testPhone={testPhone}
+            setTestPhone={setTestPhone}
+            busy={busy}
+            runTest={runTest}
+          />
         </div>
       )}
     </Sheet>

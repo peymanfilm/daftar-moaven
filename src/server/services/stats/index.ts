@@ -5,4 +5,6 @@
 // تقسیم طرح (ردیف ۱۷): types.ts + helpers.ts + dashboard.ts — قرارداد export حفظ شده.
 
 export * from "./types";
-export { getAdminStats } from "./dashboard";
+// dashboard.ts بر اساس مسیر محاسبه به dashboard.aggregate.ts (مسیر دیتابیسی) و
+// dashboard.inmemory.ts (مسیر سبکِ ردیفی) تفکیک شد؛ قرارداد export حفظ شده است.
+export { getAdminStats } from "./dashboard.aggregate";

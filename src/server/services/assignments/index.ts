@@ -14,16 +14,12 @@ export {
 } from "./queries";
 export type { AssignmentFacets } from "./queries";
 
+// عملیات‌های نوشتن (mutations) بر اساس خانوادهٔ عملیات به فایل‌های خواهر تفکیک شد؛
+// کنترل‌های دسترسی مشترک در mutations.shared.ts است و مسیر exportها تغییر نکرده است.
+export { createAssignment, updateAssignment } from "./mutations.create";
+
 export {
-  ackCircular,
-  addFollowUp,
-  createAssignment,
-  createAttachment,
   deleteAssignment,
-  deleteAttachment,
-  isStakeholder,
-  listAttachments,
-  listFollowUps,
   recordProgress,
   requestExtension,
   resolveClosure,
@@ -31,9 +27,18 @@ export {
   reopenAssignment,
   sendReminder,
   setAssignmentMission,
-  setRecipientAction,
   submitClosure,
   terminateAssignment,
-  updateAssignment,
+} from "./mutations.lifecycle";
+
+export { ackCircular, setRecipientAction } from "./mutations.recipients";
+
+export {
+  addFollowUp,
+  createAttachment,
+  deleteAttachment,
+  isStakeholder,
+  listAttachments,
+  listFollowUps,
   updateMemoPlanSteps,
-} from "./mutations";
+} from "./mutations.docs";

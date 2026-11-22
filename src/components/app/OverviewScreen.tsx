@@ -17,40 +17,46 @@
 
 import { useCallback, useMemo, useState } from "react";
 import {
- AlertTriangle,
- Archive,
- BarChart3,
- BellRing,
- CalendarClock,
- CalendarDays,
- CheckCircle2,
- ChevronLeft,
- ClipboardList,
- Flame,
- Gavel,
- Hourglass,
- PauseCircle,
- Timer,
- Users,
- Workflow,
+  AlertTriangle,
+  CalendarDays,
+  ClipboardList,
+  Gavel,
+  Hourglass,
+  Timer,
 } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { usePeople } from "@/hooks/use-people";
 import { useNow } from "@/hooks/use-now";
-import { addDaysKey, dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
+import { dateToKey, fmtJDate } from "@/lib/jalali";
 import { minutesToDeadline } from "@/lib/deadlines";
 import { toFa } from "@/lib/format";
-import {
- ASSIGNMENT_STATUS_LABEL,
- DOC_TYPE_LABEL,
- IMPORTANCE_LABEL,
- isPrayerMeeting,
- type DocType,
-  type Meeting } from "@/lib/types";
-import { Avatar } from "./Avatar";
+import type { DocType } from "@/lib/types";
 import type { Tab } from "./BottomNav";
-import { CATS, C, DAY_MS, INSIGHT_TAKE, MAX_EVENT_ROWS, ReportRowData, STALE_DAYS, STATUSES, dayLabelFor, tonal } from "./overview/constants";
-import { BarRow, EventRow, KpiTile, ReportHead, ReportSection, SectionHead } from "./overview/parts";
+import { C } from "./overview/constants";
+import {
+  buildAvgDays,
+  buildByImportance,
+  buildByStatus,
+  buildByType,
+  buildEventGroups,
+  buildEventRows,
+  buildOnTimeOverall,
+  buildPerf,
+  buildUpcomingMeetings,
+} from "./overview/data";
+import {
+  buildCriticalRows,
+  buildFollowUpRows,
+  buildPendingClosureRows,
+  buildPendingExtRows,
+  buildStaleRows,
+  buildTopOverdueRows,
+  buildTopReminderRows,
+} from "./overview/report-rows";
+import { SummaryTab } from "./overview/summary-tab";
+import { TasksTab } from "./overview/tasks-tab";
+import { PerfTab } from "./overview/perf-tab";
+import { ReportsTab } from "./overview/reports-tab";
 
 type DashTab = "summary" | "tasks" | "perf" | "reports";
 
@@ -88,131 +94,21 @@ export function OverviewScreen({
   const awaiting = awaitingExt + awaitingClosure;
 
   // ===== رویدادهای ۷ روز آینده =====
-  const upcomingMeetings = useMemo(
-    () =>
-      meetings
-        .filter(
-          (m) =>
-            m.dateKey >= todayKey &&
-            m.dateKey <= addDaysKey(todayKey, 7) &&
-            m.status !== "cancelled" &&
-            !isPrayerMeeting(m),
-        )
-        .sort((a, b) => (a.dateKey === b.dateKey ? a.start - b.start : a.dateKey < b.dateKey ? -1 : 1)),
-    [meetings, todayKey],
-  );
-
-  // گروه‌بندی روزانه — حداکثر ۳ روز نخست
-  const eventGroups = useMemo(() => {
-    const groups: { key: string; items: Meeting[] }[] = [];
-    for (const m of upcomingMeetings) {
-      const last = groups[groups.length - 1];
-      if (last && last.key === m.dateKey) {
-        last.items.push(m);
-      } else if (groups.length < 3) {
-        groups.push({ key: m.dateKey, items: [m] });
-      } else {
-        break;
-      }
-    }
-    return groups;
-  }, [upcomingMeetings]);
-
-  // ردیف‌های نمایشی — سقف ۶ ردیف رویداد؛ اگر بیشتر شد، «مشاهدهٔ همه» ظاهر می‌شود
-  const { eventRows, shownEvents } = useMemo(() => {
-    const rows: ({ kind: "day"; key: string; label: string } | { kind: "event"; m: Meeting })[] = [];
-    let shown = 0;
-    for (const g of eventGroups) {
-      if (shown >= MAX_EVENT_ROWS) break;
-      rows.push({ kind: "day", key: g.key, label: dayLabelFor(g.key, todayKey) });
-      for (const m of g.items) {
-        if (shown >= MAX_EVENT_ROWS) break;
-        rows.push({ kind: "event", m });
-        shown += 1;
-      }
-    }
-    return { eventRows: rows, shownEvents: shown };
-  }, [eventGroups, todayKey]);
+  const upcomingMeetings = useMemo(() => buildUpcomingMeetings(meetings, todayKey), [meetings, todayKey]);
+  const eventGroups = useMemo(() => buildEventGroups(upcomingMeetings), [upcomingMeetings]);
+  const { eventRows, shownEvents } = useMemo(() => buildEventRows(eventGroups, todayKey), [eventGroups, todayKey]);
   const moreEvents = upcomingMeetings.length > shownEvents;
 
   // ===== توزیع‌ها (تب تکالیف) =====
-  const byType = useMemo(
-    () =>
-      CATS.map((c) => ({
-        key: c,
-        label: DOC_TYPE_LABEL[c],
-        count: live.filter((a) => a.docType === c).length,
-      })),
-    [live],
-  );
-  const byStatus = useMemo(
-    () =>
-      STATUSES.map((s) => ({
-        key: s,
-        label: ASSIGNMENT_STATUS_LABEL[s],
-        count: assignments.filter((a) => a.status === s).length,
-      })),
-    [assignments],
-  );
-  const byImportance = useMemo(
-    () => [
-      { key: "normal", label: IMPORTANCE_LABEL.normal, count: assignments.filter((a) => a.importance === "normal").length, color: C.muted },
-      { key: "urgent", label: IMPORTANCE_LABEL.urgent, count: assignments.filter((a) => a.importance === "urgent").length, color: C.warn },
-      { key: "critical", label: IMPORTANCE_LABEL.critical, count: assignments.filter((a) => a.importance === "critical").length, color: C.danger },
-    ],
-    [assignments],
-  );
+  const byType = useMemo(() => buildByType(live), [live]);
+  const byStatus = useMemo(() => buildByStatus(assignments), [assignments]);
+  const byImportance = useMemo(() => buildByImportance(assignments), [assignments]);
 
-  // ===== عملکرد مجریان (تب عملکرد) — تکلیف چندمجری به‌ازای هر مجری شمرده می‌شود =====
-  const perf = useMemo(() => {
-    const map = new Map<string, { active: number; overdue: number; archived: number; onTime: number }>();
-    for (const a of assignments) {
-      for (const id of new Set(a.mainDgIds?.length ? a.mainDgIds : [a.mainDgId])) {
-        const row = map.get(id) ?? { active: 0, overdue: 0, archived: 0, onTime: 0 };
-        if (a.status === "archived") {
-          row.archived += 1;
-          if ((a.delayDays ?? 0) <= 0) row.onTime += 1;
-        } else {
-          row.active += 1;
-          if (a.status === "active" && minutesToDeadline(a, now) < 0) row.overdue += 1;
-        }
-        map.set(id, row);
-      }
-    }
-    return [...map.entries()]
-      .map(([id, s]) => {
-        const p = people.find((x) => x.id === id);
-        return {
-          id,
-          name: p?.name ?? id,
-          color: p?.color ?? "#64748b",
-          photo: p?.photo,
-          ...s,
-          onTimeRate: s.archived > 0 ? Math.round((s.onTime / s.archived) * 100) : null,
-        };
-      })
-      .filter((r) => r.active > 0 || r.archived > 0)
-      .sort((x, y) => y.active - x.active || y.overdue - x.overdue);
-  }, [assignments, people, now]);
+  const perf = useMemo(() => buildPerf(assignments, people, now), [assignments, people, now]);
 
-  // نرخ تحقق کل — از تکالیف خاتمه‌یافته
-  const onTimeOverall = useMemo(() => {
-    const closed = assignments.filter((a) => a.status === "archived");
-    if (closed.length === 0) return null;
-    const onTime = closed.filter((a) => (a.delayDays ?? 0) <= 0).length;
-    return Math.round((onTime / closed.length) * 100);
-  }, [assignments]);
+  const onTimeOverall = useMemo(() => buildOnTimeOverall(assignments), [assignments]);
 
-  // ===== میانگین زمان رسیدگی =====
-  const avgDays = useMemo(() => {
-    const closed = assignments.filter((a) => a.status === "archived" && a.closedDateKey);
-    if (closed.length === 0) return null;
-    const sum = closed.reduce(
-      (acc, a) => acc + Math.max(diffDaysKeys(a.closedDateKey!, a.regDateKey), 0),
-      0,
-    );
-    return Math.round((sum / closed.length) * 10) / 10;
-  }, [assignments]);
+  const avgDays = useMemo(() => buildAvgDays(assignments), [assignments]);
 
   // ===== گزارش‌های مدیریتی (تب گزارش‌ها) — همه از دادهٔ محلی همگام‌شده =====
   // توابع کمکی ردیف‌های گزارش — با useCallback پایدار می‌شوند تا وابستگی‌های
@@ -230,129 +126,13 @@ export function OverviewScreen({
     [execNameOf],
   );
 
-  // درخواست‌های معلق — قدیمی‌ترین نخست؛ سن درخواست از آخرین به‌روزرسانی
-  const pendingExtRows = useMemo<ReportRowData[]>(
-    () =>
-      live
-        .filter((a) => a.status === "awaiting_ext")
-        .sort((x, y) => x.updatedAt - y.updatedAt)
-        .slice(0, INSIGHT_TAKE)
-        .map((a) => ({
-          id: a.id,
-          title: a.title,
-          meta: `${andMoreOf(a)} · در انتظار تصمیم معاون`,
-          chip: null,
-        })),
-    [live, people, andMoreOf],
-  );
-  const pendingClosureRows = useMemo<ReportRowData[]>(
-    () =>
-      live
-        .filter((a) => a.status === "awaiting_closure")
-        .sort((x, y) => x.updatedAt - y.updatedAt)
-        .slice(0, INSIGHT_TAKE)
-        .map((a) => ({
-          id: a.id,
-          title: a.title,
-          meta: `${andMoreOf(a)} · در انتظار تصمیم دبیرخانه`,
-          chip: null,
-        })),
-    [live, people, andMoreOf],
-  );
-
-  // تکالیف راکد — فعال با بیش از ۱۴ روز بی‌به‌روزرسانی، کهنه‌ترین نخست
-  const staleRows = useMemo<ReportRowData[]>(
-    () =>
-      live
-        .filter((a) => a.status === "active" && nowMs - a.updatedAt > STALE_DAYS * DAY_MS)
-        .sort((x, y) => x.updatedAt - y.updatedAt)
-        .slice(0, INSIGHT_TAKE)
-        .map((a) => ({
-          id: a.id,
-          title: a.title,
-          meta: `${andMoreOf(a)}${a.lastAction ? ` · آخرین اقدام: ${a.lastAction}` : ""}`,
-          chip: { text: `${toFa(Math.floor((nowMs - a.updatedAt) / DAY_MS))} روز رکود`, tone: C.warn },
-        })),
-    [live, people, nowMs, andMoreOf],
-  );
-
-  // بیشترین تأخیرها — فعال با مهلت گذشته، بزرگ‌ترین تأخیر نخست
-  const topOverdueRows = useMemo<ReportRowData[]>(
-    () =>
-      live
-        .filter((a) => a.status === "active")
-        .map((a) => ({ a, min: minutesToDeadline(a, now) }))
-        .filter((x) => x.min < 0)
-        .sort((x, y) => x.min - y.min)
-        .slice(0, INSIGHT_TAKE)
-        .map(({ a, min }) => ({
-          id: a.id,
-          title: a.title,
-          meta: andMoreOf(a),
-          chip: { text: `${toFa(Math.max(1, Math.ceil(-min / 1440)))} روز تأخیر`, tone: C.danger },
-        })),
-    [live, people, now, andMoreOf],
-  );
-
-  // بحرانی در جریان — اهمیت «آنی و حائز اهمیت»، نزدیک‌ترین مهلت نخست
-  const criticalRows = useMemo<ReportRowData[]>(
-    () =>
-      live
-        .filter((a) => a.importance === "critical")
-        .map((a) => ({ a, min: minutesToDeadline(a, now) }))
-        .sort((x, y) => x.min - y.min)
-        .slice(0, INSIGHT_TAKE)
-        .map(({ a, min }) => {
-          const chip =
-            min < 0
-              ? { text: `${toFa(Math.max(1, Math.ceil(-min / 1440)))} روز گذشته`, tone: C.danger }
-              : min < 1440
-                ? { text: "مهلت امروز", tone: C.warn }
-                : { text: `${toFa(Math.ceil(min / 1440))} روز مانده`, tone: min <= 2 * 1440 ? C.warn : C.success };
-          return {
-            id: a.id,
-            title: a.title,
-            meta: `${andMoreOf(a)} · ${ASSIGNMENT_STATUS_LABEL[a.status]}`,
-            chip,
-          };
-        }),
-    [live, people, now, andMoreOf],
-  );
-
-  // پیگیری‌های هفتهٔ جاری — تعیین‌شده برای ۷ روز آینده
-  const followUpRows = useMemo<ReportRowData[]>(
-    () =>
-      live
-        .filter((a) => a.followUpDateKey && a.followUpDateKey >= todayKey && a.followUpDateKey <= addDaysKey(todayKey, 7))
-        .sort((x, y) => (x.followUpDateKey! < y.followUpDateKey! ? -1 : 1))
-        .slice(0, INSIGHT_TAKE)
-        .map((a) => {
-          const d = diffDaysKeys(a.followUpDateKey!, todayKey);
-          return {
-            id: a.id,
-            title: a.title,
-            meta: `${andMoreOf(a)}${a.followUpLabel ? ` · ${a.followUpLabel}` : ""}`,
-            chip: { text: d === 0 ? "امروز" : `${toFa(d)} روز دیگر`, tone: d === 0 ? C.warn : C.cyan },
-          };
-        }),
-    [live, people, todayKey, andMoreOf],
-  );
-
-  // بیشترین تذکر پیامکی — کاندیدای مداخله
-  const topReminderRows = useMemo<ReportRowData[]>(
-    () =>
-      live
-        .filter((a) => a.remindersSent > 0)
-        .sort((x, y) => y.remindersSent - x.remindersSent)
-        .slice(0, INSIGHT_TAKE)
-        .map((a) => ({
-          id: a.id,
-          title: a.title,
-          meta: `${andMoreOf(a)} · آخرین اقدام: ${a.lastAction || "—"}`,
-          chip: { text: `${toFa(a.remindersSent)} تذکر`, tone: C.warn },
-        })),
-    [live, people, andMoreOf],
-  );
+  const pendingExtRows = useMemo(() => buildPendingExtRows(live, andMoreOf), [live, people, andMoreOf]);
+  const pendingClosureRows = useMemo(() => buildPendingClosureRows(live, andMoreOf), [live, people, andMoreOf]);
+  const staleRows = useMemo(() => buildStaleRows(live, nowMs, andMoreOf), [live, people, nowMs, andMoreOf]);
+  const topOverdueRows = useMemo(() => buildTopOverdueRows(live, now, andMoreOf), [live, people, now, andMoreOf]);
+  const criticalRows = useMemo(() => buildCriticalRows(live, now, andMoreOf), [live, people, now, andMoreOf]);
+  const followUpRows = useMemo(() => buildFollowUpRows(live, todayKey, andMoreOf), [live, people, todayKey, andMoreOf]);
+  const topReminderRows = useMemo(() => buildTopReminderRows(live, andMoreOf), [live, people, andMoreOf]);
 
   const kpis = [
     {
@@ -433,334 +213,53 @@ export function OverviewScreen({
 
           {/* ================= تب خلاصه ================= */}
           {tab === "summary" && (
-            <>
-              <div className="grid grid-cols-2 gap-2.5">
-                {kpis.map((k) => (
-                  <KpiTile key={k.label} icon={k.icon} label={k.label} value={k.value} color={k.color} onClick={k.onClick} />
-                ))}
-              </div>
-
-              {decisions.length > 0 && (
-                <section className="rounded-2xl border border-cborder bg-ccard p-4">
-                  <SectionHead icon={Timer} color={C.warn} title="تصمیم‌های منتظر" subtitle="مواردی که نوبت اقدام شماست" />
-                  <ul className="mt-2.5 space-y-1">
-                    {decisions.map((d) => (
-                      <li key={d.label}>
-                        <button
-                          onClick={() => onOpen("followups")}
-                          aria-label={`${d.label}: ${toFa(d.value)} مورد`}
-                          className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-1 text-right transition-colors hover:bg-ccard2 active:scale-[0.98]"
-                        >
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={tonal(d.color)}>
-                            <d.icon size={14} strokeWidth={2} />
-                          </span>
-                          <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ctext">{d.label}</span>
-                          <span className="num text-[15px] font-extrabold" style={{ color: d.color }}>
-                            {toFa(d.value)}
-                          </span>
-                          <ChevronLeft size={14} className="shrink-0 text-cmuted" aria-hidden />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-
-              <section className="rounded-2xl border border-cborder bg-ccard p-4">
-                <SectionHead
-                  icon={CalendarDays}
-                  color={C.primary}
-                  title="رویدادهای پیش‌رو"
-                  subtitle={<span className="num">رویدادهای ثبت‌شدهٔ ۷ روز آینده</span>}
-                />
-                {upcomingMeetings.length === 0 ? (
-                  <div className="flex flex-col items-center gap-1.5 py-5">
-                    <CalendarDays size={18} className="text-cmuted/70" aria-hidden />
-                    <p className="num text-[12.5px] font-medium text-cmuted">در ۷ روز آینده رویدادی ثبت نشده است</p>
-                  </div>
-                ) : (
-                  <ul className="mt-2 space-y-0.5">
-                    {eventRows.map((r) =>
-                      r.kind === "day" ? (
-                        <li
-                          key={`day-${r.key}`}
-                          className="num flex min-h-[26px] items-end pb-0.5 pt-1.5 text-[11px] font-bold text-cmuted"
-                        >
-                          {r.label}
-                        </li>
-                      ) : (
-                        <EventRow key={r.m.id} m={r.m} onClick={() => onOpen("dashboard")} />
-                      ),
-                    )}
-                    {moreEvents && (
-                      <li>
-                        <button
-                          onClick={() => onOpen("dashboard")}
-                          className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1 rounded-xl border border-dashed border-cborder text-[12.5px] font-bold text-cprimary transition-colors hover:bg-ccard2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40 active:scale-[0.98]"
-                        >
-                          مشاهدهٔ همه
-                          <ChevronLeft size={14} aria-hidden />
-                        </button>
-                      </li>
-                    )}
-                  </ul>
-                )}
-              </section>
-            </>
+            <SummaryTab
+              kpis={kpis}
+              decisions={decisions}
+              onOpen={onOpen}
+              upcomingMeetings={upcomingMeetings}
+              eventRows={eventRows}
+              moreEvents={moreEvents}
+            />
           )}
 
           {/* ================= تب تکالیف ================= */}
           {tab === "tasks" && (
-            <>
-              <section className="rounded-2xl border border-cborder bg-ccard p-4">
-                <SectionHead
-                  icon={BarChart3}
-                  color={C.indigo}
-                  title="توزیع تکالیف فعال بر اساس نوع"
-                  subtitle="با لمس هر ردیف، همان دسته در صفحهٔ تکالیف باز می‌شود"
-                />
-                {live.length === 0 ? (
-                  <p className="py-3 text-center text-[12.5px] text-cmuted">تکلیف فعالی ثبت نشده است.</p>
-                ) : (
-                  <ul className="mt-2.5 space-y-1">
-                    {byType.map((row) => (
-                      <li key={row.key}>
-                        <BarRow label={row.label} value={row.count} total={maxType} color={C.indigo} onClick={() => onOpenCat(row.key)} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              <section className="rounded-2xl border border-cborder bg-ccard p-4">
-                <SectionHead icon={ClipboardList} color={C.primary} title="وضعیت چرخهٔ کارتابل" subtitle="کل تکالیف در چهار مرحلهٔ چرخه" />
-                <ul className="mt-2.5 space-y-1">
-                  {byStatus.map((row) => (
-                    <li key={row.key}>
-                      <BarRow
-                        label={row.label}
-                        value={row.count}
-                        total={maxStatus}
-                        color={
-                          row.key === "active"
-                            ? C.primary
-                            : row.key === "archived"
-                              ? C.success
-                              : C.warn
-                        }
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-
-              <section className="rounded-2xl border border-cborder bg-ccard p-4">
-                <SectionHead icon={AlertTriangle} color={C.danger} title="اهمیت تکالیف" subtitle="ترکیب کل تکالیف بر پایهٔ سطح اهمیت" />
-                <ul className="mt-2.5 space-y-1">
-                  {byImportance.map((row) => (
-                    <li key={row.key}>
-                      <BarRow label={row.label} value={row.count} total={Math.max(1, assignments.length)} color={row.color} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-
-              <section className="space-y-2">
-                <SectionHead icon={CheckCircle2} color={C.success} title="میانگین زمان رسیدگی" />
-                {avgDays === null ? (
-                  <p className="text-[12px] leading-5 text-cmuted">
-                    تکلیف خاتمه‌یافته‌ای برای محاسبهٔ میانگین ثبت نشده است.
-                  </p>
-                ) : (
-                  <div className="rounded-xl bg-ccard2 px-3.5 py-3">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="num text-[22px] font-extrabold leading-none text-ctext">{toFa(avgDays)}</span>
-                      <span className="text-[12.5px] font-bold text-cmuted">روز</span>
-                    </div>
-                    <p className="mt-1.5 text-[11.5px] leading-4 text-cmuted">
-                      مبنای محاسبه: فاصلهٔ تاریخ ثبت تا تاریخ خاتمه — فقط تکالیف بایگانی‌شده وارد میانگین می‌شوند.
-                    </p>
-                  </div>
-                )}
-              </section>
-            </>
+            <TasksTab
+              live={live}
+              byType={byType}
+              maxType={maxType}
+              byStatus={byStatus}
+              maxStatus={maxStatus}
+              byImportance={byImportance}
+              assignments={assignments}
+              avgDays={avgDays}
+              onOpenCat={onOpenCat}
+            />
           )}
 
           {/* ================= تب عملکرد ================= */}
           {tab === "perf" && (
-            <>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-2xl border border-cborder bg-ccard p-3.5">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={tonal(C.success)}>
-                    <CheckCircle2 size={14} strokeWidth={2} />
-                  </span>
-                  <p className="num mt-2 text-[22px] font-extrabold leading-none text-csuccess">
-                    {onTimeOverall === null ? "—" : `${toFa(onTimeOverall)}٪`}
-                  </p>
-                  <p className="mt-1 text-[11.5px] font-bold text-cmuted">نرخ تحقق به‌موقع کل</p>
-                </div>
-                <div className="rounded-2xl border border-cborder bg-ccard p-3.5">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={tonal(C.cyan)}>
-                    <Archive size={14} strokeWidth={2} />
-                  </span>
-                  <p className="num mt-2 text-[22px] font-extrabold leading-none text-ctext">
-                    {toFa(assignments.filter((a) => a.status === "archived").length)}
-                  </p>
-                  <p className="mt-1 text-[11.5px] font-bold text-cmuted">تکلیف خاتمه‌یافته</p>
-                </div>
-              </div>
-
-              <section className="rounded-2xl border border-cborder bg-ccard p-4">
-                <SectionHead icon={Users} color={C.cyan} title="بار کاری مجریان" subtitle="فعال، تأخیردار و خاتمه‌یافتهٔ هر مسئول" />
-                {perf.length === 0 ? (
-                  <p className="py-3 text-center text-[12.5px] text-cmuted">تکلیفی برای نمایش بار کاری وجود ندارد.</p>
-                ) : (
-                  <ul className="mt-2.5 space-y-2.5">
-                    {perf.map((row) => {
-                      const maxActive = Math.max(1, ...perf.map((x) => x.active));
-                      const pct = Math.round((row.active / maxActive) * 100);
-                      return (
-                        <li key={row.id} className="flex items-start gap-2.5">
-                          <Avatar name={row.name} color={row.color} src={row.photo} size={26} />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span className="truncate text-[13px] font-bold text-ctext">{row.name}</span>
-                              <span className="num shrink-0 text-[12.5px] font-extrabold text-cprimary">{toFa(row.active)} فعال</span>
-                            </div>
-                            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ccard2">
-                              <div className="h-full rounded-full" style={{ width: `${pct}%`, background: C.primary }} />
-                            </div>
-                            <div className="num mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-bold text-cmuted">
-                              {row.overdue > 0 && (
-                                <span className="text-cdanger">تأخیردار {toFa(row.overdue)}</span>
-                              )}
-                              <span>خاتمه‌یافته {toFa(row.archived)}</span>
-                              {row.onTimeRate !== null && (
-                                <span style={{ color: row.onTimeRate >= 80 ? C.success : row.onTimeRate >= 50 ? C.warn : C.danger }}>
-                                  تحقق {toFa(row.onTimeRate)}٪
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
-            </>
+            <PerfTab
+              onTimeOverall={onTimeOverall}
+              assignments={assignments}
+              perf={perf}
+            />
           )}
 
           {/* ================= تب گزارش‌ها ================= */}
           {tab === "reports" && (
-            <>
-              <ReportSection
-                icon={Hourglass}
-                color={C.warn}
-                title="درخواست‌های تمدید معلق"
-                subtitle="قدیمی‌ترین نخست — نوبت تصمیم معاون"
-                rows={pendingExtRows}
-                onOpen={() => onOpen("followups")}
-              />
-              <ReportSection
-                icon={Gavel}
-                color={C.cyan}
-                title="درخواست‌های اختتام معلق"
-                subtitle="قدیمی‌ترین نخست — نوبت تصمیم دبیرخانه"
-                rows={pendingClosureRows}
-                onOpen={() => onOpen("followups")}
-              />
-              <ReportSection
-                icon={PauseCircle}
-                color={C.warn}
-                title="تکالیف راکد"
-                subtitle="فعال با بیش از ۱۴ روز بی‌به‌روزرسانی"
-                rows={staleRows}
-                onOpen={() => onOpen("assignments")}
-              />
-              <ReportSection
-                icon={AlertTriangle}
-                color={C.danger}
-                title="بیشترین تأخیرها"
-                subtitle="فعال، مرتب بر اساس بزرگ‌ترین تأخیر"
-                rows={topOverdueRows}
-                onOpen={() => onOpen("followups")}
-              />
-              <ReportSection
-                icon={Flame}
-                color={C.danger}
-                title="بحرانی در جریان"
-                subtitle="اهمیت «آنی و حائز اهمیت» — نزدیک‌ترین مهلت نخست"
-                rows={criticalRows}
-                onOpen={() => onOpen("assignments")}
-              />
-              <ReportSection
-                icon={CalendarClock}
-                color={C.cyan}
-                title="پیگیری‌های هفتهٔ جاری"
-                subtitle="تعیین‌شده برای ۷ روز آینده"
-                rows={followUpRows}
-                onOpen={() => onOpen("followups")}
-              />
-              <ReportSection
-                icon={BellRing}
-                color={C.warn}
-                title="بیشترین تذکر پیامکی"
-                subtitle="تکالیفی که بیشترین یادآوری را خورده‌اند — کاندیدای مداخله"
-                rows={topReminderRows}
-                onOpen={() => onOpen("followups")}
-              />
-
-              {/* سلامت چرخه — سنجه‌های متنی بدون نمودار */}
-              <section className="rounded-2xl border border-cborder bg-ccard p-4">
-                <ReportHead icon={Workflow} color={C.success} title="سلامت چرخهٔ اختتام و تمدید" subtitle="از تاریخچهٔ اقدامات تکالیف همگام‌شده" count={0} />
-                {(() => {
-                  const events = assignments.flatMap((a) => a.history ?? []);
-                  const count = (k: string) => events.filter((e) => e.action === k).length;
-                  const submitted = count("submit_closure");
-                  const approved = count("approve_closure") + count("terminate");
-                  const rejected = count("reject_closure");
-                  const defect = submitted > 0 ? Math.round((rejected / submitted) * 100) : null;
-                  return (
-                    <>
-                      <div className="mt-2.5 grid grid-cols-3 gap-2.5">
-                        <div className="rounded-xl bg-ccard2 px-3 py-2.5">
-                          <p className="num text-[18px] font-extrabold leading-none text-cprimary">{toFa(submitted)}</p>
-                          <p className="mt-1 text-[10.5px] font-bold text-cmuted">ثبت اختتام</p>
-                        </div>
-                        <div className="rounded-xl bg-ccard2 px-3 py-2.5">
-                          <p className="num text-[18px] font-extrabold leading-none text-csuccess">{toFa(approved)}</p>
-                          <p className="mt-1 text-[10.5px] font-bold text-cmuted">تایید و خاتمه</p>
-                        </div>
-                        <div className="rounded-xl bg-ccard2 px-3 py-2.5">
-                          <p className="num text-[18px] font-extrabold leading-none text-cdanger">{toFa(rejected)}</p>
-                          <p className="mt-1 text-[10.5px] font-bold text-cmuted">رد و بازگشت</p>
-                        </div>
-                      </div>
-                      <div className="mt-2.5 grid grid-cols-3 gap-2.5">
-                        <div className="rounded-xl bg-ccard2 px-3 py-2.5">
-                          <p className="num text-[18px] font-extrabold leading-none text-cwarn">{defect === null ? "—" : `${toFa(defect)}٪`}</p>
-                          <p className="mt-1 text-[10.5px] font-bold text-cmuted">نرخ نقص</p>
-                        </div>
-                        <div className="rounded-xl bg-ccard2 px-3 py-2.5">
-                          <p className="num text-[18px] font-extrabold leading-none text-csuccess">{toFa(count("approve_ext"))}</p>
-                          <p className="mt-1 text-[10.5px] font-bold text-cmuted">تایید تمدید</p>
-                        </div>
-                        <div className="rounded-xl bg-ccard2 px-3 py-2.5">
-                          <p className="num text-[18px] font-extrabold leading-none text-cdanger">{toFa(count("reject_ext"))}</p>
-                          <p className="mt-1 text-[10.5px] font-bold text-cmuted">رد تمدید</p>
-                        </div>
-                      </div>
-                      {events.length === 0 && (
-                        <p className="mt-2 text-[11px] leading-4 text-cmuted">
-                          تاریخچهٔ اقدامات این دستگاه هنوز کامل همگام نشده است — این بخش با تکالیفِ ثبت‌شده پس از ارتقا پر می‌شود.
-                        </p>
-                      )}
-                    </>
-                  );
-                })()}
-              </section>
-            </>
+            <ReportsTab
+              pendingExtRows={pendingExtRows}
+              pendingClosureRows={pendingClosureRows}
+              staleRows={staleRows}
+              topOverdueRows={topOverdueRows}
+              criticalRows={criticalRows}
+              followUpRows={followUpRows}
+              topReminderRows={topReminderRows}
+              assignments={assignments}
+              onOpen={onOpen}
+            />
           )}
         </div>
       </div>
