@@ -28,15 +28,11 @@ import {
   Flame,
   Gavel,
   Hourglass,
-  Link2,
   MapPin,
   PauseCircle,
-  RotateCcw,
-  TrendingUp,
   UserCheck,
   Users,
   Workflow,
-  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { fetchStats, type AdminStats } from "@/lib/admin-api";
@@ -48,6 +44,8 @@ import { toFa, fmtTime } from "@/lib/format";
 import { addDaysKey, fmtJDateLong, dateToKey, fmtJDate } from "@/lib/jalali";
 import { meetingTone } from "@/lib/constants";
 import { DOC_TYPE_LABEL, meetingBadgeLabel, type Meeting } from "@/lib/types";
+import { ACTION_ICON, ACTION_LABEL, ACTION_TONE, timeAgo } from "../dashboard/meta";
+import { MiniMetric, ReportCard, TextStatRow } from "../dashboard/parts";
 
 type DashTab = "summary" | "reports" | "performance" | "activity";
 
@@ -57,69 +55,6 @@ const DASH_TABS: { key: DashTab; label: string }[] = [
   { key: "performance", label: "عملکرد واحدها" },
   { key: "activity", label: "فعالیت‌های اخیر" },
 ];
-
-/** برچسب فارسی رخدادهای چرخهٔ تکلیف — هم‌خانواده با AssignmentAction */
-const ACTION_LABEL: Record<string, string> = {
-  created: "ثبت و ابلاغ",
-  progress: "ثبت پیشرفت",
-  request_ext: "درخواست تمدید",
-  approve_ext: "تایید تمدید",
-  reject_ext: "رد درخواست تمدید",
-  submit_closure: "اعلام پایان کار",
-  approve_closure: "تایید و بایگانی",
-  reject_closure: "رد اختتام",
-  terminate: "خاتمهٔ مستقیم",
-  reopen: "بازگشایی تکلیف",
-  reminder: "تذکر ارسال شد",
-  mission_link: "تغییر پیوند ماموریت",
-  reassign: "ارجاع مجدد",
-};
-
-const ACTION_ICON: Record<string, React.ElementType> = {
-  created: ClipboardList,
-  progress: TrendingUp,
-  request_ext: Hourglass,
-  approve_ext: CheckCircle2,
-  reject_ext: XCircle,
-  submit_closure: Gavel,
-  approve_closure: Archive,
-  reject_closure: XCircle,
-  terminate: Archive,
-  reopen: RotateCcw,
-  reminder: BellRing,
-  mission_link: Link2,
-  reassign: UserCheck,
-};
-
-/** رنگ معنایی هر رخداد برای آیکن تُنال */
-const ACTION_TONE: Record<string, string> = {
-  created: "var(--primary)",
-  progress: "var(--success)",
-  request_ext: "var(--warn)",
-  approve_ext: "var(--success)",
-  reject_ext: "var(--danger)",
-  submit_closure: "var(--cyan)",
-  approve_closure: "var(--success)",
-  reject_closure: "var(--danger)",
-  terminate: "var(--warn)",
-  reopen: "var(--warn)",
-  reminder: "var(--danger)",
-  mission_link: "var(--indigo)",
-  reassign: "var(--cyan)",
-};
-
-/** زمان نسبی کوتاه برای فید فعالیت‌ها */
-function timeAgo(ms: number, nowMs: number): string {
-  const s = Math.max(0, Math.floor((nowMs - ms) / 1000));
-  if (s < 60) return "همین حالا";
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${toFa(m)} دقیقه پیش`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${toFa(h)} ساعت پیش`;
-  const d = Math.floor(h / 24);
-  if (d < 30) return `${toFa(d)} روز پیش`;
-  return fmtJDate(new Date(ms).toISOString().slice(0, 10));
-}
 
 type PerfSortKey = "active" | "overdue" | "archived" | "onTime";
 
@@ -931,124 +866,3 @@ export function DashboardTab({ onNavigate }: { onNavigate: (t: AdminTabKey) => v
   );
 }
 
-/** سنجهٔ کوچک سه‌ستونه — مقدار بزرگ + برچسب */
-function MiniMetric({ label, value, tone }: { label: string; value: string; tone: string }) {
-  return (
-    <div className="rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
-      <p className={`num text-[18px] font-extrabold ${tone}`}>{value}</p>
-      <p className="mt-0.5 text-[11.5px] text-cmuted">{label}</p>
-    </div>
-  );
-}
-
-/** ردیف متنی ترکیب — برچسب در یک سمت، اعداد در سمت دیگر (بدون میله و نمودار) */
-function TextStatRow({ label, detail }: { label: string; detail: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-dashed border-cborder/60 pb-1.5 last:border-0">
-      <span className="text-[13px] font-bold text-csoft">{label}</span>
-      <span className="num shrink-0 text-[12.5px] font-extrabold text-ctext">{detail}</span>
-    </div>
-  );
-}
-
-/** نشان شدت ردیف گزارش — چیپ تُنال کوتاه */
-function DayChip({ text, tone }: { text: string; tone: string }) {
-  return (
-    <span
-      className="num shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold"
-      style={{ background: `color-mix(in srgb, ${tone} 14%, transparent)`, color: tone }}
-    >
-      {text}
-    </span>
-  );
-}
-
-/**
- * کارت گزارش مدیریتی — فهرست وضعیت اولویت‌دار (الگوی Data-Dense Dashboard از
- * UI/UX Pro Max: به‌جای نمودار تزئینی، «تشخیص فوری وضعیت» با آیکن تُنال، نشان
- * شدت و ردیف‌های متراکم با هایلایت شناور؛ حاشیهٔ شروع هر ردیف رنگ وضعیت کارت است).
- */
-function ReportCard({
-  icon: Icon,
-  tone,
-  title,
-  subtitle,
-  rows,
-  chipFor,
-  onOpen,
-}: {
-  icon: React.ElementType;
-  tone: string;
-  title: string;
-  subtitle: string;
-  rows: { id: string; title: string; executor: string; days: number | null; meta?: string }[];
-  chipFor?: (row: { id: string; title: string; executor: string; days: number | null; meta?: string }) => { text: string; tone: string } | null;
-  onOpen: () => void;
-}) {
-  return (
-    <AdminCard>
-      <div className="border-b border-cborder px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-            style={{ background: `color-mix(in srgb, ${tone} 12%, transparent)`, color: tone }}
-            aria-hidden
-          >
-            <Icon size={15} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h3 className="flex items-center gap-2 text-[15px] font-extrabold text-ctext">
-              {title}
-              {rows.length > 0 && (
-                <span
-                  className="num shrink-0 rounded-full px-2 py-0.5 text-[11px] font-black"
-                  role="status"
-                  style={{ background: `color-mix(in srgb, ${tone} 14%, transparent)`, color: tone }}
-                >
-                  {toFa(rows.length)}
-                </span>
-              )}
-            </h3>
-            <p className="mt-0.5 text-[12.5px] text-cmuted">{subtitle}</p>
-          </div>
-          <AdminButton tone="ghost" onClick={onOpen}>
-            مشاهده
-            <ChevronLeft size={13} />
-          </AdminButton>
-        </div>
-      </div>
-      {rows.length === 0 ? (
-        <p className="flex items-center justify-center gap-1.5 px-4 py-6 text-center text-[13px] font-bold text-cmuted">
-          <CheckCircle2 size={14} className="text-csuccess" aria-hidden />
-          موردی نیست — وضعیت مطلوب
-        </p>
-      ) : (
-        <ul className="divide-y divide-cborder/60 px-2 py-1.5">
-          {rows.map((r) => {
-            const chip = chipFor?.(r) ?? null;
-            return (
-              <li key={r.id}>
-                <button
-                  type="button"
-                  onClick={onOpen}
-                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-right transition-colors hover:bg-ccard2/70"
-                  aria-label={`${r.title} — ${r.executor}`}
-                >
-                  <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: tone }} aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13.5px] font-bold text-ctext">{r.title}</span>
-                    <span className="mt-0.5 block truncate text-[11.5px] text-cmuted">
-                      {r.executor}
-                      {r.meta ? ` · ${r.meta}` : ""}
-                    </span>
-                  </span>
-                  {chip && <DayChip text={chip.text} tone={chip.tone} />}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </AdminCard>
-  );
-}
