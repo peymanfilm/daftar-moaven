@@ -14,7 +14,7 @@
 // بخش‌های نمایشی به‌صورت مکانیکی (فقط جابجایی کد) به هم‌سایه‌ها منتقل شده‌اند:
 // AssignmentDocTypeFields، AssignmentCouncilDetails، AssignmentExpectedActionBlock،
 // AssignmentRecipientsBlock، AssignmentDeadlineBlock، AssignmentErrorSummary،
-// AssignmentDatePickers (+ helpers در create/: candidates، form-classes).
+// AssignmentDatePickers (+ helpers در create/: candidates، form-classes، payload).
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -28,12 +28,13 @@ import {
  type Importance,
 } from "@/lib/types";
 import { DOC_FIELD } from "@/lib/constants";
-import { addDaysKey,  dateToKey, fmtJDate } from "@/lib/jalali";
+import { addDaysKey,  dateToKey } from "@/lib/jalali";
 import { minToClock } from "@/lib/format";
 import type { ServerUser } from "@/lib/endpoints";
 import { AdminButton, AdminDialog } from "../ui";
-import { QUICK_DEADLINE_LABELS, quickDeadlineKey, toMinutes, type RoleState } from "./create/doc-types";
+import { QUICK_DEADLINE_LABELS, quickDeadlineKey, type RoleState } from "./create/doc-types";
 import { buildCandidates } from "./create/candidates";
+import { buildAssignmentPayload } from "./create/payload";
 import { AssignmentDocTypeFields } from "./AssignmentDocTypeFields";
 import { AssignmentCouncilDetails } from "./AssignmentCouncilDetails";
 import { AssignmentExpectedActionBlock } from "./AssignmentExpectedActionBlock";
@@ -173,73 +174,10 @@ export function CreateAssignmentDialog({
     }
     setBusy(true);
     try {
-      const payload = {
-        docType,
-        letterNo: (field.hasNum ? letterNo.trim() : "") || "—",
-        regDate,
-        // مصوبه: موضوع مصوبه اگر پر شده باشد عنوان تکلیف می‌شود؛ وگرنه عنوان جلسه (رفتار پیشین)
-        title: isCouncil ? councilSubject.trim() || docContext.trim() : title.trim(),
-        mainDgIds,
-        importance,
-        deadlineDate,
-        deadlineMin: toMinutes(deadlineTime),
-        expectedAction: expectedAction.trim(),
-        cc: ccDgIds,
-        ...(docContext.trim() ? { docContext: docContext.trim() } : {}),
-        ...(docType === "verbal" ? { orderMin: toMinutes(orderTime) } : {}),
-        ...(isCouncil
-          ? {
-              // تاریخ تصویب همان تاریخ جلسه است؛ مرجع تصویب همان عنوان جلسه
-              council: {
-                ...(councilSubject.trim() ? { subject: councilSubject.trim() } : {}),
-                text: councilText.trim(),
-                adoptedDateKey: regDate,
-                authority: docContext.trim(),
-                steps: councilSteps,
-              },
-            }
-          : {}),
-        // موعد پیگیری همان تاریخ مهلت است — هر دو یک کار را در یک باکس انجام می‌دهند
-        followUpDate: deadlineDate,
-        followUpLabel: `پاسخ تا ${fmtJDate(deadlineDate)}`,
-        // بارهای اختصاصی هر نوع سند فقط در «ثبت جدید» ساخته می‌شوند؛ در ویرایش سند موجود
-        // دست‌نخورده می‌ماند — ارسال دوبارهٔ circular گیرندگان را بازنشانی می‌کند
-        ...(!editing && docType === "verbal"
-          ? {
-              verbal: {
-                issuerLabel: boss?.roleTitle ?? "رئیس سازمان",
-                ...(boss ? { issuerPersonId: boss.id } : {}),
-                receiverLabel: execLabels.join("، ") || "—",
-                receiverPersonId: mainDgIds[0],
-                issueDateKey: regDate,
-                issueTime: toMinutes(orderTime),
-              },
-            }
-          : {}),
-        ...(!editing && docType === "note"
-          ? {
-              corr: {
-                sender: docContext.trim(),
-                receiver: "",
-                corrKind: "incoming" as const,
-                needsReply: false,
-              },
-            }
-          : {}),
-        ...(!editing && docType === "memo"
-          ? {
-              circular: {
-                description: title.trim(),
-                publishDateKey: regDate,
-                source: docContext.trim() || "دبیرخانه معاونت",
-                needsAction: true,
-                recipients: ccDgIds.map((id) => ({ personId: id, ackStatus: "not_acknowledged" as const })),
-              },
-            }
-          : {}),
-        // ماموریت مرتبط در ویرایش بدون تغییر حفظ می‌شود (فرم ویرایش فیلد ماموریت ندارد)
-        ...(editing ? { missionId: editing.missionId ?? null } : {}),
-      };
+      const payload = buildAssignmentPayload({
+        docType, letterNo, field, regDate, docContext, title, mainDgIds, ccDgIds, importance, deadlineDate,
+        deadlineTime, orderTime, expectedAction, councilSubject, councilText, councilSteps, editing, boss, execLabels,
+      });
       await (editing ? updateAssignment(editing.id, payload) : createAssignment(payload));
       toast.success(editing ? "تکلیف ویرایش شد" : "تکلیف ثبت شد");
       onDone();

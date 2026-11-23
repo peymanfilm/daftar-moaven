@@ -32,7 +32,6 @@ import {
 import type { ServerUser } from "@/lib/endpoints";
 import { dayKeyInTz } from "@/lib/now";
 import { clockToMin, minToClock } from "@/lib/format";
-import { JalaliDatePicker } from "@/components/app/Pickers";
 import {
   CATEGORIES,
   JALASEH_SUBTYPES,
@@ -41,15 +40,10 @@ import {
   type TopCategory,
 } from "@/components/app/create-meeting/config";
 import { pushBackHandler } from "@/lib/back-handler";
-import { ACCENTS, CATEGORY_TONES, STEP_HINTS, STEPS } from "./meeting-form/constants";
+import { ACCENTS, CATEGORY_TONES, STEPS } from "./meeting-form/constants";
 import type { GuestRow } from "./GuestsEditor";
-import { MeetingFormFooter, MeetingFormHeader, MeetingFormSteps } from "./meeting-form/FormChrome";
-import { TypeScopeSection } from "./meeting-form/TypeScopeSection";
-import { WhenSection } from "./meeting-form/WhenSection";
-import { GuestsSection, PeopleSection, UnitsSection } from "./meeting-form/UnitsPeopleSections";
-import { MealSection, TeachingSection } from "./meeting-form/MealTeachingSections";
-import { AdvancedSection } from "./meeting-form/AdvancedSection";
-import { SummaryAside } from "./meeting-form/SummaryAside";
+import { buildMeetingPayload, hasDuplicateGuests } from "./MeetingFormDialog.helpers";
+import { MeetingFormDialogView } from "./MeetingFormDialog.parts";
 
 export function MeetingFormDialog({
   meeting,
@@ -418,15 +412,7 @@ export function MeetingFormDialog({
 
   // اعتبارسنجی مهمان‌ها — نام الزامی؛ شماره فقط برای پیامک
   const guestsInvalid = guests.some((g) => g.name.trim().length === 0);
-  const guestsDuplicate = (() => {
-    const seen = new Set<string>();
-    for (const g of guests) {
-      const key = `${g.name.trim()}::${g.mobile.replace(/[^\d]/g, "")}`;
-      if (seen.has(key)) return true;
-      if (g.name.trim()) seen.add(key);
-    }
-    return false;
-  })();
+  const guestsDuplicate = hasDuplicateGuests(guests);
 
   const submit = async () => {
     // بازخورد درون‌فرمی + هدایت به مرحله و فیلد مربوط به خطا
@@ -462,61 +448,40 @@ export function MeetingFormDialog({
       return;
     }
 
-    const payload = {
-      title: title.trim(),
+    const payload = buildMeetingPayload({
+      title,
       date,
-      start: clockToMin(start),
-      end: clockToMin(end),
+      start,
+      end,
       type,
-      location: location.trim(),
-      owners: meeting?.owners ?? [],
-      participants: participants.map((id) => ({
-        userId: id,
-        // وضعیت پاسخ قبلی حفظ می‌شود؛ اعضای تازه pending می‌مانند
-        status: priorStatus.get(id) ?? ("pending" as const),
-        role: roles[id],
-      })),
-      required: participants,
-      guests: guests
-        .filter((g) => g.name.trim())
-        .map((g) => ({
-          name: g.name.trim(),
-          position: g.position.trim() || null,
-          org: g.org.trim() || null,
-          mobile: g.mobile.trim() || null,
-          role: g.role,
-          contactId: g.contactId ?? null,
-        })),
-      agenda: agenda.trim() || null,
-      locationAddress: locationAddress.trim() || null,
-      locationNotes: locationNotes.trim() || null,
-      organizerUnitId: organizerUnitId || null,
-      hostUnitId: hostUnitId || null,
-      relatedUnitIds: relatedUnitIds.filter((id) => id && id !== organizerUnitId && id !== hostUnitId),
+      location,
+      meeting,
+      participants,
+      roles,
+      priorStatus,
+      guests,
+      agenda,
+      locationAddress,
+      locationNotes,
+      organizerUnitId,
+      hostUnitId,
+      relatedUnitIds,
       mealEnabled,
-      mealType: mealEnabled ? mealType : null,
-      mealNotes: mealEnabled && mealNotes.trim() ? mealNotes.trim() : null,
-      missionId: missionId || null,
+      mealType,
+      mealNotes,
+      missionId,
       note,
-      ...(isTeaching
-        ? {
-            term: term.trim() || null,
-            courseName: courseName.trim() || null,
-            className: className.trim() || null,
-            sessionNumber: sessionNumber ? Number(sessionNumber) : null,
-          }
-        : {}),
-      ...(recurring
-        ? {
-            recurrence: {
-              ...(recurPattern === "weekly"
-                ? { pattern: "weekly" as const, daysOfWeek: recurDays }
-                : { pattern: "monthly" as const, dayOfMonth: recurDayOfMonth }),
-              endDate: recurEnd || undefined,
-            },
-          }
-        : { recurrence: null }),
-    };
+      isTeaching,
+      term,
+      courseName,
+      className,
+      sessionNumber,
+      recurring,
+      recurPattern,
+      recurDays,
+      recurDayOfMonth,
+      recurEnd,
+    });
 
     setBusy(true);
     try {
@@ -564,220 +529,109 @@ export function MeetingFormDialog({
   });
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-stretch justify-center sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal
-      aria-labelledby="meeting-form-title"
-    >
-      <div className="fixed inset-0 bg-black/75" onClick={onClose} />
-
-      <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden border border-cborder bg-ccard-solid sm:h-auto sm:max-h-[92dvh] sm:max-w-5xl sm:rounded-2xl">
-        <MeetingFormHeader
-          isEdit={isEdit}
-          type={type}
-          scope={scope}
-          date={date}
-          activeCategory={activeCategory}
-          ActiveCategoryIcon={ActiveCategoryIcon}
-          activeTone={activeTone}
-          onClose={onClose}
-        />
-
-        <MeetingFormSteps step={step} stepOk={stepOk} goToStep={goToStep} />
-
-        {/* ——— بدنه: فرم + خلاصهٔ زنده ——— */}
-        <div className="flex min-h-0 flex-1">
-          <div className="slim-scroll min-w-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3 sm:px-4">
-            {/* ۱ · نوع و دامنه */}
-            <TypeScopeSection
-              step={step}
-              type={type}
-              topCategory={topCategory}
-              scope={scope}
-              templates={templates}
-              templatesLoading={templatesLoading}
-              setTemplates={setTemplates}
-              setTemplatesLoading={setTemplatesLoading}
-              applyTemplateToForm={applyTemplateToForm}
-              applyCategory={applyCategory}
-              applyScope={applyScope}
-              setType={setType}
-            />
-
-            {/* ۲ · زمان، مکان و شرح */}
-            <WhenSection
-              step={step}
-              title={title}
-              setTitle={setTitle}
-              agenda={agenda}
-              setAgenda={setAgenda}
-              date={date}
-              setDate={setDate}
-              start={start}
-              setStart={setStart}
-              end={end}
-              setEnd={setEnd}
-              showErrors={showErrors}
-              filledRequired={filledRequired}
-              requiredChecks={requiredChecks}
-              conflicts={conflicts}
-              suggestion={suggestion}
-              location={location}
-              setLocation={setLocation}
-              locations={locations}
-              locationAddress={locationAddress}
-              setLocationAddress={setLocationAddress}
-              setPickDate={setPickDate}
-            />
-
-            {/* ۳ · واحدهای سازمانی */}
-            <UnitsSection
-              step={step}
-              units={units}
-              organizerUnitId={organizerUnitId}
-              setOrganizerUnitId={setOrganizerUnitId}
-              hostUnitId={hostUnitId}
-              setHostUnitId={setHostUnitId}
-              relatedUnitIds={relatedUnitIds}
-              setRelatedUnitIds={setRelatedUnitIds}
-              newUnitName={newUnitName}
-              setNewUnitName={setNewUnitName}
-              creatingUnit={creatingUnit}
-              addUnit={addUnit}
-              toggle={toggle}
-            />
-
-            {/* ۴ · شرکت‌کنندگان داخلی */}
-            <PeopleSection
-              step={step}
-              activeUsers={activeUsers}
-              participants={participants}
-              setParticipants={setParticipants}
-              userQuery={userQuery}
-              setUserQuery={setUserQuery}
-              toggle={toggle}
-            />
-
-            {/* ۵ · مهمانان بیرونی */}
-            <GuestsSection step={step} guests={guests} setGuests={setGuests} />
-
-            {/* ۶ · پذیرایی */}
-            <MealSection
-              step={step}
-              mealEnabled={mealEnabled}
-              setMealEnabled={setMealEnabled}
-              mealType={mealType}
-              setMealType={setMealType}
-              mealNotes={mealNotes}
-              setMealNotes={setMealNotes}
-            />
-
-            {/* ۷ · مشخصات آموزشی */}
-            {isTeaching && (
-              <TeachingSection
-                step={step}
-                term={term}
-                setTerm={setTerm}
-                courseName={courseName}
-                setCourseName={setCourseName}
-                className={className}
-                setClassName={setClassName}
-                sessionNumber={sessionNumber}
-                setSessionNumber={setSessionNumber}
-              />
-            )}
-
-            {/* ۸ · تنظیمات پیشرفته */}
-            <AdvancedSection
-              step={step}
-              missionOptions={missionOptions}
-              missionId={missionId}
-              setMissionId={setMissionId}
-              recurring={recurring}
-              setRecurring={setRecurring}
-              recurPattern={recurPattern}
-              setRecurPattern={setRecurPattern}
-              recurDays={recurDays}
-              setRecurDays={setRecurDays}
-              recurDayOfMonth={recurDayOfMonth}
-              setRecurDayOfMonth={setRecurDayOfMonth}
-              recurEnd={recurEnd}
-              setRecurEnd={setRecurEnd}
-              setPickRecurEnd={setPickRecurEnd}
-              date={date}
-              note={note}
-              setNote={setNote}
-              showErrors={showErrors}
-              isEdit={isEdit}
-              tplName={tplName}
-              setTplName={setTplName}
-              tplSaving={tplSaving}
-              saveTemplateFromForm={saveTemplateFromForm}
-            />
-
-            {/* راهنمای مرحله — فقط برای مرحله‌هایی که راهنما دارند */}
-            {STEP_HINTS[step] && (
-              <div
-                className="flex items-start gap-2 rounded-xl border px-3 py-2.5"
-                style={{
-                  borderColor: `color-mix(in srgb, ${activeStepTone.color} 30%, transparent)`,
-                  background: `color-mix(in srgb, ${activeStepTone.color} 7%, transparent)`,
-                }}
-              >
-                <span
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full"
-                  style={{ background: activeStepTone.soft, color: activeStepTone.color }}
-                  aria-hidden
-                >
-                  <StepIcon size={11} />
-                </span>
-                <p className="text-[11.5px] font-semibold leading-5 text-csoft">{STEP_HINTS[step]}</p>
-              </div>
-            )}
-          </div>
-
-          <SummaryAside
-            activeTone={activeTone}
-            title={title}
-            date={date}
-            start={start}
-            end={end}
-            location={location}
-            organizerUnitId={organizerUnitId}
-            units={units}
-            type={type}
-            participants={participants}
-            guests={guests}
-            mealEnabled={mealEnabled}
-            mealType={mealType}
-            recurring={recurring}
-            recurPattern={recurPattern}
-            isTeaching={isTeaching}
-            filledRequired={filledRequired}
-            requiredChecks={requiredChecks}
-            conflicts={conflicts}
-          />
-        </div>
-
-        <MeetingFormFooter
-          step={step}
-          setStep={setStep}
-          goNext={goNext}
-          busy={busy}
-          submit={submit}
-          isEdit={isEdit}
-          onClose={onClose}
-        />
-      </div>
-
-      <JalaliDatePicker open={pickDate} onClose={() => setPickDate(false)} value={date} onChange={setDate} />
-      <JalaliDatePicker
-        open={pickRecurEnd}
-        onClose={() => setPickRecurEnd(false)}
-        value={recurEnd || date}
-        onChange={setRecurEnd}
-      />
-    </div>
+    <MeetingFormDialogView
+      isEdit={isEdit}
+      type={type}
+      topCategory={topCategory}
+      scope={scope}
+      date={date}
+      activeCategory={activeCategory}
+      ActiveCategoryIcon={ActiveCategoryIcon}
+      activeTone={activeTone}
+      onClose={onClose}
+      step={step}
+      stepOk={stepOk}
+      goToStep={goToStep}
+      templates={templates}
+      templatesLoading={templatesLoading}
+      setTemplates={setTemplates}
+      setTemplatesLoading={setTemplatesLoading}
+      applyTemplateToForm={applyTemplateToForm}
+      applyCategory={applyCategory}
+      applyScope={applyScope}
+      setType={setType}
+      title={title}
+      setTitle={setTitle}
+      agenda={agenda}
+      setAgenda={setAgenda}
+      setDate={setDate}
+      start={start}
+      setStart={setStart}
+      end={end}
+      setEnd={setEnd}
+      showErrors={showErrors}
+      filledRequired={filledRequired}
+      requiredChecks={requiredChecks}
+      conflicts={conflicts}
+      suggestion={suggestion}
+      location={location}
+      setLocation={setLocation}
+      locations={locations}
+      locationAddress={locationAddress}
+      setLocationAddress={setLocationAddress}
+      setPickDate={setPickDate}
+      units={units}
+      organizerUnitId={organizerUnitId}
+      setOrganizerUnitId={setOrganizerUnitId}
+      hostUnitId={hostUnitId}
+      setHostUnitId={setHostUnitId}
+      relatedUnitIds={relatedUnitIds}
+      setRelatedUnitIds={setRelatedUnitIds}
+      newUnitName={newUnitName}
+      setNewUnitName={setNewUnitName}
+      creatingUnit={creatingUnit}
+      addUnit={addUnit}
+      toggle={toggle}
+      activeUsers={activeUsers}
+      participants={participants}
+      setParticipants={setParticipants}
+      userQuery={userQuery}
+      setUserQuery={setUserQuery}
+      guests={guests}
+      setGuests={setGuests}
+      mealEnabled={mealEnabled}
+      setMealEnabled={setMealEnabled}
+      mealType={mealType}
+      setMealType={setMealType}
+      mealNotes={mealNotes}
+      setMealNotes={setMealNotes}
+      isTeaching={isTeaching}
+      term={term}
+      setTerm={setTerm}
+      courseName={courseName}
+      setCourseName={setCourseName}
+      className={className}
+      setClassName={setClassName}
+      sessionNumber={sessionNumber}
+      setSessionNumber={setSessionNumber}
+      missionOptions={missionOptions}
+      missionId={missionId}
+      setMissionId={setMissionId}
+      recurring={recurring}
+      setRecurring={setRecurring}
+      recurPattern={recurPattern}
+      setRecurPattern={setRecurPattern}
+      recurDays={recurDays}
+      setRecurDays={setRecurDays}
+      recurDayOfMonth={recurDayOfMonth}
+      setRecurDayOfMonth={setRecurDayOfMonth}
+      recurEnd={recurEnd}
+      setRecurEnd={setRecurEnd}
+      setPickRecurEnd={setPickRecurEnd}
+      note={note}
+      setNote={setNote}
+      tplName={tplName}
+      setTplName={setTplName}
+      tplSaving={tplSaving}
+      saveTemplateFromForm={saveTemplateFromForm}
+      activeStepTone={activeStepTone}
+      StepIcon={StepIcon}
+      busy={busy}
+      submit={submit}
+      goNext={goNext}
+      setStep={setStep}
+      pickDate={pickDate}
+      pickRecurEnd={pickRecurEnd}
+    />
   );
 }

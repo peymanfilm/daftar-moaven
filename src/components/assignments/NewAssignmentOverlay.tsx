@@ -17,7 +17,7 @@
 // NewAssignmentSummary و انواع مشترک در new-assignment-meta.ts.
 // وضعیت فرم و هندلرهای ثبت (submit/sendNow/confirmSend) همین‌جا می‌مانند.
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/api";
@@ -25,19 +25,13 @@ import { useApp } from "@/lib/store";
 import { useMe, usePeople } from "@/hooks/use-people";
 import {
   DOC_TYPE_LABEL,
-  type Assignment,
   type DocType,
   type Importance,
   type NewAssignmentInput,
-  type VerbalInfo,
-  type CircularInfo,
-  type CorrInfo,
   type CorrKind,
-  type CouncilInfo,
   type CouncilStep,
 } from "@/lib/types";
 import { DOC_FIELD } from "@/lib/constants";
-import { fetchAssignmentDetail } from "@/lib/endpoints";
 import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
 
 import { DOC_TYPES, QUICK_DEADLINE_LABELS, quickDeadlineKey } from "./new/doc-types";
@@ -50,6 +44,12 @@ import { ExecutorsSection } from "./NewAssignmentExecutorsSection";
 import { DeadlineSection, ExpectedActionSection, ImportanceSection } from "./NewAssignmentDeadlineSection";
 import { NewAssignmentPickers } from "./NewAssignmentPickers";
 import { SummarySheet } from "./NewAssignmentSummary";
+import {
+  buildAssignmentInput,
+  collectAssignmentErrors,
+  useEditingAssignmentDetail,
+  useInlineFieldErrors,
+} from "./NewAssignmentOverlay.parts";
 
 export function NewAssignmentOverlay({
   onDone,
@@ -76,32 +76,8 @@ export function NewAssignmentOverlay({
 
   const todayKey = dateToKey(new Date());
 
-  // منبع ویرایش — ردیف فهرست سریع‌رند است اما متن‌های سنگین سند (متن مصوبه،
-  // زمینهٔ نامه، شرح ابلاغیه، ساعت دستور) را ندارد؛ جزئیات کامل واکشی و
-  // یک‌بار فرم با آن بازمقداردهی می‌شود
-  const storeEditing = useMemo(
-    () => (editId ? assignments.find((a) => a.id === editId) : undefined),
-    [assignments, editId],
-  );
-  const [editingFull, setEditingFull] = useState<Assignment | null>(null);
+  const { editingFull, storeEditing } = useEditingAssignmentDetail(assignments, editId);
   const editing = editingFull ?? storeEditing;
-
-  // واکشی جزئیات کامل در حالت ویرایش
-  useEffect(() => {
-    if (!editId) return;
-    let alive = true;
-    void (async () => {
-      try {
-        const d = await fetchAssignmentDetail(editId);
-        if (alive) setEditingFull(d.assignment);
-      } catch {
-        // واکشی ناموفق — فرم از ردیف فهرست مقداردهی می‌شود (بدون متن‌های سنگین)
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [editId]);
 
   // بازمقداردهی فرم پس از رسیدن جزئیات — یک‌بار؛ فیلدهای غایب در ردیف فهرست را هم پوشش می‌دهد
   const hydratedRef = useRef(false);
@@ -199,19 +175,9 @@ export function NewAssignmentOverlay({
   const [summaryOpen, setSummaryOpen] = useState(false);
 
   // خطاهای درون‌خطی هر فیلد (نمایش زیر همان فیلد به‌جای toast) + خلاصهٔ فوکوس‌پذیر + محافظ ثبت دوگانه
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const errorSummaryRef = useRef<HTMLDivElement>(null);
+  const { errors, setErrors, errorSummaryRef, clearError } = useInlineFieldErrors();
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
-
-  /** پاک‌کردن خطای یک فیلد به محض ویرایش همان فیلد */
-  const clearError = (key: string) =>
-    setErrors((prev) => {
-      if (!(key in prev)) return prev;
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
 
   const isCouncil = docType === "council";
   // عنوان نهایی تکلیف — در مصوبه: موضوع مصوبه اگر پر باشد، وگرنه عنوان جلسه (رفتار پیشین)
@@ -238,13 +204,7 @@ export function NewAssignmentOverlay({
 
   const submit = () => {
     // اعتبارسنجی درون‌خطی — پیام خطا زیر همان فیلد + خلاصهٔ فوکوس‌پذیر بالای فرم
-    const next: Record<string, string> = {};
-    if (isCouncil ? !docContext.trim() : !title.trim()) {
-      next[isCouncil ? "docContext" : "title"] = isCouncil ? "عنوان جلسه را وارد کنید" : "موضوع را وارد کنید";
-    }
-    if (mainDgIds.length === 0) next.mainDgIds = "حداقل یک مجری انتخاب کنید";
-    if (!expectedAction.trim()) next.expectedAction = "شرح اقدام مورد انتظار را وارد کنید";
-    if (!deadlineDateKey) next.deadlineDateKey = "مهلت اقدام را انتخاب کنید";
+    const next = collectAssignmentErrors({ isCouncil, title, docContext, mainDgIds, expectedAction, deadlineDateKey });
     setErrors(next);
     if (Object.keys(next).length > 0) {
       requestAnimationFrame(() => errorSummaryRef.current?.focus());
@@ -258,78 +218,14 @@ export function NewAssignmentOverlay({
   );
 
   const sendNow = async () => {
-    const input: NewAssignmentInput = {
-      docType,
-      letterNo: DOC_FIELD[docType].hasNum ? letterNo.trim() || "—" : "—",
-      regDateKey,
-      // مصوبه: موضوع مصوبه اگر پر باشد عنوان تکلیف است؛ وگرنه عنوان جلسه (رفتار پیشین)
-      title: finalTitle || DOC_TYPE_LABEL.council,
-      mainDgIds,
-      ccDgIds,
-      importance,
-      deadlineDateKey,
-      deadlineMin,
-      expectedAction: expectedAction.trim(),
-      ...(docContext.trim() ? { docContext: docContext.trim() } : {}),
-      ...(docType === "verbal" ? { orderMin } : {}),
-      ...(docType === "verbal"
-        ? {
-            verbal: {
-              issuerLabel: boss?.name ?? "رئیس سازمان",
-              issuerPersonId: boss?.id,
-              receiverLabel: execLabels.join("، ") || (leadExecutor?.name ?? "—"),
-              receiverPersonId: mainDgIds[0],
-              registrantPersonId: me?.id,
-              issueDateKey: regDateKey,
-              issueTime: orderMin,
-              ...(docContext.trim() ? { executionResult: undefined } : {}),
-            } satisfies VerbalInfo,
-          }
-        : {}),
-      ...(isCouncil
-        ? {
-            council: {
-              // موضوع مصوبه — اختیاری؛ اگر پر شود عنوان کارتابل همین است
-              ...(councilSubject.trim() ? { subject: councilSubject.trim() } : {}),
-              text: councilText.trim(),
-              // تاریخ تصویب همان تاریخ جلسه؛ مرجع تصویب همان عنوان جلسه — یک مفهوم، یک فیلد
-              adoptedDateKey: regDateKey,
-              authority: docContext.trim(),
-              ...(councilMeetingId ? { meetingId: councilMeetingId } : {}),
-              ...(councilPlanTitle.trim() ? { planTitle: councilPlanTitle.trim() } : {}),
-              steps: councilSteps,
-            } satisfies CouncilInfo,
-          }
-        : {}),
-      ...(docType === "note"
-        ? {
-            corr: {
-              sender: corrSender.trim(),
-              receiver: corrReceiver.trim(),
-              corrKind,
-              needsReply,
-              ...(replyNote.trim() ? { replyNote: replyNote.trim() } : {}),
-              ...(replyDateKey ? { replyDateKey } : {}),
-            } satisfies CorrInfo,
-          }
-        : {}),
-      // در ویرایش ابلاغیه، شیء circular ارسال نمی‌شود — سرور با دریافت آن گیرندگان را
-      // بازنشانی می‌کند و وضعیت رسیدِ هر نفر (ack) از بین می‌رود؛ needsAction قدیمی می‌ماند
-      ...(!editing && docType === "memo"
-        ? {
-            circular: {
-              description: title.trim(),
-              publishDateKey: regDateKey,
-              source: docContext.trim() || "دبیرخانه معاونت",
-              needsAction,
-              ...(memoPlan && memoPlanTitle.trim() ? { planTitle: memoPlanTitle.trim() } : {}),
-              ...(memoPlan ? { steps: memoSteps } : {}),
-              recipients: ccDgIds.map((id) => ({ personId: id, ackStatus: "not_acknowledged" as const })),
-            } satisfies CircularInfo,
-          }
-        : {}),
-      ...(followUpDateKey ? { followUpDateKey, followUpLabel: `پاسخ تا ${fmtJDate(followUpDateKey)}` } : {}),
-    };
+    const input: NewAssignmentInput = buildAssignmentInput({
+      docType, letterNo, regDateKey, finalTitle, mainDgIds, ccDgIds, importance,
+      deadlineDateKey, deadlineMin, expectedAction, docContext, orderMin, isCouncil,
+      boss, execLabels, leadExecutor, me,
+      councilSubject, councilText, councilMeetingId, councilPlanTitle, councilSteps,
+      corrSender, corrReceiver, corrKind, needsReply, replyNote, replyDateKey,
+      editing, title, needsAction, memoPlan, memoPlanTitle, memoSteps, followUpDateKey,
+    });
 
     // اکشن‌های استور خطا را درونی می‌گیرند (reportError) و پرتاب نمی‌کنند؛
     // موفقیت را با به‌روزشدن lastSyncAt تشخیص می‌دهیم تا در صورت خطا، فرم و

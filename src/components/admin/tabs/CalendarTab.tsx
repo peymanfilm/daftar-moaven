@@ -17,7 +17,7 @@
 //
 // بخش‌های نمایشی به‌صورت مکانیکی (فقط جابجایی کد) به هم‌سایه‌ها منتقل شده‌اند:
 // CalendarHeaderMetrics، CalendarViewToolbar، CalendarDirectorsFilter،
-// CalendarDirectorMeetings، CalendarWeekView، CalendarDayView، CalendarDayEventCard.
+// CalendarDirectorMeetings، CalendarWeekView، CalendarDayView، CalendarDayEventCard؛ محاسبات هفته/روز به CalendarTabDerived.
 
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, CalendarRange, Plus } from "lucide-react";
@@ -44,9 +44,7 @@ import {
   jalaliDow,
   keyToDate,
   parseJKey,
-  J_MONTHS,
 } from "@/lib/jalali";
-import { toFa } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/app/Pickers";
 import { AdminButton, AdminCard, CardHeader, EmptyState } from "../ui";
 import { MeetingFormDialog } from "../meetings/MeetingFormDialog";
@@ -57,6 +55,7 @@ import { CalendarDirectorsFilter } from "./CalendarDirectorsFilter";
 import { CalendarDirectorMeetings } from "./CalendarDirectorMeetings";
 import { CalendarWeekView } from "./CalendarWeekView";
 import { CalendarDayView } from "./CalendarDayView";
+import { formatWeekLabel, groupMeetingsByDay, meetingsOfDay, nextMeetingOf, summarizeWeek, sumDayMinutes, weekDayKeysOf, weekStartOf } from "./CalendarTabDerived";
 
 export function CalendarTab() {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -128,79 +127,34 @@ export function CalendarTab() {
     [scoped, selectedDg],
   );
 
-  const todayWeekStart = useMemo(
-    () => addDaysKey(todayKey, -jalaliDow(keyToDate(todayKey))),
-    [todayKey],
-  );
+  const todayWeekStart = useMemo(() => weekStartOf(todayKey), [todayKey]);
   const weekStartKey = useMemo(
     () => addDaysKey(todayWeekStart, weekOffset * 7),
     [todayWeekStart, weekOffset],
   );
-  const weekDayKeys = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => addDaysKey(weekStartKey, i)),
-    [weekStartKey],
-  );
+  const weekDayKeys = useMemo(() => weekDayKeysOf(weekStartKey), [weekStartKey]);
 
-  const weekByDay = useMemo(() => {
-    const map: Record<string, Meeting[]> = {};
-    for (const k of weekDayKeys) map[k] = [];
-    for (const m of scoped) {
-      if (map[m.dateKey]) map[m.dateKey].push(m);
-    }
-    for (const k of weekDayKeys) map[k].sort((a, b) => a.start - b.start);
-    return map;
-  }, [scoped, weekDayKeys]);
+  const weekByDay = useMemo(() => groupMeetingsByDay(scoped, weekDayKeys), [scoped, weekDayKeys]);
 
   // ⚠️ نمای روز: فیلتر مستقیم روی کل داده — نه محدود به پنجرهٔ هفتهٔ جاری.
-  const dayMeetings = useMemo(
-    () => scoped.filter((m) => m.dateKey === selectedDate).sort((a, b) => a.start - b.start),
-    [scoped, selectedDate],
-  );
+  const dayMeetings = useMemo(() => meetingsOfDay(scoped, selectedDate), [scoped, selectedDate]);
 
   const openMeeting = (id: string) => {
     const m = meetings.find((x) => x.id === id);
     if (m) setDetail(m);
   };
 
-  const weekLabel = useMemo(() => {
-    const a = parseJKey(weekDayKeys[0]);
-    const b = parseJKey(weekDayKeys[6]);
-    return `${toFa(a.jd)} ${J_MONTHS[a.jm - 1]} تا ${toFa(b.jd)} ${J_MONTHS[b.jm - 1]} ${toFa(b.jy)}`;
-  }, [weekDayKeys]);
+  const weekLabel = useMemo(() => formatWeekLabel(weekDayKeys), [weekDayKeys]);
 
   const selectedJ = useMemo(() => parseJKey(selectedDate), [selectedDate]);
   const selectedDow = jalaliDow(keyToDate(selectedDate));
 
   // خلاصهٔ هفته — تعداد کل، امروز، در حال برگزاری، پرکارترین روز
-  const weekSummary = useMemo(() => {
-    let total = 0;
-    let busiestKey = "";
-    let busiestCount = 0;
-    let ongoing = 0;
-    for (const k of weekDayKeys) {
-      const list = weekByDay[k] ?? [];
-      total += list.length;
-      if (list.length > busiestCount) {
-        busiestCount = list.length;
-        busiestKey = k;
-      }
-      if (k === todayKey) {
-        ongoing += list.filter((m) => m.start <= nowMin && nowMin < m.end).length;
-      }
-    }
-    const todayCount = (weekByDay[todayKey] ?? []).length;
-    return { total, busiestKey, busiestCount, todayCount, ongoing };
-  }, [weekByDay, weekDayKeys, todayKey, nowMin]);
+  const weekSummary = useMemo(() => summarizeWeek(weekByDay, weekDayKeys, todayKey, nowMin), [weekByDay, weekDayKeys, todayKey, nowMin]);
 
-  const dayMinutes = useMemo(
-    () => dayMeetings.reduce((sum, m) => sum + Math.max(0, m.end - m.start), 0),
-    [dayMeetings],
-  );
+  const dayMinutes = useMemo(() => sumDayMinutes(dayMeetings), [dayMeetings]);
 
-  const nextMeeting = useMemo(
-    () => dayMeetings.find((m) => isToday && m.end > nowMin) ?? null,
-    [dayMeetings, isToday, nowMin],
-  );
+  const nextMeeting = useMemo(() => nextMeetingOf(dayMeetings, isToday, nowMin), [dayMeetings, isToday, nowMin]);
 
   const goToday = () => {
     setSelectedDate(todayKey);

@@ -1,35 +1,25 @@
-﻿"use client";
-
-// ============================================================================
+﻿// ============================================================================
 // محیط ۲ — ورود اطلاعات آماری (کاربر ثبت آمار)
+//
+// منطق ورود از اکسل به useStatisticsEntryWizardExcel و نمایش گام ۳ به
+// StatisticsEntryWizardStep3 جدا شده‌اند (فقط-جابه‌جایی، بدون تغییر منطق)
 // ============================================================================
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import * as XLSX from "xlsx";
 import { RefreshCw } from "lucide-react";
 import { apiRequest, errorMessage } from "@/lib/api";
 import { toFa } from "@/lib/format";
-import { isNative, saveNativeTemplate } from "@/lib/native";
-import {
-  readStatsRows,
-  statsColumns,
-  statsGuideLines,
-  statsSheetMarker,
-  validateStatsRows,
-  type ExcelIssue,
-} from "@/lib/statistics-template-excel";
 import { validateEntryValues } from "@/lib/statistics-template";
-import { BackButton, InlineNotice, uiSecondary } from "@/components/shared/statistics-ui";
+import { InlineNotice, uiSecondary } from "@/components/shared/statistics-ui";
 
 import { currentPeriod, emptyRow, newRowKey, periodLabel } from "./statistics/wizard/meta";
 import type { DraftRow, LeafResponse, ListResponse, Option, OptionsResponse, SaveResponse, TemplateOption } from "./statistics/wizard/meta";
 
-import { StatisticsEntryWizardExcelImport } from "./StatisticsEntryWizardExcelImport";
 import { StatisticsEntryWizardHeader } from "./StatisticsEntryWizardHeader";
-import { StatisticsEntryWizardManualRows } from "./StatisticsEntryWizardManualRows";
 import { StatisticsEntryWizardStep1 } from "./StatisticsEntryWizardStep1";
 import { StatisticsEntryWizardStep2 } from "./StatisticsEntryWizardStep2";
-import { StatisticsEntryWizardStep3Header } from "./StatisticsEntryWizardStep3Header";
+import { StatisticsEntryWizardStep3 } from "./StatisticsEntryWizardStep3";
+import { useStatisticsEntryWizardExcel } from "./useStatisticsEntryWizardExcel";
 
 export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId?: string }) {
   const [list, setList] = useState<ListResponse | null>(null);
@@ -43,14 +33,10 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
   const [rows, setRows] = useState<DraftRow[]>([]);
   const [tab, setTab] = useState<"manual" | "excel">("manual");
   const [currentStep, setCurrentStep] = useState(0);
-  const [excelPreview, setExcelPreview] = useState<DraftRow[] | null>(null);
-  const [excelIssues, setExcelIssues] = useState<ExcelIssue[]>([]);
-  const [excelFileName, setExcelFileName] = useState("");
   const [optionSearch, setOptionSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const fileInput = useRef<HTMLInputElement | null>(null);
   const previewApplied = useRef(false);
 
   const dirty = rows.some((row) => Object.values(row.values).some((value) => String(value ?? "").trim() !== ""));
@@ -154,6 +140,27 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
     },
     [template, period, pathIds],
   );
+
+  const {
+    excelPreview,
+    setExcelPreview,
+    excelIssues,
+    setExcelIssues,
+    excelFileName,
+    setExcelFileName,
+    fileInput,
+    downloadTemplate,
+    chooseFile,
+    confirmExcel,
+  } = useStatisticsEntryWizardExcel({
+    leaf,
+    template,
+    period,
+    openLeaf,
+    setBusy,
+    setError,
+    setNotice,
+  });
 
   const openNode = useCallback(
     async (nodeId: string, title: string) => {
@@ -297,105 +304,6 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
   };
 
 
-  const downloadTemplate = async () => {
-    if (!leaf || !template) return;
-    const path = leaf.path.join(" / ");
-    const columns = statsColumns(leaf.fields);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([columns.map((column) => column.label)]), "داده");
-    const sheet = workbook.Sheets["داده"];
-    XLSX.utils.sheet_add_aoa(sheet, [[statsSheetMarker(template.id, leaf.template.version, leaf.node.id, period)]], { origin: "A2" });
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(statsGuideLines(leaf.fields, path, periodLabel(period)).map((line) => [line])), "راهنما");
-    const name = `stats-${leaf.node.id.slice(-6)}-${period}.xlsx`;
-    if (isNative()) {
-      await saveNativeTemplate(name, new Uint8Array(XLSX.write(workbook, { type: "array", bookType: "xlsx" }) as ArrayBuffer));
-      setNotice("فایل نمونه ذخیره شد.");
-    } else {
-      XLSX.writeFile(workbook, name);
-      setNotice("فایل نمونه دانلود شد.");
-    }
-  };
-
-  const chooseFile = async (file: File) => {
-    if (!leaf || !template) return;
-    if (!file.name.toLowerCase().endsWith(".xlsx")) {
-      setError("فایل اکسل با پسوند xlsx انتخاب کنید.");
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setError("حجم فایل حداکثر دو مگابایت باشد.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    setExcelIssues([]);
-    setExcelPreview(null);
-    try {
-      const buffer = await file.arrayBuffer();
-      const workbook = XLSX.read(new Uint8Array(buffer), { type: "array" });
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
-      if (!sheet) {
-        setError("فایل هیچ شیتی ندارد.");
-        return;
-      }
-      const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: false, defval: "", blankrows: true });
-      const parsed = readStatsRows(matrix as unknown[][], leaf.fields, {
-        templateId: template.id,
-        version: leaf.template.version,
-        nodeId: leaf.node.id,
-        period,
-      });
-      const issues: ExcelIssue[] = [...parsed.issues];
-      issues.push(...validateStatsRows(leaf.fields, parsed.rows));
-
-      setExcelPreview(parsed.rows.map((row) => ({ key: newRowKey(), label: "", values: Object.fromEntries(leaf.fields.map((field) => [field.key, row.values[field.key] ?? ""])) })));
-      setExcelIssues(issues);
-      setExcelFileName(file.name);
-      if (issues.length === 0) {
-        setNotice(`${toFa(parsed.rows.length)} ردیف خوانده شد؛ بررسی و تأیید کنید.`);
-      }
-    } catch {
-      setError("خواندن فایل ممکن نشد؛ از سالم بودن فایل مطمئن شوید.");
-    } finally {
-      setBusy(false);
-      if (fileInput.current) fileInput.current.value = "";
-    }
-  };
-
-  const confirmExcel = async () => {
-    if (!leaf || !template || !excelPreview || excelIssues.length > 0) return;
-    setBusy(true);
-    setError("");
-    try {
-      const requestKey = `${leaf.node.id}:${period}:${excelPreview.length}:${Date.now().toString(36)}`;
-      const data = await apiRequest<SaveResponse>("/api/statistics/entry", "POST", {
-        body: {
-          action: "import",
-          templateId: template.id,
-          nodeId: leaf.node.id,
-          period,
-          expectedVersion: leaf.template.version,
-          requestKey,
-          markerVersion: leaf.template.version,
-          markerNodeId: leaf.node.id,
-          markerPeriod: period,
-          rows: excelPreview.map((row) => ({ label: row.label, values: row.values })),
-        },
-      });
-      setNotice(
-       `آمار «${template.title} / ${data.pathLabel}» برای ${periodLabel(data.period)} از فایل اکسل ثبت شد — ${toFa(data.count)} ردیف.`,
-      );
-      setExcelPreview(null);
-      setExcelIssues([]);
-      setExcelFileName("");
-      await openLeaf(leaf.node.id, data.path);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const restart = () => {
     confirmLeave(() => {
       setTemplate(null);
@@ -476,44 +384,32 @@ export function StatisticsEntryWizard({ initialTemplateId }: { initialTemplateId
       )}
       {/* ─────────── گام ۳: ثبت اطلاعات ─────────── */}
       {currentStep === 2 && leaf && template && (
-        <>
-          <StatisticsEntryWizardStep3Header leaf={leaf} tab={tab} setTab={setTab} />
-          {tab === "manual" && (
-            <StatisticsEntryWizardManualRows
-              leaf={leaf}
-              rows={rows}
-              addRow={addRow}
-              removeRow={removeRow}
-              rowIssues={rowIssues}
-              setValue={setValue}
-              hasIssues={hasIssues}
-              save={save}
-              busy={busy}
-              setRows={setRows}
-              setNotice={setNotice}
-            />
-          )}
-          {tab === "excel" && leaf.writable && (
-            <StatisticsEntryWizardExcelImport
-              leaf={leaf}
-              fileInput={fileInput}
-              chooseFile={chooseFile}
-              downloadTemplate={downloadTemplate}
-              excelFileName={excelFileName}
-              excelIssues={excelIssues}
-              excelPreview={excelPreview}
-              busy={busy}
-              confirmExcel={confirmExcel}
-              setExcelPreview={setExcelPreview}
-              setExcelIssues={setExcelIssues}
-              setExcelFileName={setExcelFileName}
-            />
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <BackButton onClick={() => void restart()} label="انتخاب گزارش دیگر" />
-          </div>
-        </>
+        <StatisticsEntryWizardStep3
+          leaf={leaf}
+          tab={tab}
+          setTab={setTab}
+          rows={rows}
+          addRow={addRow}
+          removeRow={removeRow}
+          rowIssues={rowIssues}
+          setValue={setValue}
+          hasIssues={hasIssues}
+          save={save}
+          busy={busy}
+          setRows={setRows}
+          setNotice={setNotice}
+          fileInput={fileInput}
+          chooseFile={chooseFile}
+          downloadTemplate={downloadTemplate}
+          excelFileName={excelFileName}
+          excelIssues={excelIssues}
+          excelPreview={excelPreview}
+          confirmExcel={confirmExcel}
+          setExcelPreview={setExcelPreview}
+          setExcelIssues={setExcelIssues}
+          setExcelFileName={setExcelFileName}
+          restart={restart}
+        />
       )}
     </div>
   );
