@@ -1,13 +1,14 @@
 "use client";
 
-// مرحلهٔ «تنظیمات پیشرفته» — پیوند ماموریت، تکرار، یادداشت محرمانه و ذخیره به‌عنوان الگو
-// از MeetingFormDialog جدا شده (طرح تقسیم، ردیف ۲)
+// مرحلهٔ «تنظیمات پیشرفته» — پیوند ماموریت، تکرار و ذخیره به‌عنوان الگو
+// از MeetingFormDialog جدا شده (طرح تقسیم، ردیف ۲) — یادداشت محرمانه طبق
+// درخواست کاربر از فرم حذف شد (یادداشت رویدادهای قدیمی در ویرایش حفظ می‌شود).
 
 import type { Dispatch, SetStateAction } from "react";
 import { Bookmark, CalendarDays, Repeat, Settings2 } from "lucide-react";
 import { J_WEEKDAYS, fmtJDateLong, jalaliDow, keyToDate } from "@/lib/jalali";
 import type { Mission } from "@/lib/types";
-import { AdminInput, AdminSelect, AdminTextarea, Field, inputClass } from "../../ui";
+import { AdminInput, AdminSelect, Field, inputClass } from "../../ui";
 import { ErrorNote, Section, ToggleRow } from "./form-fields";
 
 export function AdvancedSection({
@@ -27,8 +28,6 @@ export function AdvancedSection({
   setRecurEnd,
   setPickRecurEnd,
   date,
-  note,
-  setNote,
   showErrors,
   isEdit,
   tplName,
@@ -52,8 +51,6 @@ export function AdvancedSection({
   setRecurEnd: Dispatch<SetStateAction<string>>;
   setPickRecurEnd: Dispatch<SetStateAction<boolean>>;
   date: string;
-  note: string;
-  setNote: Dispatch<SetStateAction<string>>;
   showErrors: boolean;
   isEdit: boolean;
   tplName: string;
@@ -68,7 +65,7 @@ export function AdvancedSection({
       tone="neutral"
       icon={<Settings2 size={15} />}
       title="تنظیمات پیشرفته"
-      hint="ماموریت، تکرار و یادداشت محرمانه"
+      hint="ماموریت، تکرار و ذخیرهٔ الگو"
       status={recurring ? (recurPattern === "weekly" ? "تکرار هفتگی" : "تکرار ماهانه") : undefined}
     >
       {/* پیوند ماموریت — فقط وقتی ماموریت جاری/آینده وجود دارد نمایش داده می‌شود */}
@@ -168,10 +165,6 @@ export function AdvancedSection({
         </div>
       )}
 
-      <Field label="یادداشت محرمانه">
-        <AdminTextarea value={note} onChange={(e) => setNote(e.target.value)} />
-      </Field>
-
       {/* ذخیره به‌عنوان الگو — برای ثبت سریع رویدادهای پرتکرار با تاریخ نامنظم */}
       {!isEdit && (
         <div className="rounded-xl border border-cborder bg-ccard2 p-2.5">
@@ -181,7 +174,7 @@ export function AdvancedSection({
           </p>
           <p className="mb-2 text-[11px] leading-4 text-cmuted">
             عنوان، اعضا، مکان و تنظیمات فعلی برای ثبت سریع دوباره ذخیره می‌شود — وضعیت
-            برگزاری، پاسخ حاضرین و یادداشت محرمانه در الگو ذخیره نمی‌شود.
+            برگزاری و پاسخ حاضرین در الگو ذخیره نمی‌شود.
           </p>
           <div className="flex items-center gap-1.5">
             <input

@@ -121,7 +121,7 @@ export function TypeScopeSection({
               aria-pressed={selected}
               style={selected ? { borderColor: tone.color, background: tone.soft, color: tone.color } : undefined}
               className={`relative flex min-h-[62px] items-center justify-center gap-2 rounded-xl border px-2 text-[13px] font-bold transition-colors ${
-                selected ? "" : "border-cborder bg-ccard text-csoft hover:border-cprimary/40 hover:text-ctext"
+                selected ? "shadow-sm" : "border-cborder bg-ccard text-csoft hover:border-cprimary/40 hover:text-ctext"
               }`}
             >
               <Icon size={16} aria-hidden />
@@ -150,7 +150,7 @@ export function TypeScopeSection({
               : undefined
           }
           className={`flex min-h-[46px] items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold transition-colors ${
-            scope === "internal" ? "" : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
+            scope === "internal" ? "shadow-sm" : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
           }`}
         >
           <Building2 size={15} aria-hidden />
@@ -166,7 +166,7 @@ export function TypeScopeSection({
               : undefined
           }
           className={`flex min-h-[46px] items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold transition-colors ${
-            scope === "external" ? "" : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
+            scope === "external" ? "shadow-sm" : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
           }`}
         >
           <Globe size={15} aria-hidden />

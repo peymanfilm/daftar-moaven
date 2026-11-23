@@ -5,7 +5,7 @@
 // جابه‌جایی‌شده از MeetingFormDialog.tsx (فقط-جابه‌جایی، بدون تغییر رفتار)
 
 import type { Dispatch, SetStateAction } from "react";
-import type { Meeting, MeetingScope, MeetingType, MealType, Mission } from "@/lib/types";
+import type { Meeting, MeetingScope, MeetingType, MealType, Mission, ParticipantRole } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
 import type { AdminLocation, MeetingTemplate, OrgUnit } from "@/lib/admin-api";
 import { JalaliDatePicker } from "@/components/app/Pickers";
@@ -65,14 +65,9 @@ export function MeetingFormDialogView({
   units,
   organizerUnitId,
   setOrganizerUnitId,
-  hostUnitId,
-  setHostUnitId,
-  relatedUnitIds,
-  setRelatedUnitIds,
-  newUnitName,
-  setNewUnitName,
-  creatingUnit,
-  addUnit,
+  createUnit,
+  roles,
+  setRoles,
   toggle,
   activeUsers,
   participants,
@@ -110,8 +105,6 @@ export function MeetingFormDialogView({
   recurEnd,
   setRecurEnd,
   setPickRecurEnd,
-  note,
-  setNote,
   tplName,
   setTplName,
   tplSaving,
@@ -167,15 +160,10 @@ export function MeetingFormDialogView({
   setPickDate: Dispatch<SetStateAction<boolean>>;
   units: OrgUnit[];
   organizerUnitId: string;
-  setOrganizerUnitId: Dispatch<SetStateAction<string>>;
-  hostUnitId: string;
-  setHostUnitId: Dispatch<SetStateAction<string>>;
-  relatedUnitIds: string[];
-  setRelatedUnitIds: Dispatch<SetStateAction<string[]>>;
-  newUnitName: string;
-  setNewUnitName: Dispatch<SetStateAction<string>>;
-  creatingUnit: boolean;
-  addUnit: () => Promise<void>;
+  setOrganizerUnitId: (id: string) => void;
+  createUnit: (name: string) => Promise<OrgUnit | null>;
+  roles: Record<string, ParticipantRole>;
+  setRoles: Dispatch<SetStateAction<Record<string, ParticipantRole>>>;
   toggle: (list: string[], id: string) => string[];
   activeUsers: ServerUser[];
   participants: string[];
@@ -213,8 +201,6 @@ export function MeetingFormDialogView({
   recurEnd: string;
   setRecurEnd: Dispatch<SetStateAction<string>>;
   setPickRecurEnd: Dispatch<SetStateAction<boolean>>;
-  note: string;
-  setNote: Dispatch<SetStateAction<string>>;
   tplName: string;
   setTplName: Dispatch<SetStateAction<string>>;
   tplSaving: boolean;
@@ -237,7 +223,7 @@ export function MeetingFormDialogView({
     >
       <div className="fixed inset-0 bg-black/75" onClick={onClose} />
 
-      <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden border border-cborder bg-ccard-solid sm:h-auto sm:max-h-[92dvh] sm:max-w-5xl sm:rounded-2xl">
+      <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden border border-cborder bg-ccard-solid shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:max-w-5xl sm:rounded-3xl">
         <MeetingFormHeader
           isEdit={isEdit}
           type={type}
@@ -253,7 +239,7 @@ export function MeetingFormDialogView({
 
         {/* ——— بدنه: فرم + خلاصهٔ زنده ——— */}
         <div className="flex min-h-0 flex-1">
-          <div className="slim-scroll min-w-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3 sm:px-4">
+          <div className="slim-scroll min-w-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 sm:px-4">
             {/* ۱ · نوع و دامنه */}
             <TypeScopeSection
               step={step}
@@ -296,21 +282,13 @@ export function MeetingFormDialogView({
               setPickDate={setPickDate}
             />
 
-            {/* ۳ · واحدهای سازمانی */}
+            {/* ۳ · واحد برگزارکننده */}
             <UnitsSection
               step={step}
               units={units}
               organizerUnitId={organizerUnitId}
               setOrganizerUnitId={setOrganizerUnitId}
-              hostUnitId={hostUnitId}
-              setHostUnitId={setHostUnitId}
-              relatedUnitIds={relatedUnitIds}
-              setRelatedUnitIds={setRelatedUnitIds}
-              newUnitName={newUnitName}
-              setNewUnitName={setNewUnitName}
-              creatingUnit={creatingUnit}
-              addUnit={addUnit}
-              toggle={toggle}
+              createUnit={createUnit}
             />
 
             {/* ۴ · شرکت‌کنندگان داخلی */}
@@ -319,6 +297,8 @@ export function MeetingFormDialogView({
               activeUsers={activeUsers}
               participants={participants}
               setParticipants={setParticipants}
+              roles={roles}
+              setRoles={setRoles}
               userQuery={userQuery}
               setUserQuery={setUserQuery}
               toggle={toggle}
@@ -371,8 +351,6 @@ export function MeetingFormDialogView({
               setRecurEnd={setRecurEnd}
               setPickRecurEnd={setPickRecurEnd}
               date={date}
-              note={note}
-              setNote={setNote}
               showErrors={showErrors}
               isEdit={isEdit}
               tplName={tplName}
@@ -427,6 +405,7 @@ export function MeetingFormDialogView({
 
         <MeetingFormFooter
           step={step}
+          stepOk={stepOk}
           setStep={setStep}
           goNext={goNext}
           busy={busy}

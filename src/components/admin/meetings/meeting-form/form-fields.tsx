@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { ACCENTS, type AccentTone } from "./constants";
-/** کارت مرحله — سربرگ رنگیِ ثابت، بدون تاشو (نمایش فقط در مرحلهٔ فعال) */
+/** کارت مرحله — نوار رنگی تأکید در لبه، سربرگ روشن، بدون تاشو (نمایش فقط در مرحلهٔ فعال) */
 export function Section({
   id,
   open,
@@ -29,31 +29,36 @@ export function Section({
   if (!open) return null;
   const accent = ACCENTS[tone];
   return (
-    <section className="overflow-hidden rounded-xl border border-cborder bg-ccard">
-      <header
-        className="flex items-center gap-2.5 border-b border-cborder px-3 py-2.5"
-        style={{ background: accent.soft }}
-      >
+    <section className="overflow-hidden rounded-2xl border border-cborder bg-ccard shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+      <header className="relative flex items-center gap-3 px-3.5 py-3">
         <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ccard-solid"
-          style={{ color: accent.color }}
+          className="absolute inset-y-0 start-0 w-[3px]"
+          style={{ background: accent.color }}
+          aria-hidden
+        />
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+          style={{ background: accent.soft, color: accent.color }}
           aria-hidden
         >
           {icon}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <h3 className="truncate text-[13px] font-extrabold text-ctext">{title}</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="truncate text-[13.5px] font-black text-ctext">{title}</h3>
             {status && (
-              <span className="max-w-[45%] truncate rounded-full bg-ccard-solid px-2 py-0.5 text-[10.5px] font-bold text-csoft">
+              <span
+                className="max-w-[45%] truncate rounded-full px-2 py-0.5 text-[10.5px] font-bold"
+                style={{ background: accent.soft, color: accent.color }}
+              >
                 {status}
               </span>
             )}
           </div>
-          {hint && <p className="mt-0.5 truncate text-[11.5px] font-semibold text-csoft/80">{hint}</p>}
+          {hint && <p className="mt-0.5 truncate text-[11.5px] font-semibold text-cmuted">{hint}</p>}
         </div>
       </header>
-      <div id={`meeting-sec-${id}`} className="space-y-2.5 px-3 py-3">
+      <div id={`meeting-sec-${id}`} className="space-y-3 border-t border-cborder px-3.5 py-3.5">
         {children}
       </div>
     </section>

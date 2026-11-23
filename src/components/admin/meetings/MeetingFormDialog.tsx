@@ -2,9 +2,8 @@
 
 // دیالوگ ثبت/ویرایش رویداد — هم‌راستا با «فرم ثبت رویداد» اپ موبایل:
 // نوع و دامنه، شرح/دستور جلسه، زمان و مکان تفصیلی (نام آزاد + آدرس + توضیح)،
-// واحدهای سازمانی (برگزارکننده/میزبان/مرتبط + ثبت واحد جدید)، شرکت‌کنندگان
-// داخلی با نقش، مهمانان بیرونی (دفترچه/گوشی/دستی)، پذیرایی، تدریس، تکرار
-// و یادداشت محرمانه.
+// واحد برگزارکننده (یک ورودی تایپی + ثبت واحد جدید)، شرکت‌کنندگان
+// داخلی با نقش، مهمانان بیرونی (دفترچه/گوشی/دستی)، پذیرایی، تدریس و تکرار.
 // (بخش‌های نمایشی به siblingهای پوشهٔ meeting-form/ جدا شده‌اند — طرح تقسیم، ردیف ۲)
 
 import { useEffect, useMemo, useState } from "react";
@@ -111,13 +110,12 @@ export function MeetingFormDialog({
       contactId: g.contactId ?? null,
     })),
   );
-  // واحدهای سازمانی
+  // واحدهای سازمانی — طبق بازطراحی، فقط واحد برگزارکننده در فرم است؛
+  // میزبان/مرتبطِ رویدادهای قدیمی در ویرایش دست‌نخورده می‌مانند
   const [units, setUnits] = useState<OrgUnit[]>([]);
   const [organizerUnitId, setOrganizerUnitId] = useState(base?.organizerUnitId ?? "");
-  const [hostUnitId, setHostUnitId] = useState(base?.hostUnitId ?? "");
-  const [relatedUnitIds, setRelatedUnitIds] = useState<string[]>(base?.relatedUnitIds ?? []);
-  const [newUnitName, setNewUnitName] = useState("");
-  const [creatingUnit, setCreatingUnit] = useState(false);
+  const [hostUnitId] = useState(base?.hostUnitId ?? "");
+  const [relatedUnitIds] = useState<string[]>(base?.relatedUnitIds ?? []);
 
   // پذیرایی — دادهٔ قابل استفادهٔ مجدد (از رویداد مبدأ ثبت دوباره هم می‌آید)
   const [mealEnabled, setMealEnabled] = useState(Boolean(base?.mealEnabled));
@@ -139,8 +137,7 @@ export function MeetingFormDialog({
   const [recurDays, setRecurDays] = useState<number[]>(meeting?.recurring?.daysOfWeek ?? []);
   const [recurDayOfMonth, setRecurDayOfMonth] = useState(meeting?.recurring?.dayOfMonth ?? 1);
   const [recurEnd, setRecurEnd] = useState(meeting?.recurring?.endDateKey ?? "");
-  // یادداشت محرمانه اختصاصی همان اجرا است — در ثبت دوباره کپی نمی‌شود
-  const [note, setNote] = useState(meeting?.note ?? "");
+  // یادداشت محرمانه از فرم حذف شد؛ یادداشت رویدادهای قدیمی در ویرایش حفظ می‌شود
 
   const [pickDate, setPickDate] = useState(false);
   const [pickRecurEnd, setPickRecurEnd] = useState(false);
@@ -326,8 +323,6 @@ export function MeetingFormDialog({
       })),
     );
     setOrganizerUnitId(t.organizerUnitId ?? "");
-    setHostUnitId(t.hostUnitId ?? "");
-    setRelatedUnitIds(t.relatedUnitIds ?? []);
     setMealEnabled(Boolean(t.mealEnabled));
     setMealType(t.mealType ?? "lunch");
     setMealNotes(t.mealNotes ?? "");
@@ -391,22 +386,16 @@ export function MeetingFormDialog({
     }
   };
 
-  const addUnit = async () => {
-    const name = newUnitName.trim();
-    if (name.length < 2) {
-      toast.error("نام واحد را وارد کنید");
-      return;
-    }
-    setCreatingUnit(true);
+  /** ثبت واحد جدید از داخل کمبوباکس واحد — واحد ساخته‌شده برمی‌گردد تا انتخاب شود */
+  const createUnit = async (name: string): Promise<OrgUnit | null> => {
     try {
       const unit = await createOrgUnit(name);
       setUnits((prev) => (prev.some((u) => u.id === unit.id) ? prev : [...prev, unit]));
-      setNewUnitName("");
       toast.success(`واحد «${unit.name}» ثبت شد`);
+      return unit;
     } catch (error) {
       toast.error(errorMessage(error));
-    } finally {
-      setCreatingUnit(false);
+      return null;
     }
   };
 
@@ -470,7 +459,7 @@ export function MeetingFormDialog({
       mealType,
       mealNotes,
       missionId,
-      note,
+      note: meeting?.note ?? "",
       isTeaching,
       term,
       courseName,
@@ -573,14 +562,9 @@ export function MeetingFormDialog({
       units={units}
       organizerUnitId={organizerUnitId}
       setOrganizerUnitId={setOrganizerUnitId}
-      hostUnitId={hostUnitId}
-      setHostUnitId={setHostUnitId}
-      relatedUnitIds={relatedUnitIds}
-      setRelatedUnitIds={setRelatedUnitIds}
-      newUnitName={newUnitName}
-      setNewUnitName={setNewUnitName}
-      creatingUnit={creatingUnit}
-      addUnit={addUnit}
+      createUnit={createUnit}
+      roles={roles}
+      setRoles={setRoles}
       toggle={toggle}
       activeUsers={activeUsers}
       participants={participants}
@@ -618,8 +602,6 @@ export function MeetingFormDialog({
       recurEnd={recurEnd}
       setRecurEnd={setRecurEnd}
       setPickRecurEnd={setPickRecurEnd}
-      note={note}
-      setNote={setNote}
       tplName={tplName}
       setTplName={setTplName}
       tplSaving={tplSaving}

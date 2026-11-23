@@ -1,135 +1,283 @@
 "use client";
 
-// مرحله‌های «واحدهای سازمانی»، «شرکت‌کنندگان داخلی» و «مهمانان بیرونی»
-// از MeetingFormDialog جدا شده (طرح تقسیم، ردیف ۲)
+// مرحله‌های «واحد برگزارکننده»، «شرکت‌کنندگان داخلی» و «مهمانان بیرونی»
+// از MeetingFormDialog جدا شده (طرح تقسیم، ردیف ۲) — بازطراحی ۱۴۰۴:
+// واحد فقط یک ورودی تایپی (کمبوباکس با ثبت واحد جدید)، شرکت‌کنندگان داخلی
+// با نقش هر فرد و آواتار رنگی از مجموعه معاونت.
 
-import type { Dispatch, SetStateAction } from "react";
-import { Check, Network, Plus, Search, UserPlus, Users } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { Check, ChevronDown, Network, Plus, Search, UserPlus, Users, X } from "lucide-react";
 import { norm } from "@/lib/persian";
 import { toFa } from "@/lib/format";
+import { PARTICIPANT_ROLE_LABEL } from "@/lib/sms-templates";
+import type { ParticipantRole } from "@/lib/types";
 import type { OrgUnit } from "@/lib/admin-api";
 import type { ServerUser } from "@/lib/endpoints";
-import { AdminButton, AdminInput, AdminSelect, Field } from "../../ui";
+import { AdminInput } from "../../ui";
 import { Section } from "./form-fields";
 import { GuestsEditor, type GuestRow } from "../GuestsEditor";
 
-/** واحدهای سازمانی — برگزارکننده/میزبان/مرتبط + ثبت واحد جدید */
+/** ترتیب نقش‌ها در انتخاب‌گر — عضو پیش‌فرض است */
+const ROLE_ORDER: ParticipantRole[] = ["chair", "secretary", "member", "guest"];
+
+/**
+ * کمبوباکس واحد سازمانی — الگوی LocationCombobox:
+ * باز کردن فهرست همهٔ واحد‌ها را نشان می‌دهد؛ با تایپ، پیشنهادها نرمال‌سازی‌شده
+ * فیلتر می‌شوند؛ اگر نام مطابق هیچ واحدی نبود، «ثبت واحد جدید» در همان فهرست
+ * پیشنهاد می‌شود و با Enter/کلیک ساخته و انتخاب می‌شود.
+ */
+export function UnitCombobox({
+  units,
+  valueId,
+  onPick,
+  onCreate,
+}: {
+  units: OrgUnit[];
+  valueId: string;
+  onPick: (id: string) => void;
+  onCreate: (name: string) => Promise<OrgUnit | null>;
+}) {
+  const [open, setOpen] = useState(false);
+  // null = کاربر در این باز شدن هنوز چیزی تایپ نکرده — نام واحد انتخابی نشان داده می‌شود
+  const [query, setQuery] = useState<string | null>(null);
+  const [active, setActive] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  const selected = units.find((u) => u.id === valueId);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setQuery(null);
+      }
+    };
+    document.addEventListener("mousedown", onDocDown);
+    return () => document.removeEventListener("mousedown", onDocDown);
+  }, [open]);
+
+  const filtered = useMemo(() => {
+    const q = query === null ? "" : norm(query.trim());
+    if (!q) return units;
+    return units.filter((u) => norm(u.name).includes(q));
+  }, [units, query]);
+
+  // نام تایپ‌شده با هیچ واحدی یکی نیست → گزینهٔ «ثبت واحد جدید» فعال می‌شود
+  const createName = query?.trim() ?? "";
+  const canCreate = createName.length >= 2 && !units.some((u) => norm(u.name) === norm(createName));
+
+  const openList = () => {
+    setActive(0);
+    setOpen(true);
+  };
+  const closeList = () => {
+    setOpen(false);
+    setQuery(null);
+  };
+  const pick = (id: string) => {
+    onPick(id);
+    closeList();
+  };
+  const create = async () => {
+    if (creating) return;
+    setCreating(true);
+    try {
+      const unit = await onCreate(createName);
+      if (unit) pick(unit.id);
+      else closeList();
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      const max = (canCreate ? filtered.length : filtered.length - 1) || 0;
+      if (!open) openList();
+      else setActive((i) => Math.min(max, i + 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => Math.max(0, i - 1));
+    } else if (e.key === "Enter" && open) {
+      e.preventDefault();
+      if (active < filtered.length && filtered[active]) pick(filtered[active].id);
+      else if (canCreate) void create();
+    } else if (e.key === "Escape" && open) {
+      // فقط فهرست بسته شود — بازشدگی Esc به دیالوگ اصلی نشت نمی‌کند
+      e.preventDefault();
+      e.stopPropagation();
+      closeList();
+    }
+  };
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <div className="relative">
+        <input
+          value={query ?? selected?.name ?? ""}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActive(0);
+            if (!open) setOpen(true);
+          }}
+          onFocus={openList}
+          onKeyDown={onKeyDown}
+          role="combobox"
+          aria-expanded={open}
+          aria-controls="meeting-unit-options"
+          aria-autocomplete="list"
+          aria-label="واحد برگزارکننده"
+          placeholder="نام واحد — از فهرست انتخاب کنید یا بنویسید"
+          className="w-full rounded-xl border border-cborder bg-ccard2 pe-16 ps-9 py-2.5 text-[14.5px] font-semibold text-ctext outline-none transition-colors placeholder:text-cmuted/70 focus:border-cprimary/60"
+        />
+        <Network
+          size={15}
+          className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-cmuted"
+          aria-hidden
+        />
+        <button
+          type="button"
+          onClick={() => (open ? closeList() : openList())}
+          aria-label={open ? "بستن فهرست واحدها" : "نمایش فهرست واحدها"}
+          className="absolute top-1/2 end-2.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-cmuted transition-colors hover:text-ctext"
+        >
+          <ChevronDown size={15} className={"transition-transform " + (open ? "rotate-180" : "")} aria-hidden />
+        </button>
+        {selected && query === null && (
+          <button
+            type="button"
+            onClick={() => onPick("")}
+            aria-label="حذف واحد انتخاب‌شده"
+            className="absolute top-1/2 end-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-cmuted transition-colors hover:bg-cdanger/10 hover:text-cdanger"
+          >
+            <X size={14} aria-hidden />
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div
+          id="meeting-unit-options"
+          role="listbox"
+          aria-label="واحدهای سازمانی"
+          className="slim-scroll absolute inset-x-0 top-full z-10 mt-1.5 max-h-56 space-y-0.5 overflow-y-auto rounded-xl border border-cborder bg-ccard-solid p-1.5 shadow-lg"
+        >
+          {filtered.map((u, i) => {
+            const isSelected = u.id === valueId;
+            return (
+              <button
+                key={u.id}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                // mousedown تا پیش از blur شدن input، انتخاب ثبت شود
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pick(u.id);
+                }}
+                onMouseEnter={() => setActive(i)}
+                className={
+                  "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-right text-[13px] font-bold transition-colors " +
+                  (i === active ? "bg-cprimary-soft text-cprimary" : "text-csoft hover:bg-ccard2")
+                }
+              >
+                <Network size={13} className="shrink-0 opacity-70" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{u.name}</span>
+                {isSelected && <Check size={13} className="shrink-0" aria-hidden />}
+              </button>
+            );
+          })}
+          {canCreate && (
+            <button
+              type="button"
+              role="option"
+              aria-selected={active >= filtered.length}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                void create();
+              }}
+              onMouseEnter={() => setActive(filtered.length)}
+              className={
+                "flex w-full items-center gap-2 rounded-lg border border-dashed px-2.5 py-2 text-right text-[13px] font-bold transition-colors " +
+                (active >= filtered.length
+                  ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
+                  : "border-cborder text-csoft hover:bg-ccard2")
+              }
+            >
+              <Plus size={13} className="shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 truncate">
+                ثبت واحد جدید: «{createName}»
+              </span>
+              {creating && <span className="num shrink-0 text-[11px] text-cmuted">…</span>}
+            </button>
+          )}
+          {filtered.length === 0 && !canCreate && (
+            <p className="px-2.5 py-2 text-[12px] font-semibold text-cmuted">
+              {createName.length > 0
+                ? "نام واحد حداقل ۲ حرف باید باشد."
+                : "هنوز واحدی ثبت نشده — نام واحد را بنویسید."}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** واحدهای سازمانی — فقط یک واحد (برگزارکننده) با انتخاب تایپی و ثبت واحد جدید */
 export function UnitsSection({
   step,
   units,
   organizerUnitId,
   setOrganizerUnitId,
-  hostUnitId,
-  setHostUnitId,
-  relatedUnitIds,
-  setRelatedUnitIds,
-  newUnitName,
-  setNewUnitName,
-  creatingUnit,
-  addUnit,
-  toggle,
+  createUnit,
 }: {
   step: number;
   units: OrgUnit[];
   organizerUnitId: string;
-  setOrganizerUnitId: Dispatch<SetStateAction<string>>;
-  hostUnitId: string;
-  setHostUnitId: Dispatch<SetStateAction<string>>;
-  relatedUnitIds: string[];
-  setRelatedUnitIds: Dispatch<SetStateAction<string[]>>;
-  newUnitName: string;
-  setNewUnitName: Dispatch<SetStateAction<string>>;
-  creatingUnit: boolean;
-  addUnit: () => Promise<void>;
-  toggle: (list: string[], id: string) => string[];
+  setOrganizerUnitId: (id: string) => void;
+  createUnit: (name: string) => Promise<OrgUnit | null>;
 }) {
+  const selected = units.find((u) => u.id === organizerUnitId);
   return (
     <Section
       id="units"
       open={step === 3}
       tone="neutral"
       icon={<Network size={15} />}
-      title="واحدهای سازمانی"
-      hint="برگزارکننده، میزبان و واحدهای مرتبط"
-      status={relatedUnitIds.length ? `${toFa(relatedUnitIds.length)} واحد مرتبط` : undefined}
+      title="واحد برگزارکننده"
+      hint="یک واحد از مجموعه معاونت — از فهرست انتخاب یا نام جدید ثبت کنید"
+      status={selected?.name}
     >
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        <Field label="واحد برگزارکننده (اختیاری)">
-          <AdminSelect value={organizerUnitId} onChange={(e) => setOrganizerUnitId(e.target.value)}>
-            <option value="">—</option>
-            {units.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </AdminSelect>
-        </Field>
-        <Field label="واحد میزبان (اختیاری)">
-          <AdminSelect value={hostUnitId} onChange={(e) => setHostUnitId(e.target.value)}>
-            <option value="">—</option>
-            {units.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </AdminSelect>
-        </Field>
-      </div>
-
-      <Field label="سایر واحدهای مرتبط (جلسهٔ مشترک)">
-        <div className="flex flex-wrap gap-2">
-          {units
-            .filter((u) => u.id !== organizerUnitId && u.id !== hostUnitId)
-            .map((u) => {
-              const on = relatedUnitIds.includes(u.id);
-              return (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => setRelatedUnitIds((prev) => toggle(prev, u.id))}
-                  aria-pressed={on}
-                  className={`inline-flex min-h-[34px] items-center gap-1 rounded-full border px-3 text-[12.5px] font-bold transition-colors ${
-                    on
-                      ? "border-cprimary bg-cprimary-soft text-cprimary"
-                      : "border-cborder bg-ccard text-csoft hover:border-cprimary/40"
-                  }`}
-                >
-                  {on && <Check size={11} aria-hidden />}
-                  {u.name}
-                </button>
-              );
-            })}
-        </div>
-      </Field>
-
-      <div className="flex gap-2">
-        <AdminInput
-          value={newUnitName}
-          onChange={(e) => setNewUnitName(e.target.value)}
-          placeholder="نام واحد جدید — مثال: معاونت برنامه‌ریزی و توسعه"
-          aria-label="نام واحد جدید"
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void addUnit();
-            }
-          }}
-        />
-        <AdminButton tone="primary" busy={creatingUnit} onClick={() => void addUnit()} className="shrink-0">
-          <Plus size={13} />
-          ثبت
-        </AdminButton>
-      </div>
+      <UnitCombobox
+        units={units}
+        valueId={organizerUnitId}
+        onPick={setOrganizerUnitId}
+        onCreate={createUnit}
+      />
+      {selected && (
+        <p className="text-[11.5px] font-semibold leading-5 text-cmuted">
+          این واحد به‌عنوان برگزارکنندهٔ رویداد ثبت می‌شود.
+        </p>
+      )}
     </Section>
   );
 }
 
-/** شرکت‌کنندگان داخلی — جست‌وجو و انتخاب اعضا */
+/** حرف اول نام برای آواتار متنی */
+const initialOf = (name: string) => name.trim().charAt(0) || "؟";
+
+/** شرکت‌کنندگان داخلی — انتخاب از مجموعه معاونت + تعیین نقش هر فرد */
 export function PeopleSection({
   step,
   activeUsers,
   participants,
   setParticipants,
+  roles,
+  setRoles,
   userQuery,
   setUserQuery,
   toggle,
@@ -137,11 +285,23 @@ export function PeopleSection({
   step: number;
   activeUsers: ServerUser[];
   participants: string[];
-  setParticipants: Dispatch<SetStateAction<string[]>>;
+  setParticipants: (fn: (prev: string[]) => string[]) => void;
+  roles: Record<string, ParticipantRole>;
+  setRoles: (fn: (prev: Record<string, ParticipantRole>) => Record<string, ParticipantRole>) => void;
   userQuery: string;
-  setUserQuery: Dispatch<SetStateAction<string>>;
+  setUserQuery: (v: string) => void;
   toggle: (list: string[], id: string) => string[];
 }) {
+  const q = norm(userQuery.trim());
+  const filtered = useMemo(
+    () => (q ? activeUsers.filter((u) => norm(u.name).includes(q)) : activeUsers),
+    [activeUsers, q],
+  );
+  const selectedUsers = useMemo(
+    () => participants.map((id) => activeUsers.find((u) => u.id === id)).filter(Boolean) as ServerUser[],
+    [participants, activeUsers],
+  );
+
   return (
     <Section
       id="people"
@@ -149,8 +309,10 @@ export function PeopleSection({
       tone="success"
       icon={<Users size={15} />}
       title="شرکت‌کنندگان داخلی"
+      hint="انتخاب از مجموعه معاونت — نقش هر فرد را مشخص کنید"
       status={participants.length ? `${toFa(participants.length)} نفر` : undefined}
     >
+      {/* جست‌وجو + انتخاب همه */}
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <Search
@@ -161,7 +323,7 @@ export function PeopleSection({
           <AdminInput
             value={userQuery}
             onChange={(e) => setUserQuery(e.target.value)}
-            placeholder="جست‌وجوی نام…"
+            placeholder="جست‌وجوی نام در مجموعه معاونت…"
             className="ps-9"
             aria-label="جست‌وجوی شرکت‌کننده"
           />
@@ -170,7 +332,7 @@ export function PeopleSection({
           type="button"
           onClick={() => {
             const allOn = activeUsers.length > 0 && participants.length === activeUsers.length;
-            setParticipants(allOn ? [] : activeUsers.map((u) => u.id));
+            setParticipants(() => (allOn ? [] : activeUsers.map((u) => u.id)));
           }}
           aria-pressed={activeUsers.length > 0 && participants.length === activeUsers.length}
           className={
@@ -185,32 +347,101 @@ export function PeopleSection({
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {activeUsers
-          .filter((u) => !userQuery.trim() || norm(u.name).includes(norm(userQuery.trim())))
-          .map((u) => {
-            const on = participants.includes(u.id);
+      {/* برگزیدگان — ردیف نقش‌دار */}
+      {selectedUsers.length > 0 && (
+        <div className="space-y-1.5">
+          {selectedUsers.map((u) => {
+            const role = roles[u.id] ?? "member";
             return (
+              <div
+                key={u.id}
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-csuccess/30 bg-csuccess/[0.06] px-2.5 py-2"
+              >
+                {u.photo ? (
+                  <img
+                    src={u.photo}
+                    alt=""
+                    className="h-7 w-7 shrink-0 rounded-full object-cover"
+                  />
+                ) : (
+                  <span
+                    className="num flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-black text-white"
+                    style={{ background: u.color || "var(--primary)" }}
+                    aria-hidden
+                  >
+                    {initialOf(u.name)}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-extrabold text-ctext">{u.name}</p>
+                  {u.roleTitle && (
+                    <p className="truncate text-[10.5px] font-semibold text-cmuted">{u.roleTitle}</p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {ROLE_ORDER.map((r) => {
+                    const on = role === r;
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => setRoles((prev) => ({ ...prev, [u.id]: r }))}
+                        aria-pressed={on}
+                        title={PARTICIPANT_ROLE_LABEL[r]}
+                        className={
+                          "min-h-[28px] rounded-full border px-2.5 text-[11px] font-bold transition-colors " +
+                          (on
+                            ? "border-csuccess bg-csuccess text-white"
+                            : "border-cborder bg-ccard text-cmuted hover:border-csuccess/50 hover:text-csuccess")
+                        }
+                      >
+                        {PARTICIPANT_ROLE_LABEL[r]}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setParticipants((prev) => toggle(prev, u.id))}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-cmuted transition-colors hover:bg-cdanger/10 hover:text-cdanger"
+                  aria-label={`حذف ${u.name}`}
+                >
+                  <X size={14} aria-hidden />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* چیدمان انتخاب — افرادی که هنوز انتخاب نشده‌اند */}
+      {filtered.some((u) => !participants.includes(u.id)) && (
+        <div className="flex flex-wrap gap-1.5">
+          {filtered
+            .filter((u) => !participants.includes(u.id))
+            .map((u) => (
               <button
                 key={u.id}
                 type="button"
                 onClick={() => setParticipants((prev) => toggle(prev, u.id))}
-                aria-pressed={on}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-bold transition-colors ${
-                  on
-                    ? "border-csuccess bg-csuccess/10 text-csuccess"
-                    : "border-cborder bg-ccard text-csoft hover:border-csuccess/40"
-                }`}
+                title={u.roleTitle}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-cborder bg-ccard px-3 text-[12.5px] font-bold text-csoft transition-colors hover:border-csuccess/40 hover:text-csuccess"
               >
-                {on ? <Check size={11} aria-hidden /> : null}
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ background: u.color || "var(--muted)" }}
+                  aria-hidden
+                />
                 {u.name}
               </button>
-            );
-          })}
-        {activeUsers.filter((u) => !userQuery.trim() || norm(u.name).includes(norm(userQuery.trim()))).length === 0 && (
-          <p className="text-[12px] font-semibold text-cmuted">نفری با این نام پیدا نشد.</p>
-        )}
-      </div>
+            ))}
+        </div>
+      )}
+      {filtered.length === 0 && (
+        <p className="text-[12px] font-semibold text-cmuted">
+          {userQuery.trim() ? "فردی با این نام در مجموعه پیدا نشد." : "فهرست مجموعه خالی است."}
+        </p>
+      )}
     </Section>
   );
 }
