@@ -64,11 +64,17 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
   return (
     <div className="flex min-h-dvh items-center justify-center bg-cbg-deep px-4 py-10" dir="rtl">
       <div className="w-full max-w-md">
+        {/* هدر برند — همان زبان سه‌بعدی صفحهٔ ورود اپ؛ یک هویت، یک ورود */}
         <div className="mb-6 flex flex-col items-center text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-cborder bg-ccard text-cprimary">
-            <ShieldAlert size={26} />
-          </span>
+          <div className="logo-3d rounded-2xl">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-cborder bg-ccard text-cprimary">
+              <ShieldAlert size={26} />
+            </span>
+          </div>
           <h1 className="mt-3 text-[25px] font-extrabold text-ctext">کارساز</h1>
+          <p dir="ltr" className="wordmark-3d mt-1.5 text-[14px] select-none" aria-hidden="true">
+            KARSAZ
+          </p>
           <p className="mt-1 text-[15px] font-bold text-csoft">پنل مدیریت دفتر معاونت</p>
           <p className="mt-1.5 text-[14px] leading-5 text-cmuted">
             مدیریت کاربران، رویدادها، تکالیف و تنظیمات سامانه
@@ -143,7 +149,7 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
             className="mt-5 flex w-full items-center justify-center gap-2 btn btn-primary py-3 text-[15.5px] font-bold text-white transition-opacity disabled:opacity-60"
           >
             {busy ? <Loader2 size={17} className="animate-spin" /> : <LogIn size={17} />}
-            {busy ? "در حال ورود..." : "ورود به پنل"}
+            {busy ? "در حال ورود..." : "ورود به کارساز"}
           </button>
 
           {isDev && (
