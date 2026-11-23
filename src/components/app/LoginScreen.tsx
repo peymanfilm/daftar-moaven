@@ -92,9 +92,9 @@ export function LoginScreen() {
 
       {/* ستون محتوا: در موبایل با حاشیهٔ امن و در دسکتاپ وسط‌چین */}
       <div className="relative z-10 flex w-full flex-1 flex-col justify-center px-4 py-8 sm:px-6">
-        {/* هدر برند */}
+        {/* هدر برند — ورود سه‌بعدی چرخان + شناوری ملایم */}
         <div className="flex flex-col items-center pb-6">
-          <div className="ring-pulse rounded-[1.6rem]">
+          <div className="logo-3d rounded-[1.6rem]">
             <img
               src="/logo.png"
               alt="لوگوی کارساز"
@@ -104,6 +104,9 @@ export function LoginScreen() {
             />
           </div>
           <h1 className="mt-3 text-[25px] font-extrabold text-ctext">کارساز</h1>
+          <p dir="ltr" className="wordmark-3d mt-1.5 text-[15px] select-none" aria-hidden="true">
+            KARSAZ
+          </p>
           <p className="mt-1.5 text-[14.5px] text-cmuted">برنامه‌ریزی هوشمند، بهره‌وری بیشتر</p>
         </div>
 
