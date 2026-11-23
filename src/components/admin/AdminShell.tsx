@@ -10,13 +10,27 @@ import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { fetchMe, logoutSession, type ServerUser } from "@/lib/endpoints";
-import { AdminLogin } from "./AdminLogin";
 import { MENU_ITEMS, canEnterAdminPanel } from "@/lib/menu-registry";
 import { AdminTopBar, BrandBlock, NavList, UserFooter } from "./AdminShellChrome";
 import { TabBody } from "./AdminShellTabs";
 import { EffectiveDialog } from "./tabs/AccessTab";
 
 export { ROLE_LABEL } from "./AdminShellChrome";
+
+/** هدایت به تنها صفحهٔ ورود سامانه — پس از ورود، کاربر مجاز دوباره اینجا برمی‌گردد */
+function RedirectToLogin() {
+  useEffect(() => {
+    window.location.replace("/");
+  }, []);
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-cbg-deep" dir="rtl">
+      <div className="flex flex-col items-center gap-3 text-cmuted">
+        <RefreshCw size={26} className="animate-spin" />
+        <p className="text-[14px] font-bold">در حال هدایت به صفحهٔ ورود...</p>
+      </div>
+    </div>
+  );
+}
 
 export type AdminTabKey =
   | "home"
@@ -157,7 +171,8 @@ export function AdminShell() {
     );
   }
 
-  if (!me) return <AdminLogin onLoggedIn={setMe} />;
+  // بدون نشست معتبر → هدایت به تنها صفحهٔ ورود سامانه (همان ورود اپ)
+  if (!me) return <RedirectToLogin />;
 
   // کاربر واردشده اما بدون هیچ مجوز منو — بسته و امن، بدون حلقهٔ هدایت
   if (!canEnterAdminPanel(me.permissions)) {
