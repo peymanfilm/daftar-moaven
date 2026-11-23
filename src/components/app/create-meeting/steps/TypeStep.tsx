@@ -2,12 +2,10 @@
 
 // گام ۱ — نوع رویداد — از CreateMeetingScreen جدا شده (طرح تقسیم، ردیف ۳)
 import { Bookmark, Building2, Globe, Tag } from "lucide-react";
-import { toFa } from "@/lib/format";
 import { CATEGORIES, JALASEH_SUBTYPES, SUBTYPE_SHORT } from "../config";
 import { Choice } from "../ui/Choice";
 import { Section } from "../ui/Section";
 import type { WizardCtl } from "../useCreateMeeting";
-import { STEPS } from "./StepBar";
 export function TypeStep({ c, onOpenTemplates }: { c: WizardCtl; onOpenTemplates: () => void }) {
   return (
     <>
@@ -32,7 +30,7 @@ export function TypeStep({ c, onOpenTemplates }: { c: WizardCtl; onOpenTemplates
         </span>
       </button>
 
-      <Section icon={Tag} title="نوع رویداد" aside={<span className="num text-[12px] font-bold text-csoft">۱ از {toFa(STEPS.length)}</span>}>
+      <Section icon={Tag} title="نوع رویداد">
         <div className="grid grid-cols-4 gap-2">
           {CATEGORIES.map((cat) => {
             const sel = cat.key === c.topCategory;
@@ -80,7 +78,7 @@ export function TypeStep({ c, onOpenTemplates }: { c: WizardCtl; onOpenTemplates
         )}
 
         <p className="mt-3 text-[11.5px] leading-5 text-cmuted">
-          نوع را انتخاب کنید و «مرحلهٔ بعد» را بزنید — عنوان، تاریخ و مکان در مرحلهٔ بعد تکمیل می‌شود.
+          نوع را انتخاب کنید — عنوان، تاریخ و مکان را در همین صفحه پایین‌تر تکمیل می‌کنید.
         </p>
       </Section>
     </>

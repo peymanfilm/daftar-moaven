@@ -1,6 +1,6 @@
 "use client";
 
-// صفحهٔ ثبت/ویرایش رویداد — ویزارد چهارمرحله‌ای، هم‌راستا با فرم وب و متناسب با موبایل
+// صفحهٔ ثبت/ویرایش رویداد — ویزارد دومرحله‌ای سبک: جزئیات در یک صفحه، تنظیمات و ثبت در مرحلهٔ آخر
 //
 //   ۱) نوع رویداد (+ مدخل «استفاده از الگو» برای ثبت سریع رویدادهای پرتکرار)
 //   ۲) زمان و مکان — عنوان، تاریخ/ساعت، مدت، مکان؛ جزئیات مکان در بخش بازشونده
@@ -56,10 +56,8 @@ export function CreateMeetingScreen({
   const requiredOk =
     c.title.trim().length >= 2 && c.end > c.start && c.location.trim().length > 0;
   const stepOk: boolean[] = [
-    true, // نوع — پیش‌فرض معتبر دارد
-    requiredOk, // زمان و مکان — الزامی‌ها
-    true, // افراد — اختیاری
-    requiredOk, // ثبت — نیاز به الزامی‌ها
+    requiredOk, // جزئیات — الزامی‌ها (نوع رویداد پیش‌فرض معتبر دارد، افراد اختیاری است)
+    requiredOk, // تکمیل و ثبت — نیاز به الزامی‌ها
   ];
 
   const goNext = () => {
@@ -101,28 +99,28 @@ export function CreateMeetingScreen({
     setShowErrors(true);
     if (c.title.trim().length < 2) {
       toast.error("عنوان رویداد را وارد کنید");
-      setStep(1);
+      setStep(0);
       c.focusTitle();
       return;
     }
     if (c.end <= c.start) {
       toast.error("ساعت پایان باید بعد از شروع باشد");
-      setStep(1);
+      setStep(0);
       return;
     }
     if (!c.location.trim()) {
       toast.error("مکان رویداد را وارد کنید");
-      setStep(1);
+      setStep(0);
       return;
     }
     if (c.guests.some((g) => !g.name.trim())) {
       toast.error("نام همهٔ مهمانان الزامی است — ردیف‌های خالی را حذف کنید");
-      setStep(2);
+      setStep(0);
       return;
     }
     if (c.isRecurring && c.recurPattern === "weekly" && c.recurDays.length === 0) {
       toast.error("برای تکرار هفتگی حداقل یک روز هفته را انتخاب کنید");
-      setStep(3);
+      setStep(1);
       return;
     }
     // جلوگیری از ثبت تکراری با چند لمس — دکمه تا پایان پردازش قفل می‌شود
@@ -198,23 +196,22 @@ export function CreateMeetingScreen({
         step={step}
         stepOk={stepOk}
         onGo={goTo}
-        optionalIdx={2}
       />
 
       {/* ===== بدنهٔ مرحلهٔ جاری ===== */}
       <div className="slim-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-6 pt-3" key={step}>
         {step === 0 && (
-          <TypeStep
-            c={c}
-            onOpenTemplates={() => setTemplateOpen(true)}
-          />
+          <>
+            <TypeStep
+              c={c}
+              onOpenTemplates={() => setTemplateOpen(true)}
+            />
+            <WhenStep c={c} showErrors={showErrors} />
+            <PeopleStep c={c} personById={personById} />
+          </>
         )}
 
-        {step === 1 && <WhenStep c={c} showErrors={showErrors} />}
-
-        {step === 2 && <PeopleStep c={c} personById={personById} />}
-
-        {step === 3 && (
+        {step === 1 && (
           <ExtraStep
             c={c}
             onGoTo={goTo}

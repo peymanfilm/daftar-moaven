@@ -84,7 +84,7 @@ export function ScreenSheets({
             description: "تاریخ و ساعت اجرای جدید را در مرحلهٔ بعد تأیید کنید",
           });
           setShowErrors(false);
-          setStep(1); // پرش به زمان برای تأیید تاریخ/ساعت جدید
+          setStep(0); // پرش به جزئیات برای تأیید تاریخ/ساعت جدید
         }}
       />
     </>

@@ -1,14 +1,12 @@
 "use client";
 
 // نوار مراحل ویزارد و تعریف مراحل — از CreateMeetingScreen جدا شده (طرح تقسیم، ردیف ۳)
-import { CalendarDays, Check, Settings2, Tag, Users } from "lucide-react";
+import { CalendarDays, Check, Settings2 } from "lucide-react";
 import { toFa } from "@/lib/format";
-/** مراحل ویزارد — چیدمان هم‌راستا با فرم وب */
+/** مراحل ویزارد — دو مرحلهٔ سبک: همهٔ جزئیات در یک صفحه، تنظیمات کم‌استفاده در مرحلهٔ آخر */
 export const STEPS = [
-  { key: "type", short: "نوع", title: "نوع رویداد", icon: Tag },
-  { key: "when", short: "زمان و مکان", title: "زمان و مکان", icon: CalendarDays },
-  { key: "people", short: "افراد", title: "حاضرین و مهمانان", icon: Users },
-  { key: "extra", short: "تکمیل", title: "تنظیمات و ثبت", icon: Settings2 },
+  { key: "details", short: "جزئیات", title: "جزئیات رویداد", icon: CalendarDays },
+  { key: "extra", short: "تکمیل و ثبت", title: "تنظیمات و ثبت", icon: Settings2 },
 ] as const;
 
 export function StepBar({
