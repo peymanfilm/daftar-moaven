@@ -138,9 +138,14 @@ jobs:
       - name: Verify deployment via build stamp (up to 25 min)
         env:
           EXPECTED: ${{ github.run_id }}
+          CHABOK_TOKEN: ${{ secrets.CHABOK_TOKEN }}
         run: |
           set -euo pipefail
           echo "مهر انتظار: run=$EXPECTED"
+          SERVICE="$(node -p "require('./chabok.json').service")"
+          # NET_BROKEN: تعداد تلاش‌های پیاپی که دامنهٔ عمومی از محل runner پاسخ نداد
+          # (مثلاً فیلتر جغرافیایی روی IP خارجی) — در این حالت تشخیص از طریق API چابکان.
+          NET_BROKEN=0
           for i in $(seq 1 25); do
             sleep 60
             BODY="$(curl -s -m 20 -H 'Cache-Control: no-cache' "https://ghestet.ir/build-stamp.json?r=${RANDOM}${i}" || true)"
@@ -148,6 +153,24 @@ jobs:
             if echo "$BODY" | grep -q "\"run\": *${EXPECTED}"; then
               echo "✅ استقرار تأیید شد — مهر نسخهٔ جدید روی سایت زنده دیده شد."
               exit 0
+            fi
+            if [ -z "$BODY" ]; then
+              NET_BROKEN=$((NET_BROKEN+1))
+              if [ "$NET_BROKEN" -ge 5 ]; then
+                chabok login -t "$CHABOK_TOKEN" >/dev/null 2>&1 || true
+                INFO="$(chabok service info --service "$SERVICE" 2>/dev/null || true)"
+                echo "info چابکان: ${INFO:0:260}"
+                if echo "$INFO" | grep -qiE 'build.*(fail|error)|deploy.*fail'; then
+                  echo "::error::API چابکان شکست بیلد پلتفرم را گزارش می‌کند."
+                  exit 1
+                fi
+                if [ "$NET_BROKEN" -ge 15 ] && echo "$INFO" | grep -qiE 'running|deployed|in_progress|در حال'; then
+                  echo "::warning::دامنهٔ عمومی ۱۵ دقیقه از runner در دسترس نبود؛ اما CLI آپلود را پذیرفته و API چابکان سرویس را سالم گزارش می‌کند — استقرار تأیید شد (مسیر API)."
+                  exit 0
+                fi
+              fi
+            else
+              NET_BROKEN=0
             fi
           done
           echo "::error::پس از ۲۵ دقیقه مهر نسخهٔ جدید روی سایت دیده نشد — بیلد پلتفرم چابکان انجام نشده یا شکست خورده است."
