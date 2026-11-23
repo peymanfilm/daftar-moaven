@@ -166,7 +166,7 @@ export function AppReleaseCard() {
         </div>
 
         {/* سوییچ اجبار کامل */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-cborder bg-ccard2 px-4 py-3.5">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-cborder bg-ccard2 px-4 py-3.5">
           <div>
             <p className="text-[14px] font-bold">اجبار کامل به‌روزرسانی</p>
             <p className="mt-0.5 text-[12.5px] leading-5 text-cmuted">
@@ -191,7 +191,7 @@ export function AppReleaseCard() {
               {history.map((r) => (
                 <li
                   key={r.version + r.publishedAt}
-                  className="flex flex-wrap items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[12.5px]"
+                  className="flex flex-wrap items-center gap-2 field px-3 py-2 text-[12.5px]"
                 >
                   <span className="num font-extrabold text-ctext">{r.version}</span>
                   {r.active ? <Badge tone="success">فعال</Badge> : <Badge tone="neutral">غیرفعال</Badge>}

@@ -49,7 +49,7 @@ export function WorkHoursEditor({
       <div className="flex gap-2">
         <button
           onClick={() => setPickStart(true)}
-          className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
+          className="num flex flex-1 items-center justify-between field px-3.5 py-3 transition-colors hover:border-cprimary/50"
         >
           <span className="text-[13px] text-cmuted">شروع کار</span>
           <span className="flex items-center gap-1.5 text-[15.5px] font-extrabold">
@@ -59,7 +59,7 @@ export function WorkHoursEditor({
         </button>
         <button
           onClick={() => setPickEnd(true)}
-          className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
+          className="num flex flex-1 items-center justify-between field px-3.5 py-3 transition-colors hover:border-cprimary/50"
         >
           <span className="text-[13px] text-cmuted">پایان کار</span>
           <span className="flex items-center gap-1.5 text-[15.5px] font-extrabold">
@@ -83,7 +83,7 @@ export function WorkHoursEditor({
           toast.success("ساعات کاری ذخیره شد");
           onClose();
         }}
-        className="w-full rounded-xl bg-cprimary py-3 text-[15.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
+        className="w-full btn btn-primary py-3 text-[15.5px] font-extrabold"
       >
         ذخیره تنظیمات
       </button>
@@ -160,12 +160,12 @@ export function CouncilTitlesEditor({
           }}
           placeholder="عنوان جلسهٔ جدید (مثال: شورای مدیران معاونت)"
           aria-label="عنوان جلسهٔ جدید"
-          className="min-w-0 flex-1 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] outline-none focus:border-cprimary/60"
+          className="min-w-0 flex-1 field px-3 py-2.5 text-[14px] outline-none focus:border-cprimary/60"
         />
         <button
           onClick={addTitle}
           aria-label="افزودن عنوان"
-          className="flex min-h-[42px] shrink-0 items-center gap-1 rounded-xl border border-cborder bg-ccard2 px-3 text-[13.5px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+          className="flex min-h-[42px] shrink-0 items-center gap-1 field px-3 text-[13.5px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
         >
           <Plus size={14} aria-hidden />
           افزودن
@@ -178,7 +178,7 @@ export function CouncilTitlesEditor({
           toast.success("عناوین جلسات ذخیره شد");
           onClose();
         }}
-        className="w-full rounded-xl bg-cprimary py-3 text-[15.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
+        className="w-full btn btn-primary py-3 text-[15.5px] font-extrabold"
       >
         ذخیره عناوین جلسات
       </button>

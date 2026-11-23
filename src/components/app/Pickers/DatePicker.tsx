@@ -56,7 +56,7 @@ export function JalaliDatePicker({
 
   return (
     <Sheet open={open} onClose={onClose} title="انتخاب تاریخ (تقویم شمسی)">
-      <div className="mb-3 flex items-center justify-between rounded-2xl border border-cborder bg-ccard2 px-2 py-2">
+      <div className="mb-3 flex items-center justify-between rounded-xl border border-cborder bg-ccard2 px-2 py-2">
         <button
           onClick={() => moveMonth(-1)}
           className="flex h-9 w-9 items-center justify-center rounded-xl text-csoft transition-colors hover:bg-cprimary-soft hover:text-cprimary"
@@ -122,7 +122,7 @@ export function JalaliDatePicker({
           onChange(todayKey);
           onClose();
         }}
-        className="mt-4 w-full rounded-xl border border-cborder bg-ccard2 py-2.5 text-xs font-semibold text-csoft transition-colors hover:text-cprimary"
+        className="mt-4 w-full field py-2.5 text-xs font-semibold text-csoft transition-colors hover:text-cprimary"
       >
         رفتن به امروز
       </button>

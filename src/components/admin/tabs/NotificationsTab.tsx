@@ -192,7 +192,7 @@ export function NotificationsTab() {
                   key={n.id}
                   type="button"
                   onClick={() => void markOne(n)}
-                  className="relative block w-full overflow-hidden rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3.5 text-right transition-colors hover:border-cprimary/40"
+                  className="relative block w-full overflow-hidden field px-3.5 py-3.5 text-right transition-colors hover:border-cprimary/40"
                 >
                   <span className="absolute inset-y-0 left-0 w-1" style={{ background: meta.color }} aria-hidden />
                   <div className="flex items-start gap-3">

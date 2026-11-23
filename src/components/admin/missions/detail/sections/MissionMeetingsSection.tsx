@@ -33,7 +33,7 @@ export function MissionMeetingsSection({
                 key={m.id}
                 type="button"
                 onClick={() => onOpenMeeting?.(m.id)}
-                className="flex w-full items-center gap-3 rounded-2xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-right transition-colors hover:border-cprimary/40"
+                className="flex w-full items-center gap-3 field px-3.5 py-2.5 text-right transition-colors hover:border-cprimary/40"
               >
                 <span className="num flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl" style={{ background: "color-mix(in srgb, var(--indigo) 13%, transparent)", color: "var(--indigo)" }}>
                   <span className="text-[10.5px] font-bold leading-3">{fmtJDate(m.dateKey, { withYear: false })}</span>

@@ -57,7 +57,7 @@ export function AssignmentCouncilDetails({
               {councilSteps.map((s) => (
                 <li
                   key={s.id}
-                  className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-2.5 py-1.5"
+                  className="flex items-center gap-2 field px-2.5 py-1.5"
                 >
                   <button
                     type="button"
@@ -111,7 +111,7 @@ export function AssignmentCouncilDetails({
                 setCouncilSteps((list) => [...list, { id: `st-${Date.now()}`, title: t, done: false }]);
                 setStepDraft("");
               }}
-              className="flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-cborder bg-ccard2 px-3 text-[12.5px] font-bold text-csoft transition-colors hover:border-cprimary/40"
+              className="flex shrink-0 cursor-pointer items-center gap-1 field px-3 text-[12.5px] font-bold text-csoft transition-colors hover:border-cprimary/40"
               aria-label="افزودن مرحله"
             >
               <Plus size={14} aria-hidden />

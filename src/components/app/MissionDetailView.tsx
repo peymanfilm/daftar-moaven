@@ -81,7 +81,7 @@ export function MissionDetailView({
               setSelectedId(null);
               setConfirmDelete(false);
             }}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
+            className="flex h-9 w-9 items-center justify-center field text-csoft transition-colors hover:text-cprimary"
             aria-label="بازگشت به فهرست ماموریت‌ها"
           >
             <ChevronRight size={18} />
@@ -171,7 +171,7 @@ export function MissionDetailView({
           <div className="mt-2.5 grid grid-cols-2 gap-2.5">
             <button
               onClick={() => onCreateInMission(selected.id)}
-              className="flex items-center justify-center gap-2 rounded-2xl bg-cprimary py-3 text-[14.5px] font-extrabold text-white transition-transform active:scale-[0.97]"
+              className="flex items-center justify-center gap-2 btn btn-primary py-3 text-[14.5px] font-extrabold"
             >
               <CalendarPlus size={16} />
               ثبت رویداد در ماموریت

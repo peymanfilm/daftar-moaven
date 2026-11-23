@@ -228,7 +228,7 @@ export function GuestsSheet({
         <button
           type="button"
           onClick={onClose}
-          className="mt-3 flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
+          className="mt-3 flex min-h-[46px] w-full items-center justify-center gap-1.5 btn btn-primary text-[15px] font-bold"
         >
           <Check size={15} aria-hidden />
           <span className="num ml-1">{local.filter((g) => g.name.trim()).length}</span> مهمان — تأیید

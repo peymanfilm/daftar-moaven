@@ -73,7 +73,7 @@ export function AssignmentsTabFilters({
               className="w-full bg-transparent text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
             />
           </div>
-          <button type="button" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} aria-controls="assignment-filters" className="flex min-h-11 items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 text-sm font-bold text-ctext hover:border-cprimary">
+          <button type="button" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} aria-controls="assignment-filters" className="flex min-h-11 items-center gap-2 field px-3 text-sm font-bold text-ctext hover:border-cprimary">
             <SlidersHorizontal size={16} /> فیلترها {filterCount > 0 && <span className="num rounded-full bg-cprimary-soft px-2 text-cprimary">{toFa(filterCount)}</span>}
           </button>
           {(filterCount > 0 || query || sort !== "deadline") && <button type="button" onClick={clearFilters} className="min-h-11 px-2 text-sm font-bold text-cprimary">پاک‌کردن فیلترها</button>}

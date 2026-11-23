@@ -145,7 +145,7 @@ export function DeviceContactsSheet({
             }
           }}
           placeholder="جستجوی نام یا شماره…"
-          className="h-10 w-full rounded-xl border border-cborder bg-ccard2 pr-9 pl-9 text-[13px] outline-none placeholder:text-cmuted focus:border-csoft [&::-webkit-search-cancel-button]:hidden"
+          className="h-10 w-full field pr-9 pl-9 text-[13px] outline-none placeholder:text-cmuted focus:border-csoft [&::-webkit-search-cancel-button]:hidden"
           aria-label="جستجوی مخاطبین گوشی"
         />
         {query !== "" && (

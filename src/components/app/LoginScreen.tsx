@@ -70,7 +70,7 @@ export function LoginScreen() {
         window.location.replace("/admin");
         return;
       }
-      toast.success("ورود با موفقیت انجام شد", { description: "کارساز امروز شما آماده است." });
+      toast.success("ورود با موفقیت انجام شد");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -127,7 +127,7 @@ export function LoginScreen() {
             </label>
             <div
               dir="ltr"
-              className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors focus-within:border-cprimary focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-cprimary/35"
+              className="field ctl flex items-center gap-2.5 px-3.5 py-3"
             >
               <User size={18} className="shrink-0 text-cmuted" />
               <input
@@ -153,7 +153,7 @@ export function LoginScreen() {
             </label>
             <div
               dir="ltr"
-              className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors focus-within:border-cprimary focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-cprimary/35"
+              className="field ctl flex items-center gap-2.5 px-3.5 py-3"
             >
               <Lock size={18} className="shrink-0 text-cmuted" />
               <input
@@ -191,7 +191,7 @@ export function LoginScreen() {
             <button
               type="submit"
               disabled={busy}
-              className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-xl bg-cprimary py-3.5 text-[17px] font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-60"
+              className="btn btn-primary btn-lg ctl mt-5 w-full"
             >
               {busy ? (
                 <Loader2 size={18} className="order-first animate-spin" />
@@ -207,7 +207,7 @@ export function LoginScreen() {
               type="button"
               onClick={devQuickLogin}
               disabled={busy}
-              className="mt-3 flex w-full items-center justify-center gap-2.5 rounded-xl border border-cborder bg-ccard2 py-3 text-[15px] font-bold text-csoft transition-colors hover:border-cprimary/60 hover:text-cprimary disabled:opacity-60"
+              className="mt-3 flex w-full items-center justify-center gap-2.5 field py-3 text-[15px] font-bold text-csoft transition-colors hover:border-cprimary/60 hover:text-cprimary disabled:opacity-60"
             >
               {busy ? <Loader2 size={16} className="animate-spin" /> : <LogIn size={16} />}
               ورود سریع (توسعه)

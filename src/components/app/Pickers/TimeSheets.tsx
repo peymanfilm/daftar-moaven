@@ -125,7 +125,7 @@ export function TimePickerSheet({
       <button
         type="button"
         onClick={confirm}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-cprimary py-3 text-sm font-bold text-white transition-transform active:scale-[0.98]"
+        className="mt-4 flex w-full items-center justify-center gap-2 btn btn-primary py-3 text-sm font-bold"
       >
         <Check size={16} />
         تایید ساعت
@@ -156,7 +156,7 @@ export function AltTimeSheet({
         <div className="space-y-3">
           <button
             onClick={() => setPickDate(true)}
-            className="flex w-full items-center justify-between rounded-xl border border-cborder bg-ccard2 px-4 py-3 text-sm font-semibold"
+            className="flex w-full items-center justify-between field px-4 py-3 text-sm font-semibold"
           >
             <span className="text-cmuted">تاریخ پیشنهادی</span>
             <span className="num text-cprimary">
@@ -168,7 +168,7 @@ export function AltTimeSheet({
           </button>
           <button
             onClick={() => setPickTime(true)}
-            className="flex w-full items-center justify-between rounded-xl border border-cborder bg-ccard2 px-4 py-3 text-sm font-semibold"
+            className="flex w-full items-center justify-between field px-4 py-3 text-sm font-semibold"
           >
             <span className="text-cmuted">ساعت پیشنهادی</span>
             <span className="num text-cprimary">{fmtTime(start)}</span>
@@ -178,7 +178,7 @@ export function AltTimeSheet({
               onSubmit(dateKey, start);
               onClose();
             }}
-            className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-cprimary py-3 text-sm font-bold text-white transition-transform active:scale-[0.98]"
+            className="mt-1 flex w-full items-center justify-center gap-2 btn btn-primary py-3 text-sm font-bold"
           >
             <Check size={16} />
             ارسال پیشنهاد به فرستنده

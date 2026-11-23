@@ -37,14 +37,14 @@ export function MeetingDetailActionBar({
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setInviteOpen(true)}
-                className="flex min-h-[46px] flex-[1.4] items-center justify-center gap-1.5 rounded-2xl bg-cprimary text-[13.5px] font-extrabold text-white transition-transform active:scale-95"
+                className="flex min-h-[46px] flex-[1.4] items-center justify-center gap-1.5 btn btn-primary text-[13.5px] font-extrabold transition-transform active:scale-95"
               >
                 <Send size={16} aria-hidden />
                 دعوت پیامکی
               </button>
               <button
                 onClick={() => setRemindersOpen(true)}
-                className="flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-cborder bg-ccard2 text-[13px] font-extrabold text-csoft transition-transform active:scale-95"
+                className="flex min-h-[46px] flex-1 items-center justify-center gap-1.5 field text-[13px] font-extrabold text-csoft transition-transform active:scale-95"
               >
                 <AlarmClock size={15} aria-hidden />
                 یادآوری
@@ -54,7 +54,7 @@ export function MeetingDetailActionBar({
                   noteRef.current?.focus();
                   toast.info("یادداشت فوری", { description: "در کادر یادداشت محرمانه بنویسید." });
                 }}
-                className="flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-cborder bg-ccard2 text-[13px] font-extrabold text-csoft transition-transform active:scale-95"
+                className="flex min-h-[46px] flex-1 items-center justify-center gap-1.5 field text-[13px] font-extrabold text-csoft transition-transform active:scale-95"
               >
                 <StickyNote size={15} aria-hidden />
                 یادداشت

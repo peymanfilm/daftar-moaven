@@ -268,7 +268,7 @@ export function PermissionsMatrix({
             </div>
           )}
 
-          <p className="rounded-2xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-[11px] font-semibold leading-5 text-cmuted">
+          <p className="rounded-xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-[11px] font-semibold leading-5 text-cmuted">
             هر تغییر پس از ذخیره با دلیل در تاریخچهٔ ممیزی ثبت می‌شود و فوراً روی همهٔ کاربران آن نقش اثر
             می‌گذارد. اعطا یا سلب برای «یک کاربر خاص» از تب «کاربران و نقش‌ها» با دکمهٔ مجوزها انجام می‌شود.
           </p>

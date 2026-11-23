@@ -55,7 +55,7 @@ export function TypeScopeSection({
     >
       {/* ثبت سریع — الگوهای رویدادهای پرتکرار با تاریخ نامنظم */}
       <details
-        className="rounded-xl border border-cborder bg-ccard2"
+        className="field"
         onToggle={(e) => {
           const open = (e.target as HTMLDetailsElement).open;
           if (open && templates === null && !templatesLoading) {

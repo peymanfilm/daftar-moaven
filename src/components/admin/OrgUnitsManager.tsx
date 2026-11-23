@@ -102,7 +102,7 @@ export function OrgUnitsManager({ canCreate }: { canCreate: boolean }) {
             type="button"
             disabled={busy}
             onClick={() => void create()}
-            className="mt-auto inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-cprimary px-5 text-sm font-bold text-white disabled:opacity-50"
+            className="mt-auto inline-flex min-h-12 items-center justify-center gap-2 btn btn-primary px-5 text-sm font-bold disabled:opacity-50"
           >
             <Plus size={16} aria-hidden />
             افزودن اداره
@@ -124,7 +124,7 @@ export function OrgUnitsManager({ canCreate }: { canCreate: boolean }) {
           {units.map((unit) => (
             <li
               key={unit.id}
-              className="rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-sm font-semibold text-ctext"
+              className="field px-3 py-2 text-sm font-semibold text-ctext"
             >
               {unit.name}
             </li>

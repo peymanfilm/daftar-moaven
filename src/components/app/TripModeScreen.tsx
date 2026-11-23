@@ -35,7 +35,7 @@ export function TripModeScreen({ missionId, onDone }: { missionId?: string; onDo
       <header className="flex items-center gap-2 border-b border-cborder px-4 py-3.5">
         <button
           onClick={onDone}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
+          className="flex h-9 w-9 items-center justify-center field text-csoft transition-colors hover:text-cprimary"
           aria-label="بازگشت"
         >
           <ChevronRight size={18} />

@@ -47,7 +47,7 @@ export function TripItinerarySection({
                       const Icon = KIND_ICON[stop.kind];
                       const tone = KIND_TONE[stop.kind];
                       return (
-                        <div key={stop.id} className="flex items-start gap-3 rounded-2xl border border-cborder bg-ccard2 p-3">
+                        <div key={stop.id} className="flex items-start gap-3 rounded-xl border border-cborder bg-ccard2 p-3">
                           <span className="num flex w-16 shrink-0 flex-col items-center rounded-xl px-1 py-1.5" style={{ background: tone.bg, color: tone.fg }}>
                             <span className="text-[12.5px] font-extrabold leading-4">{fmtTime(stop.startMin)}</span>
                             {stop.endMin != null && <span className="text-[11px] leading-3">تا {fmtTime(stop.endMin)}</span>}

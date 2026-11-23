@@ -204,7 +204,7 @@ export function ImportDialog({
               ))}
             </div>
 
-            <label className="flex items-center justify-between gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[13px] font-bold">
+            <label className="flex items-center justify-between gap-2 field px-3 py-2.5 text-[13px] font-bold">
               <span>مخاطبین تکراری رد شوند (بدون جایگزینی اطلاعات)</span>
               <input
                 type="checkbox"

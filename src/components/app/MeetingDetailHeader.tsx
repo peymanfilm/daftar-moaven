@@ -29,14 +29,14 @@ export function MeetingDetailHeader({
           <>
         <button
           onClick={openCancel}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors hover:border-cdanger/50 hover:text-cdanger"
+          className="flex h-9 w-9 items-center justify-center field text-cmuted transition-colors hover:border-cdanger/50 hover:text-cdanger"
           aria-label="لغو رویداد با ثبت علت اختیاری"
         >
           <XCircle size={16} />
         </button>
         <button
           onClick={() => onEdit(meeting.id)}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors hover:text-cprimary"
+          className="flex h-9 w-9 items-center justify-center field text-cmuted transition-colors hover:text-cprimary"
           aria-label="ویرایش رویداد"
         >
           <Pencil size={15} />
@@ -45,7 +45,7 @@ export function MeetingDetailHeader({
         )}
         <button
           onClick={onDone}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
+          className="flex h-9 w-9 items-center justify-center field text-csoft transition-colors hover:text-cprimary"
           aria-label="بازگشت"
         >
           {/* RTL: بازگشت به سمت راست */}

@@ -12,10 +12,10 @@ export const PANES: { key: Pane; label: string }[] = [
   { key: "archive", label: "آرشیو" },
 ];
 
-/** کاشی‌های چهار نوع سند — آیکن و توضیح کوتاه */
-export const TILES: { key: AssignmentCat; label: string; desc: string; icon: typeof FileText }[] = [
-  { key: "note", label: "مکاتبات", desc: "نامه‌های وارده و صادره", icon: FileText },
-  { key: "council", label: "مصوبات", desc: "مصوبات جلسات و شوراها", icon: Gavel },
-  { key: "memo", label: "ابلاغیه‌ها", desc: "ابلاغیه با ثبت رؤیت", icon: Megaphone },
-  { key: "verbal", label: "دستورات شفاهی", desc: "دستورهای ثبت‌شدهٔ شفاهی", icon: MessageSquareQuote },
+/** کاشی‌های چهار نوع سند — آیکن، برچسب کوتاه برای تب و توضیح */
+export const TILES: { key: AssignmentCat; label: string; desc: string; icon: typeof FileText; short: string }[] = [
+  { key: "note", label: "مکاتبات", short: "مکاتبات", desc: "نامه‌های وارده و صادره", icon: FileText },
+  { key: "council", label: "مصوبات", short: "مصوبات", desc: "مصوبات جلسات و شوراها", icon: Gavel },
+  { key: "memo", label: "ابلاغیه‌ها", short: "ابلاغیه‌ها", desc: "ابلاغیه با ثبت رؤیت", icon: Megaphone },
+  { key: "verbal", label: "دستورات شفاهی", short: "دستورات", desc: "دستورهای ثبت‌شدهٔ شفاهی", icon: MessageSquareQuote },
 ];

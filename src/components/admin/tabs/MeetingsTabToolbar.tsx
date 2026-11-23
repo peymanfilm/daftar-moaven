@@ -104,7 +104,7 @@ export function MeetingsTabToolbar({
 
   return (
     <div className="space-y-3 border-b border-cborder px-4 py-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cborder bg-ccard2/40 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cborder bg-ccard2/40 p-3">
         <div><p className="text-sm font-bold text-ctext">برنامهٔ رویدادها</p><p className="mt-1 text-xs text-cmuted">تاریخ یا مدیر را انتخاب کنید تا رویدادهای مربوط نمایش داده شوند.</p></div>
         <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => setPickDay(true)} className="flex min-h-11 items-center gap-2 rounded-xl border border-cborder bg-ccard px-3 text-sm font-bold text-cprimary"><CalendarDays size={16} />{fmtJDateLong(selectedDate)}</button>{selectedDate !== todayKey && <button type="button" onClick={() => { setSelectedDate(todayKey); setScope("day"); setAdvFrom(""); setAdvTo(""); }} className="min-h-11 px-2 text-xs font-bold text-csoft">امروز</button>}</div>
       </div>
@@ -115,7 +115,7 @@ export function MeetingsTabToolbar({
 
       {(scope === "day" || scope === "week" || scope === "month") && <div className="flex flex-wrap items-center gap-2"><button type="button" aria-label={scope === "day" ? "روز قبل" : scope === "week" ? "هفتهٔ قبل" : "ماه قبل"} onClick={() => setSelectedDate((date) => scope === "month" ? addMonthsKey(date, -1) : addDaysKey(date, scope === "week" ? -7 : -1))} className="flex h-11 w-11 items-center justify-center rounded-xl border border-cborder bg-ccard text-csoft"><ChevronRight size={18} /></button><span className="num min-w-0 flex-1 text-center text-sm font-bold text-ctext">{scope === "day" ? fmtJDateLong(selectedDate) : scope === "week" ? `${fmtJDateLong(addDaysKey(selectedDate, -jalaliDow(keyToDate(selectedDate))))} تا ${fmtJDateLong(addDaysKey(selectedDate, 6 - jalaliDow(keyToDate(selectedDate))))}` : `${J_MONTHS[parseJKey(selectedDate).jm - 1]} ${toFa(parseJKey(selectedDate).jy)}`}</span><button type="button" aria-label={scope === "day" ? "روز بعد" : scope === "week" ? "هفتهٔ بعد" : "ماه بعد"} onClick={() => setSelectedDate((date) => scope === "month" ? addMonthsKey(date, 1) : addDaysKey(date, scope === "week" ? 7 : 1))} className="flex h-11 w-11 items-center justify-center rounded-xl border border-cborder bg-ccard text-csoft"><ChevronLeft size={18} /></button></div>}
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors focus-within:border-cprimary/60">
+        <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-cborder bg-ccard2 ctl px-3 py-2.5">
           <Search size={16} className="shrink-0 text-cmuted" aria-hidden />
           <input
             value={query}
@@ -160,7 +160,7 @@ export function MeetingsTabToolbar({
       <div
         role="group"
         aria-label="بازهٔ زمانی رویدادها"
-        className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-cborder bg-ccard2 p-1"
+        className="inline-flex flex-wrap items-center gap-1 field p-1"
       >
         {SCOPES.map((s) => {
           const sel = scope === s.key;

@@ -76,7 +76,7 @@ export function InviteSmsSheetResultPanel({
         <button
           type="button"
           onClick={onReset}
-          className="flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 text-[14px] font-bold text-csoft"
+          className="flex min-h-[46px] flex-1 items-center justify-center gap-1.5 field text-[14px] font-bold text-csoft"
         >
           <RefreshCw size={14} aria-hidden />
           ادامه
@@ -84,7 +84,7 @@ export function InviteSmsSheetResultPanel({
         <button
           type="button"
           onClick={onClose}
-          className="flex min-h-[46px] flex-1 items-center justify-center rounded-xl bg-cprimary text-[15px] font-bold text-white"
+          className="flex min-h-[46px] flex-1 items-center justify-center btn btn-primary text-[15px] font-bold"
         >
           بستن
         </button>

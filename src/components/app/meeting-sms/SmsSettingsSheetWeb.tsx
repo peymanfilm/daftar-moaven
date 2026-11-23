@@ -54,7 +54,7 @@ export function SmsSettingsSheetWeb({
                       .catch((e) => toast.error(errorMessage(e)))
                       .finally(() => setBusy(""));
                   }}
-                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-cprimary text-[15px] font-extrabold text-white active:scale-[0.98]"
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 btn btn-primary text-[15px] font-extrabold active:scale-[0.98]"
                 >
                   <Smartphone size={15} aria-hidden />
                   {busy === "activate" ? "در حال فعال‌سازی..." : "فعال‌سازی پل دستگاه"}
@@ -109,7 +109,7 @@ export function SmsSettingsSheetWeb({
                     type="button"
                     disabled={busy === "regenerate"}
                     onClick={() => void regenerate()}
-                    className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 text-[13.5px] font-bold text-csoft"
+                    className="flex min-h-[46px] items-center justify-center gap-1.5 field text-[13.5px] font-bold text-csoft"
                   >
                     <RefreshCw size={14} aria-hidden />
                     بازتولید توکن
@@ -128,7 +128,7 @@ export function SmsSettingsSheetWeb({
                 <button
                   type="button"
                   onClick={() => window.open(smsDeviceAgentUrl(), "_blank")}
-                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard2 text-[14px] font-bold text-csoft"
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 field text-[14px] font-bold text-csoft"
                 >
                   <Download size={15} aria-hidden />
                   دانلود اسکریپت عامل گوشی

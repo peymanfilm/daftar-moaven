@@ -127,7 +127,7 @@ export function MissionsScreen({
         {isOffice && (
           <button
             onClick={() => setCreateOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-cprimary px-3.5 py-2.5 text-[14px] font-extrabold text-white transition-transform active:scale-95"
+            className="flex items-center gap-1.5 btn btn-primary px-3.5 py-2.5 text-[14px] font-extrabold transition-transform active:scale-95"
             aria-label="ثبت ماموریت جدید"
           >
             <Plus size={16} />
@@ -159,7 +159,7 @@ export function MissionsScreen({
             {isOffice && (
               <button
                 onClick={() => setCreateOpen(true)}
-                className="mt-1 flex items-center gap-1.5 rounded-xl bg-cprimary px-4 py-2.5 text-[14px] font-extrabold text-white transition-transform active:scale-95"
+                className="mt-1 flex items-center gap-1.5 btn btn-primary px-4 py-2.5 text-[14px] font-extrabold transition-transform active:scale-95"
               >
                 <Plus size={15} />
                 ثبت ماموریت

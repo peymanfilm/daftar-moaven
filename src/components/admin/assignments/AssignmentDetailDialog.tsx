@@ -74,7 +74,7 @@ export function AssignmentDetailDialog({
         </span>
       </div>
 
-      <div className="mt-3 grid gap-2 rounded-2xl border border-cborder bg-ccard2 p-4 sm:grid-cols-2">
+      <div className="mt-3 grid gap-2 rounded-xl border border-cborder bg-ccard2 p-4 sm:grid-cols-2">
         <MetaRow label={field.dateLabel} value={fmtJDate(a.regDateKey)} />
         <MetaRow
           label={executors.length > 1 ? "مجریان (پاسخگو)" : "مجری (پاسخگو)"}
@@ -141,7 +141,7 @@ export function AssignmentDetailDialog({
         </p>
       )}
 
-      <div className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-4">
+      <div className="mt-3 rounded-xl border border-cborder bg-ccard2 p-4">
         <p className="flex items-center gap-2 text-[14px] font-extrabold">
           <TrendingUp size={15} className="text-cprimary" />
           درصد پیشرفت

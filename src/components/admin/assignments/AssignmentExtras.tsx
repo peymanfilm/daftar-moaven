@@ -97,7 +97,7 @@ export function AdminAssignmentExtras({ assignmentId }: { assignmentId: string }
   return (
     <div className="mt-3 grid gap-3 lg:grid-cols-2">
       {/* مستندات */}
-      <section className="rounded-2xl border border-cborder bg-ccard2 p-4">
+      <section className="field p-4">
         <p className="flex items-center gap-2 text-[14px] font-extrabold">
           <FileText size={15} className="text-cprimary" />
           مستندات و پیوست‌ها
@@ -172,7 +172,7 @@ export function AdminAssignmentExtras({ assignmentId }: { assignmentId: string }
       </section>
 
       {/* پیگیری‌ها */}
-      <section className="rounded-2xl border border-cborder bg-ccard2 p-4">
+      <section className="field p-4">
         <p className="flex items-center gap-2 text-[14px] font-extrabold">
           <MessageSquarePlus size={15} className="text-cprimary" />
           پیگیری‌ها و توضیحات
@@ -208,7 +208,7 @@ export function AdminAssignmentExtras({ assignmentId }: { assignmentId: string }
             onChange={(e) => setNote(e.target.value)}
             placeholder="متن پیگیری…"
             aria-label="متن پیگیری"
-            className="min-h-20 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[13.5px] leading-6 outline-none focus:border-cprimary/60"
+            className="min-h-20 w-full resize-none field px-3 py-2 text-[13.5px] leading-6 outline-none focus:border-cprimary/60"
           />
           <AdminButton onClick={() => void submitFollowUp()} disabled={busy} className="w-full justify-center">
             {busy ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}

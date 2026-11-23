@@ -82,7 +82,7 @@ export function ExtraStepRepeat({
                   onChange={(e) => c.setRecurDayOfMonth(e.target.value ? Number(e.target.value) : undefined)}
                   aria-label="روز ماه"
                   placeholder="۱ تا ۳۱"
-                  className="num w-24 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-center text-[15px] font-bold outline-none placeholder:text-[12px] placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+                  className="num w-24 field px-3 py-2.5 text-center text-[15px] font-bold outline-none placeholder:text-[12px] placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
                 />
                 <span className="text-[13px] text-csoft">روز هر ماه</span>
               </div>

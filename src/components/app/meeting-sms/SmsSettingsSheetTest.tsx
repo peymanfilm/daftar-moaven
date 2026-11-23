@@ -20,7 +20,7 @@ export function SmsSettingsSheetTest({
   runTest: () => Promise<void>;
 }) {
   return (
-          <section className="space-y-2.5 rounded-2xl border border-cborder bg-ccard2 p-4">
+          <section className="space-y-2.5 field p-4">
             <p className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
               <FlaskConical size={15} className="text-cprimary" aria-hidden />
               پیامک آزمایشی
@@ -42,7 +42,7 @@ export function SmsSettingsSheetTest({
               type="button"
               disabled={busy === "test" || !testPhone.trim()}
               onClick={() => void runTest()}
-              className="flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[14px] font-extrabold text-white disabled:opacity-60"
+              className="flex min-h-[46px] w-full items-center justify-center gap-1.5 btn btn-primary text-[14px] font-extrabold disabled:opacity-60"
             >
               <CheckCircle2 size={15} aria-hidden />
               {busy === "test" ? "در حال ارسال..." : "ارسال آزمایشی"}

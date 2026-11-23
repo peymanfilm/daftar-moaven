@@ -37,7 +37,7 @@ export function MeetingsTabHeader({
           <div
             role="tablist"
             aria-label="بخش رویدادها"
-            className="inline-flex items-center gap-1 rounded-xl border border-cborder bg-ccard2 p-1"
+            className="inline-flex items-center gap-1 field p-1"
           >
             {(
               [

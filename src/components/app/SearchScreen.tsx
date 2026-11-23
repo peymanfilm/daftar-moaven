@@ -116,7 +116,7 @@ export function SearchScreen({
         <div className="flex items-center gap-2">
           <button
             onClick={onClose}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
+            className="flex h-10 w-10 shrink-0 items-center justify-center field text-csoft transition-colors hover:text-cprimary"
             aria-label="بازگشت"
           >
             <ArrowRight size={19} />
@@ -131,7 +131,7 @@ export function SearchScreen({
                 if (e.key === "Escape") onClose();
               }}
               placeholder="عنوان، دستور جلسه، مکان یا نام اعضا…"
-              className="h-10 w-full rounded-xl border border-cborder bg-ccard2 pe-3 ps-9 text-[15px] font-bold text-ctext outline-none transition-colors placeholder:font-semibold placeholder:text-cmuted focus:border-cprimary"
+              className="h-10 w-full field pe-3 ps-9 text-[15px] font-bold text-ctext outline-none transition-colors placeholder:font-semibold placeholder:text-cmuted focus:border-cprimary"
             />
           </div>
         </div>
@@ -170,7 +170,7 @@ export function SearchScreen({
             {q.trim() && scope !== "all" && (
               <button
                 onClick={() => setScope("all")}
-                className="mt-1 flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-4 text-[13px] font-extrabold text-csoft transition-all active:scale-95"
+                className="mt-1 flex min-h-[42px] cursor-pointer items-center gap-1.5 field px-4 text-[13px] font-extrabold text-csoft transition-all active:scale-95"
               >
                 جست‌وجو در همهٔ رویدادها
               </button>

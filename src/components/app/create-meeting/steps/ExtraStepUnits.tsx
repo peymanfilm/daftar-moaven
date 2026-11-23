@@ -37,7 +37,7 @@ export function ExtraStepUnits({
               id="unit-organizer"
               value={c.organizerUnitId}
               onChange={(e) => c.setOrganizerUnitId(e.target.value)}
-              className="h-[44px] w-full rounded-xl border border-cborder bg-ccard2 px-2 text-[13px] font-bold text-csoft outline-none focus:border-cprimary/60"
+              className="h-[44px] w-full field px-2 text-[13px] font-bold text-csoft outline-none focus:border-cprimary/60"
             >
               <option value="">—</option>
               {c.units.map((u) => (
@@ -51,7 +51,7 @@ export function ExtraStepUnits({
               id="unit-host"
               value={c.hostUnitId}
               onChange={(e) => c.setHostUnitId(e.target.value)}
-              className="h-[44px] w-full rounded-xl border border-cborder bg-ccard2 px-2 text-[13px] font-bold text-csoft outline-none focus:border-cprimary/60"
+              className="h-[44px] w-full field px-2 text-[13px] font-bold text-csoft outline-none focus:border-cprimary/60"
             >
               <option value="">—</option>
               {c.units.map((u) => (
@@ -94,7 +94,7 @@ export function ExtraStepUnits({
           <input
             id="new-unit-name"
             placeholder="ثبت واحد جدید — مثال: معاونت برنامه‌ریزی"
-            className="min-w-0 flex-1 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[13.5px] font-semibold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+            className="min-w-0 flex-1 field px-3 py-2.5 text-[13.5px] font-semibold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -131,7 +131,7 @@ export function ExtraStepUnits({
                 })
                 .catch((err) => toast.error(err.message ?? "ثبت واحد ناموفق بود"));
             }}
-            className="flex h-[44px] shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-cprimary px-3.5 text-[13.5px] font-bold text-white transition-transform active:scale-95"
+            className="flex h-[44px] shrink-0 cursor-pointer items-center gap-1 btn btn-primary px-3.5 text-[13.5px] font-bold transition-transform active:scale-95"
           >
             <Plus size={14} aria-hidden />
             ثبت

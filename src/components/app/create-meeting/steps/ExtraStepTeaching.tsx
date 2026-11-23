@@ -21,7 +21,7 @@ export function ExtraStepTeaching({ c }: { c: WizardCtl }) {
                 value={c.term}
                 onChange={(e) => c.setTerm(e.target.value)}
                 placeholder="مثال: ۱۴۰۴-۲"
-                className="num w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] font-bold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+                className="num w-full field px-3 py-2.5 text-[14.5px] font-bold placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
               />
             </div>
             <div>
@@ -33,7 +33,7 @@ export function ExtraStepTeaching({ c }: { c: WizardCtl }) {
                 value={c.courseName}
                 onChange={(e) => c.setCourseName(e.target.value)}
                 placeholder="مثال: ریاضی ۲"
-                className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] font-bold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+                className="w-full field px-3 py-2.5 text-[14.5px] font-bold placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
               />
             </div>
           </div>

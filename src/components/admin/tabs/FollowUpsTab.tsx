@@ -225,7 +225,7 @@ function FollowUpCard({
   const dl = deadlineInfo(a, now);
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-cborder bg-ccard2 p-3.5">
+    <div className="relative overflow-hidden rounded-xl border border-cborder bg-ccard2 p-3.5">
       <span className="absolute inset-y-0 right-0 w-1" style={{ background: imp.color }} aria-hidden />
 
       <div className="flex items-start justify-between gap-2">

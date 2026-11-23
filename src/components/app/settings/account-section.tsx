@@ -64,7 +64,7 @@ export function SettingsAccount({
                   toast.success("همگام‌سازی با سرور سازمان انجام شد");
                 }, SYNC_TIMEOUT);
               }}
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center field text-csoft transition-colors hover:text-cprimary"
               aria-label="همگام‌سازی"
             >
               <RefreshCw size={15} className={spin ? "animate-spin" : ""} aria-hidden />

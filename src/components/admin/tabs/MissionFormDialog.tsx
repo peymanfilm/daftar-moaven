@@ -118,12 +118,12 @@ export function MissionFormDialog({
           />
         </Field>
         <Field label="از تاریخ">
-          <button type="button" className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] font-semibold text-ctext outline-none transition-colors focus:border-cprimary/60" onClick={() => setPickStart(true)}>
+          <button type="button" className="w-full field px-3 py-2.5 text-[14.5px] font-semibold text-ctext outline-none transition-colors focus:border-cprimary/60" onClick={() => setPickStart(true)}>
             <span className="num">{fmtJDate(startKey)}</span>
           </button>
         </Field>
         <Field label="تا تاریخ">
-          <button type="button" className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] font-semibold text-ctext outline-none transition-colors focus:border-cprimary/60" onClick={() => setPickEnd(true)}>
+          <button type="button" className="w-full field px-3 py-2.5 text-[14.5px] font-semibold text-ctext outline-none transition-colors focus:border-cprimary/60" onClick={() => setPickEnd(true)}>
             <span className="num">{fmtJDate(endKey)}</span>
           </button>
         </Field>

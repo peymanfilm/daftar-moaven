@@ -39,14 +39,14 @@ export function SaveTemplateSheet({
               value={templateName}
               onChange={(e) => setTemplateName(e.target.value)}
               placeholder="نام نمایشی الگو"
-              className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-right text-[15px] font-bold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+              className="w-full field px-3.5 py-3 text-right text-[15px] font-bold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
             />
           </div>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setSaveTplOpen(false)}
-              className="min-h-[48px] flex-1 rounded-xl border border-cborder bg-ccard2 text-[14.5px] font-extrabold text-csoft"
+              className="min-h-[48px] flex-1 field text-[14.5px] font-extrabold text-csoft"
             >
               انصراف
             </button>
@@ -54,7 +54,7 @@ export function SaveTemplateSheet({
               type="button"
               onClick={() => void saveAsTemplate()}
               disabled={savingTpl}
-              className="flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[14.5px] font-extrabold text-white disabled:opacity-60"
+              className="flex min-h-[48px] flex-1 items-center justify-center gap-1.5 btn btn-primary text-[14.5px] font-extrabold disabled:opacity-60"
               aria-busy={savingTpl}
             >
               <Bookmark size={15} aria-hidden />

@@ -245,7 +245,7 @@ export function VerbalCommandsPane({
               aria-pressed={period === p.key}
               className={
                 "shrink-0 rounded-full border px-3.5 py-1.5 text-[13.5px] font-bold transition-all active:scale-95 " +
-                (period === p.key ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
+                (period === p.key ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-ctext")
               }
             >
               {p.label}
@@ -259,7 +259,7 @@ export function VerbalCommandsPane({
               aria-pressed={importanceFilter === imp}
               className={
                 "shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-bold transition-all active:scale-95 " +
-                (importanceFilter === imp ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
+                (importanceFilter === imp ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-ctext")
               }
             >
               {IMPORTANCE_LABEL[imp]}

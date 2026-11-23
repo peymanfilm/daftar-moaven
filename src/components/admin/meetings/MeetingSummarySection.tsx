@@ -47,7 +47,7 @@ export function MeetingSummarySection({
 }) {
   return (
     <>
-      <section className="rounded-2xl border border-cborder bg-ccard2 p-4">
+      <section className="field p-4">
         <div className="flex items-start gap-3">
           <span
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
@@ -201,7 +201,7 @@ export function MeetingSummarySection({
       </section>
 
       {meeting.type.endsWith("_teaching") && (
-        <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-4">
+        <section className="mt-3 field p-4">
           <h3 className="mb-2 text-[14.5px] font-extrabold">اطلاعات تدریس</h3>
           <div className="grid grid-cols-2 gap-2 text-[13.5px] font-semibold text-csoft sm:grid-cols-4">
             <p>ترم: <span className="num">{meeting.term || "—"}</span></p>

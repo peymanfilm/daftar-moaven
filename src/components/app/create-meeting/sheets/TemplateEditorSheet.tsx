@@ -121,7 +121,7 @@ export function TemplateEditorSheet({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[48px] flex-1 rounded-xl border border-cborder bg-ccard2 text-[14.5px] font-extrabold text-csoft"
+              className="min-h-[48px] flex-1 field text-[14.5px] font-extrabold text-csoft"
             >
               انصراف
             </button>
@@ -129,7 +129,7 @@ export function TemplateEditorSheet({
               type="button"
               disabled={!canSave}
               onClick={() => void save()}
-              className="flex min-h-[48px] flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[14.5px] font-extrabold text-white disabled:opacity-60"
+              className="flex min-h-[48px] flex-[1.4] items-center justify-center gap-1.5 btn btn-primary text-[14.5px] font-extrabold disabled:opacity-60"
               aria-busy={busy}
             >
               <Check size={15} aria-hidden />

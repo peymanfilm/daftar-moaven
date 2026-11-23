@@ -157,7 +157,7 @@ export function MissionsTab() {
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value as StatusFilter)}
-            className="max-w-[180px] rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] font-semibold text-ctext outline-none focus:border-cprimary/60"
+            className="max-w-[180px] field px-3 py-2.5 text-[14.5px] font-semibold text-ctext outline-none focus:border-cprimary/60"
           >
             <option value="">همه</option>
             <option value="open">باز</option>

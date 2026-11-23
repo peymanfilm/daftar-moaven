@@ -71,7 +71,7 @@ export function NotificationsScreen() {
 
       <div className="slim-scroll flex-1 overflow-y-auto px-4 pb-28 pt-3">
         {/* سوییچ تب */}
-        <div className="flex rounded-2xl border border-cborder bg-ccard2 p-1">
+        <div className="flex rounded-xl border border-cborder bg-ccard2 p-1">
           <button
             onClick={() => setTab("new")}
             className={

@@ -176,7 +176,7 @@ export function PeopleSheet({
           setRequiredParticipants(localRequired);
           onClose();
         }}
-        className="mt-3 flex min-h-[46px] w-full items-center justify-center rounded-xl bg-cprimary text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
+        className="mt-3 flex min-h-[46px] w-full items-center justify-center btn btn-primary text-[15px] font-bold"
       >
         <span className="num ml-1">{localParticipants.length}</span> نفر انتخاب شد — تأیید
       </button>

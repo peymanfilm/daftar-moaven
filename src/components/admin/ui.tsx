@@ -127,7 +127,7 @@ export function Field({
 }
 
 export const inputClass =
-  "w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] font-semibold text-ctext outline-none transition-colors placeholder:text-cmuted/70 focus:border-cprimary/60";
+  "w-full field px-3 py-2.5 text-[14.5px] font-semibold text-ctext outline-none transition-colors placeholder:text-cmuted/70 focus:border-cprimary/60";
 
 export function AdminInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${inputClass} ${props.className ?? ""}`} />;
@@ -434,7 +434,7 @@ export function ShortcutTile({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-right transition-colors hover:border-cprimary/50 hover:bg-ccard focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cprimary"
+      className="flex w-full min-h-[42px] cursor-pointer items-center gap-2 field px-3 py-2 text-right transition-colors hover:border-cprimary/50 hover:bg-ccard focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cprimary"
     >
       <span
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"

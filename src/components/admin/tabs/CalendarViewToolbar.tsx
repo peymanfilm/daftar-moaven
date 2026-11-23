@@ -57,7 +57,7 @@ export function CalendarViewToolbar({
         <button
           type="button"
           onClick={() => setWeekOffset((w) => w - 1)}
-          className="flex h-11 w-11 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+          className="flex h-11 w-11 items-center justify-center field text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
           aria-label="هفتهٔ قبل"
         >
           <ChevronRight size={16} />
@@ -68,7 +68,7 @@ export function CalendarViewToolbar({
         <button
           type="button"
           onClick={() => setWeekOffset((w) => w + 1)}
-          className="flex h-11 w-11 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+          className="flex h-11 w-11 items-center justify-center field text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
           aria-label="هفتهٔ بعد"
         >
           <ChevronLeft size={16} />

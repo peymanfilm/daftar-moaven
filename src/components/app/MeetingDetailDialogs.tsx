@@ -87,9 +87,9 @@ export function MeetingDetailDialogs({
               onChange={(e) => setCancelReason(e.target.value)}
               rows={2}
               placeholder="علت لغو (اختیاری)"
-              className="mt-3 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-semibold outline-none focus:border-cdanger/50"
+              className="mt-3 w-full resize-none field px-3 py-2.5 text-[14px] font-semibold outline-none focus:border-cdanger/50"
             />
-            <label className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[13.5px] font-bold">
+            <label className="mt-2.5 flex items-center justify-between gap-2 field px-3 py-2.5 text-[13.5px] font-bold">
               <span className="flex items-center gap-1.5">
                 <MessageSquareText size={14} className="text-cprimary" aria-hidden />
                 اطلاع‌رسانی پیامکی لغو به مدعوین
@@ -110,7 +110,7 @@ export function MeetingDetailDialogs({
             <div className="mt-4 flex gap-2">
               <button
                 onClick={() => setConfirmCancel(false)}
-                className="flex-1 rounded-xl border border-cborder bg-ccard2 py-2.5 text-[14.5px] font-bold text-csoft"
+                className="flex-1 field py-2.5 text-[14.5px] font-bold text-csoft"
               >
                 انصراف
               </button>
@@ -141,12 +141,12 @@ export function MeetingDetailDialogs({
               value={purgeText}
               onChange={(e) => setPurgeText(e.target.value)}
               placeholder={`برای تأیید بنویسید: ${meeting.title}`}
-              className="mt-3 w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-bold outline-none focus:border-cdanger/50"
+              className="mt-3 w-full field px-3 py-2.5 text-[14px] font-bold focus:border-cdanger/50"
             />
             <div className="mt-4 flex gap-2">
               <button
                 onClick={() => setConfirmPurge(false)}
-                className="flex-1 rounded-xl border border-cborder bg-ccard2 py-2.5 text-[14.5px] font-bold text-csoft"
+                className="flex-1 field py-2.5 text-[14.5px] font-bold text-csoft"
               >
                 انصراف
               </button>
@@ -189,14 +189,14 @@ export function MeetingDetailDialogs({
               value={templateName}
               onChange={(e) => setTemplateName(e.target.value)}
               placeholder="مثال: شورای مدیران"
-              className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-right text-[15px] font-bold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+              className="w-full field px-3.5 py-3 text-right text-[15px] font-bold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
             />
           </div>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setSaveTplOpen(false)}
-              className="min-h-[48px] flex-1 rounded-xl border border-cborder bg-ccard2 text-[14.5px] font-extrabold text-csoft"
+              className="min-h-[48px] flex-1 field text-[14.5px] font-extrabold text-csoft"
             >
               انصراف
             </button>
@@ -221,7 +221,7 @@ export function MeetingDetailDialogs({
                   setSavingTpl(false);
                 }
               }}
-              className="flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[14.5px] font-extrabold text-white disabled:opacity-60"
+              className="flex min-h-[48px] flex-1 items-center justify-center gap-1.5 btn btn-primary text-[14.5px] font-extrabold disabled:opacity-60"
               aria-busy={savingTpl}
             >
               <Bookmark size={15} aria-hidden />

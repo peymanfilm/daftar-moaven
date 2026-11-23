@@ -130,7 +130,7 @@ export function EmptyStateModern({
       {filteredOut ? (
         <button
           onClick={onClearFilters}
-          className="mt-1 flex min-h-[46px] cursor-pointer items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-5 text-[14px] font-extrabold text-csoft transition-all active:scale-95"
+          className="mt-1 flex min-h-[46px] cursor-pointer items-center gap-2 field px-5 text-[14px] font-extrabold text-csoft transition-all active:scale-95"
         >
           <X size={15} aria-hidden />
           پاک‌کردن فیلترها
@@ -138,7 +138,7 @@ export function EmptyStateModern({
       ) : (
         <button
           onClick={onCreate}
-          className="mt-1 flex min-h-[46px] cursor-pointer items-center gap-2 rounded-xl bg-cprimary px-5 text-[14px] font-extrabold text-white transition-all active:scale-95"
+          className="mt-1 flex min-h-[46px] cursor-pointer items-center gap-2 btn btn-primary px-5 text-[14px] font-extrabold transition-all active:scale-95"
         >
           <Plus size={17} strokeWidth={2.5} aria-hidden />
           ثبت رویداد جدید

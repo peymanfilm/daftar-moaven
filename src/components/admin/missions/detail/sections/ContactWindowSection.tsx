@@ -19,7 +19,7 @@ export function ContactWindowSection({
   return (
     <>
       {/* پنجرهٔ دسترس‌پذیری */}
-      <section className="mt-3 rounded-2xl border border-cborder bg-ccard2 p-4">
+      <section className="mt-3 field p-4">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-csuccess text-white">
             <PhoneCall size={18} />

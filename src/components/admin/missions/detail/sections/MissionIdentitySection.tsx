@@ -26,7 +26,7 @@ export function MissionIdentitySection({
   return (
     <>
       {/* شناسنامه */}
-      <section className="rounded-2xl border border-cborder bg-ccard2 p-4">
+      <section className="field p-4">
         <div className="flex items-start gap-3">
           <span
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"

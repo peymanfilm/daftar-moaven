@@ -45,7 +45,7 @@ export function ExtraStepMeal({
               value={c.mealNotes}
               onChange={(e) => c.setMealNotes(e.target.value)}
               placeholder="توضیحات پذیرایی (اختیاری)"
-              className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[13.5px] font-semibold outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+              className="w-full field px-3 py-2.5 text-[13.5px] font-semibold placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
             />
           </div>
         )}

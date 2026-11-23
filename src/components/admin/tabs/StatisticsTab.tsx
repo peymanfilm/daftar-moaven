@@ -79,7 +79,7 @@ export function StatisticsTab({ me }: { me: ServerUser }) {
             </div>
           </div>
         {activeView === "overview" && canRead && (
-            <button type="button" onClick={() => setView("entry")} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cprimary px-5 text-sm font-bold text-white">
+            <button type="button" onClick={() => setView("entry")} className="inline-flex min-h-11 items-center gap-2 btn btn-primary px-5 text-sm font-bold">
               <FilePlus2 size={18} aria-hidden /> شروع ثبت آمار
             </button>
           )}

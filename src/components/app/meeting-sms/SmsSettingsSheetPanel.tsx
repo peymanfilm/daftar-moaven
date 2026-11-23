@@ -34,7 +34,7 @@ export function SmsSettingsSheetPanel({
   savePanel: (clear?: boolean) => Promise<void>;
 }) {
   return (
-          <section className="space-y-2.5 rounded-2xl border border-cborder bg-ccard2 p-4">
+          <section className="space-y-2.5 field p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
                 <KeyRound size={15} className="text-cprimary" aria-hidden />

@@ -117,7 +117,7 @@ export function DirectorsCard({
                 <button
                   type="button"
                   onClick={() => onNavigate("meetings")}
-                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-right transition-colors hover:border-cprimary/40"
+                  className="flex w-full cursor-pointer items-center gap-2.5 field px-3 py-2 text-right transition-colors hover:border-cprimary/40"
                 >
                   <span className="num shrink-0 rounded-lg bg-cprimary-soft px-2 py-1 text-[11.5px] font-extrabold text-cprimary">
                     {fmtTime(m.start)}

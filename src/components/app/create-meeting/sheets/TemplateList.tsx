@@ -45,7 +45,7 @@ export function TemplateList({
               type="search"
               placeholder="جست‌وجو در نام، عنوان، مکان…"
               aria-label="جست‌وجوی الگوها"
-              className="w-full rounded-xl border border-cborder bg-ccard2 py-2.5 pl-9 pr-9 text-[13.5px] font-semibold outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
+              className="w-full field py-2.5 pl-9 pr-9 text-[13.5px] font-semibold outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
             />
             {query && (
               <button
@@ -90,7 +90,7 @@ export function TemplateList({
                     onSelect(t);
                     onClose();
                   }}
-                  className="flex min-h-[64px] min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-right transition-all hover:border-cprimary/50 active:scale-[0.99]"
+                  className="flex min-h-[64px] min-w-0 flex-1 cursor-pointer items-center gap-3 field px-3 py-2.5 text-right transition-all hover:border-cprimary/50 active:scale-[0.99]"
                   aria-label={`استفاده از الگو ${t.name}`}
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft">
@@ -122,7 +122,7 @@ export function TemplateList({
                     <button
                       type="button"
                       onClick={() => openEdit(t)}
-                      className="flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors hover:border-cprimary/50 hover:text-cprimary"
+                      className="flex w-11 shrink-0 cursor-pointer items-center justify-center field text-cmuted transition-colors hover:border-cprimary/50 hover:text-cprimary"
                       aria-label={`ویرایش الگو ${t.name}`}
                     >
                       <Pencil size={15} aria-hidden />
@@ -130,7 +130,7 @@ export function TemplateList({
                     <button
                       type="button"
                       onClick={() => setDeleting(t)}
-                      className="flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors hover:border-cdanger/40 hover:text-cdanger"
+                      className="flex w-11 shrink-0 cursor-pointer items-center justify-center field text-cmuted transition-colors hover:border-cdanger/40 hover:text-cdanger"
                       aria-label={`حذف الگو ${t.name}`}
                     >
                       <Trash2 size={15} aria-hidden />

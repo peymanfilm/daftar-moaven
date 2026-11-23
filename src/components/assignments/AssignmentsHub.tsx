@@ -33,6 +33,8 @@ export function AssignmentsHub({
   approvalsCount: number;
 }) {
   const personById = usePersonLookup();
+  // خلوت‌سازی: ردیف‌های صفر از «نیازمند توجه» حذف می‌شوند تا فقط موارد واقعی دیده شود
+  const attentionRows = summaryRows.filter((r) => r.count > 0);
   return (
     <div>
       {/* ۴ کاشی اصلی — هر کاشی: عنوان + دو شاخص واقعی؛ بدون دکمه و فهرست */}
@@ -57,7 +59,7 @@ export function AssignmentsHub({
                 >
                   <Icon size={17} aria-hidden />
                 </span>
-                <span className="min-w-0 text-[14px] font-extrabold leading-5">{t.label}</span>
+                <span className="min-w-0 flex-1 text-[12px] font-extrabold leading-5">{t.label}</span>
               </div>
               <div className="mt-2.5 flex items-baseline gap-3">
                 <span className="flex items-baseline gap-1">
@@ -81,8 +83,14 @@ export function AssignmentsHub({
         <h2 id="hub-attention" className="px-1 text-[13.5px] font-extrabold text-csoft">
           نیازمند توجه
         </h2>
+        {attentionRows.length === 0 ? (
+          <p className="mt-2 flex items-center gap-2 rounded-2xl border border-cborder bg-ccard2 px-3.5 py-3 text-[12.5px] font-bold text-cmuted">
+            <Inbox size={15} aria-hidden />
+            همه مرتب است — مورد فوری‌ای نیست
+          </p>
+        ) : (
         <div className="mt-2 overflow-hidden rounded-2xl border border-cborder bg-ccard2">
-          {summaryRows.map((r, i) => {
+          {attentionRows.map((r, i) => {
             const Icon = r.icon;
             const zero = r.count === 0;
             return (
@@ -110,6 +118,7 @@ export function AssignmentsHub({
             );
           })}
         </div>
+        )}
       </section>
 
       {/* وضعیت مدیرکل‌ها — خلاصهٔ ۳ ردیف برتر بر اساس تأخیر */}

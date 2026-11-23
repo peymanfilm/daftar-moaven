@@ -33,7 +33,7 @@ export function MeetingDetailNote({
             onChange={(e) => setNote(meeting.id, e.target.value)}
             rows={3}
             placeholder="نکاتی که فقط شما و رئیس می‌بینید (سایر مدیران دسترسی ندارند)..."
-            className="mt-2.5 w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 text-[14px] leading-6 outline-none transition-colors placeholder:text-cmuted/70 focus:border-cwarn/50"
+            className="mt-2.5 w-full resize-none field px-3.5 py-3 text-[14px] leading-6 outline-none transition-colors placeholder:text-cmuted/70 focus:border-cwarn/50"
           />
           <div className="mt-2 flex items-center gap-1.5 text-[12px] text-cmuted">
             <ShieldCheck size={13} className="text-csuccess" />

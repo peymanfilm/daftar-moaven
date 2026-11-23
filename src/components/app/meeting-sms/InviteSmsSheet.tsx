@@ -254,7 +254,7 @@ export function InviteSmsSheet({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               rows={3}
-              className="w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[13px] font-semibold leading-5 outline-none focus:border-cprimary/60"
+              className="w-full resize-none field px-3 py-2.5 text-[13px] font-semibold leading-5 outline-none focus:border-cprimary/60"
             />
           </div>
 

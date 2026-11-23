@@ -130,7 +130,7 @@ export function UrgentSection({
             <li key={a.id}>
               <button
                 onClick={() => onOpen("assignments")}
-                className="flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-right transition-colors hover:border-cprimary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40 active:scale-[0.98]"
+                className="flex min-h-[44px] w-full cursor-pointer items-center gap-2 field px-3 py-2 text-right transition-colors hover:border-cprimary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cprimary/40 active:scale-[0.98]"
               >
                 <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ctext">{a.title}</span>
                 {/* چیپ وضعیت: برای «در انتظار تصمیم» رنگ هشدار (اصلاح کلاس نامعتبر cwarning → cwarn) */}

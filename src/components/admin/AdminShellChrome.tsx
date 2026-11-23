@@ -72,7 +72,7 @@ export function AdminTopBar({
         <div className="flex items-center gap-2.5">
         <button
           onClick={onOpenNav}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft lg:hidden"
+          className="flex h-9 w-9 items-center justify-center field text-csoft lg:hidden"
           aria-label="باز کردن منو"
         >
           <Menu size={17} />
@@ -198,7 +198,7 @@ export function UserFooter({
       <div className="flex gap-2">
         <button
           onClick={onToggleTheme}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[13.5px] font-bold text-csoft transition-colors hover:text-cprimary"
+          className="flex flex-1 items-center justify-center gap-1.5 field px-3 py-2 text-[13.5px] font-bold text-csoft transition-colors hover:text-cprimary"
         >
           {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
           {theme === "dark" ? "روشن" : "تیره"}

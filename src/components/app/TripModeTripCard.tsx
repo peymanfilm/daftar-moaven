@@ -94,14 +94,14 @@ export function TripModeTripCard({
             <>
               <button
                 onClick={() => setPickFrom(true)}
-                className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
+                className="num flex flex-1 items-center justify-between field px-3.5 py-3 transition-colors hover:border-cprimary/50"
               >
                 <span className="text-[13px] text-cmuted">از ساعت</span>
                 <span className="text-[15.5px] font-extrabold">{fmtTime(contactFrom)}</span>
               </button>
               <button
                 onClick={() => setPickTo(true)}
-                className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors hover:border-cprimary/50"
+                className="num flex flex-1 items-center justify-between field px-3.5 py-3 transition-colors hover:border-cprimary/50"
               >
                 <span className="text-[13px] text-cmuted">تا ساعت</span>
                 <span className="text-[15.5px] font-extrabold">{fmtTime(contactTo)}</span>

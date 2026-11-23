@@ -57,7 +57,7 @@ export function AssignmentsTabRows({
               const TypeIcon = DOC_TYPE_ICON[a.docType];
               const dl = deadlineInfo(a, new Date(now));
               return (
-                <div key={a.id} className="rounded-2xl border border-cborder bg-ccard2/40">
+                <div key={a.id} className="rounded-xl border border-cborder bg-ccard2/40">
                   <button type="button" onClick={() => void openDetail(a)} className="w-full p-4 text-right focus-visible:outline-2 focus-visible:outline-cprimary">
                     <div className="flex items-start gap-3">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary"><TypeIcon size={18} /></span>

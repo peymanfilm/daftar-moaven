@@ -272,6 +272,141 @@ h1, h2, h3, h4, h5, h6 {
   border: 1px solid var(--card-border);
 }
 
+/* ---------- سیستم کنترل ۲۰۲۶/۲۰۲۷ (تخت، لمسی، بدون سایه/گرادیان) ----------
+   زبان مشترک همهٔ ورودی‌ها و دکمه‌ها:
+   · شعاع بزرگ ۱۶px و ارتفاع لمسی ۴۸px
+   · سطح دولایه: بدنهٔ card-2 + حاشیهٔ ظریف (عمق بدون سایه)
+   · فوکوس: حاشیهٔ primary + هالهٔ تخت primary-soft (بدون ring دندانه‌دار)
+   · لمس: active:scale با منحنی نرم (بازخورد فیزیکی موبایل) */
+
+.ctl {
+  border-radius: 16px;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    outline-color 0.18s ease,
+    transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.18s ease;
+}
+.ctl:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+/* فیلد ورودی — ورودی واقعی یا ظرف آیکن+input */
+.field {
+  min-height: 48px;
+  background: var(--card-2);
+  border: 1.5px solid var(--card-border);
+  border-radius: 16px;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    outline-color 0.18s ease;
+  outline: 4px solid transparent;
+  outline-offset: 0px;
+}
+.field:focus-within,
+.field:focus {
+  border-color: var(--primary);
+  background: var(--card-solid);
+  outline-color: var(--primary-soft);
+}
+.field input,
+.field textarea {
+  background: transparent;
+}
+.field ::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* دکمه‌ها — pill لمسی با برجستگی رنگی تخت */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border-radius: 16px;
+  font-weight: 700;
+  font-size: 15px;
+  user-select: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    outline-color 0.18s ease,
+    transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.18s ease;
+  outline: 4px solid transparent;
+  outline-offset: 0px;
+}
+.btn:focus-visible {
+  border-color: var(--primary);
+  outline-color: var(--primary-soft);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+.btn:disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.btn-primary {
+  background: var(--primary);
+  color: var(--bg-deep);
+}
+.dark .btn-primary {
+  color: #04211d;
+}
+.btn-primary:hover {
+  background: color-mix(in oklab, var(--primary) 88%, var(--text));
+}
+.btn-tonal {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.btn-tonal:hover {
+  background: color-mix(in oklab, var(--primary-soft) 70%, var(--primary) 14%);
+}
+.btn-outline {
+  background: var(--card);
+  border: 1.5px solid var(--card-border);
+  color: var(--text);
+}
+.btn-outline:hover {
+  background: var(--card-2);
+  border-color: color-mix(in oklab, var(--card-border) 60%, var(--primary));
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--text-soft);
+}
+.btn-ghost:hover {
+  background: var(--card-2);
+  color: var(--text);
+}
+.btn-danger {
+  background: color-mix(in oklab, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+.btn-danger:hover {
+  background: color-mix(in oklab, var(--danger) 22%, transparent);
+}
+.btn-sm {
+  min-height: 38px;
+  padding: 0 0.9rem;
+  font-size: 13.5px;
+  border-radius: 13px;
+}
+.btn-lg {
+  min-height: 54px;
+  font-size: 16.5px;
+  border-radius: 18px;
+}
+
 /* انیمیشن‌ها */
 @keyframes screen-in {
   from {

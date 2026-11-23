@@ -131,7 +131,7 @@ export function PeopleStep({
             <button
               type="button"
               onClick={() => c.setPickGuests(true)}
-              className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 text-[12.5px] font-bold text-csoft"
+              className="flex min-h-[40px] w-full items-center justify-center gap-1.5 field text-[12.5px] font-bold text-csoft"
             >
               <Plus size={12} aria-hidden />
               ویرایش مهمانان

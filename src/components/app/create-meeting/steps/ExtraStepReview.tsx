@@ -56,7 +56,7 @@ export function ExtraStepReview({
           <button
             type="button"
             onClick={onSaveTemplate}
-            className="mt-2.5 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard2 text-[13.5px] font-extrabold text-csoft transition-all hover:border-cprimary/40 hover:text-cprimary active:scale-[0.99]"
+            className="mt-2.5 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 field text-[13.5px] font-extrabold text-csoft transition-all hover:border-cprimary/40 hover:text-cprimary active:scale-[0.99]"
             aria-label="ذخیرهٔ این تنظیمات به‌عنوان الگو"
           >
             <Bookmark size={15} aria-hidden />

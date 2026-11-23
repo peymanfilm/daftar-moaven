@@ -18,7 +18,7 @@ export function MeetingSmsSection({
     <>
       {/* پیامک و یادآوری */}
       {(smsReminders.length > 0 || smsMessages.length > 0) && (
-        <section className="mt-3 space-y-2 rounded-2xl border border-cborder bg-ccard2/50 p-4">
+        <section className="mt-3 space-y-2 rounded-xl border border-cborder bg-ccard2/50 p-4">
           <h3 className="flex items-center gap-2 text-[14px] font-extrabold">
             <MessageSquareText size={14} className="text-cmuted" />
             پیامک‌ها و یادآوری‌های پیامکی

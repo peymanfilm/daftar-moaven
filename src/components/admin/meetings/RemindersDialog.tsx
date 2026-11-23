@@ -118,7 +118,7 @@ export function RemindersDialog({
             <button
               type="button"
               onClick={() => addItem({ kind: "hours_24" })}
-              className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-3 text-[13px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              className="flex min-h-[40px] items-center gap-1.5 field px-3 text-[13px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
             >
               <Plus size={13} aria-hidden />
               {REMINDER_KIND_LABEL.hours_24}
@@ -126,7 +126,7 @@ export function RemindersDialog({
             <button
               type="button"
               onClick={() => addItem({ kind: "night_before", nightHour: 18 * 60 })}
-              className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-3 text-[13px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              className="flex min-h-[40px] items-center gap-1.5 field px-3 text-[13px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
             >
               <Plus size={13} aria-hidden />
               شب قبل (۱۸:۰۰)
@@ -134,7 +134,7 @@ export function RemindersDialog({
             <button
               type="button"
               onClick={() => addItem({ kind: "custom_minutes", leadMinutes: 60 })}
-              className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-3 text-[13px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+              className="flex min-h-[40px] items-center gap-1.5 field px-3 text-[13px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
             >
               <Plus size={13} aria-hidden />
               دلخواه

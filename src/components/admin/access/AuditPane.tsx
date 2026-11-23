@@ -100,7 +100,7 @@ export function AuditPane() {
               {visibleRows.map((r) => {
                 const isRole = r.action === "role_changed";
                 return (
-                  <li key={r.id} className="relative overflow-hidden rounded-2xl border border-cborder bg-ccard2 px-3 py-2.5">
+                  <li key={r.id} className="relative overflow-hidden field px-3 py-2.5">
                     {/* نوار رنگ نوع اقدام — تمایز تغییر نقش از تغییر مجوز در یک نگاه */}
                     <span
                       aria-hidden

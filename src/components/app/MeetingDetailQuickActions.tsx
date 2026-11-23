@@ -37,7 +37,7 @@ export function MeetingDetailQuickActions({
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => onDuplicate(meeting.id)}
-              className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 text-[13px] font-extrabold text-csoft transition-all hover:border-cprimary/50 hover:text-cprimary active:scale-[0.98]"
+              className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 field text-[13px] font-extrabold text-csoft transition-all hover:border-cprimary/50 hover:text-cprimary active:scale-[0.98]"
               aria-label="ثبت دوباره از روی این رویداد"
             >
               <Copy size={14} aria-hidden />
@@ -48,7 +48,7 @@ export function MeetingDetailQuickActions({
                 setTemplateName(meeting.title);
                 setSaveTplOpen(true);
               }}
-              className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 text-[13px] font-extrabold text-csoft transition-all hover:border-cprimary/50 hover:text-cprimary active:scale-[0.98]"
+              className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 field text-[13px] font-extrabold text-csoft transition-all hover:border-cprimary/50 hover:text-cprimary active:scale-[0.98]"
               aria-label="ذخیره به‌عنوان الگو"
             >
               <Bookmark size={14} aria-hidden />

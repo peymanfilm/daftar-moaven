@@ -52,7 +52,7 @@ export function WhenStep({ c, showErrors }: { c: WizardCtl; showErrors: boolean 
             onChange={(e) => c.setAgenda(e.target.value)}
             rows={2}
             placeholder="مثال: بررسی پیشنهادهای همکاری و تعیین مسئول پیگیری"
-            className="w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-semibold leading-6 outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
+            className="w-full resize-none field px-3.5 py-2.5 text-[14px] font-semibold leading-6 outline-none placeholder:font-medium placeholder:text-cmuted focus:border-cprimary/60"
           />
         </div>
       </Section>
@@ -83,7 +83,7 @@ export function WhenStep({ c, showErrors }: { c: WizardCtl; showErrors: boolean 
           <button
             type="button"
             onClick={() => c.setPickStart(true)}
-            className="flex min-h-[52px] items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-right transition-colors hover:border-cprimary/40"
+            className="flex min-h-[52px] items-center gap-2 field px-3 py-2 text-right transition-colors hover:border-cprimary/40"
             aria-label="انتخاب ساعت شروع"
           >
             <Clock size={15} className="text-cprimary" aria-hidden />
@@ -95,7 +95,7 @@ export function WhenStep({ c, showErrors }: { c: WizardCtl; showErrors: boolean 
           <button
             type="button"
             onClick={() => c.setPickEnd(true)}
-            className="flex min-h-[52px] items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-right transition-colors hover:border-cprimary/40"
+            className="flex min-h-[52px] items-center gap-2 field px-3 py-2 text-right transition-colors hover:border-cprimary/40"
             aria-label="انتخاب ساعت پایان"
           >
             <Clock size={15} className="text-cprimary" aria-hidden />
@@ -173,7 +173,7 @@ export function WhenStep({ c, showErrors }: { c: WizardCtl; showErrors: boolean 
           <ErrorLine id="meeting-location-error">مکان رویداد را انتخاب کنید</ErrorLine>
         )}
         {/* جزئیات مکان — گزینهٔ کم‌استفاده در بخش بازشونده */}
-        <details className="mt-2 rounded-xl border border-cborder bg-ccard2">
+        <details className="mt-2 field">
           <summary className="flex cursor-pointer select-none items-center gap-2 px-3 py-2.5 text-[12.5px] font-bold text-csoft">
             <MapPin size={13} className="text-cmuted" aria-hidden />
             آدرس و توضیحات مکان (اختیاری)

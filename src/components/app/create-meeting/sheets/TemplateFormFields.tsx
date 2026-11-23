@@ -96,7 +96,7 @@ export function TemplateFormFields({
               onChange={(e) => set("name", e.target.value)}
               disabled={!isNew && !canManage}
               placeholder="نام الگو"
-              className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
+              className="w-full field px-3.5 py-2.5 text-[14px] font-bold outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
             />
             {!nameOk && form.name.length > 0 && <ErrorLine text="نام الگو دست‌کم ۲ حرف باشد" />}
           </Field>
@@ -107,7 +107,7 @@ export function TemplateFormFields({
               onChange={(e) => set("title", e.target.value)}
               disabled={!isNew && !canManage}
               placeholder="مثال: شورای مدیران"
-              className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-bold outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
+              className="w-full field px-3.5 py-2.5 text-[14px] font-bold outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
             />
           </Field>
 
@@ -138,7 +138,7 @@ export function TemplateFormFields({
               type="button"
               disabled={!isNew && !canManage}
               onClick={() => setTimePick("start")}
-              className="flex min-h-[52px] cursor-pointer flex-col items-start justify-center rounded-xl border border-cborder bg-ccard2 px-3 text-right disabled:opacity-60"
+              className="flex min-h-[52px] cursor-pointer flex-col items-start justify-center field px-3 text-right disabled:opacity-60"
             >
               <span className="flex items-center gap-1 text-[10.5px] font-bold text-cmuted">
                 <Clock size={11} aria-hidden /> ساعت شروع پیشنهادی
@@ -149,7 +149,7 @@ export function TemplateFormFields({
               type="button"
               disabled={!isNew && !canManage}
               onClick={() => setTimePick("end")}
-              className="flex min-h-[52px] cursor-pointer flex-col items-start justify-center rounded-xl border border-cborder bg-ccard2 px-3 text-right disabled:opacity-60"
+              className="flex min-h-[52px] cursor-pointer flex-col items-start justify-center field px-3 text-right disabled:opacity-60"
             >
               <span className="flex items-center gap-1 text-[10.5px] font-bold text-cmuted">
                 <Clock size={11} aria-hidden /> ساعت پایان پیشنهادی
@@ -167,7 +167,7 @@ export function TemplateFormFields({
                 onChange={(e) => set("location", e.target.value)}
                 disabled={!isNew && !canManage}
                 placeholder="مثال: اتاق جلسات معاونت"
-                className="w-full rounded-xl border border-cborder bg-ccard2 py-2.5 pl-3 pr-9 text-[14px] font-bold outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
+                className="w-full field py-2.5 pl-3 pr-9 text-[14px] font-bold outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
               />
             </div>
           </Field>
@@ -178,7 +178,7 @@ export function TemplateFormFields({
               onChange={(e) => set("agenda", e.target.value)}
               disabled={!isNew && !canManage}
               rows={2}
-              className="w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-[14px] font-semibold outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
+              className="w-full resize-none field px-3.5 py-2.5 text-[14px] font-semibold outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
             />
           </Field>
 
@@ -190,7 +190,7 @@ export function TemplateFormFields({
                   onChange={(e) => set("term", e.target.value)}
                   disabled={!isNew && !canManage}
                   placeholder="۱۴۰۴-۲"
-                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[13.5px] font-bold outline-none focus:border-cprimary/60"
+                  className="w-full field px-3 py-2.5 text-[13.5px] font-bold"
                 />
               </Field>
               <Field label="نام درس">
@@ -198,7 +198,7 @@ export function TemplateFormFields({
                   value={form.courseName}
                   onChange={(e) => set("courseName", e.target.value)}
                   disabled={!isNew && !canManage}
-                  className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[13.5px] font-bold outline-none focus:border-cprimary/60"
+                  className="w-full field px-3 py-2.5 text-[13.5px] font-bold"
                 />
               </Field>
             </div>
@@ -243,7 +243,7 @@ export function TemplateFormFields({
               type="button"
               disabled={!isNew && !canManage}
               onClick={() => setPeopleOpen(true)}
-              className="flex min-h-[46px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-cborder bg-ccard2 px-3.5 text-[13.5px] font-bold text-csoft disabled:opacity-60"
+              className="flex min-h-[46px] w-full cursor-pointer items-center justify-between gap-2 field px-3.5 text-[13.5px] font-bold text-csoft disabled:opacity-60"
             >
               <span className="flex items-center gap-1.5">
                 <Users size={14} aria-hidden />

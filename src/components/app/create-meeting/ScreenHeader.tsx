@@ -25,7 +25,7 @@ export function ScreenHeader({
         <button
           type="button"
           onClick={onDone}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-colors hover:text-cprimary active:scale-95"
+          className="flex h-10 w-10 shrink-0 items-center justify-center field text-csoft transition-colors hover:text-cprimary active:scale-95"
           aria-label="بستن فرم"
         >
           <ChevronRight size={18} aria-hidden />

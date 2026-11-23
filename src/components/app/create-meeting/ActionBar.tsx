@@ -49,7 +49,7 @@ export function ActionBar({
             <button
               type="button"
               onClick={goPrev}
-              className="flex min-h-[50px] shrink-0 cursor-pointer items-center justify-center gap-1 rounded-2xl border border-cborder bg-ccard2 px-4 text-[14.5px] font-extrabold text-csoft transition-transform active:scale-[0.98]"
+              className="flex min-h-[50px] shrink-0 cursor-pointer items-center justify-center gap-1 field px-4 text-[14.5px] font-extrabold text-csoft transition-transform active:scale-[0.98]"
               aria-label="مرحلهٔ قبل"
             >
               <ChevronRight size={16} aria-hidden />
@@ -59,7 +59,7 @@ export function ActionBar({
             <button
               type="button"
               onClick={onDone}
-              className="flex min-h-[50px] shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-cborder bg-ccard2 px-4 text-[14.5px] font-extrabold text-csoft transition-transform active:scale-[0.98]"
+              className="flex min-h-[50px] shrink-0 cursor-pointer items-center justify-center field px-4 text-[14.5px] font-extrabold text-csoft transition-transform active:scale-[0.98]"
             >
               انصراف
             </button>
@@ -68,7 +68,7 @@ export function ActionBar({
             <button
               type="button"
               onClick={goNext}
-              className="flex min-h-[50px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-cprimary px-4 text-[16px] font-extrabold text-white transition-transform active:scale-[0.99]"
+              className="flex min-h-[50px] flex-1 cursor-pointer items-center justify-center gap-2 btn btn-primary px-4 text-[16px] font-extrabold"
             >
               مرحلهٔ بعد
               <span aria-hidden>←</span>

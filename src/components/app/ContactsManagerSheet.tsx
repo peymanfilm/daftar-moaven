@@ -106,7 +106,7 @@ export function ContactsManagerSheet({
             type="button"
             onClick={() => setEditing({ mode: "create" })}
             aria-label="مخاطب جدید"
-            className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl bg-cprimary text-white transition-transform active:scale-95"
+            className="flex h-[44px] w-[44px] shrink-0 items-center justify-center btn btn-primary"
           >
             <Plus size={18} />
           </button>
@@ -115,7 +115,7 @@ export function ContactsManagerSheet({
               type="button"
               onClick={() => void addFromDevice()}
               aria-label="از مخاطبین گوشی"
-              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-cborder bg-ccard2 text-csoft transition-transform active:scale-95"
+              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center field text-csoft transition-transform active:scale-95"
             >
               <Smartphone size={17} />
             </button>
@@ -226,41 +226,41 @@ function ContactEditSheet({
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="نام و نام خانوادگی *"
-          className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14.5px] font-bold outline-none focus:border-cprimary/60"
+          className="w-full field px-3 py-2.5 text-[14.5px] font-bold"
         />
         <input
           dir="ltr"
           value={mobile}
           onChange={(e) => setMobile(e.target.value)}
           placeholder="09xxxxxxxxx"
-          className="num w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-left text-[14.5px] font-bold outline-none focus:border-cprimary/60"
+          className="num w-full field px-3 py-2.5 text-left text-[14.5px] font-bold outline-none focus:border-cprimary/60"
         />
         <div className="grid grid-cols-2 gap-2">
           <input
             value={position}
             onChange={(e) => setPosition(e.target.value)}
             placeholder="سمت"
-            className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-semibold outline-none focus:border-cprimary/60"
+            className="w-full field px-3 py-2.5 text-[14px] font-semibold"
           />
           <input
             value={org}
             onChange={(e) => setOrg(e.target.value)}
             placeholder="سازمان / معاونت"
-            className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-semibold outline-none focus:border-cprimary/60"
+            className="w-full field px-3 py-2.5 text-[14px] font-semibold"
           />
         </div>
         <input
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="توضیحات (اختیاری)"
-          className="w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-semibold outline-none focus:border-cprimary/60"
+          className="w-full field px-3 py-2.5 text-[14px] font-semibold"
         />
       </div>
       <button
         type="button"
         disabled={busy}
         onClick={() => void submit()}
-        className="mt-3 flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
+        className="mt-3 flex min-h-[46px] w-full items-center justify-center gap-1.5 btn btn-primary text-[15px] font-bold"
       >
         <Check size={15} aria-hidden />
         ذخیره

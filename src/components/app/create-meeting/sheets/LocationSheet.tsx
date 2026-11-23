@@ -24,7 +24,7 @@ export function LocationSheet({ open, onClose, value, onChange }: LocationSheetP
           value={custom}
           onChange={(e) => setCustom(e.target.value)}
           placeholder="نام مکان دلخواه — مثال: سالن فرمانداری"
-          className="min-w-0 flex-1 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-semibold outline-none focus:border-cprimary/60"
+          className="min-w-0 flex-1 field px-3 py-2.5 text-[14px] font-semibold outline-none focus:border-cprimary/60"
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -46,7 +46,7 @@ export function LocationSheet({ open, onClose, value, onChange }: LocationSheetP
             onClose();
           }}
           aria-label="ثبت مکان دلخواه"
-          className="flex h-[44px] shrink-0 items-center gap-1 rounded-xl bg-cprimary px-3.5 text-[13.5px] font-bold text-white transition-transform active:scale-95"
+          className="flex h-[44px] shrink-0 items-center gap-1 btn btn-primary px-3.5 text-[13.5px] font-bold transition-transform active:scale-95"
         >
           <MapPin size={14} aria-hidden />
           ثبت

@@ -101,7 +101,7 @@ export function AddStopSheet({
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-[15px] font-semibold outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
+            className="w-full field px-3.5 py-2.5 text-[15px] font-semibold outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
             placeholder={kind === "meeting" ? "مثال: کارسوزی برنامه همکاری" : "مثال: حرکت به فرودگاه"}
           />
         </div>
@@ -110,7 +110,7 @@ export function AddStopSheet({
           <input
             value={location}
             onChange={(e) => setLocation(e.target.value)}
-            className="w-full rounded-xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-[15px] font-semibold outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
+            className="w-full field px-3.5 py-2.5 text-[15px] font-semibold outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
             placeholder={kind === "meeting" ? "قطار اردبیل – تهران، واگن کنفرانس" : "مسیر / آدرس"}
           />
         </div>
@@ -140,7 +140,7 @@ export function AddStopSheet({
         <div className="flex gap-2">
           <button
             onClick={() => setPickStart(true)}
-            className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-bold transition-colors hover:border-cprimary/50"
+            className="num flex flex-1 items-center justify-between field px-3 py-2.5 text-[14px] font-bold transition-colors hover:border-cprimary/50"
           >
             <span className="text-[12px] text-cmuted">شروع</span>
             {fmtTime(start)}
@@ -148,7 +148,7 @@ export function AddStopSheet({
           {hasEnd && (
             <button
               onClick={() => setPickEnd(true)}
-              className="num flex flex-1 items-center justify-between rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-bold transition-colors hover:border-cprimary/50"
+              className="num flex flex-1 items-center justify-between field px-3 py-2.5 text-[14px] font-bold transition-colors hover:border-cprimary/50"
             >
               <span className="text-[12px] text-cmuted">پایان</span>
               {fmtTime(end)}
@@ -180,7 +180,7 @@ export function AddStopSheet({
 
         <button
           onClick={submit}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-cprimary py-3 text-[15.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
+          className="flex w-full items-center justify-center gap-2 btn btn-primary py-3 text-[15.5px] font-extrabold text-white transition-transform active:scale-[0.98]"
         >
           <Check size={16} />
           افزودن به برنامه سفر

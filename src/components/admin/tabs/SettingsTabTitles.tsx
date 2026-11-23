@@ -45,7 +45,7 @@ export function SettingsTabTitles({
             }}
             rows={5}
             placeholder={"شورای مدیران معاونت پژوهش\nشورای المصطفی\nشورای پژوهش\nهیئت رئیسه"}
-            className="slim-scroll w-full resize-none rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-semibold leading-7 outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
+            className="slim-scroll w-full resize-none field px-3 py-2.5 text-[14px] font-semibold leading-7 outline-none placeholder:text-cmuted/70 focus:border-cprimary/60"
           />
           <span className="mt-1.5 block text-[12px] text-cmuted">
             این عناوین هنگام ثبت «تکلیف جدید» با نوع سند مصوبه، بالای فیلد «عنوان جلسه» به‌صورت دکمهٔ انتخاب سریع

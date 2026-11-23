@@ -25,8 +25,8 @@ export function AssignmentsHeader({
   return (
     <header className="flex items-center gap-2 px-4 pb-2 pt-4">
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[17px] font-medium">تکالیف</h1>
-        <p className="text-[12.5px] text-cmuted">
+        <h1 className="text-[17px] font-medium">تکالیف</h1>
+        <p className="text-[12.5px] leading-4 text-cmuted">
           {cat
             ? TILES.find((t) => t.key === cat)?.desc
             : activeView
@@ -37,13 +37,13 @@ export function AssignmentsHeader({
       {isOffice && !cat && (
         <button
           onClick={onNew}
-          className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-cprimary px-3.5 text-[13px] font-bold text-white transition-transform active:scale-95"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cprimary text-white transition-transform active:scale-95"
+          aria-label="ثبت تکلیف"
         >
-          <Plus size={16} aria-hidden />
-          ثبت تکلیف
+          <Plus size={20} aria-hidden />
         </button>
       )}
-      {isOffice && cat && <button type="button" onClick={() => setImportOpen(true)} className="flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-cborder px-3 text-sm font-bold text-ctext"><FileSpreadsheet size={16} aria-hidden />ورود اکسل</button>}
+      {isOffice && cat && <button type="button" onClick={() => setImportOpen(true)} className="flex h-10 shrink-0 items-center gap-1 rounded-xl border border-cborder px-2.5 text-[12.5px] font-bold text-ctext" aria-label="ورود اکسل"><FileSpreadsheet size={16} aria-hidden /><span className="hidden sm:inline">ورود اکسل</span></button>}
     </header>
   );
 }

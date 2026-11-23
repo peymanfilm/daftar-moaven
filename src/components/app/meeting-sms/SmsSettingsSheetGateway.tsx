@@ -32,7 +32,7 @@ export function SmsSettingsSheetGateway({
   return (
             /* ---------------- APK: درگاه داخلی با یک لمس ---------------- */
             !status?.deviceEnabled ? (
-              <section className="space-y-3 rounded-2xl border border-cborder bg-ccard2 p-4">
+              <section className="space-y-3 field p-4">
                 <div className="flex items-center gap-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-csuccess/15 text-csuccess">
                     <Smartphone size={20} aria-hidden />
@@ -48,7 +48,7 @@ export function SmsSettingsSheetGateway({
                   type="button"
                   disabled={busy === "activate"}
                   onClick={() => void activateHere()}
-                  className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-cprimary text-[15px] font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-60"
+                  className="flex min-h-[50px] w-full items-center justify-center gap-2 btn btn-primary text-[15px] font-extrabold disabled:opacity-60"
                 >
                   <MessageSquareText size={16} aria-hidden />
                   {busy === "activate" ? "در حال فعال‌سازی..." : "فعال‌سازی روی این گوشی"}
@@ -59,7 +59,7 @@ export function SmsSettingsSheetGateway({
                 </p>
               </section>
             ) : (
-              <section className="space-y-3 rounded-2xl border border-cborder bg-ccard2 p-4">
+              <section className="space-y-3 field p-4">
                 <div className="flex items-center gap-3">
                   <span
                     className={
@@ -125,7 +125,7 @@ export function SmsSettingsSheetGateway({
                       type="button"
                       disabled={busy === "activate"}
                       onClick={() => void activateHere()}
-                      className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[13px] font-extrabold text-white disabled:opacity-60"
+                      className="flex min-h-[46px] items-center justify-center gap-1.5 btn btn-primary text-[13px] font-extrabold disabled:opacity-60"
                     >
                       <Smartphone size={14} aria-hidden />
                       فعال‌سازی دوباره

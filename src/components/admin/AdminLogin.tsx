@@ -81,7 +81,7 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
           </label>
           <div
             dir="ltr"
-            className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors focus-within:border-cprimary focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-cprimary/35"
+            className="flex items-center gap-2 field ctl px-3 py-2.5 focus-within:outline-cprimary/35"
           >
             <User size={17} className="shrink-0 text-cmuted" />
             <input
@@ -104,7 +104,7 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
           </label>
           <div
             dir="ltr"
-            className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors focus-within:border-cprimary focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-cprimary/35"
+            className="flex items-center gap-2 field ctl px-3 py-2.5 focus-within:outline-cprimary/35"
           >
             <Lock size={17} className="shrink-0 text-cmuted" />
             <input
@@ -140,7 +140,7 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
           <button
             onClick={() => void submit()}
             disabled={busy}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-cprimary py-3 text-[15.5px] font-bold text-white transition-opacity disabled:opacity-60"
+            className="mt-5 flex w-full items-center justify-center gap-2 btn btn-primary py-3 text-[15.5px] font-bold text-white transition-opacity disabled:opacity-60"
           >
             {busy ? <Loader2 size={17} className="animate-spin" /> : <LogIn size={17} />}
             {busy ? "در حال ورود..." : "ورود به پنل"}
@@ -150,7 +150,7 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
             <button
               onClick={() => void devLogin()}
               disabled={busy}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard2 py-3 text-[14.5px] font-bold text-csoft transition-colors hover:border-cprimary/60 hover:text-cprimary disabled:opacity-60"
+              className="mt-3 flex w-full items-center justify-center gap-2 field py-3 text-[14.5px] font-bold text-csoft transition-colors hover:border-cprimary/60 hover:text-cprimary disabled:opacity-60"
             >
               {busy ? <Loader2 size={16} className="animate-spin" /> : <LogIn size={16} />}
               ورود سریع (توسعه)

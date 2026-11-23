@@ -122,7 +122,7 @@ export function FilterSheet({
           <button
             type="button"
             onClick={apply}
-            className="flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-cprimary text-[15px] font-extrabold text-white transition-all active:scale-[0.98]"
+            className="flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 btn btn-primary text-[15px] font-extrabold transition-all active:scale-[0.98]"
             aria-label={`اعمال فیلتر${activeCount > 0 ? ` — ${activeCount} فیلتر فعال` : ""}`}
           >
             <Check size={17} aria-hidden />
@@ -173,7 +173,7 @@ export function FilterSheet({
               key={g.key}
               role="radiogroup"
               aria-label={g.title}
-              className="rounded-2xl border border-cborder bg-ccard2/45 p-3"
+              className="rounded-xl border border-cborder bg-ccard2/45 p-3"
             >
               <div className="mb-2.5 flex items-center gap-2">
                 <span

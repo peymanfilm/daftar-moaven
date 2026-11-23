@@ -59,7 +59,7 @@ export function ContactsSelectSheet({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="جست‌وجوی نام، سمت یا سازمان..."
-        className="mb-2 w-full rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-[14px] font-semibold outline-none focus:border-cprimary/60"
+        className="mb-2 w-full field px-3 py-2.5 text-[14px] font-semibold"
       />
       <div className="slim-scroll max-h-[44dvh] space-y-1.5 overflow-y-auto pb-2">
         {loading ? (
@@ -121,7 +121,7 @@ export function ContactsSelectSheet({
         <button
           type="button"
           onClick={onManage}
-          className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 px-4 text-[14px] font-bold text-csoft"
+          className="flex min-h-[46px] items-center justify-center gap-1.5 field px-4 text-[14px] font-bold text-csoft"
         >
           <Plus size={14} aria-hidden />
           مدیریت دفترچه

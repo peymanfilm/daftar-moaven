@@ -102,7 +102,7 @@ export function TemplateSheet({
         <button
           type="button"
           onClick={openCreate}
-          className="mb-3 flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-cprimary text-[14px] font-extrabold text-white transition-transform active:scale-[0.98]"
+          className="mb-3 flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-1.5 btn btn-primary text-[14px] font-extrabold"
         >
           <Plus size={16} strokeWidth={2.5} aria-hidden />
           الگوی جدید
@@ -154,7 +154,7 @@ export function TemplateSheet({
               <button
                 type="button"
                 onClick={() => setDeleting(null)}
-                className="min-h-[46px] flex-1 rounded-xl border border-cborder bg-ccard2 text-[14.5px] font-bold text-csoft"
+                className="min-h-[46px] flex-1 field text-[14.5px] font-bold text-csoft"
               >
                 انصراف
               </button>

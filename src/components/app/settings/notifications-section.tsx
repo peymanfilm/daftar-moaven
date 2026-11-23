@@ -134,7 +134,7 @@ export function SettingsNotifications({
                 {settings.morningDigest && (
                   <button
                     onClick={() => setDigestPick(true)}
-                    className="num mt-1.5 flex min-h-[42px] w-full cursor-pointer items-center justify-between rounded-xl border border-cborder bg-ccard2/50 px-3.5 py-2.5 transition-colors hover:border-cprimary/50"
+                    className="num mt-1.5 flex min-h-[42px] w-full cursor-pointer items-center justify-between field px-3.5 py-2.5 transition-colors hover:border-cprimary/50"
                   >
                     <span className="text-[12.5px] font-semibold text-cmuted">ساعت ارسال خلاصه</span>
                     <span className="flex items-center gap-1.5 text-[14px] font-extrabold text-ctext">
@@ -166,7 +166,7 @@ export function SettingsNotifications({
                         });
                       }
                     }}
-                    className="mt-2 flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-cborder bg-ccard2 text-[13px] font-extrabold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+                    className="mt-2 flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-1.5 field text-[13px] font-extrabold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
                   >
                     <BellRing size={14} className="text-cprimary" aria-hidden />
                     ارسال اعلان آزمایشی

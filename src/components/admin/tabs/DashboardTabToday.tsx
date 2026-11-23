@@ -69,7 +69,7 @@ export function DashboardTabToday({
                         type="button"
                         onClick={() => onNavigate("meetings")}
                         className={
-                          "relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 text-right transition-colors hover:border-cprimary/40 " +
+                          "relative flex w-full cursor-pointer items-center gap-3 overflow-hidden field px-3 py-2.5 text-right transition-colors hover:border-cprimary/40 " +
                           (done ? "opacity-70" : "")
                         }
                       >

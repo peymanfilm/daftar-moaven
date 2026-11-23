@@ -165,7 +165,7 @@ export function LinkAssignmentDialog({
               key={a.id}
               type="button"
               onClick={() => onPick(a)}
-              className="flex w-full items-center justify-between gap-2 rounded-xl border border-cborder bg-ccard2 px-3.5 py-2.5 text-right transition-colors hover:border-cprimary/50"
+              className="flex w-full items-center justify-between gap-2 field px-3.5 py-2.5 text-right transition-colors hover:border-cprimary/50"
             >
               <span className="min-w-0">
                 <span className="block truncate text-[14px] font-bold">{a.title}</span>
