@@ -12,9 +12,11 @@ export function useCreateMeetingPickers() {
   const [pickMission, setPickMission] = useState(false);
   const [pickRecurEnd, setPickRecurEnd] = useState(false);
   const [pickGuests, setPickGuests] = useState(false);
+  const [pickContactsPeople, setPickContactsPeople] = useState(false);
   return {
     pickDate, setPickDate, pickStart, setPickStart, pickEnd, setPickEnd,
     pickLoc, setPickLoc, pickPeople, setPickPeople, pickMission, setPickMission,
     pickRecurEnd, setPickRecurEnd, pickGuests, setPickGuests,
+    pickContactsPeople, setPickContactsPeople,
   };
 }

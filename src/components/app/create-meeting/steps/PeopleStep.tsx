@@ -1,7 +1,7 @@
 "use client";
 
 // گام ۳ — حاضرین و مهمانان — از CreateMeetingScreen جدا شده (طرح تقسیم، ردیف ۳)
-import { Plus, Users, X } from "lucide-react";
+import { BookUser, Plus, Users, X } from "lucide-react";
 import { usePersonLookup } from "@/hooks/use-people";
 import { Avatar } from "../../Avatar";
 import { Section } from "../ui/Section";
@@ -73,6 +73,15 @@ export function PeopleStep({
             })}
           </div>
         )}
+        {/* افزودن از دفترچهٔ مخاطبین — هم‌تراز با وب: تطبیق‌شده‌ها داخلی، بقیه مهمان بیرونی */}
+        <button
+          type="button"
+          onClick={() => c.setPickContactsPeople(true)}
+          className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[13px] font-bold text-csoft transition-colors hover:border-csuccess/50 hover:text-csuccess"
+        >
+          <BookUser size={14} aria-hidden />
+          افزودن از دفترچهٔ مخاطبین
+        </button>
       </Section>
 
       <Section

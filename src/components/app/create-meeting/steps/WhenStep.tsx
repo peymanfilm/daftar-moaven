@@ -109,14 +109,10 @@ export function WhenStep({ c, showErrors }: { c: WizardCtl; showErrors: boolean 
         {c.timeError && <ErrorLine id="meeting-time-error">{c.timeError}</ErrorLine>}
 
         <span className="mb-1.5 mt-3 block text-[12px] text-cmuted">مدت رویداد</span>
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+        {/* شبکهٔ ۲×۲ — همهٔ کاشی‌ها کامل داخل صفحهٔ موبایل جا می‌شوند (بدون اسکرول افقی و بریدگی) */}
+        <div className="grid grid-cols-2 gap-2">
           {DURATIONS.map((d) => (
-            <Choice
-              key={d}
-              selected={c.end - c.start === d}
-              onClick={() => c.setEnd(Math.min(24 * 60, c.start + d))}
-              className="shrink-0"
-            >
+            <Choice key={d} selected={c.end - c.start === d} onClick={() => c.setEnd(Math.min(24 * 60, c.start + d))}>
               {durationChipLabel(d)}
             </Choice>
           ))}

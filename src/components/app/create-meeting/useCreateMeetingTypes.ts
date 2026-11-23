@@ -77,6 +77,9 @@ export interface UseCreateMeetingReturn {
   setPickLoc: (v: boolean) => void;
   pickPeople: boolean;
   setPickPeople: (v: boolean) => void;
+  /** برگهٔ «افزودن از دفترچهٔ مخاطبین» — هم‌تراز با پیکر وب */
+  pickContactsPeople: boolean;
+  setPickContactsPeople: (v: boolean) => void;
   pickMission: boolean;
   setPickMission: (v: boolean) => void;
   pickRecurEnd: boolean;

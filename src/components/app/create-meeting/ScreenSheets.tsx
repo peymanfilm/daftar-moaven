@@ -9,6 +9,7 @@ import { LocationSheet } from "./sheets/LocationSheet";
 import { MissionSheet } from "./sheets/MissionSheet";
 import { PeopleSheet } from "./sheets/PeopleSheet";
 import { GuestsSheet } from "./sheets/GuestsSheet";
+import { ContactsPeopleSheet } from "./sheets/ContactsPeopleSheet";
 import { TemplateSheet } from "./sheets/TemplateSheet";
 import type { WizardCtl } from "./useCreateMeeting";
 
@@ -73,6 +74,29 @@ export function ScreenSheets({
       />
 
       <GuestsSheet open={c.pickGuests} onClose={() => c.setPickGuests(false)} guests={c.guests} setGuests={c.setGuests} />
+
+      {/* افزودن از دفترچهٔ مخاطبین — هم‌تراز با پیکر وب؛ تطبیق‌شده‌ها داخلی و بقیه مهمان */}
+      <ContactsPeopleSheet
+        open={c.pickContactsPeople}
+        onClose={() => c.setPickContactsPeople(false)}
+        participants={c.participants}
+        guests={c.guests}
+        onConfirm={({ users, guests: newGuests }) => {
+          if (users.length > 0) {
+            c.setParticipants((ps) => [...ps, ...users.filter((u) => !ps.includes(u.id)).map((u) => u.id)]);
+          }
+          if (newGuests.length > 0) {
+            c.setGuests([...c.guests, ...newGuests.filter((g) => !c.guests.some((x) => x.name.trim() === g.name.trim()))]);
+          }
+          toast.success(
+            users.length > 0 && newGuests.length > 0
+              ? `${users.length + newGuests.length} مخاطب افزوده شد — تطبیق‌شده‌ها داخلی و بقیه مهمان`
+              : users.length > 0
+                ? `${users.length} حاضر داخلی از مخاطبین افزوده شد`
+                : `${newGuests.length} مهمان بیرونی از مخاطبین افزوده شد`,
+          );
+        }}
+      />
 
       {/* کتابخانهٔ الگوها — ثبت سریع رویدادهای پرتکرار */}
       <TemplateSheet
