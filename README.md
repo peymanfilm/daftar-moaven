@@ -192,19 +192,13 @@ cd android && ./gradlew assembleRelease
 # خروجی: android/app/build/outputs/apk/
 ```
 
-### خودکار با GitHub Actions
+### نکتهٔ versionCode برای بیلد دستی
 
-هر push به `main`، ورک‌فلو [`.github/workflows/ci.yml`](.github/workflows/ci.yml) را اجرا می‌کند؛
-دو کار **پشت‌سرهم**: ابتدا **APK امضاشدهٔ release** ساخته می‌شود و سپس کار
-`deploy` (وابسته به `needs: apk`) آن را از آرتیفکت برمی‌دارد، به `public/apk`
-منتقل و کنار استقرار وب روی چابکان (ghestet.ir) منتشر می‌کند. خروجی APK در دو جا:
-
-- **GitHub Releases** — فایل `Karsaz-<نسخه>.apk` در ریلیز همان نسخه
-- **سایت** — `https://ghestet.ir/apk/Karsaz-<نسخه>.apk` (گیت به‌روزرسانی درون‌اپ)
-
-`versionCode` به‌صورت پویا `1000 + شمارهٔ اجرا` است تا به‌روزرسانی روی گوشی‌ها
-همیشه پذیرفته شود؛ گام «Verify release APK signature» نیز پیش از انتشار، امضای
-فایل خروجی را با `apksigner` راستی‌آزمایی می‌کند.
+ورک‌فلوهای Actions حذف شده‌اند (تصمیم مالک پروژه — دیگر اجرای شکست‌خوردهٔ بلاکِ
+صورتحساب انبوه نمی‌شود). استقرار وب از پنل چابکان انجام می‌شود و APK دستی ساخته
+می‌شود. برای اینکه به‌روزرسانی روی گوشی‌ها همیشه پذیرفته شود، پیش از هر بیلد جدید
+`versionCode` را در `android/app/build.gradle` **افزایش** دهید (قرارداد فعلی: ۱۱۰۰
+به بالا) و `versionName` را هم‌راستا با `config/app-release.json` بگذارید.
 
 ### به‌روزرسانی درون‌برنامه‌ای — نصب نسخهٔ جدید از خود اپ
 
@@ -228,9 +222,9 @@ cd android && ./gradlew assembleRelease
 - فایل `config/app-release.json` داخل مخزن — اگر هیچ ردیف فعلی در پایگاه‌داده
   نباشد، همین فایل به‌عنوان نسخهٔ فعال سرو می‌شود (bootstrap پروژه‌محور).
 
-`apkUrl` باید لینک عمومی APK باشد — همان `https://ghestet.ir/apk/Karsaz-<نسخه>.apk`
-که کار `deploy` آن را سرو می‌کند (مخزن خصوصی است و لینک GitHub Release از گوشی
-بدون احراز هویت دانلود نمی‌شود).
+`apkUrl` باید لینک عمومی APK باشد — مثلاً همان `https://ghestet.ir/apk/Karsaz-<نسخه>.apk`
+که با آپلود دستی فایل APK در پنل هاست سرو می‌شود (مخزن خصوصی است و لینک GitHub
+Release از گوشی بدون احراز هویت دانلود نمی‌شود).
 
 **Secretهای امضا** (Settings → Secrets and variables → Actions) — هر دو خانوادهٔ
 نام به‌طور خودکار پذیرفته می‌شود:
@@ -246,11 +240,10 @@ cd android && ./gradlew assembleRelease
 cache نگه داشته می‌شود تا امضای بیلدهای متوالی ثابت بماند؛ اما برای انتشار پایدار
 حتماً کلید رسمی را به‌عنوان Secret تنظیم کنید.
 
-### عیب‌یابی «Actions یا نصب APK»
+### عیب‌یابی نصب APK
 
 | نشانه | علت | راه‌حل |
 |---|---|---|
-| اجرای Actions بدون شروع jobها شکست می‌خورد | پیام `The job was not started because recent account payments have failed or your spending limit needs to be increased` — صورتحساب یا سقف هزینهٔ حساب گیت‌هاب (وضعیت فعلی مخزن) | Settings → **Billing & plans** → سقف Spending limit را بالا ببرید یا بدهی را تسویه کنید؛ سپس از تب Actions با **Re-run jobs** همان اجرا را تکرار کنید |
 | پیام **App not installed** هنگام نصب نسخهٔ جدید | نسخهٔ قبلی روی گوشی با **کلید دیگری** امضا شده — دو خانوادهٔ امضا وجود دارد: بیلدهای قدیمی رسمی `CN=Daftar Moaven` (تا v1.8.1) و بیلدهای جدید `CN=Karsaz` (از v1.8.1-temp و v1.8.2 به بعد؛ Secretهای گیت‌هاب از این پس همین را می‌سازند) | یک‌بار اپ قبلی را **حذف** و نسخهٔ جدید را نصب کنید؛ پس از آن همهٔ به‌روزرسانی‌های بعدی درون‌اپ و بدون حذف نصب می‌شوند |
 | پیام **There was a problem parsing the package** | فایل ناقص/خراب دانلود شده | دانلود را دوباره و فقط از لینک رسمی (Releases یا `ghestet.ir/apk/`) انجام دهید |
 
