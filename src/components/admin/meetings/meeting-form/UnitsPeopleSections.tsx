@@ -6,7 +6,8 @@
 // با نقش هر فرد و آواتار رنگی از مجموعه معاونت.
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Check, ChevronDown, Network, Plus, Search, UserPlus, Users, X } from "lucide-react";
+import { BookUser, Check, ChevronDown, Network, Plus, Search, UserPlus, Users, X } from "lucide-react";
+import { toast } from "sonner";
 import { norm } from "@/lib/persian";
 import { toFa } from "@/lib/format";
 import { PARTICIPANT_ROLE_LABEL } from "@/lib/sms-templates";
@@ -15,6 +16,7 @@ import type { OrgUnit } from "@/lib/admin-api";
 import type { ServerUser } from "@/lib/endpoints";
 import { AdminInput } from "../../ui";
 import { Section } from "./form-fields";
+import { ContactsPeoplePicker, type ContactsPeopleResult } from "./ContactsPeoplePicker";
 import { GuestsEditor, type GuestRow } from "../GuestsEditor";
 
 /** ترتیب نقش‌ها در انتخاب‌گر — عضو پیش‌فرض است */
@@ -270,7 +272,7 @@ export function UnitsSection({
 /** حرف اول نام برای آواتار متنی */
 const initialOf = (name: string) => name.trim().charAt(0) || "؟";
 
-/** شرکت‌کنندگان داخلی — انتخاب از مجموعه معاونت + تعیین نقش هر فرد */
+/** شرکت‌کنندگان داخلی — انتخاب از مجموعه معاونت یا دفترچهٔ مخاطبین برنامه + تعیین نقش هر فرد */
 export function PeopleSection({
   step,
   activeUsers,
@@ -281,6 +283,8 @@ export function PeopleSection({
   userQuery,
   setUserQuery,
   toggle,
+  setGuests,
+  guests,
 }: {
   step: number;
   activeUsers: ServerUser[];
@@ -291,7 +295,11 @@ export function PeopleSection({
   userQuery: string;
   setUserQuery: (v: string) => void;
   toggle: (list: string[], id: string) => string[];
+  setGuests: Dispatch<SetStateAction<GuestRow[]>>;
+  /** مهمان‌های فعلی — برای حذف تکراری‌ها از انتخاب پیکر مخاطبین */
+  guests: GuestRow[];
 }) {
+  const [pickerOpen, setPickerOpen] = useState(false);
   const q = norm(userQuery.trim());
   const filtered = useMemo(
     () => (q ? activeUsers.filter((u) => norm(u.name).includes(q)) : activeUsers),
@@ -302,6 +310,33 @@ export function PeopleSection({
     [participants, activeUsers],
   );
 
+  /** افزودن نتایج پیکر مخاطبین — تطبیق‌شده‌ها به شرکت‌کنندگان و بقیه به مهمانان بیرونی */
+  const addFromContacts = ({ users, guests }: ContactsPeopleResult) => {
+    if (users.length > 0) {
+      setParticipants((prev) => {
+        const next = [...prev];
+        for (const u of users) if (!next.includes(u.id)) next.push(u.id);
+        return next;
+      });
+    }
+    if (guests.length > 0) {
+      setGuests((prev) => {
+        const existingNames = new Set(prev.map((g) => norm(g.name)));
+        const next = [...prev];
+        for (const g of guests) if (!existingNames.has(norm(g.name))) next.push(g);
+        return next;
+      });
+    }
+    const added = users.length + guests.length;
+    toast.success(
+      users.length > 0 && guests.length > 0
+        ? `${toFa(users.length)} شرکت‌کنندهٔ داخلی و ${toFa(guests.length)} مهمان از مخاطبین اضافه شد`
+        : users.length > 0
+          ? `${toFa(added)} شرکت‌کننده از مخاطبین اضافه شد`
+          : `${toFa(added)} مهمان از مخاطبین اضافه شد`,
+    );
+  };
+
   return (
     <Section
       id="people"
@@ -309,10 +344,10 @@ export function PeopleSection({
       tone="success"
       icon={<Users size={15} />}
       title="شرکت‌کنندگان داخلی"
-      hint="انتخاب از مجموعه معاونت — نقش هر فرد را مشخص کنید"
+      hint="از مجموعه معاونت یا دفترچهٔ مخاطبین برنامه انتخاب کنید — نقش هر فرد را مشخص کنید"
       status={participants.length ? `${toFa(participants.length)} نفر` : undefined}
     >
-      {/* جست‌وجو + انتخاب همه */}
+      {/* جست‌وجو + انتخاب از مخاطبین + انتخاب همه */}
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <Search
@@ -328,6 +363,15 @@ export function PeopleSection({
             aria-label="جست‌وجوی شرکت‌کننده"
           />
         </div>
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          title="افزودن از دفترچهٔ مخاطبین برنامه — تطبیق‌شده‌ها داخلی و بقیه مهمان می‌شوند"
+          className="flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-cborder bg-ccard px-3 text-[12.5px] font-bold text-csoft transition-colors hover:border-csuccess/50 hover:text-csuccess"
+        >
+          <BookUser size={14} aria-hidden />
+          از مخاطبین
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -442,6 +486,16 @@ export function PeopleSection({
           {userQuery.trim() ? "فردی با این نام در مجموعه پیدا نشد." : "فهرست مجموعه خالی است."}
         </p>
       )}
+
+      {/* افزودن از دفترچهٔ مخاطبین برنامه — تطبیق‌شده‌ها داخلی، بقیه مهمان بیرونی */}
+      <ContactsPeoplePicker
+        open={pickerOpen}
+        activeUsers={activeUsers}
+        participantIds={participants}
+        guestNames={guests.map((g) => g.name)}
+        onClose={() => setPickerOpen(false)}
+        onConfirm={addFromContacts}
+      />
     </Section>
   );
 }

@@ -302,6 +302,8 @@ export function MeetingFormDialogView({
               userQuery={userQuery}
               setUserQuery={setUserQuery}
               toggle={toggle}
+              setGuests={setGuests}
+              guests={guests}
             />
 
             {/* ۵ · مهمانان بیرونی */}

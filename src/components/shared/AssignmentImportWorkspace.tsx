@@ -5,7 +5,7 @@ import * as XLSX from "xlsx";
 import { ApiClientError, apiRequest, errorMessage } from "@/lib/api";
 import { fetchUsers, type ServerUser } from "@/lib/endpoints";
 import { buildRowPayload, IMPORT_COLS, matchHeaders, type ImportRow, type ImportRowKey } from "@/lib/assignment-import";
-import { ASSIGNMENT_IMPORT_TEMPLATES, assignmentImportTemplateMarker, validateAssignmentImportTemplate } from "@/lib/assignment-import-templates";
+import { ASSIGNMENT_IMPORT_COUNCIL_HEADERS, ASSIGNMENT_IMPORT_GUIDE_LINES, ASSIGNMENT_IMPORT_TEMPLATES, assignmentImportTemplateMarker, validateAssignmentImportTemplate } from "@/lib/assignment-import-templates";
 import { toFa } from "@/lib/format";
 import { isNative, saveNativeTemplate } from "@/lib/native";
 import { DOC_TYPE_LABEL, type DocType } from "@/lib/types";
@@ -57,10 +57,11 @@ export function AssignmentImportWorkspace({ initialType, actorId, onDone }: { in
   }, [loadUsers, recoveryKey, storageKey]);
   const download = async () => {
     try {
-      const columns = ASSIGNMENT_IMPORT_TEMPLATES[type];
+      // مصوبه → تمپلیت رسمی ۹ ستونی (همان فایل ارسالی کاربر)؛ سایر انواع → ستون‌های کامل نوع
+      const columns = [...(type === "council" ? ASSIGNMENT_IMPORT_COUNCIL_HEADERS : ASSIGNMENT_IMPORT_TEMPLATES[type].map((column) => IMPORT_COLS[column]))];
       const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([columns.map((column) => IMPORT_COLS[column])]), "تکالیف");
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([[assignmentImportTemplateMarker(type)], ["تاریخ شمسی مانند ۱۴۰۵/۰۸/۲۴؛ مهلت می‌تواند مانند ۳ روز باشد."], ["ستون‌های موضوع، شرح اقدام، تاریخ سند، مهلت و مجریان الزامی‌اند."], ["اهمیت: عادی، فوری، آنی و حائز اهمیت؛ نام مجریان باید با سامانه مطابق باشد."]]), "راهنما");
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([columns]), "تکالیف");
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([[assignmentImportTemplateMarker(type)], ...ASSIGNMENT_IMPORT_GUIDE_LINES.map((line) => [line])]), "راهنما");
       const name = `assignment-${type}-v1.xlsx`;
       if (isNative()) { await saveNativeTemplate(name, new Uint8Array(XLSX.write(workbook, { type: "array", bookType: "xlsx" }) as ArrayBuffer)); setNotice("قالب ذخیره شد."); }
       else XLSX.writeFile(workbook, name);

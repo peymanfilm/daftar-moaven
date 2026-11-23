@@ -2,11 +2,20 @@
 // از ImportAssignmentsDialog جدا شده؛ فقط جابه‌جایی کد بدون تغییر رفتار.
 
 import * as XLSX from "xlsx";
-import { IMPORT_COLS, type ImportRowKey } from "@/lib/assignment-import";
+import type { ImportRowKey } from "@/lib/assignment-import";
+import {
+  ASSIGNMENT_IMPORT_COUNCIL_HEADERS,
+  ASSIGNMENT_IMPORT_GUIDE_LINES,
+  assignmentImportTemplateMarker,
+} from "@/lib/assignment-import-templates";
 
 export const TEMPLATE_SHEET = "تکالیف";
 /** شیت قالب قدیمی «ورود مصوبات» — برای سازگاری با فایل‌های قبلی هم پذیرفته می‌شود */
 export const LEGACY_SHEET = "مصوبات";
+/** نام فایل تمپلیت رسمی مصوبات شورا — همان فایل ارسالی کاربر */
+export const OFFICIAL_TEMPLATE_NAME = "assignment-council-v1.xlsx";
+/** مسیر تمپلیت رسمی در public — برای لینک دانلود مستقیم */
+export const OFFICIAL_TEMPLATE_PATH = "/templates/assignment-council-v1.xlsx";
 
 /** توضیح یک‌خطی هر ستون برای راهنمای درون‌دیالوگ و شیت راهنمای قالب */
 export const COL_GUIDE: Record<ImportRowKey, { req: boolean; hint: string; sample: string }> = {
@@ -19,8 +28,8 @@ export const COL_GUIDE: Record<ImportRowKey, { req: boolean; hint: string; sampl
   regDate: { req: true, hint: "تاریخ سند — شمسی با قالب ۱۴۰۵/۰۸/۲۴", sample: "۱۴۰۵/۰۸/۲۴" },
   deadlineDate: { req: true, hint: "تاریخ شمسی یا نسبی نسبت به تاریخ سند (۳ روز، ۲ هفته، ۱ ماه)", sample: "۱ هفته" },
   deadlineTime: { req: false, hint: "ساعت مهلت — خالی بماند تا ۱۲:۰۰ ثبت شود", sample: "۱۲:۰۰" },
-  executors: { req: true, hint: "نام سمت مدیرکل‌ها یا «دفتر»، جدا با «،» — باید با فهرست سیستم یکی باشد", sample: "مدیرکل پژوهش، دفتر" },
-  cc: { req: false, hint: "رونوشت‌ها — مثل مجریان، جدا با «،» (در ابلاغیه گیرندگان اقدام می‌شوند)", sample: "مدیرکل فناوری اطلاعات" },
+  executors: { req: true, hint: "نام سمت مدیرکل‌ها یا «دفتر» — چند مجری را با کاما جدا کنید: مدیرکل پژوهش، دفتر", sample: "مدیرکل پژوهش، دفتر" },
+  cc: { req: false, hint: "رونوشت‌ها — مثل مجریان با کاما جدا می‌شود (در ابلاغیه گیرندگان اقدام می‌شوند)", sample: "مدیرکل فناوری اطلاعات" },
   importance: { req: false, hint: "عادی، فوری، آنی و حائز اهمیت — خالی بماند تا عادی شود", sample: "فوری" },
   steps: { req: false, hint: "فقط مصوبه — مراحل اجرا، جدا با «،» یا «|»", sample: "مطالعهٔ اسناد|تدوین گزارش" },
   sender: { req: false, hint: "فقط مکاتبات — فرستنده نامه", sample: "سازمان برنامه و بودجه" },
@@ -29,26 +38,25 @@ export const COL_GUIDE: Record<ImportRowKey, { req: boolean; hint: string; sampl
   orderTime: { req: false, hint: "فقط دستور شفاهی — ساعت دستور؛ خالی بماند تا ۱۰:۰۰ ثبت شود", sample: "۱۰:۳۰" },
 };
 
-/** ساخت فایل قالب رسمی — هدر + شیت راهنما؛ ستون‌های تاریخ متنی تا اکسل تاریخ را تبدیل نکند */
+/**
+ * ساخت فایل تمپلیت رسمی — دقیقاً هم‌شکل فایل ارسالی (assignment-council-v1.xlsx):
+ * شیت «تکالیف» با ۹ ستون مصوبات شورا و شیت «راهنما» با خط مارکر + خطوط راهنما
+ * (شامل یادآوری جداسازی مجریان/رونوشت با کاما). ستون‌های تاریخ متنی می‌مانند تا
+ * اکسل تاریخ را تبدیل نکند.
+ */
 export function downloadTemplate() {
-  const header = (Object.keys(COL_GUIDE) as ImportRowKey[]).map((k) => IMPORT_COLS[k]);
-  const guideRows = (Object.keys(COL_GUIDE) as ImportRowKey[]).map((k) => [
-    IMPORT_COLS[k],
-    COL_GUIDE[k].req ? "الزامی" : "اختیاری",
-    COL_GUIDE[k].hint,
-    COL_GUIDE[k].sample,
-  ]);
+  const header = [...ASSIGNMENT_IMPORT_COUNCIL_HEADERS];
   const data = XLSX.utils.aoa_to_sheet([header]);
   data["!cols"] = header.map((h) => ({ wch: Math.max(14, h.length + 4) }));
   data["!views"] = [{ RTL: true }];
   const guide = XLSX.utils.aoa_to_sheet([
-    ["ستون", "الزام", "توضیح", "نمونه"],
-    ...guideRows,
+    [assignmentImportTemplateMarker("council")],
+    ...ASSIGNMENT_IMPORT_GUIDE_LINES.map((line) => [line]),
   ]);
-  guide["!cols"] = [{ wch: 22 }, { wch: 8 }, { wch: 60 }, { wch: 34 }];
+  guide["!cols"] = [{ wch: 72 }];
   guide["!views"] = [{ RTL: true }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, data, TEMPLATE_SHEET);
   XLSX.utils.book_append_sheet(wb, guide, "راهنما");
-  XLSX.writeFile(wb, "قالب-ورود-تکالیف.xlsx");
+  XLSX.writeFile(wb, OFFICIAL_TEMPLATE_NAME);
 }

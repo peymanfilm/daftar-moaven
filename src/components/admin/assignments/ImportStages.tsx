@@ -5,7 +5,7 @@
 // منطق خواندن فایل و ثبت (handleFile/submit) نزد دیالوگ اصلی می‌ماند و با props تزریق می‌شود.
 
 import { useRef } from "react";
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, RefreshCw } from "lucide-react";
 import { toFa } from "@/lib/format";
 import { DOC_TYPE_LABEL } from "@/lib/types";
 import {
@@ -15,7 +15,13 @@ import {
   type ImportRowKey,
   type RowBuildResult,
 } from "@/lib/assignment-import";
-import { COL_GUIDE, downloadTemplate } from "./importTemplate";
+import { COL_GUIDE, OFFICIAL_TEMPLATE_NAME, OFFICIAL_TEMPLATE_PATH, downloadTemplate } from "./importTemplate";
+
+/** ستون‌های تمپلیت رسمی شورا — برای نمایش چیپ‌ها بدون وابستگی به کلیدهای کامل */
+const OFFICIAL_COLUMNS = [
+  "موضوع", "عنوان جلسه", "متن مصوبه", "شرح اقدام مورد انتظار", "شماره مصوبه",
+  "تاریخ مصوبه", "مهلت اقدام", "مجریان", "رونوشت‌ها",
+];
 
 export interface ImportResultRow {
   index: number;
@@ -57,6 +63,47 @@ export function ImportPickStage({ onFile }: { onFile: (file: File) => void }) {
             if (f) void onFile(f);
           }}
         />
+      </div>
+
+      {/* تمپلیت رسمی — فایل ارسالی کاربر، آمادهٔ دانلود مستقیم */}
+      <div className="rounded-2xl border border-cprimary/30 bg-cprimary-soft/40 p-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cprimary text-white">
+            <FileSpreadsheet size={16} aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-extrabold text-ctext">تمپلیت رسمی مصوبات شورا</p>
+            <p className="text-[11.5px] font-semibold leading-5 text-cmuted">
+              مجریان و رونوشت‌ها را با کاما جدا کنید — نمونه: مدیرکل پژوهش، دفتر
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-1.5">
+            <a
+              href={OFFICIAL_TEMPLATE_PATH}
+              download={OFFICIAL_TEMPLATE_NAME}
+              className="flex min-h-[36px] items-center gap-1.5 rounded-xl bg-cprimary px-3 text-[12.5px] font-bold text-white transition-opacity hover:opacity-90"
+            >
+              <Download size={13} aria-hidden />
+              دانلود تمپلیت رسمی
+            </a>
+            <button
+              type="button"
+              onClick={downloadTemplate}
+              title="ساخت دوبارهٔ همین فایل در مرورگر"
+              className="flex min-h-[36px] items-center gap-1.5 rounded-xl border border-cborder bg-ccard px-3 text-[12.5px] font-bold text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
+            >
+              <RefreshCw size={13} aria-hidden />
+              ساخت دوباره
+            </button>
+          </div>
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {OFFICIAL_COLUMNS.map((c) => (
+            <span key={c} className="rounded-full border border-cborder bg-ccard px-2 py-0.5 text-[10.5px] font-bold text-cmuted">
+              {c}
+            </span>
+          ))}
+        </div>
       </div>
 
       {/* راهنمای ستون‌ها — همان قالب رسمی */}
