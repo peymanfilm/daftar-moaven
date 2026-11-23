@@ -64,18 +64,24 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
   return (
     <div className="flex min-h-dvh items-center justify-center bg-cbg-deep px-4 py-10" dir="rtl">
       <div className="w-full max-w-md">
-        {/* هدر برند — همان زبان سه‌بعدی صفحهٔ ورود اپ؛ یک هویت، یک ورود */}
+        {/* هدر برند — همان زبان برند صفحهٔ ورود اپ؛ یک هویت، یک ورود */}
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="logo-3d rounded-2xl">
+          <div className="brand-mark brand-rise rounded-2xl">
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-cborder bg-ccard text-cprimary">
               <ShieldAlert size={26} />
             </span>
           </div>
-          <h1 className="mt-3 text-[25px] font-extrabold text-ctext">کارساز</h1>
-          <p dir="ltr" className="wordmark-3d mt-1.5 text-[14px] select-none" aria-hidden="true">
+          <h1 className="brand-rise brand-rise-1 mt-3 text-[25px] font-black text-ctext">کارساز</h1>
+          <p
+            dir="ltr"
+            className="wordmark brand-rise brand-rise-2 mt-2 text-[12px] font-extrabold uppercase select-none"
+            aria-hidden="true"
+          >
             KARSAZ
           </p>
-          <p className="mt-1 text-[15px] font-bold text-csoft">پنل مدیریت دفتر معاونت</p>
+          <p className="brand-rise brand-rise-3 mt-1 text-[15px] font-bold text-csoft">
+            پنل مدیریت دفتر معاونت
+          </p>
           <p className="mt-1.5 text-[14px] leading-5 text-cmuted">
             مدیریت کاربران، رویدادها، تکالیف و تنظیمات سامانه
           </p>

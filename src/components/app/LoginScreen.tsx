@@ -92,26 +92,34 @@ export function LoginScreen() {
 
       {/* ستون محتوا: در موبایل با حاشیهٔ امن و در دسکتاپ وسط‌چین */}
       <div className="relative z-10 flex w-full flex-1 flex-col justify-center px-4 py-8 sm:px-6">
-        {/* هدر برند — ورود سه‌بعدی چرخان + شناوری ملایم */}
-        <div className="flex flex-col items-center pb-6">
-          <div className="logo-3d rounded-[1.6rem]">
+        {/* هدر برند — ورود پلکانی نرم، نشان با حلقهٔ مداری زنده */}
+        <div className="flex flex-col items-center pb-7">
+          <div className="brand-mark brand-rise rounded-[1.7rem]">
             <img
               src="/logo.png"
               alt="لوگوی کارساز"
-              width={84}
-              height={84}
-              className="h-[84px] w-[84px] object-contain"
+              width={80}
+              height={80}
+              className="h-[80px] w-[80px] rounded-[1.7rem] object-contain"
             />
           </div>
-          <h1 className="mt-3 text-[25px] font-extrabold text-ctext">کارساز</h1>
-          <p dir="ltr" className="wordmark-3d mt-1.5 text-[15px] select-none" aria-hidden="true">
+          <h1 className="brand-rise brand-rise-1 mt-4 text-[26px] font-black leading-tight text-ctext">
+            کارساز
+          </h1>
+          <p
+            dir="ltr"
+            className="wordmark brand-rise brand-rise-2 mt-2 text-[13px] font-extrabold uppercase select-none"
+            aria-hidden="true"
+          >
             KARSAZ
           </p>
-          <p className="mt-1.5 text-[14.5px] text-cmuted">برنامه‌ریزی هوشمند، بهره‌وری بیشتر</p>
+          <p className="brand-rise brand-rise-3 mt-2.5 text-[14.5px] leading-6 text-cmuted">
+            برنامه‌ریزی هوشمند، بهره‌وری بیشتر
+          </p>
         </div>
 
-        {/* کارت ورود — حداکثر ۴۲۰px و وسط‌چین */}
-        <div className="glass-card mx-auto w-full max-w-[420px] rounded-2xl px-5 py-6">
+        {/* کارت ورود — حداکثر ۴۲۰px، ورود پلکانی نرم */}
+        <div className="glass-card brand-rise brand-rise-2 mx-auto w-full max-w-[420px] rounded-3xl px-5 py-7">
           <h2 className="text-center text-[17.5px] font-bold">ورود به سامانه</h2>
           <p className="mt-1.5 text-center text-[13.5px] leading-5 text-cmuted">
             برای ادامه، نام کاربری و رمز عبور سازمانی خود را وارد کنید
