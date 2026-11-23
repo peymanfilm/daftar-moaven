@@ -8,9 +8,10 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // ثبت پلاگین محلی درگاه پیامک پیش از ساخت Bridge
+        // ثبت پلاگین‌های محلی پیش از ساخت Bridge
         registerPlugin(SmsGatewayPlugin.class);
         registerPlugin(TemplateFilePlugin.class);
+        registerPlugin(AppUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

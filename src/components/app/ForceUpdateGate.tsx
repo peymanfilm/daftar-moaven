@@ -6,21 +6,34 @@
 // هنگام اجرا و پس از هر بازگشت به اپ (resume)، نسخهٔ نصب‌شده با آخرین انتشار
 // دفتر (GET /api/app-version) مقایسه می‌شود:
 //  - قدیمی‌تر از حد مجاز → صفحهٔ تمام‌صفحهٔ غیرقابل‌بستن با دکمهٔ دانلود
-//  - فقط قدیمی‌تر از نسخهٔ جدید → بنر غیرمسدودکننده با «بعداً»
+//  - فقط قدیمی‌تر از نسخهٔ جدید → بنر غیرمسدودکننده با «بعداً» + پیام نان‌ تست
+// دانلود از داخل خود اپ انجام می‌شود (پلاگین محلی AppUpdater با نوار پیشرفت)
+// و پس از دانلود، نصب‌کنندهٔ اندروید خودکار باز می‌شود؛ اگر مجوز «نصب برنامه‌های
+// ناشناس» داده نشده باشد، صفحهٔ تنظیمات همان مجوز باز می‌شود. مسیر پشتیبان:
+// بازکردن لینک APK در مرورگر سیستم (الگوی قدیمی).
 // پس از نصب نسخهٔ جدید و بازکردن اپ، نسخهٔ نیتیو جدید خوانده می‌شود و گیت
 // خودکار رفع می‌شود — هیچ دکمهٔ دورزدن وجود ندارد.
 // خطای شبکه بحرانی نیست (fail-open)؛ در resume بعدی دوباره بررسی می‌شود.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDownToLine, Download, RefreshCw, ShieldAlert, Sparkles, X } from "lucide-react";
+import { toast } from "sonner";
+import { ArrowDownToLine, Download, ExternalLink, Loader2, RefreshCw, ShieldAlert, Sparkles, X } from "lucide-react";
 import {
   fetchAppRelease,
   getInstalledAppVersion,
   releaseStatusFor,
   type AppReleaseInfo,
 } from "@/lib/app-version";
+import {
+  canInstallInApp,
+  installUpdateInApp,
+  openInstallPermissionSettings,
+  type UpdateProgress,
+} from "@/lib/app-update-native";
 
 type Phase = "idle" | "checking" | "blocked" | "available" | "ok";
+
+const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
 
 export function ForceUpdateGate() {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -29,6 +42,20 @@ export function ForceUpdateGate() {
   const [recheck, setRecheck] = useState(false);
   const [softDismissed, setSoftDismissed] = useState(false);
   const installedRef = useRef<string | null>(null);
+  const prevPhaseRef = useRef<Phase>("idle");
+
+  // وضعیت دانلود/نصب درون‌اپ — بین بنر نرم و گیت اجباری مشترک است
+  const [dl, setDl] = useState<{
+    active: boolean;
+    percent: number;
+    received: number;
+    total: number;
+    opened: boolean;
+    permNeeded: boolean;
+    error: string | null;
+  }>({ active: false, percent: 0, received: 0, total: 0, opened: false, permNeeded: false, error: null });
+  const releaseRef = useRef<AppReleaseInfo | null>(null);
+  releaseRef.current = release;
 
   /** بررسی نسخه — silent یعنی پس‌زمینه‌ای (resume) بدون چرخاندن چرخنده */
   const check = useCallback(async (silent: boolean) => {
@@ -56,6 +83,14 @@ export function ForceUpdateGate() {
     if (st === "available") setSoftDismissed(false);
     setPhase(st);
     setRecheck(false);
+    // پیام «نسخهٔ جدید اومده» — فقط در گذار به وضعیت available، نه در هر resume
+    if (st === "available" && prevPhaseRef.current !== "available") {
+      toast.info(`نسخهٔ جدید اومده — ${rel.version}`, {
+        description: rel.notes ? rel.notes.split("\n")[0] : "برای دریافت از بنر بالای صفحه استفاده کنید",
+        duration: 8000,
+      });
+    }
+    prevPhaseRef.current = st;
   }, []);
 
   // بررسی هنگام اجرا
@@ -86,7 +121,31 @@ export function ForceUpdateGate() {
     };
   }, [check, installed]);
 
-  /** دانلود نسخهٔ جدید — لینک APK با مرورگر سیستم باز می‌شود (الگوی پروژه) */
+  /** دانلود و نصب از داخل خود اپ — با نوار پیشرفت؛ پشتیبان: مرورگر سیستم */
+  const startInstall = useCallback(async () => {
+    const url = releaseRef.current?.apkUrl;
+    if (!url || dl.active) return;
+    setDl({ active: true, percent: 0, received: 0, total: 0, opened: false, permNeeded: false, error: null });
+    try {
+      const result = await installUpdateInApp(url, (p: UpdateProgress) => {
+        setDl((prev) => ({ ...prev, percent: p.percent, received: p.received, total: p.total }));
+      });
+      if (result === "permission-needed") {
+        setDl({ active: false, percent: 0, received: 0, total: 0, opened: false, permNeeded: true, error: null });
+        await openInstallPermissionSettings();
+        toast.info("اجازهٔ نصب را بدهید و دوباره «دریافت» را بزنید");
+        return;
+      }
+      setDl((prev) => ({ ...prev, active: false, percent: 100, opened: true }));
+      toast.success("نصب‌کنندهٔ اندروید باز شد — نصب را تأیید کنید");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "دانلود ناموفق بود";
+      setDl({ active: false, percent: 0, received: 0, total: 0, opened: false, permNeeded: false, error: message });
+      toast.error(message);
+    }
+  }, [dl.active]);
+
+  /** پشتیبان: باز کردن لینک APK در مرورگر سیستم */
   const openDownload = () => {
     if (release?.apkUrl) window.open(release.apkUrl, "_blank");
   };
@@ -95,38 +154,83 @@ export function ForceUpdateGate() {
   if (phase === "idle" || phase === "checking" || phase === "ok") return null;
   if (phase === "available" && softDismissed) return null;
 
+  /** نوار پیشرفت مشترک دانلود درون‌اپ */
+  const progressView = (
+    <div className="min-w-0 flex-1">
+      <p className="text-[13px] font-extrabold text-ctext">
+        دانلود نسخهٔ {release?.version} — <span className="num">{dl.percent}</span>٪
+      </p>
+      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-ccard2">
+        <div
+          className="h-full rounded-full bg-cprimary transition-[width] duration-300"
+          style={{ width: `${Math.max(4, dl.percent)}%` }}
+        />
+      </div>
+      <p className="num mt-1 text-[11px] text-cmuted">
+        {dl.total > 0 ? `${mb(dl.received)} از ${mb(dl.total)} مگابایت` : "در حال اتصال…"}
+      </p>
+    </div>
+  );
+
+  /** دکمهٔ اصلی دانلود — درون‌اپ با پیشرفت، یا پشتیبان مرورگر در وب */
+  const actionButton = canInstallInApp() ? (
+    dl.opened ? (
+      <span className="flex h-8 shrink-0 items-center gap-1 rounded-xl border border-csuccess/50 bg-csuccess/10 px-3 text-[12px] font-bold text-csuccess">
+        نصب‌کننده باز شد
+      </span>
+    ) : (
+      <button
+        type="button"
+        onClick={() => void startInstall()}
+        disabled={dl.active}
+        className="flex h-8 shrink-0 items-center gap-1 rounded-xl bg-cprimary px-3 text-[12.5px] font-bold text-white transition-transform active:scale-95 disabled:opacity-70"
+      >
+        {dl.active ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Download size={13} aria-hidden />}
+        دریافت
+      </button>
+    )
+  ) : (
+    <button
+      type="button"
+      onClick={openDownload}
+      className="flex h-8 shrink-0 items-center gap-1 rounded-xl bg-cprimary px-3 text-[12.5px] font-bold text-white transition-transform active:scale-95"
+    >
+      <Download size={13} aria-hidden />
+      دریافت
+    </button>
+  );
+
   // ---------------- بنر نرم: به‌روزرسانی در دسترس (غیرمسدودکننده) ----------------
   if (phase === "available") {
     return (
       <div
         role="status"
-        className="fixed inset-x-0 top-0 z-[9998] flex items-center gap-2 border-b border-cborder bg-ccard2 px-4 py-2.5"
+        className="fixed inset-x-0 top-0 z-[9998] border-b border-cborder bg-ccard2 px-4 py-2.5"
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary" aria-hidden>
-          <Sparkles size={15} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-extrabold text-ctext">به‌روزرسانی در دسترس — نسخهٔ {release?.version}</p>
-          <p className="truncate text-[11.5px] text-cmuted">
-            نسخهٔ نصب‌شده: {installed} {release?.notes ? `— ${release.notes.split("\n")[0]}` : ""}
-          </p>
+        <div className="flex items-center gap-2">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary" aria-hidden>
+            <Sparkles size={15} />
+          </span>
+          {dl.active ? (
+            progressView
+          ) : (
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-extrabold text-ctext">به‌روزرسانی در دسترس — نسخهٔ {release?.version}</p>
+              <p className="truncate text-[11.5px] text-cmuted">
+                {dl.error ? dl.error : `نسخهٔ نصب‌شده: ${installed} ${release?.notes ? `— ${release.notes.split("\n")[0]}` : ""}`}
+              </p>
+            </div>
+          )}
+          {!dl.active && actionButton}
+          <button
+            type="button"
+            onClick={() => setSoftDismissed(true)}
+            aria-label="بستن اعلان به‌روزرسانی"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-cmuted transition-colors hover:text-ctext"
+          >
+            <X size={15} aria-hidden />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={openDownload}
-          className="flex h-8 shrink-0 items-center gap-1 rounded-xl bg-cprimary px-3 text-[12.5px] font-bold text-white transition-transform active:scale-95"
-        >
-          <Download size={13} aria-hidden />
-          دریافت
-        </button>
-        <button
-          type="button"
-          onClick={() => setSoftDismissed(true)}
-          aria-label="بستن اعلان به‌روزرسانی"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-cmuted transition-colors hover:text-ctext"
-        >
-          <X size={15} aria-hidden />
-        </button>
       </div>
     );
   }
@@ -174,16 +278,59 @@ export function ForceUpdateGate() {
           </div>
         )}
 
-        {/* عمل‌ها — دانلود (مرورگر سیستم) و بررسی دوباره */}
+        {/* دانلود درون‌اپ — نوار پیشرفت یا دکمهٔ شروع */}
         <div className="mt-5 space-y-2">
+          {dl.active ? (
+            <div className="rounded-2xl border border-cprimary/40 bg-cprimary-soft px-4 py-3.5">
+              <p className="text-[13px] font-extrabold text-ctext">
+                در حال دانلود — <span className="num">{dl.percent}</span>٪
+              </p>
+              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-ccard">
+                <div
+                  className="h-full rounded-full bg-cprimary transition-[width] duration-300"
+                  style={{ width: `${Math.max(4, dl.percent)}%` }}
+                />
+              </div>
+              <p className="num mt-1.5 text-[11px] text-cmuted">
+                {dl.total > 0 ? `${mb(dl.received)} از ${mb(dl.total)} مگابایت` : "در حال اتصال…"}
+              </p>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void startInstall()}
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-cprimary text-[14.5px] font-extrabold text-white transition-transform active:scale-95"
+            >
+              <ArrowDownToLine size={17} aria-hidden />
+              دانلود و نصب از خود برنامه
+            </button>
+          )}
+          {dl.opened && (
+            <p className="rounded-2xl border border-csuccess/40 bg-csuccess/[0.07] px-3.5 py-2.5 text-center text-[12px] font-bold leading-5 text-csuccess">
+              نصب‌کنندهٔ اندروید باز شد — تأیید را بزنید و پس از نصب، برنامه را دوباره باز کنید.
+            </p>
+          )}
+          {dl.permNeeded && (
+            <p className="rounded-2xl border border-cwarn/40 bg-cwarn/[0.07] px-3.5 py-2.5 text-center text-[12px] font-bold leading-5 text-cwarn">
+              مجوز «نصب برنامه‌های ناشناس» لازم است — صفحهٔ تنظیمات باز شد؛ اجازه را بدهید و دوباره تلاش کنید.
+            </p>
+          )}
+          {dl.error && (
+            <p className="rounded-2xl border border-cdanger/40 bg-cdanger/[0.07] px-3.5 py-2.5 text-center text-[12px] font-bold leading-5 text-cdanger">
+              {dl.error} — می‌توانید دوباره تلاش کنید یا از مرورگر دانلود کنید.
+            </p>
+          )}
+
+          {/* پشتیبان: دانلود با مرورگر سیستم */}
           <button
             type="button"
             onClick={openDownload}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-cprimary text-[14.5px] font-extrabold text-white transition-transform active:scale-95"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-cborder bg-ccard2 text-[12.5px] font-bold text-cmuted transition-colors hover:text-ctext"
           >
-            <ArrowDownToLine size={17} aria-hidden />
-            دانلود نسخهٔ جدید
+            <ExternalLink size={14} aria-hidden />
+            یا دانلود با مرورگر سیستم
           </button>
+
           <button
             type="button"
             onClick={() => void check(false)}

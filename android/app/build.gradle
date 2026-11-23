@@ -8,8 +8,8 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "ir.karsaz.app"
-        versionCode 12
-        versionName "1.8.0"
+        versionCode 1102
+        versionName "1.8.2"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -19,8 +19,18 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // KARSAZ_SIGNING
+    signingConfigs {
+        release {
+            storeFile file("release.jks")
+            storePassword "karsaz-ci-store"
+            keyAlias "karsaz"
+            keyPassword "karsaz-ci-store"
+        }
+    }
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

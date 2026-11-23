@@ -1,0 +1,31 @@
+// تزریق آینهٔ Aliyun Maven به همهٔ ماژول‌ها (شامل buildscript پلاگین‌ها)
+//
+// در شبکه‌هایی که mavenCentral محدودکننده است (HTTP 429 روی IP مشترک) یا فیلتر
+// می‌شود، دانلود وابستگی‌های AGP/Kotlin شکست می‌خورد. این اسکریپت با
+// `--init-script` repos آینه را «پیش از» مخزن‌های اصلی اضافه می‌کند؛ اگر آینه
+// چیزی را نداشت Gradle سراغ google()/mavenCentral می‌رود — بی‌ضرر برای CI.
+//
+// استفاده:
+//   ./gradlew assembleRelease --init-script ../scripts/android-mirror.init.gradle
+
+allprojects {
+    buildscript {
+        repositories {
+            maven { url 'https://maven.aliyun.com/repository/public' }
+            maven { url 'https://maven.aliyun.com/repository/google' }
+        }
+    }
+    repositories {
+        maven { url 'https://maven.aliyun.com/repository/public' }
+        maven { url 'https://maven.aliyun.com/repository/google' }
+    }
+}
+
+rootProject {
+    buildscript {
+        repositories {
+            maven { url 'https://maven.aliyun.com/repository/public' }
+            maven { url 'https://maven.aliyun.com/repository/google' }
+        }
+    }
+}

@@ -8,6 +8,8 @@
 //
 //   • READ_CONTACTS — انتخاب مهمانان بیرونی از دفترچهٔ گوشی
 //     (@capacitor-community/contacts در DeviceContactsSheet)
+//   • REQUEST_INSTALL_PACKAGES — نصب به‌روزرسانی از داخل خود اپ
+//     (پلاگین محلی AppUpdater)
 // ============================================================================
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -25,6 +27,7 @@ if (!existsSync(manifestPath)) {
 const REQUIRED_PERMISSIONS = [
   "android.permission.READ_CONTACTS",
   "android.permission.WRITE_CONTACTS",
+  "android.permission.REQUEST_INSTALL_PACKAGES",
 ];
 
 let manifest = readFileSync(manifestPath, "utf8");

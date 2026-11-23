@@ -64,7 +64,12 @@ const nextConfig: NextConfig = {
   // ---------------------------------------------------------------------------
   ...(isStaticExport
     ? { output: "export" as const, trailingSlash: true, images: { unoptimized: true } }
-    : { output: "standalone" as const }),
+    : {
+        output: "standalone" as const,
+        // فایل نسخهٔ فعال اپ موبایل — خوانده‌شده در runtime توسط /api/app-version
+        // باید همراه خروجی standalone کپی شود وگرنه fallback فایل در سرور پیدا نمی‌شود
+        outputFileTracingIncludes: { "/api/app-version": ["./config/app-release.json"] },
+      }),
   // در بیلد استاتیک فقط .tsx/.jsx به‌عنوان route شناسایی می‌شوند (بدون route.ts)
   // خروجی استاتیک نمی‌تواند Route Handler داشته باشد، پس پسوند ts از pageExtensions حذف می‌شود
   // تا پوشهٔ src/app/api/**\/route.ts هرگز به‌عنوان route شناسایی نشود.

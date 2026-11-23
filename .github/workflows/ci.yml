@@ -276,7 +276,7 @@ jobs:
       - name: Stamp APK version (versionCode = 1000 + run number)
         run: |
           set -euo pipefail
-          VER="1.8.1"
+          VER="1.8.2"
           CODE="$((1000 + ${{ github.run_number }}))"
           echo "APK_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
           sed -i -E "s/( *)versionCode[ ]+[0-9]+/\\1versionCode ${CODE}/" android/app/build.gradle
@@ -405,7 +405,7 @@ jobs:
       - name: Produce single final APK file
         run: |
           set -euo pipefail
-          VER="1.8.1"
+          VER="1.8.2"
           cp android/app/build/outputs/apk/release/app-release.apk "Karsaz-${VER}.apk"
           ls -lh "Karsaz-${VER}.apk"
 
@@ -419,11 +419,11 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.8.1
-          name: Karsaz 1.8.1
+          tag_name: v1.8.2
+          name: Karsaz 1.8.2
           body: |
             ساخته‌شدهٔ خودکار توسط GitHub Actions — APK امضاشده و نصب‌پذیر.
-            نسخه: 1.8.1 — versionCode: ${{ env.APK_VERSION_CODE || 1002 }}
+            نسخه: 1.8.2 — versionCode: ${{ env.APK_VERSION_CODE || 1002 }}
             کامیت: ${{ github.sha }}
           files: Karsaz-*.apk
           fail_on_unmatched_files: true

@@ -4,6 +4,13 @@
 // دفتر از تب «تنظیمات» پنل، همان نسخه را با لینک دانلود منتشر می‌کند.
 // اپ موبایل هنگام اجرا و پس از هر resume نسخهٔ فعال را می‌خواند و اگر
 // قدیمی‌تر از حد مجاز باشد، گیت به‌روزرسانی اجباری نشان می‌دهد.
+//
+// منبع نسخهٔ فعال: اول پایگاه‌داده (انتشار از پنل)، و اگر هیچ ردیف فعالی
+// نبود، فایل پیکربندی داخل مخزن config/app-release.json — تا انتشار نسخهٔ
+// جدید بدون وابستگی خارجی، صرفاً با آپدیت همین فایل در پروژه هم ممکن باشد.
+
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 
 import { prisma } from "@/lib/db";
 import type { AppReleasePublishInput } from "@/server/validators";
@@ -42,9 +49,40 @@ export async function publishAppRelease(
   });
 }
 
-/** نسخهٔ فعال فعلی — مبنای گیت به‌روزرسانی اپ */
+/** نسخهٔ فعال از فایل پیکربندی مخزن — bootstrap تا پیش از نخستین انتشار از پنل */
+async function releaseFromFile(): Promise<AppReleaseRow | null> {
+  try {
+    const raw = await readFile(resolve(process.cwd(), "config/app-release.json"), "utf8");
+    const cfg = JSON.parse(raw) as {
+      version?: string;
+      minVersion?: string;
+      apkUrl?: string;
+      notes?: string;
+      force?: boolean;
+      publishedAt?: string;
+    };
+    if (!cfg.version || !cfg.apkUrl) return null;
+    return {
+      id: "config-file",
+      version: cfg.version,
+      minVersion: cfg.minVersion ?? "0.0.0",
+      apkUrl: cfg.apkUrl,
+      notes: cfg.notes ?? "",
+      force: cfg.force ?? false,
+      active: true,
+      publishedAt: cfg.publishedAt ? new Date(cfg.publishedAt) : new Date(0),
+      publishedByName: "config/app-release.json",
+    };
+  } catch {
+    return null; // فایل نبود یا نامعتبر بود — بی‌صدا مثل «نسخه‌ای منتشر نشده»
+  }
+}
+
+/** نسخهٔ فعال فعلی — اول پایگاه‌داده، سپس فایل پیکربندی پروژه؛ مبنای گیت به‌روزرسانی اپ */
 export async function getActiveAppRelease(): Promise<AppReleaseRow | null> {
-  return prisma.appRelease.findFirst({ where: { active: true }, orderBy: { publishedAt: "desc" } });
+  const row = await prisma.appRelease.findFirst({ where: { active: true }, orderBy: { publishedAt: "desc" } });
+  if (row) return row;
+  return releaseFromFile();
 }
 
 /** تاریخچهٔ انتشارها — فقط برای پنل مدیریت */
