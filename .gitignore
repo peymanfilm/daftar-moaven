@@ -147,3 +147,12 @@ node_modules_*/
 # کلید امضا در مخزن خصوصی نگه داشته می‌شود (رمز در اسکریپت‌های همان مخزن است)
 !android/app/release.jks
 !android/keystore.properties
+
+# session tooling / SDK archives — never commit (the 377MB incident)
+scripts/host/
+scripts/sdk-zips/
+scripts/tmp-cfg/
+scripts/*.log
+*.tar.gz
+*.tar.gz.part-*
+prisma/dev.db
