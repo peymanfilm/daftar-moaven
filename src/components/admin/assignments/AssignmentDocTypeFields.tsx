@@ -9,15 +9,13 @@ import { type Dispatch, type SetStateAction } from "react";
 import { CalendarDays } from "lucide-react";
 import {
   DOC_TYPE_LABEL,
-  IMPORTANCE_LABEL,
   type DocType,
-  type Importance,
 } from "@/lib/types";
 import { DOC_FIELD } from "@/lib/constants";
 import { fmtJFull } from "@/lib/jalali";
 import { AdminInput } from "../ui";
 import { TimeField } from "../TimeField";
-import { DOC_TYPE_ICON, IMPORTANCE_DOT } from "./create/doc-types";
+import { DOC_TYPE_ICON } from "./create/doc-types";
 import { dateButtonClass, labelCls, errCls } from "./create/form-classes";
 
 export function AssignmentDocTypeFields({
@@ -40,8 +38,6 @@ export function AssignmentDocTypeFields({
   regDate,
   orderTime,
   setOrderTime,
-  importance,
-  setImportance,
 }: {
   docType: DocType;
   setDocType: Dispatch<SetStateAction<DocType>>;
@@ -62,8 +58,6 @@ export function AssignmentDocTypeFields({
   regDate: string;
   orderTime: string;
   setOrderTime: Dispatch<SetStateAction<string>>;
-  importance: Importance;
-  setImportance: Dispatch<SetStateAction<Importance>>;
 }) {
   return (
     <>
@@ -223,33 +217,6 @@ export function AssignmentDocTypeFields({
         </div>
       )}
 
-      {/* درجه اهمیت — کاشی‌های کلیکی به‌جای کمبوباکس */}
-      <div>
-        <span className={labelCls}>درجه اهمیت</span>
-        <div role="radiogroup" aria-label="درجه اهمیت" className="grid grid-cols-3 gap-2">
-          {(Object.entries(IMPORTANCE_LABEL) as [Importance, string][]).map(([k, v]) => {
-            const on = importance === k;
-            return (
-              <button
-                key={k}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setImportance(k)}
-                className={
-                  "flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border px-2 py-2 text-[13px] font-extrabold transition-colors " +
-                  (on
-                    ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
-                    : "border-cborder bg-ccard2 text-cmuted hover:border-cprimary/40 hover:text-csoft")
-                }
-              >
-                <span className={"h-2 w-2 shrink-0 rounded-full " + IMPORTANCE_DOT[k]} aria-hidden />
-                {v}
-              </button>
-            );
-          })}
-        </div>
-      </div>
     </>
   );
 }

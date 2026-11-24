@@ -41,7 +41,7 @@ import { MemoSection } from "./NewAssignmentMemoSection";
 import { CouncilDetailsSection } from "./NewAssignmentCouncilSection";
 import { CorrSection } from "./NewAssignmentCorrSection";
 import { ExecutorsSection } from "./NewAssignmentExecutorsSection";
-import { DeadlineSection, ExpectedActionSection, ImportanceSection } from "./NewAssignmentDeadlineSection";
+import { DeadlineSection, ExpectedActionSection } from "./NewAssignmentDeadlineSection";
 import { NewAssignmentPickers } from "./NewAssignmentPickers";
 import { SummarySheet } from "./NewAssignmentSummary";
 import { CouncilSessionBatchSection, type CouncilSessionBatchHandle } from "./CouncilSessionBatchSection";
@@ -77,7 +77,7 @@ export function NewAssignmentOverlay({
 
   const todayKey = dateToKey(new Date());
 
-  const { editingFull, storeEditing } = useEditingAssignmentDetail(assignments, editId);
+  const { editingFull, storeEditing, editingError } = useEditingAssignmentDetail(assignments, editId);
   const editing = editingFull ?? storeEditing;
 
   // بازمقداردهی فرم پس از رسیدن جزئیات — یک‌بار؛ فیلدهای غایب در ردیف فهرست را هم پوشش می‌دهد
@@ -183,7 +183,7 @@ export function NewAssignmentOverlay({
   const isCouncil = docType === "council";
   // مصوبهٔ جدید — شیوهٔ جلسه‌محور (هم‌تراز با وب): مشخصات جلسه یک‌بار، تک‌تک مصوبات
   // در همان فرم، ثبت نهایی یک‌باره (تراکنش اتمیک). ویرایش مصوبه با فرم تکی قبلی ادامه دارد.
-  const batchCouncil = !editing && isCouncil;
+  const batchCouncil = isCouncil && (!editing || editing.docType === "council");
   const batchRef = useRef<CouncilSessionBatchHandle>(null);
   const [batchBusy, setBatchBusy] = useState(false);
   // عنوان نهایی تکلیف — در مصوبه: موضوع مصوبه اگر پر باشد، وگرنه عنوان جلسه (رفتار پیشین)
@@ -288,6 +288,17 @@ export function NewAssignmentOverlay({
     }
   };
 
+  if (editId && !editingFull) {
+    return (
+      <div className="flex h-full flex-col bg-cbg">
+        <NewAssignmentHeader onDone={onDone} editing={storeEditing} />
+        <p role={editingError ? "alert" : undefined} className="p-4 text-center text-cmuted">
+          {editingError ? "دریافت جزئیات تکلیف ناموفق بود؛ لطفاً دوباره تلاش کنید." : "در حال دریافت جزئیات تکلیف…"}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="slide-in flex h-full flex-col bg-cbg">
       <NewAssignmentHeader onDone={onDone} editing={editing} />
@@ -299,10 +310,10 @@ export function NewAssignmentOverlay({
         )}
 
         {/* نوع دستور */}
-        <DocTypeSelectorSection
+        {!(editing && isCouncil) && <DocTypeSelectorSection
           docType={docType} setDocType={setDocType} setLetterNo={setLetterNo}
           setDocContext={setDocContext} clearError={clearError}
-        />
+        />}
 
         {/* موضوع — در مصوبهٔ جدید، فرم جلسه‌محور همهٔ بخش‌های تکی را جایگزین می‌کند */}
         {batchCouncil ? (
@@ -310,6 +321,7 @@ export function NewAssignmentOverlay({
             ref={batchRef}
             candidates={candidates}
             councilTitles={councilTitles}
+            editing={editingFull ?? undefined}
             onDone={onDone}
             onBusyChange={setBatchBusy}
           />
@@ -367,9 +379,6 @@ export function NewAssignmentOverlay({
           setMainDgIds={setMainDgIds} setCcDgIds={setCcDgIds} clearError={clearError} errors={errors}
         />
 
-        {/* درجه اهمیت */}
-        <ImportanceSection importance={importance} setImportance={setImportance} />
-
         {/* مهلت اقدام — یک باکس فشرده: گزینه‌های سریع + تاریخ/ساعت در یک ردیف */}
         <DeadlineSection
           deadlineQuick={deadlineQuick} quickDeadline={quickDeadline} setQuickDeadline={setQuickDeadline}
@@ -390,8 +399,9 @@ export function NewAssignmentOverlay({
       {/* دکمه ابلاغ ثابت — در فرم جلسه، ثبت مستقیم از همین دکمه انجام می‌شود */}
       <SubmitBar
         submit={batchCouncil ? () => batchRef.current?.submit() : submit}
-        canSubmit={batchCouncil ? true : canSubmit}
+        canSubmit={batchCouncil ? !editId || Boolean(editingFull) : canSubmit}
         sending={batchCouncil ? batchBusy : sending}
+        editing={Boolean(editing)}
       />
 
       {/* برگه‌های انتخاب */}
@@ -408,7 +418,7 @@ export function NewAssignmentOverlay({
       {/* برگه پیش‌نمایش پیش از ارسال */}
       <SummarySheet
         summaryOpen={summaryOpen} setSummaryOpen={setSummaryOpen} sending={sending} confirmSend={confirmSend}
-        docType={docType} finalTitle={finalTitle} importance={importance} field={field} letterNo={letterNo}
+        docType={docType} finalTitle={finalTitle} field={field} letterNo={letterNo}
         regDateKey={regDateKey} orderMin={orderMin} deadlineDateKey={deadlineDateKey} deadlineMin={deadlineMin}
         docContext={docContext} isCouncil={isCouncil} followUpDateKey={followUpDateKey} councilText={councilText}
         councilPlanTitle={councilPlanTitle} councilSteps={councilSteps} mainDgIds={mainDgIds} ccDgIds={ccDgIds}

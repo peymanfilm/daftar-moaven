@@ -3,11 +3,11 @@
 // تب «تکالیف» داشبورد موبایل — از OverviewScreen جدا شده (طرح تقسیم).
 // فقط نمایش است؛ داده‌ها و کنش‌ها از مؤلفهٔ اصلی با همان نام‌های محلی قبلی می‌آیند.
 
-import { AlertTriangle, BarChart3, CheckCircle2, ClipboardList } from "lucide-react";
+import { BarChart3, CheckCircle2, ClipboardList } from "lucide-react";
 import { toFa } from "@/lib/format";
 import type { Assignment, DocType } from "@/lib/types";
 import { C } from "./constants";
-import type { ImportanceRow, StatusDistRow, TypeDistRow } from "./data";
+import type { StatusDistRow, TypeDistRow } from "./data";
 import { BarRow, SectionHead } from "./parts";
 
 type TasksTabProps = {
@@ -16,14 +16,12 @@ type TasksTabProps = {
   maxType: number;
   byStatus: StatusDistRow[];
   maxStatus: number;
-  byImportance: ImportanceRow[];
-  assignments: Assignment[];
   avgDays: number | null;
   onOpenCat: (cat: DocType) => void;
 };
 
 export function TasksTab({
-  live, byType, maxType, byStatus, maxStatus, byImportance, assignments, avgDays, onOpenCat,
+  live, byType, maxType, byStatus, maxStatus, avgDays, onOpenCat,
 }: TasksTabProps) {
   return (
     <>
@@ -64,17 +62,6 @@ export function TasksTab({
                       : C.warn
                 }
               />
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="rounded-2xl border border-cborder bg-ccard p-4">
-        <SectionHead icon={AlertTriangle} color={C.danger} title="اهمیت تکالیف" subtitle="ترکیب کل تکالیف بر پایهٔ سطح اهمیت" />
-        <ul className="mt-2.5 space-y-1">
-          {byImportance.map((row) => (
-            <li key={row.key}>
-              <BarRow label={row.label} value={row.count} total={Math.max(1, assignments.length)} color={row.color} />
             </li>
           ))}
         </ul>

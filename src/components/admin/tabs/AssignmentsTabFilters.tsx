@@ -8,15 +8,13 @@ import { Search, SlidersHorizontal } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 import {
   ASSIGNMENT_STATUS_LABEL,
-  IMPORTANCE_LABEL,
   type AssignmentStatus,
   type DocType,
-  type Importance,
 } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
 import { toFa } from "@/lib/format";
 import { AdminSelect } from "../ui";
-import { CAT_LABEL, CAT_ORDER, type ImportanceFilter, type StatusFilter } from "./AssignmentsTabMeta";
+import { CAT_LABEL, CAT_ORDER, type AssignmentSort, type StatusFilter } from "./AssignmentsTabMeta";
 
 export function AssignmentsTabFilters({
   query,
@@ -27,14 +25,14 @@ export function AssignmentsTabFilters({
   clearFilters,
   status,
   setStatus,
-  importance,
-  setImportance,
   assignee,
   setAssignee,
   range,
   setRange,
   sort,
   setSort,
+  sortDir,
+  setSortDir,
   users,
   docType,
   setDocType,
@@ -47,30 +45,30 @@ export function AssignmentsTabFilters({
   clearFilters: () => void;
   status: StatusFilter;
   setStatus: Dispatch<SetStateAction<StatusFilter>>;
-  importance: ImportanceFilter;
-  setImportance: Dispatch<SetStateAction<ImportanceFilter>>;
   assignee: string;
   setAssignee: Dispatch<SetStateAction<string>>;
   range: "" | "week" | "month" | "overdue" | "dueSoon";
   setRange: Dispatch<SetStateAction<"" | "week" | "month" | "overdue" | "dueSoon">>;
-  sort: "deadline" | "created" | "priority";
-  setSort: Dispatch<SetStateAction<"deadline" | "created" | "priority">>;
+  sort: AssignmentSort;
+  setSort: Dispatch<SetStateAction<AssignmentSort>>;
+  sortDir: "asc" | "desc";
+  setSortDir: Dispatch<SetStateAction<"asc" | "desc">>;
   users: ServerUser[];
   docType: DocType | "";
   setDocType: Dispatch<SetStateAction<DocType | "">>;
 }) {
   return (
     <>
-        <div className="space-y-3 border-b border-cborder px-4 py-3">
+        <div className="space-y-3 border-b border-cborder bg-ccard2/30 px-4 py-4">
           <div className="flex flex-wrap items-center gap-2">
-          <div className="flex min-w-[180px] flex-1 items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2">
+          <div className="field-shell flex min-h-11 min-w-[180px] flex-1 items-center gap-2 rounded-xl border border-cborder bg-ccard px-3 py-2">
             <Search size={15} className="shrink-0 text-cmuted" />
             <input
               value={query}
               aria-label="جست‌وجو در تکالیف"
               onChange={(e) => setQuery(e.target.value)}
               placeholder="جست‌وجوی موضوع، شماره، زمینه یا نام مجری..."
-              className="w-full bg-transparent text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
+              className="w-full min-w-0 border-0 bg-transparent p-0 text-[14px] font-semibold outline-none placeholder:text-cmuted/70"
             />
           </div>
           <button type="button" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} aria-controls="assignment-filters" className="flex min-h-11 items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 text-sm font-bold text-ctext hover:border-cprimary">
@@ -92,20 +90,6 @@ export function AssignmentsTabFilters({
               </option>
             ))}
           </AdminSelect>
-          <AdminSelect
-            value={importance}
-            aria-label="فیلتر اهمیت"
-            onChange={(e) => setImportance(e.target.value as ImportanceFilter)}
-            className="w-full"
-          >
-            <option value="">همهٔ اهمیت‌ها</option>
-            {(Object.keys(IMPORTANCE_LABEL) as Importance[]).map((i) => (
-              <option key={i} value={i}>
-                {IMPORTANCE_LABEL[i]}
-              </option>
-            ))}
-          </AdminSelect>
-
           <AdminSelect
             value={assignee}
             onChange={(e) => setAssignee(e.target.value)}
@@ -136,20 +120,26 @@ export function AssignmentsTabFilters({
 
           <AdminSelect
             value={sort}
-            onChange={(e) => setSort(e.target.value as typeof sort)}
+            onChange={(e) => { const value = e.target.value as AssignmentSort; setSort(value); setSortDir(value === "created" ? "desc" : "asc"); }}
             className="w-full"
             aria-label="مرتب‌سازی"
           >
             <option value="deadline">مرتب‌سازی: مهلت</option>
             <option value="created">مرتب‌سازی: جدیدترین</option>
-            <option value="priority">مرتب‌سازی: اولویت</option>
+            <option value="title">مرتب‌سازی: موضوع</option>
+            <option value="status">مرتب‌سازی: وضعیت</option>
+            <option value="progress">مرتب‌سازی: پیشرفت</option>
+          </AdminSelect>
+          <AdminSelect value={sortDir} onChange={(event) => setSortDir(event.target.value as "asc" | "desc")} aria-label="جهت مرتب‌سازی" className="w-full">
+            <option value="asc">ترتیب صعودی</option>
+            <option value="desc">ترتیب نزولی</option>
           </AdminSelect>
           </div>
         </div>
 
         {/* دسته‌های تکالیف — چهار docType واقعی مدل داده */}
         <div
-          className="flex flex-wrap gap-2 border-b border-cborder px-4 py-2.5"
+          className="flex flex-wrap gap-2 border-b border-cborder px-4 py-3"
           role="group"
           aria-label="دسته‌های تکالیف"
         >

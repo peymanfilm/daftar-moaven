@@ -26,7 +26,6 @@ import {
   type Assignment,
 } from "@/lib/types";
 import type { ServerUser } from "@/lib/endpoints";
-import { IMPORTANCE_STYLE } from "@/lib/constants";
 import { deadlineChipClass, deadlineInfo, minutesToDeadline } from "@/lib/deadlines";
 import { fmtJDate } from "@/lib/jalali";
 import { fmtStamp, toFa } from "@/lib/format";
@@ -221,21 +220,13 @@ function FollowUpCard({
   busy: boolean;
   onRemind: (a: Assignment) => void;
 }) {
-  const imp = IMPORTANCE_STYLE[a.importance];
   const dl = deadlineInfo(a, now);
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-cborder bg-ccard2 p-3.5">
-      <span className="absolute inset-y-0 right-0 w-1" style={{ background: imp.color }} aria-hidden />
 
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-[15.5px] font-bold leading-6 text-ctext">{a.title}</h3>
-        <span
-          className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold"
-          style={{ background: imp.soft, color: imp.color }}
-        >
-          {imp.label}
-        </span>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">

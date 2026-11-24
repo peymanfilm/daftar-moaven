@@ -156,7 +156,7 @@ export async function updateAssignment(
       ...(council
         ? {
             councilDoc: a.councilDoc
-              ? { update: councilDocData(council, a.councilDoc.context ?? docContext) }
+              ? { update: councilDocData(council, docContext ?? a.councilDoc.context) }
               : { create: councilDocData(council, docContext) },
             ...(councilProgress(council) !== null ? { progress: councilProgress(council)! } : {}),
           }
@@ -204,7 +204,7 @@ export async function updateAssignment(
                 },
               },
             }
-          : docChanged && relKey === "councilDoc"
+          : docChanged && relKey === "councilDoc" && !council
             ? { councilDoc: { update: { context: docContext !== undefined ? docContext : a.councilDoc!.context } } }
             : docChanged && relKey === "memoDoc" && !circular
               ? { memoDoc: { update: { context: docContext !== undefined ? docContext : a.memoDoc!.context } } }

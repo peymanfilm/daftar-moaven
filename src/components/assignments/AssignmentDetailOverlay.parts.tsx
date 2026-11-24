@@ -13,7 +13,7 @@ import { addDaysKey, dateToKey, diffDaysKeys } from "@/lib/jalali";
 import { deadlineInfo } from "@/lib/deadlines";
 import { usePersonLookup } from "@/hooks/use-people";
 import { MemoPlanSection } from "@/components/assignments/MemoPlanSection";
-import { AttachmentsSection, FollowUpsSection } from "./AssignmentExtras";
+import { FollowUpsSection } from "./AssignmentFollowUps";
 import { CircularRecipientsSection } from "./CircularRecipientsSection";
 import { AssignmentTimeline } from "./AssignmentTimeline";
 import { DetailHeader } from "./DetailHeader";
@@ -191,8 +191,6 @@ export function DetailView({
         {/* مستندات و پیگیری‌ها — فقط برای ذی‌نفعان تکلیف (سرور هم همین را اعمال می‌کند) */}
         {role !== null && (
           <>
-            {/* ویرایش مستندات = مجوز assignments.update (گیت سرور پیوست‌ها) */}
-            <AttachmentsSection assignmentId={a.id} canEdit={actions?.canUpdate ?? false} />
             <FollowUpsSection assignmentId={a.id} canWrite={actions?.canUpdate ?? false} />
           </>
         )}

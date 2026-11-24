@@ -61,10 +61,12 @@ export function SubmitBar({
   submit,
   canSubmit,
   sending,
+  editing = false,
 }: {
   submit: () => void;
   canSubmit: boolean;
   sending: boolean;
+  editing?: boolean;
 }) {
   return (
     <div
@@ -80,7 +82,7 @@ export function SubmitBar({
         }
       >
         <Send size={17} className="-scale-x-100" aria-hidden />
-        ثبت و ابلاغ دستور به کارتابل مدیران
+        {editing ? "ذخیرهٔ تغییرات" : "ثبت و ابلاغ دستور به کارتابل مدیران"}
       </button>
     </div>
   );

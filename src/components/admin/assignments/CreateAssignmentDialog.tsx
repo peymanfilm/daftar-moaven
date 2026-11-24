@@ -74,7 +74,7 @@ export function CreateAssignmentDialog({
     editing?.mainDgIds?.length ? editing.mainDgIds : editing ? [editing.mainDgId] : [],
   );
   const [ccDgIds, setCcDgIds] = useState<string[]>(editing?.ccDgIds ?? []);
-  const [importance, setImportance] = useState<Importance>(editing?.importance ?? "normal");
+  const [importance] = useState<Importance>(editing?.importance ?? "normal");
   // در ویرایش، گزینهٔ سریع offset ندارد — مهلت ذخیره‌شده تا انتخاب صریح کاربر دست‌نخورده می‌ماند
   const [deadlineDate, setDeadlineDate] = useState(editing?.deadlineDateKey ?? addDaysKey(todayKey, 7));
   const [quickDeadline, setQuickDeadline] = useState<string | null>(editing ? null : "۱ هفته");
@@ -109,7 +109,7 @@ export function CreateAssignmentDialog({
   const isCouncil = docType === "council";
   // مصوبهٔ جدید — شیوهٔ جلسه‌محور: مشخصات جلسه یک‌بار، تک‌تک مصوبات در همان فرم،
   // ثبت نهایی یک‌باره (تراکنش اتمیک). ویرایش مصوبه با فرم تکی قبلی ادامه دارد.
-  const batchCouncil = !editing && isCouncil;
+  const batchCouncil = isCouncil && (!editing || editing.docType === "council");
   const batchRef = useRef<CouncilSessionBatchHandle>(null);
   const [batchBusy, setBatchBusy] = useState(false);
 
@@ -212,7 +212,7 @@ export function CreateAssignmentDialog({
           <>
             <AdminButton onClick={onClose}>انصراف</AdminButton>
             <AdminButton tone="primary" busy={batchBusy} onClick={() => batchRef.current?.submit()}>
-              ثبت مصوبات جلسه
+              {editing ? "ذخیرهٔ تغییرات" : "ثبت مصوبات جلسه"}
             </AdminButton>
           </>
         ) : (
@@ -229,17 +229,18 @@ export function CreateAssignmentDialog({
         /* مصوبهٔ جدید — فرم جلسه‌محور: مشخصات جلسه یک‌بار، تک‌تک مصوبات به‌صورت کارت،
            ثبت نهایی یک‌باره با دکمهٔ فوتر. مهلت فقط تاریخ (بدون ساعت) و بدون درجه اهمیت. */
         <div className="space-y-4">
-          <AssignmentDocTypeChooser
+          {!editing && <AssignmentDocTypeChooser
             docType={docType}
             setDocType={setDocType}
             setLetterNo={setLetterNo}
             setDocContext={setDocContext}
             clearError={clearError}
-          />
+          />}
           <CouncilSessionBatchForm
             ref={batchRef}
             users={users}
             councilTitles={councilTitles}
+            editing={editing}
             onDone={onDone}
             onBusyChange={setBatchBusy}
           />
@@ -274,8 +275,6 @@ export function CreateAssignmentDialog({
             regDate={regDate}
             orderTime={orderTime}
             setOrderTime={setOrderTime}
-            importance={importance}
-            setImportance={setImportance}
           />
 
           {/* مصوبه — جزئیات اختیاری (متن مصوبه + مراحل اجرا) جمع‌شده تا فرم اصلی کوتاه بماند */}

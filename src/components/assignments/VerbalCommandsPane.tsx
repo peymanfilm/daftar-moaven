@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { hasAnyPerm } from "@/lib/menu-registry";
 import { useMe, usePersonLookup } from "@/hooks/use-people";
-import { IMPORTANCE_LABEL, type DocType } from "@/lib/types";
+import { type DocType } from "@/lib/types";
 import { queryAssignments, verbalStateOf, averageHandlingDaysForVerbal, type AssignmentQuery } from "@/lib/assignment-query";
 import { dateToKey, diffDaysKeys, fmtJDate } from "@/lib/jalali";
 import { toFa, fmtTime } from "@/lib/format";
@@ -48,7 +48,6 @@ export function VerbalCommandsPane({
     const rf = initialRf ?? readRf();
     return rf === "open" || rf === "in_progress" || rf === "completed" || rf === "late" ? rf : "all";
   });
-  const [importanceFilter, setImportanceFilter] = useState<string>(""); // "" = همه
   const [dg, setDg] = useState<string>(() => initialDg ?? readDg() ?? "");
   const [view, setView] = useState<"cards" | "table">("cards");
 
@@ -60,7 +59,6 @@ export function VerbalCommandsPane({
         if (!a.verbal) return false;
         if (!inPeriod(a, period, todayKey)) return false;
         if (stateFilter !== "all" && verbalStateOf(a, now) !== stateFilter) return false;
-        if (importanceFilter && a.importance !== importanceFilter) return false;
         if (dg && a.mainDgId !== dg) return false;
         return true;
       })
@@ -74,18 +72,18 @@ export function VerbalCommandsPane({
           (diffDaysKeys(b.deadlineDateKey, todayKey) * 1440 + b.deadlineMin)
         );
       });
-  }, [assignments, q, period, stateFilter, importanceFilter, dg, now, todayKey]);
+  }, [assignments, q, period, stateFilter, dg, now, todayKey]);
 
   // شاخص‌ها — بدون فیلتر وضعیت (کلیک چیپ فقط وضعیت را تغییر می‌دهد)
   const stats = useMemo(() => {
     const base: AssignmentQuery = { q: q || undefined, docType: "verbal" as const, includeArchived: true };
     const rows = queryAssignments(assignments, base, now).filter(
-      (a) => a.verbal && inPeriod(a, period, todayKey) && (!importanceFilter || a.importance === importanceFilter) && (!dg || a.mainDgId === dg),
+      (a) => a.verbal && inPeriod(a, period, todayKey) && (!dg || a.mainDgId === dg),
     );
     const c: Record<Exclude<StateFilter, "all">, number> = { open: 0, in_progress: 0, completed: 0, late: 0 };
     for (const a of rows) c[verbalStateOf(a, now) as Exclude<StateFilter, "all">] += 1;
     return c;
-  }, [assignments, q, period, importanceFilter, dg, now, todayKey]);
+  }, [assignments, q, period, dg, now, todayKey]);
 
   // توزیع بر اساس مسئول اجرا
   const byOwner = useMemo(() => {
@@ -129,7 +127,6 @@ export function VerbalCommandsPane({
       "تاریخ صدور",
       "ساعت صدور",
       "مسئول اجرا",
-      "فوریت",
       "مهلت اقدام",
       "وضعیت",
       "تاریخ تکمیل",
@@ -145,7 +142,6 @@ export function VerbalCommandsPane({
         fmtJDate(a.verbal?.issueDateKey ?? a.regDateKey),
         fmtTime(a.verbal?.issueTime ?? 0),
         personById(a.mainDgId).name,
-        IMPORTANCE_LABEL[a.importance],
         fmtJDate(a.deadlineDateKey),
         st === "late" ? "تأخیر" : st === "completed" ? "تکمیل‌شده" : st === "in_progress" ? "در حال انجام" : "باز",
         a.closedDateKey ? fmtJDate(a.closedDateKey) : "",
@@ -169,10 +165,9 @@ export function VerbalCommandsPane({
     setQ("");
     setPeriod("all");
     setStateFilter("all");
-    setImportanceFilter("");
     setDg("");
   };
-  const hasFilter = q.trim() || period !== "all" || stateFilter !== "all" || importanceFilter || dg;
+  const hasFilter = q.trim() || period !== "all" || stateFilter !== "all" || dg;
 
   const rows: AssignmentRowSpec[] = useMemo(
     () =>
@@ -249,20 +244,6 @@ export function VerbalCommandsPane({
               }
             >
               {p.label}
-            </button>
-          ))}
-          {(["normal", "urgent", "critical"] as const).map((imp) => (
-            <button
-              key={imp}
-              type="button"
-              onClick={() => setImportanceFilter((prev) => (prev === imp ? "" : imp))}
-              aria-pressed={importanceFilter === imp}
-              className={
-                "shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-bold transition-all active:scale-95 " +
-                (importanceFilter === imp ? "border-cprimary bg-cprimary text-white" : "border-cborder bg-ccard2 text-csoft")
-              }
-            >
-              {IMPORTANCE_LABEL[imp]}
             </button>
           ))}
           {hasFilter && (

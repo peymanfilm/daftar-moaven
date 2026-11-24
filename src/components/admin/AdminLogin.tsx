@@ -81,7 +81,7 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
           </label>
           <div
             dir="ltr"
-            className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors focus-within:border-cprimary focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-cprimary/35"
+            className="field-shell flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors"
           >
             <User size={17} className="shrink-0 text-cmuted" />
             <input
@@ -104,7 +104,7 @@ export function AdminLogin({ onLoggedIn }: { onLoggedIn: (me: ServerUser) => voi
           </label>
           <div
             dir="ltr"
-            className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors focus-within:border-cprimary focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-cprimary/35"
+            className="field-shell flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 transition-colors"
           >
             <Lock size={17} className="shrink-0 text-cmuted" />
             <input

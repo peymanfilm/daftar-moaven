@@ -14,11 +14,10 @@ import {
 } from "lucide-react";
 import {
   ASSIGNMENT_STATUS_LABEL,
-  IMPORTANCE_LABEL,
   DOC_TYPE_LABEL,
   type Assignment,
 } from "@/lib/types";
-import { DOC_FIELD, IMPORTANCE_STYLE } from "@/lib/constants";
+import { DOC_FIELD } from "@/lib/constants";
 import type { ServerUser } from "@/lib/endpoints";
 import { dateToKey, fmtJDate } from "@/lib/jalali";
 import { fmtTime, fmtStamp, toFa } from "@/lib/format";
@@ -48,7 +47,6 @@ export function AssignmentDetailDialog({
   for (const u of users) byId[u.id] = u.name;
 
   const field = DOC_FIELD[a.docType];
-  const imp = IMPORTANCE_STYLE[a.importance];
   const cc = a.ccDgIds.map((id, i) => byId[id] ?? a.ccDgNames?.[i] ?? id);
   // مجریان چندگانه — نام زمان ثبت برای مجری حذف‌شده هم حفظ می‌شود
   const executors = (a.mainDgIds?.length ? a.mainDgIds : [a.mainDgId]).map((id, i) => {
@@ -59,12 +57,6 @@ export function AssignmentDetailDialog({
   return (
     <AdminDialog open wide onClose={onClose} title="شناسنامهٔ تکلیف" subtitle={a.title}>
       <div className="flex flex-wrap items-center gap-2">
-        <span
-          className="rounded-full px-2.5 py-1 text-[12.5px] font-bold"
-          style={{ background: imp.soft, color: imp.color }}
-        >
-          {IMPORTANCE_LABEL[a.importance]}
-        </span>
         <Badge tone={a.status === "archived" ? "neutral" : a.status === "active" ? "primary" : "warn"}>
           {ASSIGNMENT_STATUS_LABEL[a.status]}
         </Badge>

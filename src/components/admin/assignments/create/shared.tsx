@@ -34,11 +34,11 @@ export function RoleChip({
       aria-label={`${label} — نقش فعلی: ${stateLabel}؛ با لمس، نقش بعدی اعمال می‌شود`}
       title={stateLabel}
       className={
-        "flex min-h-[38px] max-w-full cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[12.5px] font-bold transition-colors " +
+        "flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[12.5px] font-bold transition-colors " +
         cls
       }
     >
-      <Avatar name={avatarName} color={color} src={photo ?? undefined} size={20} />
+      <Avatar name={avatarName} color={color} src={photo ?? undefined} size={30} />
       <span className="truncate">{text}</span>
     </button>
   );

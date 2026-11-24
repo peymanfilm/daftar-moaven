@@ -16,7 +16,8 @@ export interface AssignmentListFilter {
   to?: string;
   /** واحد سازمانی = عنوان سازمانی مسئول اصلی */
   unit?: string;
-  sort?: "deadline" | "created" | "priority";
+  sort?: "deadline" | "created" | "priority" | "title" | "status" | "progress";
+  sortDir?: "asc" | "desc";
   overdue?: boolean;
   dueSoon?: boolean;
   includeArchived?: boolean;

@@ -1,36 +1,17 @@
 "use client";
 
-// فهرست تکالیف تب تکالیف — حالت بارگذاری/خالی، کارت‌های موبایل، جدول دسکتاپ
-// و صفحه‌بندی سمت سرور. از AssignmentsTab به‌صورت مکانیکی منتقل شده است
-// (شناسه‌ها دست‌نخورده).
-
-import { ClipboardList, MoreHorizontal, Pencil } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, ChevronLeft, ClipboardList, MoreHorizontal, Pencil } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
-import {
-  ASSIGNMENT_STATUS_LABEL,
-  DOC_TYPE_LABEL,
-  IMPORTANCE_LABEL,
-  type Assignment,
-} from "@/lib/types";
+import { ASSIGNMENT_STATUS_LABEL, DOC_TYPE_LABEL, type Assignment } from "@/lib/types";
 import { deadlineInfo } from "@/lib/deadlines";
 import { fmtJDate } from "@/lib/jalali";
-import { ProgressRing } from "@/components/shared/ProgressRing";
-import { AdminButton, AdminPagination, Badge, EmptyState, TableWrap, Td, Th } from "../ui";
-import { DOC_TYPE_ICON, PAGE_SIZE, STATUS_TONE } from "./AssignmentsTabMeta";
+import { toFa } from "@/lib/format";
+import { AdminPagination, Badge, EmptyState } from "../ui";
+import { STATUS_TONE, type AssignmentSort } from "./AssignmentsTabMeta";
 
 export function AssignmentsTabRows({
-  loading,
-  rows,
-  filterCount,
-  query,
-  clearFilters,
-  now,
-  meta,
-  setPage,
-  menuTarget,
-  setMenuTarget,
-  openDetail,
-  openEdit,
+  loading, rows, filterCount, query, clearFilters, now, meta, setPage,
+  menuTarget, setMenuTarget, openDetail, openEdit, pageSize, setPageSize, sort, sortDir, onSort,
 }: {
   loading: boolean;
   rows: Assignment[];
@@ -40,142 +21,113 @@ export function AssignmentsTabRows({
   now: number;
   meta: { page: number; pageSize: number; total: number; hasMore: boolean };
   setPage: Dispatch<SetStateAction<number>>;
+  pageSize: number;
+  setPageSize: Dispatch<SetStateAction<number>>;
+  sort: AssignmentSort;
+  sortDir: "asc" | "desc";
+  onSort: (key: AssignmentSort) => void;
   menuTarget: Assignment | null;
   setMenuTarget: Dispatch<SetStateAction<Assignment | null>>;
-  openDetail: (a: Assignment) => Promise<void>;
-  openEdit: (a: Assignment) => Promise<void>;
+  openDetail: (assignment: Assignment) => Promise<void>;
+  openEdit: (assignment: Assignment) => Promise<void>;
 }) {
+  if (loading) return <EmptyState icon={<ClipboardList size={20} />} title="در حال بارگذاری تکالیف..." />;
+  if (rows.length === 0) return (
+    <div className="text-center">
+      <EmptyState icon={<ClipboardList size={20} />} title="تکلیفی یافت نشد" />
+      {(filterCount > 0 || query) && <button type="button" onClick={clearFilters} className="mb-5 text-sm font-bold text-cprimary">پاک‌کردن فیلترها و نمایش همه</button>}
+    </div>
+  );
+
   return (
-        loading ? (
-          <EmptyState icon={<ClipboardList size={20} />} title="در حال بارگذاری تکالیف..." />
-        ) : rows.length === 0 ? (
-          <div className="text-center"><EmptyState icon={<ClipboardList size={20} />} title="تکلیفی یافت نشد" />{(filterCount > 0 || query) && <button type="button" onClick={clearFilters} className="mb-5 text-sm font-bold text-cprimary">پاک‌کردن فیلترها و نمایش همه</button>}</div>
-        ) : (
-          <>
-          <div className="space-y-2 p-3 md:hidden">
-            {rows.map((a) => {
-              const TypeIcon = DOC_TYPE_ICON[a.docType];
-              const dl = deadlineInfo(a, new Date(now));
-              return (
-                <div key={a.id} className="rounded-2xl border border-cborder bg-ccard2/40">
-                  <button type="button" onClick={() => void openDetail(a)} className="w-full p-4 text-right focus-visible:outline-2 focus-visible:outline-cprimary">
-                    <div className="flex items-start gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary"><TypeIcon size={18} /></span>
-                      <span className="min-w-0 flex-1"><span className="block font-bold text-ctext">{a.title}</span><span className="mt-1 block text-xs text-cmuted">{DOC_TYPE_LABEL[a.docType]} {a.letterNo && <span className="num"> · {a.letterNo}</span>}</span></span>
-                      <ProgressRing value={a.progress} size={48} stroke={4} />
-                    </div>
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                      <Badge tone={STATUS_TONE[a.status]}>{ASSIGNMENT_STATUS_LABEL[a.status]}</Badge>
-                      <Badge tone={a.importance === "critical" ? "danger" : a.importance === "urgent" ? "warn" : "neutral"}>{IMPORTANCE_LABEL[a.importance]}</Badge>
-                      <span className="num mr-auto text-xs text-csoft">{fmtJDate(a.deadlineDateKey)}{a.status !== "archived" && ` · ${dl.text}`}</span>
-                    </div>
+    <>
+      <div className="space-y-3 p-4 lg:hidden">
+        {rows.map((assignment, index) => {
+          const deadline = deadlineInfo(assignment, new Date(now));
+          return (
+            <article key={assignment.id} className="overflow-hidden rounded-2xl border border-cborder bg-ccard">
+              <button type="button" onClick={() => void openDetail(assignment)} className="block w-full p-4 text-right transition-colors hover:bg-cprimary-soft/30">
+                <span className="flex items-start gap-3">
+                  <span className="num flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft font-bold text-cprimary">{toFa((meta.page - 1) * meta.pageSize + index + 1)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-extrabold leading-6 text-ctext">{assignment.title}</span>
+                    <span className="mt-1 block text-xs text-cmuted">{DOC_TYPE_LABEL[assignment.docType]} <span className="num">· {assignment.letterNo}</span></span>
+                  </span>
+                  <ChevronLeft size={18} className="mt-1 shrink-0 text-cmuted" aria-hidden />
+                </span>
+                <span className="mt-4 flex flex-wrap items-center gap-2">
+                  <Badge tone={STATUS_TONE[assignment.status]}>{ASSIGNMENT_STATUS_LABEL[assignment.status]}</Badge>
+                  <span className="num mr-auto flex items-center gap-1 text-xs text-csoft"><CalendarDays size={14} aria-hidden />{fmtJDate(assignment.deadlineDateKey)}</span>
+                </span>
+                <span className="mt-4 flex items-center gap-3 text-xs text-cmuted">
+                  <span>پیشرفت</span><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-ccard2"><span className="block h-full rounded-full bg-cprimary" style={{ width: `${Math.max(0, Math.min(100, assignment.progress))}%` }} /></span>
+                  <span className="num font-bold text-csoft">{toFa(assignment.progress)}٪</span>
+                </span>
+                {assignment.status !== "archived" && <span className="mt-2 block text-xs text-cmuted">{deadline.text}</span>}
+              </button>
+              <div className="flex justify-end gap-2 border-t border-cborder px-4 py-2">
+                <button type="button" onClick={() => void openEdit(assignment)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-csoft hover:bg-ccard2"><Pencil size={15} aria-hidden /> ویرایش</button>
+                <button type="button" onClick={() => setMenuTarget(assignment)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-cprimary hover:bg-cprimary-soft"><MoreHorizontal size={17} aria-hidden /> اقدامات</button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      <div className="hidden overflow-x-auto px-4 pb-4 lg:block">
+        <table className="w-full min-w-[850px] border-separate border-spacing-y-2 text-right">
+          <thead>
+            <tr className="text-center text-[14px] font-bold text-csoft">
+              <th scope="col" className="px-4 py-3">ردیف</th>
+              {([
+                ["title", "تکلیف / سند"], ["status", "وضعیت"],
+                ["deadline", "مهلت اقدام"], ["progress", "پیشرفت"],
+              ] as const).map(([key, label]) => (
+                <th key={key} scope="col" className="px-3 py-3" aria-sort={sort === key ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
+                  <button type="button" onClick={() => onSort(key)} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 transition-colors hover:bg-cprimary-soft hover:text-cprimary">
+                    {label}
+                    {sort === key ? (sortDir === "asc" ? <ArrowUp size={15} aria-hidden /> : <ArrowDown size={15} aria-hidden />) : <ArrowUpDown size={15} className="text-cmuted" aria-hidden />}
                   </button>
-                  <div className="flex justify-end gap-2 border-t border-cborder px-3 py-2">
-                    <AdminButton tone="ghost" onClick={() => void openEdit(a)}><Pencil size={14} /> ویرایش</AdminButton>
-                    <AdminButton tone="ghost" onClick={() => setMenuTarget(a)}><MoreHorizontal size={16} /> اقدامات</AdminButton>
-                  </div>
-                </div>
+                </th>
+              ))}
+              <th scope="col" className="px-4 py-3">عملیات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((assignment, index) => {
+              const deadline = deadlineInfo(assignment, new Date(now));
+              const progress = Math.max(0, Math.min(100, assignment.progress));
+              return (
+                <tr key={assignment.id} onClick={() => void openDetail(assignment)} className="cursor-pointer bg-ccard2/50 transition-colors hover:bg-cprimary-soft/40">
+                  <td className="num rounded-r-xl border-y border-r border-cborder px-4 py-4 text-sm font-bold text-cmuted">{toFa((meta.page - 1) * meta.pageSize + index + 1)}</td>
+                  <td className="border-y border-cborder px-4 py-4">
+                    <div className="flex min-w-[240px] items-center gap-3">
+                      <span className="min-w-0">
+                        <button type="button" onClick={(event) => { event.stopPropagation(); void openDetail(assignment); }} className="block max-w-[440px] whitespace-normal break-words text-right text-sm font-extrabold leading-6 text-ctext hover:text-cprimary">{assignment.title}</button>
+                        <span className="mt-1.5 block text-xs font-medium text-cmuted">{DOC_TYPE_LABEL[assignment.docType]} <span className="num">· {assignment.letterNo}</span></span>
+                      </span>
+                    </div>
+                  </td>
+                  <td className="border-y border-cborder px-4 py-4"><Badge tone={STATUS_TONE[assignment.status]}>{ASSIGNMENT_STATUS_LABEL[assignment.status]}</Badge></td>
+                  <td className="border-y border-cborder px-4 py-4"><span className="num block whitespace-nowrap text-sm font-bold text-csoft">{fmtJDate(assignment.deadlineDateKey)}</span>{assignment.status !== "archived" && <span className={"mt-1.5 block whitespace-nowrap text-xs font-bold " + (deadline.tone === "late" ? "text-cdanger" : deadline.tone === "soon" ? "text-cwarn" : "text-cmuted")}>{deadline.text}</span>}</td>
+                  <td className="border-y border-cborder px-4 py-4"><div className="min-w-[100px]"><span className="num block text-xs font-bold text-csoft">{toFa(assignment.progress)}٪</span><span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-cborder"><span className="block h-full rounded-full bg-cprimary" style={{ width: `${progress}%` }} /></span></div></td>
+                  <td className="rounded-l-xl border-y border-l border-cborder px-4 py-4"><div className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}><button type="button" onClick={() => void openEdit(assignment)} className="flex h-10 w-10 items-center justify-center rounded-xl border border-cborder bg-ccard text-csoft hover:border-cprimary hover:text-cprimary" aria-label={`ویرایش ${assignment.title}`}><Pencil size={16} aria-hidden /></button><button type="button" onClick={() => setMenuTarget(menuTarget?.id === assignment.id ? null : assignment)} className="flex h-10 w-10 items-center justify-center rounded-xl border border-cborder bg-ccard text-csoft hover:border-cprimary hover:text-cprimary" aria-label={`اقدام‌های ${assignment.title}`}><MoreHorizontal size={18} aria-hidden /></button></div></td>
+                </tr>
               );
             })}
-          </div>
-          <div className="hidden md:block">
-          <TableWrap>
-            <thead>
-              <tr>
-                <Th>موضوع</Th>
-                <Th>نوع سند</Th>
-                <Th>شماره</Th>
-                <Th>اهمیت</Th>
-                <Th>مهلت</Th>
-                <Th>پیشرفت</Th>
-                <Th>وضعیت</Th>
-                <Th>عملیات</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((a) => {
-                const dl = deadlineInfo(a, new Date(now));
-                return (
-                  <tr key={a.id} onClick={() => void openDetail(a)} className="cursor-pointer transition-colors hover:bg-ccard2/40">
-                    <Td className="max-w-[340px]">
-                      <span className="flex items-center gap-2">
-                        <span
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cprimary-soft text-cprimary"
-                          aria-hidden
-                        >
-                          {(() => {
-                            const TypeIcon = DOC_TYPE_ICON[a.docType];
-                            return <TypeIcon size={14} />;
-                          })()}
-                        </span>
-                        <button type="button" onClick={(event) => { event.stopPropagation(); void openDetail(a); }} className="block min-w-0 flex-1 truncate text-right font-bold focus-visible:outline-2 focus-visible:outline-cprimary">{a.title}</button>
-                      </span>
-                    </Td>
-                    <Td className="text-csoft">{DOC_TYPE_LABEL[a.docType]}</Td>
-                    <Td>
-                      <span dir="ltr" className="num block text-left text-[13.5px] text-csoft">
-                        {a.letterNo}
-                      </span>
-                    </Td>
-                    <Td>
-                      <Badge
-                        tone={a.importance === "critical" ? "danger" : a.importance === "urgent" ? "warn" : "neutral"}
-                      >
-                        {IMPORTANCE_LABEL[a.importance]}
-                      </Badge>
-                    </Td>
-                    <Td>
-                      <span className="num block text-[13.5px] text-csoft">{fmtJDate(a.deadlineDateKey)}</span>
-                      {a.status !== "archived" && (
-                        <span
-                          className={
-                            "num text-[12px] font-bold " +
-                            (dl.tone === "late"
-                              ? "text-cdanger"
-                              : dl.tone === "soon"
-                                ? "text-cwarn"
-                                : "text-csuccess")
-                          }
-                        >
-                          {dl.text}
-                        </span>
-                      )}
-                    </Td>
-                    <Td>
-                      <ProgressRing value={a.progress} size={46} stroke={4} />
-                    </Td>
-                    <Td>
-                      <Badge tone={STATUS_TONE[a.status]}>{ASSIGNMENT_STATUS_LABEL[a.status]}</Badge>
-                    </Td>
-                    <Td>
-                      <div className="flex items-center justify-end gap-1.5" onClick={(event) => event.stopPropagation()}>
-                        <AdminButton
-                          tone="ghost"
-                          className="px-2 py-1 text-[13px]"
-                          onClick={() => void openEdit(a)}
-                        >
-                          <Pencil size={13} />
-                          ویرایش
-                        </AdminButton>
-                        <button
-                          type="button"
-                          onClick={(event) => { event.stopPropagation(); setMenuTarget(menuTarget?.id === a.id ? null : a); }}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-cborder bg-ccard2 text-csoft transition-colors hover:border-cprimary/50 hover:text-cprimary"
-                          aria-label="اقدام‌های تکلیف"
-                        >
-                          <MoreHorizontal size={14} />
-                        </button>
-                      </div>
-                    </Td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </TableWrap>
-          </div>
-          {/* صفحه‌بندی سمت سرور — total از شمارش کل مجموعهٔ فیلترشده */}
-          <AdminPagination page={meta.page} pageSize={PAGE_SIZE} total={meta.total} onPageChange={setPage} />
-        </>
-        )
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cborder px-4 pt-4">
+        <label className="flex items-center gap-2 text-sm font-bold text-csoft">
+          تعداد در هر صفحه
+          <select value={pageSize} onChange={(event) => { setPage(1); setPageSize(Number(event.target.value)); }} className="num rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-ctext" aria-label="تعداد تکالیف در هر صفحه">
+            {[10, 25, 50, 100].map((size) => <option key={size} value={size}>{toFa(size)}</option>)}
+          </select>
+        </label>
+        <span className="num text-sm text-cmuted">نمایش {toFa((meta.page - 1) * meta.pageSize + 1)} تا {toFa((meta.page - 1) * meta.pageSize + rows.length)} از {toFa(meta.total)} مورد</span>
+      </div>
+      <AdminPagination page={meta.page} pageSize={meta.pageSize} total={meta.total} onPageChange={setPage} />
+    </>
   );
 }

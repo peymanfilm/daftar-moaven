@@ -14,11 +14,12 @@ export function Avatar({
   ring?: string;
   src?: string;
 }) {
+  const displaySize = size <= 30 ? Math.round(size * 1.2) : size;
   if (src) {
     return (
       <div
         className="relative shrink-0 overflow-hidden rounded-full bg-ccard2 select-none"
-        style={{ width: size, height: size, border: ring ? `2px solid ${ring}` : "none" }}
+        style={{ width: displaySize, height: displaySize, border: ring ? `2px solid ${ring}` : "none" }}
         aria-hidden
       >
         { }
@@ -37,9 +38,9 @@ export function Avatar({
     <div
       className="relative flex shrink-0 items-center justify-center rounded-full font-bold text-white select-none"
       style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.34,
+        width: displaySize,
+        height: displaySize,
+        fontSize: displaySize * 0.34,
         background: color, // رنگ تخت — بدون گرادیان و بدون سایه
         border: ring ? `2px solid ${ring}` : "none",
       }}

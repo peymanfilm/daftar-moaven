@@ -22,6 +22,8 @@ import { Avatar } from "@/components/app/Avatar";
 import { JalaliDatePicker } from "@/components/app/Pickers";
 import { QUICK_DEADLINE_LABELS, quickDeadlineKey } from "./new/doc-types";
 import type { Candidate, RoleState } from "./new-assignment-meta";
+import type { Assignment } from "@/lib/types";
+import { updateCouncilFromSession } from "./council-edit";
 
 /** دسترسی SubmitBar اورلی به ثبت فرم */
 export interface CouncilSessionBatchHandle {
@@ -62,21 +64,27 @@ export const CouncilSessionBatchSection = forwardRef<
     /** نامندهای مجری/رونوشت — مدیرکل‌های فعال + دفتر (از اورلی می‌آید) */
     candidates: Candidate[];
     councilTitles: string[];
+    editing?: Assignment;
     onDone: () => void;
     onBusyChange?: (busy: boolean) => void;
   }
->(function CouncilSessionBatchSection({ candidates, councilTitles, onDone, onBusyChange }, ref) {
+>(function CouncilSessionBatchSection({ candidates, councilTitles, editing, onDone, onBusyChange }, ref) {
   const todayKey = dateToKey(new Date());
   const refresh = useApp((s) => s.refresh);
 
-  const [sessionTitle, setSessionTitle] = useState("");
-  const [sessionDateKey, setSessionDateKey] = useState(todayKey);
-  const [resolutions, setResolutions] = useState<ResDraft[]>([newRes(todayKey)]);
+  const [sessionTitle, setSessionTitle] = useState(editing?.docContext || editing?.council?.authority || "");
+  const [sessionDateKey, setSessionDateKey] = useState(editing?.council?.adoptedDateKey ?? editing?.regDateKey ?? todayKey);
+  const [resolutions, setResolutions] = useState<ResDraft[]>([editing ? {
+    ...newRes(todayKey), subject: editing.council?.subject || editing.title,
+    text: editing.council?.text || editing.expectedAction,
+    executors: editing.mainDgIds?.length ? editing.mainDgIds : [editing.mainDgId],
+    cc: editing.ccDgIds ?? [], deadlineDate: editing.deadlineDateKey, quick: null,
+  } : newRes(todayKey)]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pickSessionDate, setPickSessionDate] = useState(false);
   const [deadlinePickerFor, setDeadlinePickerFor] = useState<string | null>(null);
   const [sessionLocked, setSessionLocked] = useState(false);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(resolutions[0].id);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
 
   const clearError = (key: string) =>
@@ -189,6 +197,13 @@ export const CouncilSessionBatchSection = forwardRef<
 
     onBusyChange?.(true);
     try {
+      if (editing) {
+        await updateCouncilFromSession(editing, sessionTitle, sessionDateKey, resolutions[0]);
+        await refresh({ silent: true });
+        toast.success("مصوبه ویرایش شد");
+        onDone();
+        return;
+      }
       const result = await apiPost<CouncilSessionResult>("/api/assignments/council-session", {
         sessionTitle: sessionTitle.trim(),
         sessionDateKey,
@@ -584,14 +599,14 @@ export const CouncilSessionBatchSection = forwardRef<
           );
         })}
 
-        <button
+        {!editing && <button
           type="button"
           onClick={addRes}
           className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-dashed border-cborder bg-ccard2 text-[14px] font-extrabold text-cmuted transition-colors active:scale-[0.98] hover:border-cprimary/50 hover:text-cprimary"
         >
           <Plus size={16} aria-hidden />
           افزودن مصوبهٔ بعدی
-        </button>
+        </button>}
 
         <p className="px-1 text-center text-[11.5px] leading-4 text-cmuted">
           عنوان جلسه، تاریخ و زمینهٔ سند برای همهٔ مصوبات یکسان ثبت می‌شود — فقط محتوای هر مصوبه متفاوت است.

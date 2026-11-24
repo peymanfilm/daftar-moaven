@@ -33,6 +33,7 @@ export function useEditingAssignmentDetail(assignments: Assignment[], editId?: s
     [assignments, editId],
   );
   const [editingFull, setEditingFull] = useState<Assignment | null>(null);
+  const [editingError, setEditingError] = useState(false);
 
   // واکشی جزئیات کامل در حالت ویرایش
   useEffect(() => {
@@ -43,7 +44,7 @@ export function useEditingAssignmentDetail(assignments: Assignment[], editId?: s
         const d = await fetchAssignmentDetail(editId);
         if (alive) setEditingFull(d.assignment);
       } catch {
-        // واکشی ناموفق — فرم از ردیف فهرست مقداردهی می‌شود (بدون متن‌های سنگین)
+        if (alive) setEditingError(true);
       }
     })();
     return () => {
@@ -51,7 +52,7 @@ export function useEditingAssignmentDetail(assignments: Assignment[], editId?: s
     };
   }, [editId]);
 
-  return { editingFull, storeEditing };
+  return { editingFull, storeEditing, editingError };
 }
 
 /** خطاهای درون‌خطی هر فیلد (نمایش زیر همان فیلد به‌جای toast) + خلاصهٔ فوکوس‌پذیر */

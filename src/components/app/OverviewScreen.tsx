@@ -35,7 +35,6 @@ import type { Tab } from "./BottomNav";
 import { C } from "./overview/constants";
 import {
   buildAvgDays,
-  buildByImportance,
   buildByStatus,
   buildByType,
   buildEventGroups,
@@ -45,7 +44,6 @@ import {
   buildUpcomingMeetings,
 } from "./overview/data";
 import {
-  buildCriticalRows,
   buildFollowUpRows,
   buildPendingClosureRows,
   buildPendingExtRows,
@@ -102,7 +100,6 @@ export function OverviewScreen({
   // ===== توزیع‌ها (تب تکالیف) =====
   const byType = useMemo(() => buildByType(live), [live]);
   const byStatus = useMemo(() => buildByStatus(assignments), [assignments]);
-  const byImportance = useMemo(() => buildByImportance(assignments), [assignments]);
 
   const perf = useMemo(() => buildPerf(assignments, people, now), [assignments, people, now]);
 
@@ -130,7 +127,6 @@ export function OverviewScreen({
   const pendingClosureRows = useMemo(() => buildPendingClosureRows(live, andMoreOf), [live, people, andMoreOf]);
   const staleRows = useMemo(() => buildStaleRows(live, nowMs, andMoreOf), [live, people, nowMs, andMoreOf]);
   const topOverdueRows = useMemo(() => buildTopOverdueRows(live, now, andMoreOf), [live, people, now, andMoreOf]);
-  const criticalRows = useMemo(() => buildCriticalRows(live, now, andMoreOf), [live, people, now, andMoreOf]);
   const followUpRows = useMemo(() => buildFollowUpRows(live, todayKey, andMoreOf), [live, people, todayKey, andMoreOf]);
   const topReminderRows = useMemo(() => buildTopReminderRows(live, andMoreOf), [live, people, andMoreOf]);
 
@@ -231,8 +227,6 @@ export function OverviewScreen({
               maxType={maxType}
               byStatus={byStatus}
               maxStatus={maxStatus}
-              byImportance={byImportance}
-              assignments={assignments}
               avgDays={avgDays}
               onOpenCat={onOpenCat}
             />
@@ -254,7 +248,6 @@ export function OverviewScreen({
               pendingClosureRows={pendingClosureRows}
               staleRows={staleRows}
               topOverdueRows={topOverdueRows}
-              criticalRows={criticalRows}
               followUpRows={followUpRows}
               topReminderRows={topReminderRows}
               assignments={assignments}

@@ -17,7 +17,7 @@
 //؛ وضعیت، واکشی و همهٔ کنش‌ها همین‌جا می‌مانند.
 
 import { useEffect, useState } from "react";
-import { FileSpreadsheet, Info, Plus } from "lucide-react";
+import { FileSpreadsheet, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { hasPerm } from "@/lib/menu-registry";
 import { fetchAllUsers } from "@/lib/admin-api";
@@ -35,8 +35,7 @@ import {
 import { toFa } from "@/lib/format";
 import { AdminButton, AdminCard, CardHeader } from "../ui";
 import { type ActionKind } from "../assignments";
-import { PAGE_SIZE, type ImportanceFilter, type StatusFilter } from "./AssignmentsTabMeta";
-import { AssignmentsTabTiles } from "./AssignmentsTabTiles";
+import { PAGE_SIZE, type AssignmentSort, type StatusFilter } from "./AssignmentsTabMeta";
 import { AssignmentsTabFilters } from "./AssignmentsTabFilters";
 import { AssignmentsTabRows } from "./AssignmentsTabRows";
 import { AssignmentsTabDialogs } from "./AssignmentsTabDialogs";
@@ -49,7 +48,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
   const [rows, setRows] = useState<Assignment[]>([]);
   const [meta, setMeta] = useState<{ page: number; pageSize: number; total: number; hasMore: boolean }>({
     page: 1,
-    pageSize: 12,
+    pageSize: PAGE_SIZE,
     total: 0,
     hasMore: false,
   });
@@ -60,14 +59,15 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
   // متن تأخیرشده که واقعاً به سرور می‌رود
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
-  const [importance, setImportance] = useState<ImportanceFilter>("");
   const [docType, setDocType] = useState<DocType | "">("");
   // فیلترهای سمت سرور (مسئول / بازهٔ مهلت / مرتب‌سازی)
   const [assignee, setAssignee] = useState("");
   const [range, setRange] = useState<"" | "week" | "month" | "overdue" | "dueSoon">("");
-  const [sort, setSort] = useState<"deadline" | "created" | "priority">("deadline");
+  const [sort, setSort] = useState<AssignmentSort>("deadline");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Assignment | null>(null);
@@ -111,11 +111,11 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
               : {};
     return {
       ...(status ? { status } : {}),
-      ...(importance ? { importance } : {}),
       ...(docType ? { docType } : {}),
       ...(debouncedQuery ? { q: debouncedQuery } : {}),
       ...(assignee ? { mainDgId: assignee } : {}),
       sort,
+      sortDir,
       ...rangeFilter,
       includeArchived: true,
     };
@@ -128,7 +128,7 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
     void (async () => {
       try {
         const res = await fetchAssignmentsPage(buildFilter(), page, {
-          pageSize: PAGE_SIZE,
+          pageSize,
           includeFacets: true,
         });
         if (!alive) return;
@@ -145,17 +145,17 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
       alive = false;
     };
     // buildFilter هر رندر نو ساخته می‌شود — وابستگی‌ها صریح نگه داشته می‌شوند
-  }, [page, status, importance, docType, debouncedQuery, assignee, range, sort]);
+  }, [page, pageSize, status, docType, debouncedQuery, assignee, range, sort, sortDir]);
 
   // تغییر هر فیلتر → صفحهٔ اول (سرور با همان فیلتر جدید پاسخ می‌دهد)
   useEffect(() => {
     setPage(1);
-  }, [status, importance, docType, debouncedQuery, assignee, range, sort]);
+  }, [status, docType, debouncedQuery, assignee, range, sort, sortDir, pageSize]);
 
   const reload = async () => {
     try {
       const res = await fetchAssignmentsPage(buildFilter(), page, {
-        pageSize: PAGE_SIZE,
+        pageSize,
         includeFacets: true,
       });
       setRows(res.items);
@@ -168,15 +168,15 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
 
   // شمارنده‌ها از facets سرور — همان فرمول دقیقه‌ای قبلی، مستقل از صفحهٔ جاری
   const overdueCount = facets?.overdue ?? 0;
-  const filterCount = [status, importance, assignee, range, docType].filter(Boolean).length;
+  const filterCount = [status, assignee, range, docType].filter(Boolean).length;
   const clearFilters = () => {
     setQuery("");
     setStatus("");
-    setImportance("");
     setAssignee("");
     setRange("");
     setDocType("");
     setSort("deadline");
+    setSortDir("asc");
   };
 
   // ویرایش/جزئیات: متن‌های سنگین سند از مسیر جزئیات واکشی می‌شود
@@ -206,21 +206,10 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
 
   return (
     <div className="space-y-4">
-      {/* کاشی‌های آمار — کلیک روی هر کاشی همان فیلتر را اعمال می‌کند؛ مقادیر از سرور */}
-      <AssignmentsTabTiles
-        facets={facets}
-        status={status}
-        importance={importance}
-        range={range}
-        overdueCount={overdueCount}
-        setStatus={setStatus}
-        setImportance={setImportance}
-        setRange={setRange}
-      />
       <AdminCard>
         <CardHeader
           title="تکالیف و مصوبات"
-          subtitle={`${toFa(meta.total)} مورد — صفحهٔ ${toFa(meta.page)} از ${toFa(Math.max(1, Math.ceil(meta.total / PAGE_SIZE)))} — ${toFa(overdueCount)} تأخیردار`}
+          subtitle={`${toFa(meta.total)} مورد — صفحهٔ ${toFa(meta.page)} از ${toFa(Math.max(1, Math.ceil(meta.total / meta.pageSize)))} — ${toFa(overdueCount)} تأخیردار`}
           // دکمهٔ ایجاد — فقط با مجوز assignments.create (مدیرکل ایجاد تکلیف ندارد)
           action={
             hasPerm(me.permissions, "assignments.create") ? (
@@ -248,14 +237,14 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
           clearFilters={clearFilters}
           status={status}
           setStatus={setStatus}
-          importance={importance}
-          setImportance={setImportance}
           assignee={assignee}
           setAssignee={setAssignee}
           range={range}
           setRange={setRange}
           sort={sort}
           setSort={setSort}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
           users={users}
           docType={docType}
           setDocType={setDocType}
@@ -270,6 +259,15 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
           now={now}
           meta={meta}
           setPage={setPage}
+          pageSize={pageSize}
+          setPageSize={setPageSize}
+          sort={sort}
+          sortDir={sortDir}
+          onSort={(key) => {
+            setPage(1);
+            setSortDir(sort === key && sortDir === "asc" ? "desc" : "asc");
+            setSort(key);
+          }}
           menuTarget={menuTarget}
           setMenuTarget={setMenuTarget}
           openDetail={openDetail}
@@ -299,10 +297,6 @@ export function AssignmentsTab({ me }: { me: ServerUser }) {
         openEdit={openEdit}
       />
 
-      <p className="flex items-center gap-1.5 px-1 text-[13px] text-cmuted">
-        <Info size={13} />
-        ویرایش و اقدام‌های چرخهٔ کارتابل (پیشرفت، تمدید، اختتام، تذکر، خاتمه، بازگشایی و حذف) از همین صفحه قابل انجام است.
-      </p>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { Archive, StickyNote, Timer } from "lucide-react";
 import { ASSIGNMENT_STATUS_LABEL, DOC_TYPE_LABEL, type Assignment } from "@/lib/types";
-import { DOC_FIELD, IMPORTANCE_STYLE } from "@/lib/constants";
+import { DOC_FIELD } from "@/lib/constants";
 import { fmtTime } from "@/lib/format";
 import { fmtJDate } from "@/lib/jalali";
 
@@ -21,7 +21,6 @@ export function DetailStatusCard({
   soon: boolean;
   bannerText: string;
 }) {
-  const imp = IMPORTANCE_STYLE[a.importance];
   return (
     <>
         {/* نمایش نقش واقعی کاربر — تعیین‌کنندهٔ بخش‌های قابل اقدام */}
@@ -35,12 +34,6 @@ export function DetailStatusCard({
         {/* عنوان و وضعیت */}
         <section className="glass-card px-4 py-3.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className="rounded-full px-2 py-0.5 text-[11.5px] font-bold"
-              style={{ background: imp.soft, color: imp.color }}
-            >
-              {imp.label}
-            </span>
             <span className="rounded-full border border-cborder bg-ccard2 px-2 py-0.5 text-[11.5px] font-bold text-csoft">
               {DOC_TYPE_LABEL[a.docType]}
             </span>

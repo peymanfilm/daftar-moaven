@@ -18,13 +18,15 @@
 // سمت سرور. ساعت مهلت و درجه اهمیت حذف؛ مهلت فقط دیت‌پیکر شمسی + گزینه‌های سریع.
 
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import { CalendarDays, Check, ChevronDown, CircleAlert, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, CircleAlert, ClipboardList, FileText, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { createCouncilSession } from "@/lib/admin-api/assignments";
 import { errorMessage } from "@/lib/api";
 import { dateToKey, fmtJDate, fmtJFull } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
 import type { ServerUser } from "@/lib/endpoints";
+import type { Assignment } from "@/lib/types";
+import { updateCouncilFromSession } from "@/components/assignments/council-edit";
 import { AdminInput, AdminTextarea } from "../ui";
 import { buildCandidates } from "./create/candidates";
 import { QUICK_DEADLINE_LABELS, quickDeadlineKey, type Candidate, type RoleState } from "./create/doc-types";
@@ -70,25 +72,31 @@ export const CouncilSessionBatchForm = forwardRef<
   {
     users: ServerUser[];
     councilTitles: string[];
+    editing?: Assignment;
     onDone: () => void;
     /** وضعیت busy برای دکمهٔ ثبت در فوتر دیالوگ */
     onBusyChange?: (busy: boolean) => void;
   }
->(function CouncilSessionBatchForm({ users, councilTitles, onDone, onBusyChange }, ref) {
+>(function CouncilSessionBatchForm({ users, councilTitles, editing, onDone, onBusyChange }, ref) {
   const todayKey = dateToKey(new Date());
-  const [sessionTitle, setSessionTitle] = useState("");
-  const [sessionDateKey, setSessionDateKey] = useState(todayKey);
-  const [resolutions, setResolutions] = useState<ResDraft[]>([newRes(todayKey)]);
+  const [sessionTitle, setSessionTitle] = useState(editing?.docContext || editing?.council?.authority || "");
+  const [sessionDateKey, setSessionDateKey] = useState(editing?.council?.adoptedDateKey ?? editing?.regDateKey ?? todayKey);
+  const [resolutions, setResolutions] = useState<ResDraft[]>([editing ? {
+    ...newRes(todayKey), subject: editing.council?.subject || editing.title,
+    text: editing.council?.text || editing.expectedAction,
+    executors: editing.mainDgIds?.length ? editing.mainDgIds : [editing.mainDgId],
+    cc: editing.ccDgIds ?? [], deadlineDate: editing.deadlineDateKey, quick: null,
+  } : newRes(todayKey)]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pickSessionDate, setPickSessionDate] = useState(false);
   const [deadlinePickerFor, setDeadlinePickerFor] = useState<string | null>(null);
   /** نوار جلسه پس از تکمیل به حالت فشرده می‌رود — ویرایش با دکمهٔ مداد */
   const [sessionLocked, setSessionLocked] = useState(false);
   /** فقط یک مصوبه باز است — بقیه ردیف فشرده (Data-Dense) */
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(resolutions[0].id);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
 
-  const candidates: Candidate[] = buildCandidates(users, undefined);
+  const candidates: Candidate[] = buildCandidates(users, editing);
 
   const clearError = (key: string) =>
     setErrors((prev) => {
@@ -209,6 +217,12 @@ export const CouncilSessionBatchForm = forwardRef<
 
     onBusyChange?.(true);
     try {
+      if (editing) {
+        await updateCouncilFromSession(editing, sessionTitle, sessionDateKey, resolutions[0]);
+        toast.success("مصوبه ویرایش شد");
+        onDone();
+        return;
+      }
       const result = await createCouncilSession({
         sessionTitle: sessionTitle.trim(),
         sessionDateKey,
@@ -270,16 +284,16 @@ export const CouncilSessionBatchForm = forwardRef<
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5" dir="rtl">
       {Object.keys(errors).length > 0 && (
         <AssignmentErrorSummary errors={errors} errorSummaryRef={errorSummaryRef} />
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_220px]">
         {/* ستون اصلی — جلسه + مصوبات */}
-        <div className="min-w-0 space-y-3">
+        <div className="min-w-0 space-y-5">
           {/* ۱) نوار جلسه — پس از تکمیل فشرده می‌شود (افشای تدریجی) */}
-          <section className="rounded-2xl border border-cborder bg-ccard px-3.5 py-3">
+          <section className="overflow-hidden rounded-2xl border border-cprimary/20 bg-cprimary-soft/40 p-4 sm:p-5">
             {sessionLocked ? (
               /* حالت فشرده — خلاصهٔ جلسه در یک ردیف */
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -304,9 +318,12 @@ export const CouncilSessionBatchForm = forwardRef<
               </div>
             ) : (
               <>
-                <div className="mb-2.5 flex items-center justify-between">
-                  <span className="text-[13px] font-extrabold text-csoft">مشخصات جلسه</span>
-                  <span className="text-[11.5px] font-bold text-cmuted">یک‌بار برای همهٔ مصوبات</span>
+                <div className="mb-5 flex items-start gap-3 border-b border-cborder pb-4">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary"><CalendarDays size={21} aria-hidden /></span>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-extrabold text-ctext">مشخصات جلسه</h3>
+                    <p className="mt-1 text-[13px] leading-6 text-cmuted">اطلاعات مشترک همهٔ مصوبات این جلسه را وارد کنید.</p>
+                  </div>
                 </div>
 
                 <label htmlFor="f-session-title" className={labelCls}>
@@ -345,7 +362,6 @@ export const CouncilSessionBatchForm = forwardRef<
                   }}
                   onBlur={() => {
                     if (sessionTitle.trim().length < 2) setError("sessionTitle", "عنوان جلسه را وارد کنید");
-                    else if (sessionDateKey) setSessionLocked(true);
                   }}
                   aria-invalid={Boolean(errors.sessionTitle)}
                   placeholder="مثال: شورای مدیران"
@@ -382,7 +398,7 @@ export const CouncilSessionBatchForm = forwardRef<
                       setSessionLocked(true);
                       setExpandedId((cur) => cur ?? resolutions[0]?.id ?? null);
                     }}
-                    className="mt-3 inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-cprimary px-3 py-1.5 text-[12.5px] font-extrabold text-white transition-colors duration-200 hover:opacity-90 motion-reduce:transition-none"
+                    className="mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-cprimary px-4 text-[13px] font-extrabold text-white transition-colors duration-200 hover:opacity-90 motion-reduce:transition-none"
                   >
                     <ChevronDown size={14} aria-hidden />
                     ثبت جلسه و ادامه به مصوبات
@@ -393,23 +409,23 @@ export const CouncilSessionBatchForm = forwardRef<
           </section>
 
           {/* ۲) مصوبات — ردیف‌های جمع‌شونده (Data-Dense) */}
-          <section className="space-y-2" aria-live="polite">
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-extrabold text-csoft">
-                مصوبات جلسه
-                <span className="num mr-1.5 text-cmuted">
-                  ({toFa(resolutions.length)} مورد — {toFa(completeCount)} کامل
-                  {incompleteCount > 0 ? `، ${toFa(incompleteCount)} ناقص` : ""})
-                </span>
-              </span>
-              <button
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft text-cprimary"><ClipboardList size={21} aria-hidden /></span>
+                <div>
+                  <h3 className="text-base font-extrabold text-ctext">مصوبات جلسه</h3>
+                  <p className="num mt-1 text-[12px] text-cmuted">{toFa(resolutions.length)} مصوبه · {toFa(completeCount)} آمادهٔ ثبت</p>
+                </div>
+              </div>
+              {!editing && <button
                 type="button"
                 onClick={addRes}
-                className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-cprimary/40 bg-cprimary-soft px-2.5 py-1 text-[12.5px] font-bold text-cprimary transition-colors duration-200 hover:border-cprimary/60 motion-reduce:transition-none"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-cprimary/40 bg-cprimary-soft px-4 text-[13px] font-bold text-cprimary transition-colors duration-200 hover:border-cprimary motion-reduce:transition-none"
               >
                 <Plus size={13} aria-hidden />
                 مصوبهٔ جدید
-              </button>
+              </button>}
             </div>
 
             {resolutions.map((r, i) => {
@@ -420,19 +436,20 @@ export const CouncilSessionBatchForm = forwardRef<
                 /* ---------- مصوبهٔ باز (ویرایشگر) ---------- */
                 <article
                   key={r.id}
-                  className={"rounded-2xl border bg-ccard px-3.5 py-3 " + (hasServerError ? "border-cdanger/60" : "border-cprimary/50")}
+                  className={"overflow-hidden rounded-2xl border bg-ccard p-4 sm:p-5 " + (hasServerError ? "border-cdanger/60" : "border-cborder")}
                 >
-                  <div className="mb-2.5 flex items-center justify-between">
-                    <span className="num text-[13px] font-extrabold text-cprimary">
-                      مصوبهٔ {toFa(i + 1)}
-                    </span>
+                  <div className="mb-5 flex items-center justify-between gap-3 border-b border-cborder pb-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="num flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft text-sm font-extrabold text-cprimary">{toFa(i + 1)}</span>
+                      <div><h4 className="text-[15px] font-extrabold text-ctext">جزئیات مصوبه</h4><p className="mt-1 text-[12px] text-cmuted">موضوع، متن و مسئولان اجرا</p></div>
+                    </div>
                     <div className="flex items-center gap-1">
                       {resolutions.length > 1 && (
                         <button
                           type="button"
                           onClick={() => removeRes(r.id)}
                           aria-label={`حذف مصوبهٔ ${toFa(i + 1)}`}
-                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors duration-200 hover:border-cdanger/50 hover:text-cdanger motion-reduce:transition-none"
+                          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors duration-200 hover:border-cdanger/50 hover:text-cdanger motion-reduce:transition-none"
                         >
                           <Trash2 size={14} aria-hidden />
                         </button>
@@ -441,7 +458,7 @@ export const CouncilSessionBatchForm = forwardRef<
                         type="button"
                         onClick={() => setExpandedId(null)}
                         aria-label={`بستن ویرایشگر مصوبهٔ ${toFa(i + 1)}`}
-                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors duration-200 hover:border-cprimary/50 hover:text-cprimary motion-reduce:transition-none"
+                        className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-cborder bg-ccard2 text-cmuted transition-colors duration-200 hover:border-cprimary/50 hover:text-cprimary motion-reduce:transition-none"
                       >
                         <ChevronDown size={15} aria-hidden />
                       </button>
@@ -469,7 +486,7 @@ export const CouncilSessionBatchForm = forwardRef<
                     </p>
                   )}
 
-                  <div className="mt-3">
+                  <div className="mt-5">
                     <label htmlFor={`f-res-${r.id}-text`} className={labelCls}>
                       متن مصوبه <span className="text-cdanger" aria-hidden>*</span>
                     </label>
@@ -492,7 +509,7 @@ export const CouncilSessionBatchForm = forwardRef<
                     )}
                   </div>
 
-                  <div className="mt-3">
+                  <div className="mt-5 rounded-xl border border-cwarn/25 bg-cwarn/10 p-4">
                     <span className={labelCls}>مهلت اقدام</span>
                     <div className="mb-2 flex flex-wrap gap-1.5">
                       {QUICK_DEADLINE_LABELS.map((label) => {
@@ -531,9 +548,10 @@ export const CouncilSessionBatchForm = forwardRef<
                     </span>
                   </div>
 
-                  <div className="mt-3 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
+                  <div className="mt-4 rounded-xl border border-cprimary/20 bg-cprimary-soft/40 p-4">
                     <div className="mb-1 flex items-center justify-between">
-                      <span className="text-[13px] font-bold text-csoft">
+                      <span className="flex items-center gap-2 text-[13px] font-bold text-csoft">
+                        <Users size={16} className="text-cprimary" aria-hidden />
                         مجری و رونوشت <span className="text-cdanger" aria-hidden>*</span>
                       </span>
                       <span className="num text-[12px] font-bold text-cmuted">
@@ -581,7 +599,7 @@ export const CouncilSessionBatchForm = forwardRef<
                   aria-expanded={false}
                   aria-label={`ویرایش مصوبهٔ ${toFa(i + 1)}: ${r.subject.trim() || "بدون موضوع"}`}
                   className={
-                    "grid w-full cursor-pointer grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-xl border bg-ccard px-3 py-2 text-right transition-colors duration-200 motion-reduce:transition-none " +
+                    "grid min-h-[64px] w-full cursor-pointer grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-2xl border bg-ccard px-4 py-3 text-right transition-colors duration-200 motion-reduce:transition-none " +
                     (hasServerError
                       ? "border-cdanger/50 hover:border-cdanger"
                       : done
@@ -619,22 +637,22 @@ export const CouncilSessionBatchForm = forwardRef<
               );
             })}
 
-            <button
+            {!editing && <button
               type="button"
               onClick={addRes}
               className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-dashed border-cborder bg-ccard2 text-[13.5px] font-extrabold text-cmuted transition-colors duration-200 hover:border-cprimary/50 hover:text-cprimary motion-reduce:transition-none"
             >
               <Plus size={16} aria-hidden />
               افزودن مصوبهٔ بعدی
-            </button>
+            </button>}
           </section>
         </div>
 
         {/* ستون وضعیت — فقط دسکتاپ (Data-Dense aside) */}
-        <aside className="hidden lg:block">
+        <aside className="hidden xl:block">
           <div className="sticky top-0 space-y-3">
-            <section className="rounded-2xl border border-cborder bg-ccard px-3 py-2.5">
-              <p className="mb-2 text-[12.5px] font-extrabold text-csoft">وضعیت ثبت</p>
+            <section className="rounded-2xl border border-cborder bg-ccard p-4">
+              <p className="mb-4 flex items-center gap-2 text-[13px] font-extrabold text-ctext"><FileText size={16} className="text-cprimary" aria-hidden /> وضعیت ثبت</p>
               <dl className="space-y-1.5 text-[12px]">
                 <div className="flex items-center justify-between">
                   <dt className="text-cmuted">مصوبات جلسه</dt>
@@ -680,20 +698,11 @@ export const CouncilSessionBatchForm = forwardRef<
               </ul>
             </section>
 
-            <section className="rounded-2xl border border-cborder bg-ccard px-3 py-2.5">
-              <p className="mb-1.5 text-[12.5px] font-extrabold text-csoft">راهنمای سریع</p>
-              <ul className="list-inside list-disc space-y-1 text-[11.5px] leading-5 text-cmuted">
-                <li>عنوان جلسه و تاریخ یک‌بار برای همه ثبت می‌شود.</li>
-                <li>متن مصوبه همان شرح اقدام مورد انتظار است.</li>
-                <li>مهلت فقط تاریخ — بدون ساعت.</li>
-                <li>ثبت نهایی همهٔ مصوبات را با هم ابلاغ می‌کند.</li>
-              </ul>
-            </section>
           </div>
         </aside>
       </div>
 
-      <p className="text-center text-[12px] text-cmuted">
+      <p className="text-center text-[12px] leading-6 text-cmuted">
         عنوان جلسه، تاریخ و زمینهٔ سند برای همهٔ مصوبات یکسان ثبت می‌شود — فقط محتوای هر مصوبه متفاوت است.
       </p>
 

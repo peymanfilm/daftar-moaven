@@ -6,8 +6,9 @@ import type { AssignmentStatus, DocType, Importance } from "@/lib/types";
 
 export type StatusFilter = "" | AssignmentStatus;
 export type ImportanceFilter = "" | Importance;
+export type AssignmentSort = "deadline" | "created" | "priority" | "title" | "status" | "progress";
 
-export const PAGE_SIZE = 12;
+export const PAGE_SIZE = 10;
 
 /** دسته‌های تکالیف — برچسب جمع، هم‌راستا با صفحهٔ تکالیف در اپ موبایل */
 export const CAT_LABEL: Record<DocType, string> = {

@@ -151,7 +151,8 @@ export const assignmentListQuerySchema = z.object({
   to: dateKey.optional(),
   /** واحد سازمانی — همان عنوان سازمانی مسئول اصلی (roleTitle) */
   unit: z.string().trim().max(120).optional(),
-  sort: z.enum(["deadline", "created", "priority"]).optional(),
+  sort: z.enum(["deadline", "created", "priority", "title", "status", "progress"]).optional(),
+  sortDir: z.enum(["asc", "desc"]).optional(),
   /** فقط موارد دارای تأخیر (فعال و مهلت گذشته) */
   overdue: z
     .union([z.literal("true"), z.literal("false")])

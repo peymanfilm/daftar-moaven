@@ -20,17 +20,16 @@ import { useNow } from "@/hooks/use-now";
 import { AssignmentList, KpiChip, ListToolbar, SearchInput, chipToneClass, type AssignmentRowSpec } from "./shared";
 import { readRf, readDg } from "@/lib/url-route";
 
-type AFilter = "all" | "important" | "overdue" | "soon" | "awaiting";
+type AFilter = "all" | "overdue" | "soon" | "awaiting";
 
 const FILTERS: { key: AFilter; label: string }[] = [
   { key: "all", label: "همه" },
   { key: "overdue", label: "تاخیردار" },
   { key: "soon", label: "نزدیک به مهلت" },
-  { key: "important", label: "فوری" },
   { key: "awaiting", label: "در انتظار تایید" },
 ];
 
-type SortBy = "deadline" | "created" | "priority";
+type SortBy = "deadline" | "created";
 
 export function ActivePane({
   onOpenDetail,
@@ -62,10 +61,9 @@ export function ActivePane({
 
   // شمارش هر فیلتر — برای چیپ‌های شاخص
   const counts = useMemo(() => {
-    const c: Record<AFilter, number> = { all: live.length, important: 0, overdue: 0, soon: 0, awaiting: 0 };
+    const c: Record<AFilter, number> = { all: live.length, overdue: 0, soon: 0, awaiting: 0 };
     for (const a of live) {
       const m = minutesToDeadline(a, now);
-      if (a.importance === "urgent" || a.importance === "critical") c.important += 1;
       if (a.status === "active" && m < 0) c.overdue += 1;
       else if (m >= 0 && m <= 72 * 60) c.soon += 1;
       if (a.status === "awaiting_ext" || a.status === "awaiting_closure") c.awaiting += 1;
@@ -76,7 +74,6 @@ export function ActivePane({
   const list = useMemo(() => {
     const nq = norm(q.trim());
     const filtered = live.filter((a) => {
-      if (filter === "important" && !(a.importance === "urgent" || a.importance === "critical")) return false;
       if (filter === "overdue" && !(a.status === "active" && minutesToDeadline(a, now) < 0)) return false;
       if (filter === "soon") {
         const m = minutesToDeadline(a, now);
@@ -92,10 +89,8 @@ export function ActivePane({
     });
     // مرتب‌سازی واقعی — پیش‌فرض: مهلت؛ سپس جدیدترین / اولویت
     const overdueOf = (a: Assignment) => minutesToDeadline(a, now);
-    const impRank = { critical: 2, urgent: 1, normal: 0 } as const;
     return [...filtered].sort((a, b) => {
       if (sortBy === "created") return b.createdAt - a.createdAt;
-      if (sortBy === "priority") return impRank[b.importance] - impRank[a.importance] || overdueOf(a) - overdueOf(b);
       return overdueOf(a) - overdueOf(b);
     });
   }, [live, filter, dg, q, sortBy, now, personById]);
@@ -168,7 +163,6 @@ export function ActivePane({
           >
             <option value="deadline">مرتب‌سازی: مهلت</option>
             <option value="created">مرتب‌سازی: جدیدترین</option>
-            <option value="priority">مرتب‌سازی: اولویت</option>
           </select>
         </div>
         {activeDgName && (

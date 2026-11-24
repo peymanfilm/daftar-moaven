@@ -7,44 +7,8 @@ import type { Dispatch, SetStateAction } from "react";
 import { CalendarClock, Clock, ListChecks } from "lucide-react";
 import { fmtJFull } from "@/lib/jalali";
 import { fmtTime } from "@/lib/format";
-import type { Importance } from "@/lib/types";
-import { IMPORTANCE_STYLE } from "@/lib/constants";
 import { quickDeadlineKey } from "./new/doc-types";
 import type { QuickDeadlineOption } from "./new-assignment-meta";
-
-export function ImportanceSection({
-  importance,
-  setImportance,
-}: {
-  importance: Importance;
-  setImportance: Dispatch<SetStateAction<Importance>>;
-}) {
-  return (
-    <section className="glass-card px-4 py-3.5">
-      <label className="mb-2.5 text-[14.5px] font-bold">درجه اهمیت:</label>
-      <div className="flex flex-wrap gap-2">
-        {(Object.keys(IMPORTANCE_STYLE) as Importance[]).map((k) => {
-          const st = IMPORTANCE_STYLE[k];
-          const sel = importance === k;
-          return (
-            <button
-              key={k}
-              onClick={() => setImportance(k)}
-              aria-pressed={sel}
-              className={
-                "min-h-[40px] rounded-full px-3.5 py-2 text-[13.5px] font-bold transition-all active:scale-95 " +
-                (sel ? "text-white" : "")
-              }
-              style={sel ? { background: st.color } : { background: st.soft, color: st.color }}
-            >
-              {st.label}
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
 
 export function DeadlineSection({
   deadlineQuick,

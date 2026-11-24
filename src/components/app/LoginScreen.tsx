@@ -8,7 +8,6 @@
 import { useState } from "react";
 import {
  AlertCircle,
- Fingerprint,
  Eye,
  EyeOff,
  Lock,
@@ -78,12 +77,6 @@ export function LoginScreen() {
     }
   };
 
-  const biometric = () => {
-    toast.info("ورود بیومتریک هنوز فعال نشده است", {
-      description: "پس از استقرار روی اندروید، اثر انگشت فعال می‌شود.",
-    });
-  };
-
   return (
     // صفحهٔ ورود: بدون overflow-hidden تا با باز شدن صفحه‌کلید موبایل،
     // ستون محتوا بتواند اسکرول شود و فیلدها/دکمهٔ ورود از دسترس خارج نشوند.
@@ -127,7 +120,7 @@ export function LoginScreen() {
             </label>
             <div
               dir="ltr"
-              className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors focus-within:border-cprimary focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-cprimary/35"
+              className="field-shell flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors"
             >
               <User size={18} className="shrink-0 text-cmuted" />
               <input
@@ -139,7 +132,7 @@ export function LoginScreen() {
                 spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full min-w-0 bg-transparent text-left text-[17px] font-semibold text-ctext outline-none"
+                className="login-field w-full min-w-0 border-0 bg-transparent p-0 text-left text-[17px] font-semibold text-ctext outline-none"
                 aria-label="نام کاربری"
               />
             </div>
@@ -153,7 +146,7 @@ export function LoginScreen() {
             </label>
             <div
               dir="ltr"
-              className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors focus-within:border-cprimary focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-cprimary/35"
+              className="field-shell flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3.5 py-3 transition-colors"
             >
               <Lock size={18} className="shrink-0 text-cmuted" />
               <input
@@ -163,7 +156,7 @@ export function LoginScreen() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full min-w-0 bg-transparent text-left text-[16px] font-semibold text-ctext outline-none"
+                className="login-field w-full min-w-0 border-0 bg-transparent p-0 text-left text-[16px] font-semibold text-ctext outline-none"
                 aria-label="رمز عبور"
               />
               <button
@@ -213,21 +206,6 @@ export function LoginScreen() {
               ورود سریع (توسعه)
             </button>
           )}
-          <div className="my-5 flex items-center gap-3 text-[13px] text-cmuted">
-            <span className="h-px flex-1 bg-cborder" />
-            یا
-            <span className="h-px flex-1 bg-cborder" />
-          </div>
-
-          {/* ورود بیومتریک — منطق دست‌نخورده */}
-          <button
-            type="button"
-            onClick={biometric}
-            className="flex w-full items-center justify-center gap-2.5 rounded-xl border-2 border-cprimary/45 bg-cprimary-soft/60 py-3.5 text-[16px] font-bold text-cprimary transition-all active:scale-[0.98] hover:border-cprimary/70"
-          >
-            <Fingerprint size={20} />
-            ورود با اثر انگشت
-          </button>
         </div>
 
         {/* امنیت */}

@@ -52,6 +52,7 @@ export const GET = handler(async (req: Request) => {
     overdue: q.overdue,
     dueSoon: q.dueSoon,
     sort: q.sort,
+    sortDir: q.sortDir,
   }, user, legacy ? undefined : { page: q.page, pageSize: q.pageSize });
   const resolveActions = await assignmentActionsResolver(user);
   if (legacy) {

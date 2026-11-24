@@ -17,7 +17,7 @@ import { useApp } from "@/lib/store";
 import { hasAnyPerm } from "@/lib/menu-registry";
 import type { Assignment } from "@/lib/types";
 import { ASSIGNMENT_STATUS_LABEL } from "@/lib/types";
-import { IMPORTANCE_STYLE, REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
+import { REFRESH_INTERVAL_NORMAL } from "@/lib/constants";
 import { deadlineChipClass, deadlineInfo, minutesToDeadline } from "@/lib/deadlines";
 import { fmtJDate } from "@/lib/jalali";
 import { fmtStamp, toFa } from "@/lib/format";
@@ -86,7 +86,6 @@ function FollowUpCard({
   // تذکر فوری ابزار دفتر است — سایر نقش‌ها فقط تاریخ‌ها را می‌بینند
   const me = useMe();
   const isOffice = hasAnyPerm(me?.permissions, ["assignments.update"]); // تذکر = اقدام دبیرخانه — مجوزمحور
-  const imp = IMPORTANCE_STYLE[a.importance];
   const dl = deadlineInfo(a, now);
   const main = personById(a.mainDgId);
   const isOverdue = a.status === "active" && minutesToDeadline(a, now) < 0;
@@ -96,17 +95,9 @@ function FollowUpCard({
       onClick={() => onOpenDetail(a.id)}
       className="relative cursor-pointer overflow-hidden rounded-2xl border border-cborder bg-ccard2 p-3.5 text-right transition-transform active:scale-[0.985]"
     >
-      {/* نوار لبه راست — رنگ درجه اهمیت */}
-      <span className="absolute inset-y-0 right-0 w-1" style={{ background: imp.color }} aria-hidden />
 
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-[15.5px] font-bold leading-6 text-ctext">{a.title}</h3>
-        <span
-          className="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold"
-          style={{ background: imp.soft, color: imp.color }}
-        >
-          {imp.label}
-        </span>
       </div>
 
       {/* مجری اصلی + وضعیت + مهلت */}

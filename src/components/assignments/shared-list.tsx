@@ -2,7 +2,7 @@
 
 // ردیف فهرست تکالیف — کارت موبایل + جدول دسکتاپ (استخراج‌شده از shared)
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { toFa } from "@/lib/format";
 import { Avatar } from "@/components/app/Avatar";
 import { ProgressRing } from "@/components/shared/ProgressRing";
@@ -51,24 +51,52 @@ export function AssignmentList({
   columns?: { key: string; label: string; render: (r: AssignmentRowSpec) => ReactNode }[];
   emptyState: ReactNode;
 }) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const offset = (currentPage - 1) * pageSize;
+  const visibleRows = rows.slice(offset, offset + pageSize);
+
   if (rows.length === 0) return <>{emptyState}</>;
-  if (view === "table") {
-    return <Table rows={rows} onOpenDetail={onOpenDetail} columns={columns} />;
-  }
   return (
-    <div className="space-y-2 pt-1">
-      {rows.map((r) => (
-        <RowCard key={r.id} row={r} onOpenDetail={onOpenDetail} />
-      ))}
-    </div>
+    <>
+      {view === "table" ? (
+        <Table rows={visibleRows} offset={offset} onOpenDetail={onOpenDetail} columns={columns} />
+      ) : (
+        <div className="space-y-2 pt-1">
+          {visibleRows.map((row, index) => (
+            <RowCard key={row.id} row={row} number={offset + index + 1} onOpenDetail={onOpenDetail} />
+          ))}
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cborder bg-ccard2 px-3 py-2 text-[13px] text-csoft">
+        <label className="flex items-center gap-2">
+          تعداد در هر صفحه
+          <select
+            value={pageSize}
+            onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}
+            className="num rounded-lg border border-cborder bg-ccard px-2 py-1 text-ctext"
+          >
+            {[10, 25, 50, 100].map((size) => <option key={size} value={size}>{toFa(size)}</option>)}
+          </select>
+        </label>
+        <div className="flex items-center gap-2">
+          <button type="button" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} className="rounded-lg border border-cborder px-2 py-1 disabled:opacity-40">قبلی</button>
+          <span className="num">{toFa(currentPage)} از {toFa(pageCount)}</span>
+          <button type="button" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)} className="rounded-lg border border-cborder px-2 py-1 disabled:opacity-40">بعدی</button>
+        </div>
+      </div>
+    </>
   );
 }
 
-function RowCard({ row, onOpenDetail }: { row: AssignmentRowSpec; onOpenDetail: (id: string) => void }) {
+function RowCard({ row, number, onOpenDetail }: { row: AssignmentRowSpec; number: number; onOpenDetail: (id: string) => void }) {
   return (
     <div className="relative overflow-hidden rounded-2xl border border-cborder bg-ccard2 text-right transition-transform active:scale-[0.985]">
       <button type="button" onClick={() => onOpenDetail(row.id)} className="block w-full p-3.5 pl-4 text-right" aria-label={`جزئیات ${row.title}`}>
         <div className="flex items-start justify-between gap-2">
+          <span className="num flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cprimary-soft text-xs font-bold text-cprimary">{toFa(number)}</span>
           <h3 className="min-w-0 flex-1 text-[15.5px] font-bold leading-6">{row.title}</h3>
           {row.progress > 0 && <ProgressRing value={row.progress} size={40} stroke={4} />}
           {row.badge && (
@@ -135,10 +163,12 @@ function RowCard({ row, onOpenDetail }: { row: AssignmentRowSpec; onOpenDetail: 
 
 function Table({
   rows,
+  offset,
   onOpenDetail,
   columns,
 }: {
   rows: AssignmentRowSpec[];
+  offset: number;
   onOpenDetail: (id: string) => void;
   columns?: { key: string; label: string; render: (r: AssignmentRowSpec) => ReactNode }[];
 }) {
@@ -146,7 +176,8 @@ function Table({
     <div className="slim-scroll mt-1 overflow-x-auto rounded-2xl border border-cborder bg-ccard2">
       <table className="w-full min-w-[640px] border-collapse text-right text-[12.5px]">
         <thead>
-          <tr className="border-b border-cborder bg-ccard text-[11.5px] text-cmuted">
+          <tr className="border-b border-cborder bg-ccard text-center text-[14px] text-csoft">
+            <th className="px-2.5 py-2 font-bold">ردیف</th>
             <th className="px-2.5 py-2 font-bold">موضوع</th>
             <th className="px-2.5 py-2 font-bold">مسئول</th>
             {columns?.map((c) => (
@@ -159,14 +190,15 @@ function Table({
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {rows.map((r, index) => (
             <tr
               key={r.id}
               onClick={() => onOpenDetail(r.id)}
               className="cursor-pointer border-b border-cborder/50 transition-colors last:border-b-0 hover:bg-ccard"
             >
+              <td className="num px-2.5 py-2 text-cmuted">{toFa(offset + index + 1)}</td>
               <td className="max-w-[220px] px-2.5 py-2">
-                <span className="block truncate font-semibold">{r.title}</span>
+                <span className="block whitespace-normal break-words font-semibold leading-6">{r.title}</span>
                 {r.badge && <span className="num text-[10.5px] text-cmuted">{r.badge}</span>}
               </td>
               <td className="whitespace-nowrap px-2.5 py-2 text-cmuted">{r.dg.name}</td>

@@ -9,7 +9,6 @@ import {
   BellRing,
   CalendarClock,
   ClipboardList,
-  Flame,
   Gavel,
   Hourglass,
   PauseCircle,
@@ -51,14 +50,6 @@ export function DashboardTabReports({
           icon={<Hourglass size={16} />}
           tone="warn"
           onClick={() => setTab("reports")}
-        />
-        <StatTile
-          label="بحرانی فعال"
-          value={stats.assignments.byImportance.critical}
-          hint="آنی و حائز اهمیت"
-          icon={<Flame size={16} />}
-          tone="info"
-          onClick={() => onNavigate("assignments")}
         />
         <StatTile
           label="نرخ نقص اختتام"
@@ -106,20 +97,6 @@ export function DashboardTabReports({
           rows={stats.insights.topOverdue}
           chipFor={(r) => (r.days === null ? null : { text: `${toFa(r.days)} روز تأخیر`, tone: "var(--danger)" })}
           onOpen={() => onNavigate("followups")}
-        />
-        <ReportCard
-          icon={Flame}
-          tone="var(--danger)"
-          title="بحرانی در جریان"
-          subtitle="اهمیت «آنی و حائز اهمیت» — نزدیک‌ترین مهلت نخست"
-          rows={stats.insights.criticalActive}
-          chipFor={(r) => {
-            if (r.days === null) return null;
-            if (r.days < 0) return { text: `${toFa(-r.days)} روز گذشته`, tone: "var(--danger)" };
-            if (r.days === 0) return { text: "مهلت امروز", tone: "var(--warn)" };
-            return { text: `${toFa(r.days)} روز مانده`, tone: r.days <= 2 ? "var(--warn)" : "var(--success)" };
-          }}
-          onOpen={() => onNavigate("assignments")}
         />
         <ReportCard
           icon={CalendarClock}
@@ -196,7 +173,7 @@ export function DashboardTabReports({
               </span>
               <div className="min-w-0 flex-1">
                 <h3 className="text-[15px] font-extrabold text-ctext">ترکیب تکالیف</h3>
-                <p className="mt-0.5 text-[12.5px] text-cmuted">نوع سند و سطح اهمیت — کل و فعالِ هر دسته</p>
+                <p className="mt-0.5 text-[12.5px] text-cmuted">نوع سند — کل و فعالِ هر دسته</p>
               </div>
             </div>
           </div>
@@ -208,9 +185,6 @@ export function DashboardTabReports({
                 detail={`کل ${toFa(d.total)} · فعال ${toFa(d.active)}`}
               />
             ))}
-            <TextStatRow label="عادی" detail={`کل ${toFa(stats.assignments.byImportance.normal)}`} />
-            <TextStatRow label="فوری" detail={`کل ${toFa(stats.assignments.byImportance.urgent)}`} />
-            <TextStatRow label="آنی و حائز اهمیت" detail={`کل ${toFa(stats.assignments.byImportance.critical)}`} />
             <TextStatRow label="خاتمه‌یافته به‌موقع" detail={`${toFa(stats.assignments.onTimeRate)}٪ · میانگین تأخیر ${toFa(stats.assignments.avgDelayDays)} روز`} />
           </div>
         </AdminCard>

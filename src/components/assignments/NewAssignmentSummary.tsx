@@ -11,12 +11,10 @@ import {
   DOC_TYPE_LABEL,
   type CouncilStep,
   type DocType,
-  type Importance,
   type Person,
 } from "@/lib/types";
 import { fmtJDate, fmtJFull } from "@/lib/jalali";
 import { fmtTime, toFa } from "@/lib/format";
-import { ImportanceBadge } from "./new/shared";
 import type { DocField } from "./new-assignment-meta";
 
 export function SummarySheet({
@@ -26,7 +24,6 @@ export function SummarySheet({
   confirmSend,
   docType,
   finalTitle,
-  importance,
   field,
   letterNo,
   regDateKey,
@@ -51,7 +48,6 @@ export function SummarySheet({
   confirmSend: () => void;
   docType: DocType;
   finalTitle: string;
-  importance: Importance;
   field: DocField;
   letterNo: string;
   regDateKey: string;
@@ -88,7 +84,6 @@ export function SummarySheet({
                 {(finalTitle) || "بدون موضوع"}
               </div>
             </div>
-            <ImportanceBadge importance={importance} />
           </div>
           <div className="grid grid-cols-2 gap-2 text-[13px]">
             {field.hasNum && (

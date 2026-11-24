@@ -86,7 +86,7 @@ export function TemplatesManager({
       {/* جست‌وجو */}
       {templates.length > 0 && (
         <div className="px-4 pt-3.5">
-          <div className="flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5 focus-within:border-cprimary/60">
+          <div className="field-shell flex items-center gap-2 rounded-xl border border-cborder bg-ccard2 px-3 py-2.5">
             <Search size={16} className="shrink-0 text-cmuted" aria-hidden />
             <input
               value={query}

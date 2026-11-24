@@ -25,7 +25,8 @@ export async function listAssignments(
   unit?: string;
   overdue?: boolean;
   dueSoon?: boolean;
-  sort?: "deadline" | "created" | "priority";
+  sort?: "deadline" | "created" | "priority" | "title" | "status" | "progress";
+  sortDir?: "asc" | "desc";
   },
   viewer?: Viewer,
   pagination?: { page?: number; pageSize?: number },
@@ -114,8 +115,16 @@ export async function listAssignments(
   // پیمایش صفحات بدون تکرار/جاافتادگی باشد (پیش از صفحه‌بندی ترتیب هم‌کلیدها
   // نامعین بود و در مقایسهٔ محتوایی نرمال می‌شد).
   const orderBy: Prisma.AssignmentOrderByWithRelationInput[] =
-    filter.sort === "created"
-      ? [{ createdAt: "desc" }, { id: "asc" }]
+    filter.sort === "title"
+      ? [{ title: filter.sortDir ?? "asc" }, { id: "asc" }]
+      : filter.sort === "status"
+        ? [{ status: filter.sortDir ?? "asc" }, { id: "asc" }]
+        : filter.sort === "progress"
+          ? [{ progress: filter.sortDir ?? "asc" }, { id: "asc" }]
+          : filter.sort === "deadline" && filter.sortDir
+            ? [{ deadlineDate: filter.sortDir }, { deadlineMin: filter.sortDir }, { id: "asc" }]
+            : filter.sort === "created"
+      ? [{ createdAt: filter.sortDir ?? "desc" }, { id: "asc" }]
       : filter.sort === "priority"
         ? [{ importance: "desc" }, { deadlineDate: "asc" }, { deadlineMin: "asc" }, { id: "asc" }]
         : [{ status: "asc" }, { deadlineDate: "asc" }, { deadlineMin: "asc" }, { id: "asc" }];

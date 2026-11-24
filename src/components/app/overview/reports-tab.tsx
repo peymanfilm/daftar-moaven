@@ -3,7 +3,7 @@
 // تب «گزارش‌ها» داشبورد موبایل — از OverviewScreen جدا شده (طرح تقسیم).
 // فقط نمایش است؛ ردیف‌ها و داده‌ها از مؤلفهٔ اصلی با همان نام‌های محلی قبلی می‌آیند.
 
-import { AlertTriangle, BellRing, CalendarClock, Flame, Gavel, Hourglass, PauseCircle, Workflow } from "lucide-react";
+import { AlertTriangle, BellRing, CalendarClock, Gavel, Hourglass, PauseCircle, Workflow } from "lucide-react";
 import { toFa } from "@/lib/format";
 import type { Assignment } from "@/lib/types";
 import type { Tab } from "../BottomNav";
@@ -15,7 +15,6 @@ type ReportsTabProps = {
   pendingClosureRows: ReportRowData[];
   staleRows: ReportRowData[];
   topOverdueRows: ReportRowData[];
-  criticalRows: ReportRowData[];
   followUpRows: ReportRowData[];
   topReminderRows: ReportRowData[];
   assignments: Assignment[];
@@ -23,7 +22,7 @@ type ReportsTabProps = {
 };
 
 export function ReportsTab({
-  pendingExtRows, pendingClosureRows, staleRows, topOverdueRows, criticalRows,
+  pendingExtRows, pendingClosureRows, staleRows, topOverdueRows,
   followUpRows, topReminderRows, assignments, onOpen,
 }: ReportsTabProps) {
   return (
@@ -59,14 +58,6 @@ export function ReportsTab({
         subtitle="فعال، مرتب بر اساس بزرگ‌ترین تأخیر"
         rows={topOverdueRows}
         onOpen={() => onOpen("followups")}
-      />
-      <ReportSection
-        icon={Flame}
-        color={C.danger}
-        title="بحرانی در جریان"
-        subtitle="اهمیت «آنی و حائز اهمیت» — نزدیک‌ترین مهلت نخست"
-        rows={criticalRows}
-        onOpen={() => onOpen("assignments")}
       />
       <ReportSection
         icon={CalendarClock}
