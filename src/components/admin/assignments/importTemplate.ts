@@ -39,12 +39,29 @@ export const COL_GUIDE: Record<ImportRowKey, { req: boolean; hint: string; sampl
 };
 
 /**
- * ساخت فایل تمپلیت رسمی — دقیقاً هم‌شکل فایل ارسالی (assignment-council-v1.xlsx):
- * شیت «تکالیف» با ۹ ستون مصوبات شورا و شیت «راهنما» با خط مارکر + خطوط راهنما
- * (شامل یادآوری جداسازی مجریان/رونوشت با کاما). ستون‌های تاریخ متنی می‌مانند تا
- * اکسل تاریخ را تبدیل نکند.
+ * دریافت قالب رسمی — فایل استایل‌شدهٔ RTL از public/templates (همان فایل بازطراحی‌شده)
+ * دانلود می‌شود؛ اگر در دسترس نبود، نسخهٔ ساده به‌صورت سراپایی با SheetJS ساخته می‌شود.
+ * شیت «تکالیف» با ۹ ستون مصوبات شورا و شیت «راهنما» با خط مارکر + راهنمای ستون‌ها.
+ * ستون‌های تاریخ متنی می‌مانند تا اکسل تاریخ شمسی را تبدیل نکند.
  */
-export function downloadTemplate() {
+export async function downloadTemplate(): Promise<void> {
+  try {
+    const res = await fetch(OFFICIAL_TEMPLATE_PATH, { cache: "no-store" });
+    if (res.ok) {
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = OFFICIAL_TEMPLATE_NAME;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      return;
+    }
+  } catch {
+    // فایل استاتیک در دسترس نبود — نسخهٔ سراپایی ساخته می‌شود
+  }
   const header = [...ASSIGNMENT_IMPORT_COUNCIL_HEADERS];
   const data = XLSX.utils.aoa_to_sheet([header]);
   data["!cols"] = header.map((h) => ({ wch: Math.max(14, h.length + 4) }));
