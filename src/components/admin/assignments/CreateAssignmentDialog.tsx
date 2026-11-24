@@ -35,13 +35,14 @@ import { AdminButton, AdminDialog } from "../ui";
 import { QUICK_DEADLINE_LABELS, quickDeadlineKey, type RoleState } from "./create/doc-types";
 import { buildCandidates } from "./create/candidates";
 import { buildAssignmentPayload } from "./create/payload";
-import { AssignmentDocTypeFields } from "./AssignmentDocTypeFields";
+import { AssignmentDocTypeFields, AssignmentDocTypeChooser } from "./AssignmentDocTypeFields";
 import { AssignmentCouncilDetails } from "./AssignmentCouncilDetails";
 import { AssignmentExpectedActionBlock } from "./AssignmentExpectedActionBlock";
 import { AssignmentRecipientsBlock } from "./AssignmentRecipientsBlock";
 import { AssignmentDeadlineBlock } from "./AssignmentDeadlineBlock";
 import { AssignmentErrorSummary } from "./AssignmentErrorSummary";
 import { AssignmentDatePickers } from "./AssignmentDatePickers";
+import { CouncilSessionBatchForm, type CouncilSessionBatchHandle } from "./CouncilSessionBatchForm";
 
 export function CreateAssignmentDialog({
   users,
@@ -106,6 +107,11 @@ export function CreateAssignmentDialog({
   }, []);
 
   const isCouncil = docType === "council";
+  // مصوبهٔ جدید — شیوهٔ جلسه‌محور: مشخصات جلسه یک‌بار، تک‌تک مصوبات در همان فرم،
+  // ثبت نهایی یک‌باره (تراکنش اتمیک). ویرایش مصوبه با فرم تکی قبلی ادامه دارد.
+  const batchCouncil = !editing && isCouncil;
+  const batchRef = useRef<CouncilSessionBatchHandle>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
 
   const clearError = (key: string) =>
     setErrors((prev) => {
@@ -197,17 +203,49 @@ export function CreateAssignmentDialog({
       subtitle={
         editing
           ? `${DOC_TYPE_LABEL[editing.docType]} — ${editing.letterNo === "—" ? "بدون شماره" : editing.letterNo}`
-          : "ثبت و ارجاع تکلیف به کارتابل مدیران"
+          : batchCouncil
+            ? "ثبت جلسهٔ شورا — عنوان جلسه و تاریخ یک‌بار، همهٔ مصوبات با یک ثبت"
+            : "ثبت و ارجاع تکلیف به کارتابل مدیران"
       }
       footer={
-        <>
-          <AdminButton onClick={onClose}>انصراف</AdminButton>
-          <AdminButton tone="primary" busy={busy} onClick={() => void submit()}>
-            {editing ? "ذخیرهٔ تغییرات" : "ثبت تکلیف"}
-          </AdminButton>
-        </>
+        batchCouncil ? (
+          <>
+            <AdminButton onClick={onClose}>انصراف</AdminButton>
+            <AdminButton tone="primary" busy={batchBusy} onClick={() => batchRef.current?.submit()}>
+              ثبت مصوبات جلسه
+            </AdminButton>
+          </>
+        ) : (
+          <>
+            <AdminButton onClick={onClose}>انصراف</AdminButton>
+            <AdminButton tone="primary" busy={busy} onClick={() => void submit()}>
+              {editing ? "ذخیرهٔ تغییرات" : "ثبت تکلیف"}
+            </AdminButton>
+          </>
+        )
       }
     >
+      {batchCouncil ? (
+        /* مصوبهٔ جدید — فرم جلسه‌محور: مشخصات جلسه یک‌بار، تک‌تک مصوبات به‌صورت کارت،
+           ثبت نهایی یک‌باره با دکمهٔ فوتر. مهلت فقط تاریخ (بدون ساعت) و بدون درجه اهمیت. */
+        <div className="space-y-4">
+          <AssignmentDocTypeChooser
+            docType={docType}
+            setDocType={setDocType}
+            setLetterNo={setLetterNo}
+            setDocContext={setDocContext}
+            clearError={clearError}
+          />
+          <CouncilSessionBatchForm
+            ref={batchRef}
+            users={users}
+            councilTitles={councilTitles}
+            onDone={onDone}
+            onBusyChange={setBatchBusy}
+          />
+        </div>
+      ) : (
+        <>
       {/* خلاصهٔ خطای فوکوس‌پذیر — مکمل خطاهای درون‌خطی (اسکیل UX: Focusable Error Summary) */}
       {Object.keys(errors).length > 0 && (
         <AssignmentErrorSummary errors={errors} errorSummaryRef={errorSummaryRef} />
@@ -294,6 +332,8 @@ export function CreateAssignmentDialog({
         setPickDeadlineDate={setPickDeadlineDate}
         deadlineDate={deadlineDate}
       />
+        </>
+      )}
     </AdminDialog>
   );
 }

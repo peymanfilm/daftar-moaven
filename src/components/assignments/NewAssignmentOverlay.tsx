@@ -44,6 +44,7 @@ import { ExecutorsSection } from "./NewAssignmentExecutorsSection";
 import { DeadlineSection, ExpectedActionSection, ImportanceSection } from "./NewAssignmentDeadlineSection";
 import { NewAssignmentPickers } from "./NewAssignmentPickers";
 import { SummarySheet } from "./NewAssignmentSummary";
+import { CouncilSessionBatchSection, type CouncilSessionBatchHandle } from "./CouncilSessionBatchSection";
 import {
   buildAssignmentInput,
   collectAssignmentErrors,
@@ -180,6 +181,11 @@ export function NewAssignmentOverlay({
   const sendingRef = useRef(false);
 
   const isCouncil = docType === "council";
+  // مصوبهٔ جدید — شیوهٔ جلسه‌محور (هم‌تراز با وب): مشخصات جلسه یک‌بار، تک‌تک مصوبات
+  // در همان فرم، ثبت نهایی یک‌باره (تراکنش اتمیک). ویرایش مصوبه با فرم تکی قبلی ادامه دارد.
+  const batchCouncil = !editing && isCouncil;
+  const batchRef = useRef<CouncilSessionBatchHandle>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
   // عنوان نهایی تکلیف — در مصوبه: موضوع مصوبه اگر پر باشد، وگرنه عنوان جلسه (رفتار پیشین)
   const finalTitle = isCouncil ? councilSubject.trim() || docContext.trim() : title.trim();
 
@@ -298,7 +304,17 @@ export function NewAssignmentOverlay({
           setDocContext={setDocContext} clearError={clearError}
         />
 
-        {/* موضوع — در مصوبه «عنوان جلسه» نقش موضوع را دارد */}
+        {/* موضوع — در مصوبهٔ جدید، فرم جلسه‌محور همهٔ بخش‌های تکی را جایگزین می‌کند */}
+        {batchCouncil ? (
+          <CouncilSessionBatchSection
+            ref={batchRef}
+            candidates={candidates}
+            councilTitles={councilTitles}
+            onDone={onDone}
+            onBusyChange={setBatchBusy}
+          />
+        ) : (
+          <>
         <SubjectSection
           isCouncil={isCouncil} councilTitles={councilTitles} docContext={docContext} title={title}
           setDocContext={setDocContext} setTitle={setTitle} errors={errors} clearError={clearError}
@@ -367,10 +383,16 @@ export function NewAssignmentOverlay({
           expectedAction={expectedAction} setExpectedAction={setExpectedAction}
           clearError={clearError} errors={errors}
         />
+          </>
+        )}
       </div>
 
-      {/* دکمه ابلاغ ثابت */}
-      <SubmitBar submit={submit} canSubmit={canSubmit} sending={sending} />
+      {/* دکمه ابلاغ ثابت — در فرم جلسه، ثبت مستقیم از همین دکمه انجام می‌شود */}
+      <SubmitBar
+        submit={batchCouncil ? () => batchRef.current?.submit() : submit}
+        canSubmit={batchCouncil ? true : canSubmit}
+        sending={batchCouncil ? batchBusy : sending}
+      />
 
       {/* برگه‌های انتخاب */}
       <NewAssignmentPickers

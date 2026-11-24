@@ -67,40 +67,13 @@ export function AssignmentDocTypeFields({
 }) {
   return (
     <>
-      {/* نوع سند — انتخاب با کلیک روی کارت */}
-      <div>
-        <span className={labelCls}>نوع سند</span>
-        <div role="radiogroup" aria-label="نوع سند" className="grid grid-cols-4 gap-2">
-          {(Object.entries(DOC_TYPE_LABEL) as [DocType, string][]).map(([k, v]) => {
-            const on = docType === k;
-            const Icon = DOC_TYPE_ICON[k];
-            return (
-              <button
-                key={k}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => {
-                  setDocType(k);
-                  setLetterNo("");
-                  setDocContext("");
-                  clearError("docContext");
-                  clearError("title");
-                }}
-                className={
-                  "flex min-h-[52px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-[12.5px] font-extrabold transition-colors " +
-                  (on
-                    ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
-                    : "border-cborder bg-ccard2 text-cmuted hover:border-cprimary/40 hover:text-csoft")
-                }
-              >
-                <Icon size={15} aria-hidden />
-                {v}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <AssignmentDocTypeChooser
+        docType={docType}
+        setDocType={setDocType}
+        setLetterNo={setLetterNo}
+        setDocContext={setDocContext}
+        clearError={clearError}
+      />
 
       {isCouncil ? (
         /* مصوبه — عنوان جلسه نقش موضوع را دارد؛ انتخاب سریع از تنظیمات + متن آزاد */
@@ -278,5 +251,57 @@ export function AssignmentDocTypeFields({
         </div>
       </div>
     </>
+  );
+}
+
+/** انتخاب‌گر نوع سند — چهار کارت رادیویی؛ در فرم جلسه‌محور مصوبات به‌تنهایی هم استفاده می‌شود */
+export function AssignmentDocTypeChooser({
+  docType,
+  setDocType,
+  setLetterNo,
+  setDocContext,
+  clearError,
+}: {
+  docType: DocType;
+  setDocType: Dispatch<SetStateAction<DocType>>;
+  setLetterNo: Dispatch<SetStateAction<string>>;
+  setDocContext: Dispatch<SetStateAction<string>>;
+  clearError: (key: string) => void;
+}) {
+  return (
+    /* نوع سند — انتخاب با کلیک روی کارت */
+    <div>
+      <span className={labelCls}>نوع سند</span>
+      <div role="radiogroup" aria-label="نوع سند" className="grid grid-cols-4 gap-2">
+        {(Object.entries(DOC_TYPE_LABEL) as [DocType, string][]).map(([k, v]) => {
+          const on = docType === k;
+          const Icon = DOC_TYPE_ICON[k];
+          return (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => {
+                setDocType(k);
+                setLetterNo("");
+                setDocContext("");
+                clearError("docContext");
+                clearError("title");
+              }}
+              className={
+                "flex min-h-[52px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-[12.5px] font-extrabold transition-colors " +
+                (on
+                  ? "border-cprimary/60 bg-cprimary-soft text-cprimary"
+                  : "border-cborder bg-ccard2 text-cmuted hover:border-cprimary/40 hover:text-csoft")
+              }
+            >
+              <Icon size={15} aria-hidden />
+              {v}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

@@ -10,6 +10,32 @@ export async function createAssignment(input: CreateAssignmentInput): Promise<As
   return data.assignment;
 }
 
+export interface CouncilSessionResolution {
+  subject: string;
+  text: string;
+  mainDgIds: string[];
+  cc: string[];
+  deadlineDateKey: string;
+}
+
+export interface CouncilSessionResult {
+  ok: boolean;
+  created?: number;
+  ids?: string[];
+  /** خطاهای ردیفی اعتبارسنجی — شاخص مصوبهٔ ناقص + پیام‌ها */
+  errors?: { index: number; errors: string[] }[];
+  message?: string;
+}
+
+/** ثبت دسته‌ای مصوبات یک جلسه — همه یا هیچ (تراکنش سمت سرور) */
+export async function createCouncilSession(body: {
+  sessionTitle: string;
+  sessionDateKey: string;
+  resolutions: CouncilSessionResolution[];
+}): Promise<CouncilSessionResult> {
+  return apiPost<CouncilSessionResult>("/api/assignments/council-session", body);
+}
+
 export async function updateAssignment(id: string, patch: UpdateAssignmentInput): Promise<Assignment> {
   const data = await apiPatch<{ assignment: Assignment }>(`/api/assignments/${id}`, patch);
   return data.assignment;
