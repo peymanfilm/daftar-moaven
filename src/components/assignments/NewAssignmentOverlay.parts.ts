@@ -17,7 +17,6 @@ import {
   type CorrKind,
   type CouncilInfo,
   type CouncilStep,
-  type DirectiveClause,
   type DocType,
   type Importance,
   type NewAssignmentInput,
@@ -130,8 +129,6 @@ export function buildAssignmentInput(args: {
   memoPlan: boolean;
   memoPlanTitle: string;
   memoSteps: CouncilStep[];
-  /** بندهای ابلاغیه — فقط docType=memo؛ بند خالی نادیده گرفته می‌شود */
-  memoClauses: DirectiveClause[];
   followUpDateKey: string;
 }): NewAssignmentInput {
   const {
@@ -140,7 +137,7 @@ export function buildAssignmentInput(args: {
     boss, execLabels, leadExecutor, me,
     councilSubject, councilText, councilMeetingId, councilPlanTitle, councilSteps,
     corrSender, corrReceiver, corrKind, needsReply, replyNote, replyDateKey,
-    editing, title, needsAction, memoPlan, memoPlanTitle, memoSteps, memoClauses, followUpDateKey,
+    editing, title, needsAction, memoPlan, memoPlanTitle, memoSteps, followUpDateKey,
   } = args;
   return {
     docType,
@@ -208,14 +205,6 @@ export function buildAssignmentInput(args: {
             needsAction,
             ...(memoPlan && memoPlanTitle.trim() ? { planTitle: memoPlanTitle.trim() } : {}),
             ...(memoPlan ? { steps: memoSteps } : {}),
-            // بندهای ابلاغیه — بندهای خالی نادیده گرفته می‌شوند
-            ...(memoClauses.some((c) => c.text.trim())
-              ? {
-                  clauses: memoClauses
-                    .filter((c) => c.text.trim())
-                    .map((c, i) => ({ id: c.id || `c${i + 1}`, text: c.text.trim() })),
-                }
-              : {}),
             recipients: ccDgIds.map((id) => ({ personId: id, ackStatus: "not_acknowledged" as const })),
           } satisfies CircularInfo,
         }

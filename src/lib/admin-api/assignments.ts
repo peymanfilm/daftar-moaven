@@ -36,18 +36,18 @@ export async function createCouncilSession(body: {
   return apiPost<CouncilSessionResult>("/api/assignments/council-session", body);
 }
 
-/** یک ابلاغیهٔ اداره‌کل‌محور — هر ابلاغیه منحصراً متعلق به یک اداره کل است */
+/** یک ابلاغیهٔ اداره‌کل‌محور — متعلق به یک مالک (اداره کل یا دفتر) با بندهای پویا */
 export interface MemoDirectiveInput {
-  /** اداره کل — شناسه کاربر مدیرکل (نخستین فیلد الزامی فرم) */
-  directorId: string;
-  title: string;
-  /** تاریخ ابلاغ — شمسی، بدون ساعت */
+  /** مالک ابلاغیه — شناسه کاربر مدیرکل یا دفتر (نخستین فیلد الزامی فرم) */
+  ownerId: string;
+  /** تاریخ ابلاغ — شمسی، بدون ساعت؛ برای همهٔ بندها یکسان */
   publishDateKey: string;
-  expectedAction: string;
-  /** مهلت اقدام — شمسی، بدون ساعت */
-  deadlineDateKey: string;
-  /** بندهای ابلاغیه — حداقل یک بند */
-  clauses: { text: string }[];
+  /** بندهای ابلاغیه — حداقل یک بند؛ هر بند فقط موضوع + شرح اقدام + مهلت دارد */
+  clauses: {
+    subject: string;
+    expectedAction: string;
+    deadlineDateKey: string;
+  }[];
 }
 
 export interface MemoDirectiveResult {

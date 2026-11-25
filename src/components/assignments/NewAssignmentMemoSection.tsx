@@ -4,9 +4,9 @@
 // (جدا شده از NewAssignmentOverlay.tsx — فقط انتقال کد؛ نام props با شناسه‌های محلی اصلی یکسان است)
 
 import type { Dispatch, SetStateAction } from "react";
-import { FileText, ListOrdered, Plus } from "lucide-react";
+import { FileText } from "lucide-react";
 import { toFa } from "@/lib/format";
-import type { Assignment, CouncilStep, DirectiveClause } from "@/lib/types";
+import type { Assignment, CouncilStep } from "@/lib/types";
 
 export function MemoSection({
   needsAction,
@@ -20,8 +20,6 @@ export function MemoSection({
   setMemoSteps,
   memoStepDraft,
   setMemoStepDraft,
-  memoClauses,
-  setMemoClauses,
 }: {
   needsAction: boolean;
   setNeedsAction: Dispatch<SetStateAction<boolean>>;
@@ -34,9 +32,6 @@ export function MemoSection({
   setMemoSteps: Dispatch<SetStateAction<CouncilStep[]>>;
   memoStepDraft: string;
   setMemoStepDraft: Dispatch<SetStateAction<string>>;
-  /** بندهای ابلاغیه — ساختار پویا */
-  memoClauses: DirectiveClause[];
-  setMemoClauses: Dispatch<SetStateAction<DirectiveClause[]>>;
 }) {
   return (
     <section className="glass-card px-4 py-3.5">
@@ -64,56 +59,13 @@ export function MemoSection({
         کاربران دارای هویت در سامانه ثبت می‌شود.
       </p>
 
-      {/* بندهای ابلاغیه — ساختار پویا؛ در صورت نیاز چند بند مجزا ثبت می‌شود.
-          اداره کل، موضوع و مهلت برای همهٔ بندها یکسان است (بالا/پایین همین فرم). */}
-      <div className="mt-3 border-t border-cborder/60 pt-3">
-        <div className="mb-1 flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-[14px] font-bold">
-            <ListOrdered size={15} className="text-cprimary" aria-hidden />
-            بندهای ابلاغیه
-          </span>
-          <span className="num text-[11.5px] font-bold text-cmuted">{toFa(memoClauses.length)} بند</span>
-        </div>
-        <p className="text-[11.5px] leading-4 text-cmuted">
-          در صورت نیاز چند بند مجزا برای ابلاغیه ثبت کنید — بند خالی در ثبت نهایی نادیده گرفته می‌شود.
-        </p>
-        <ul className="mt-2 space-y-2">
-          {memoClauses.map((c, i) => (
-            <li key={c.id} className="rounded-xl border border-cborder bg-ccard2 p-2.5">
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="num text-[12px] font-bold text-cmuted">بند {toFa(i + 1)}</span>
-                {memoClauses.length > 1 && (
-                  <button
-                    onClick={() => setMemoClauses((list) => list.filter((x) => x.id !== c.id))}
-                    aria-label={`حذف بند ${toFa(i + 1)}`}
-                    className="cursor-pointer text-[12.5px] font-bold text-cdanger"
-                  >
-                    حذف
-                  </button>
-                )}
-              </div>
-              <textarea
-                value={c.text}
-                onChange={(e) =>
-                  setMemoClauses((list) => list.map((x) => (x.id === c.id ? { ...x, text: e.target.value } : x)))
-                }
-                rows={2}
-                aria-label={`متن بند ${toFa(i + 1)}`}
-                placeholder="متن بند — مثال: بازنگری آیین‌نامهٔ ارزیابی و ارائهٔ نسخهٔ نهایی"
-                className="min-h-16 w-full resize-none rounded-xl border border-cborder bg-ccard px-3 py-2 text-[14px] leading-6 outline-none transition-colors placeholder:text-cmuted focus:border-cprimary/60"
-              />
-            </li>
-          ))}
-        </ul>
-        <button
-          onClick={() => setMemoClauses((list) => [...list, { id: `c${Date.now()}`, text: "" }])}
-          aria-label="افزودن بند جدید"
-          className="mt-2 flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-cborder text-[13px] font-bold text-cmuted transition-colors active:scale-95 hover:border-cprimary/50 hover:text-cprimary"
-        >
-          <Plus size={14} aria-hidden />
-          افزودن بند
-        </button>
-      </div>
+      {/* بندهای ابلاغیه — هر بند موضوع، شرح اقدام و مهلت خود را دارد و به‌صورت
+          یک تکلیف مستقل با شناسهٔ جدا ثبت می‌شود؛ ثبت تجمیعی چند بند یک ابلاغیه
+          از فرم «ثبت ابلاغیه» پنل مدیریت یا ورود گروهی اکسل انجام می‌شود. */}
+      <p className="mt-1.5 text-[11.5px] leading-4 text-cmuted">
+        این فرم یک بند ابلاغیه را ثبت می‌کند؛ ثبت تجمیعی چند بند یک ابلاغیه (با موضوع، شرح اقدام و مهلت
+        جداگانهٔ هر بند) از فرم «ثبت ابلاغیه» پنل مدیریت یا ورود گروهی اکسل انجام می‌شود.
+      </p>
 
       {/* طرح ابلاغیه — برخی ابلاغیه‌ها نیازمند تدوین/اجرای طرح با مراحل (فازبندی) است */}
       <div className="mt-3 border-t border-cborder/60 pt-3">

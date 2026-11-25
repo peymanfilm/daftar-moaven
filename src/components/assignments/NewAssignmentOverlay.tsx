@@ -20,7 +20,7 @@
 import { useState, useEffect, useRef } from "react";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
-import { apiPost, errorMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { useApp } from "@/lib/store";
 import { useMe, usePeople } from "@/hooks/use-people";
 import {
@@ -30,7 +30,6 @@ import {
   type NewAssignmentInput,
   type CorrKind,
   type CouncilStep,
-  type DirectiveClause,
 } from "@/lib/types";
 import { DOC_FIELD } from "@/lib/constants";
 import { addDaysKey, dateToKey, fmtJDate } from "@/lib/jalali";
@@ -112,12 +111,6 @@ export function NewAssignmentOverlay({
     setCouncilPlanTitle(e.council?.planTitle ?? "");
     setCouncilSteps(e.council?.steps ?? []);
     setNeedsAction(e.circular?.needsAction ?? true);
-    // بندهای ابلاغیه — از جزئیات ویرایش بازمقداردهی می‌شود
-    setMemoClauses(
-      e.circular?.clauses?.length
-        ? e.circular.clauses.map((c) => ({ id: c.id, text: c.text }))
-        : [{ id: "c1", text: "" }],
-    );
   }, [editingFull]);
 
   const [docType, setDocType] = useState<DocType>(editing?.docType ?? initialDocType ?? "note");
@@ -175,9 +168,6 @@ export function NewAssignmentOverlay({
   const [memoPlanTitle, setMemoPlanTitle] = useState(editing?.circular?.planTitle ?? "");
   const [memoSteps, setMemoSteps] = useState<CouncilStep[]>(editing?.circular?.steps ?? []);
   const [memoStepDraft, setMemoStepDraft] = useState("");
-  // بندهای ابلاغیه — ساختار پویا؛ هر ابلاغیه می‌تواند چند بند مجزا داشته باشد.
-  // در ویرایش پس از رسیدن جزئیات در useEffect بالا بازمقداردهی می‌شود.
-  const [memoClauses, setMemoClauses] = useState<DirectiveClause[]>([{ id: "c1", text: "" }]);
 
   const [pickRegDate, setPickRegDate] = useState(false);
   const [pickDeadlineDate, setPickDeadlineDate] = useState(false);
@@ -240,7 +230,7 @@ export function NewAssignmentOverlay({
       boss, execLabels, leadExecutor, me,
       councilSubject, councilText, councilMeetingId, councilPlanTitle, councilSteps,
       corrSender, corrReceiver, corrKind, needsReply, replyNote, replyDateKey,
-      editing, title, needsAction, memoPlan, memoPlanTitle, memoSteps, memoClauses, followUpDateKey,
+      editing, title, needsAction, memoPlan, memoPlanTitle, memoSteps, followUpDateKey,
     });
 
     // اکشن‌های استور خطا را درونی می‌گیرند (reportError) و پرتاب نمی‌کنند؛
@@ -261,22 +251,6 @@ export function NewAssignmentOverlay({
     if (failed) {
       // پیام خطا با toast خود استور نمایش داده شده است — فرم دست‌نخورده می‌ماند
       return;
-    }
-
-    // ابلاغیه — بندهای پویا و تاریخ ابلاغ از مسیر اختصاصی ذخیره می‌شوند تا رسید
-    // گیرندگان (ack) بازنشانی نشود؛ ثبت جدید بندها را داخل circular می‌فرستد
-    if (editing && docType === "memo") {
-      const filled = memoClauses
-        .filter((c) => c.text.trim())
-        .map((c, i) => ({ id: c.id || `c${i + 1}`, text: c.text.trim() }));
-      try {
-        await apiPost(`/api/assignments/${editing.id}/clauses`, {
-          clauses: filled,
-          publishDateKey: regDateKey,
-        });
-      } catch (error) {
-        toast.error(`بندهای ابلاغیه ذخیره نشد: ${errorMessage(error)}`);
-      }
     }
 
     if (editing) {
@@ -382,7 +356,6 @@ export function NewAssignmentOverlay({
             setMemoPlan={setMemoPlan} editing={editing} memoPlanTitle={memoPlanTitle}
             setMemoPlanTitle={setMemoPlanTitle} memoSteps={memoSteps} setMemoSteps={setMemoSteps}
             memoStepDraft={memoStepDraft} setMemoStepDraft={setMemoStepDraft}
-            memoClauses={memoClauses} setMemoClauses={setMemoClauses}
           />
         )}
 

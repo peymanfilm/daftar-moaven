@@ -21,6 +21,9 @@ import { createAssignmentSchema, type CreateAssignmentInput } from "@/server/val
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const toFaDigits = (v: string | number) =>
+  String(v).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+
 const schema = z.object({
   requestKey: z.string().uuid(),
   type: z.enum(["council", "note", "memo", "verbal"]),
@@ -75,41 +78,45 @@ export const POST = handler(async (req: Request) => {
     const errors: { row: number; errors: string[] }[] = [];
     let payloads: (CreateAssignmentInput | null)[];
     if (isDirective) {
-      // ابلاغیهٔ اداره‌کل‌محور — گروه‌بندی ردیف‌ها به ابلاغیه (هر گروه = یک ابلاغیه با چند بند)
+      // ابلاغیهٔ اداره‌کل‌محور — گروه‌بندی به ابلاغیه (کلید: اداره کل + تاریخ ابلاغ)؛
+      // هر ردیف یک بند کامل است و به‌صورت تکلیف مستقل با شمارهٔ بند (۱، ۲، …) ثبت می‌شود
       const groups = buildDirectiveGroups(rows, users);
       if (groups.length > 50) throw ApiError.badRequest("حداکثر ۵۰ ابلاغیه در هر فایل قابل ثبت است");
-      payloads = groups.map((group) => {
+      const totalClauses = groups.reduce((sum, group) => sum + group.clauses.length, 0);
+      if (totalClauses > 100) throw ApiError.badRequest("حداکثر ۱۰۰ بند در هر بار ثبت مجاز است");
+      payloads = groups.flatMap((group) => {
         if (group.errors.length > 0) {
           errors.push({ row: group.rowIndexes[0] + 2, errors: [...new Set(group.errors)] });
-          return null;
+          return [];
         }
-        const built = {
-          docType: "memo" as const,
-          letterNo: "—",
-          regDate: group.publishDateKey,
-          title: group.title,
-          mainDgIds: [group.directorId!],
-          cc: [] as string[],
-          importance: "normal" as const,
-          deadlineDate: group.deadlineDateKey,
-          deadlineMin: 12 * 60,
-          expectedAction: group.expectedAction,
-          circular: {
-            description: group.expectedAction,
-            publishDateKey: group.publishDateKey,
-            source: "دبیرخانه معاونت",
-            needsAction: true,
-            clauses: group.clauses.map((c, i) => ({ id: `c${i + 1}`, text: c.text })),
-          },
-          followUpDate: group.deadlineDateKey,
-          followUpLabel: `پاسخ تا ${fmtJDate(group.deadlineDateKey)}`,
-        };
-        const validated = createAssignmentSchema.safeParse(built);
-        if (!validated.success) {
-          errors.push({ row: group.rowIndexes[0] + 2, errors: validated.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`) });
-          return null;
-        }
-        return validated.data;
+        return group.clauses.map((clause, j) => {
+          const built = {
+            docType: "memo" as const,
+            letterNo: toFaDigits(j + 1),
+            regDate: group.publishDateKey,
+            title: clause.subject,
+            mainDgIds: [group.ownerId!],
+            cc: [] as string[],
+            importance: "normal" as const,
+            deadlineDate: clause.deadlineDateKey,
+            deadlineMin: 12 * 60,
+            expectedAction: clause.expectedAction,
+            circular: {
+              description: clause.expectedAction,
+              publishDateKey: group.publishDateKey,
+              source: "دبیرخانه معاونت",
+              needsAction: true,
+            },
+            followUpDate: clause.deadlineDateKey,
+            followUpLabel: `پاسخ تا ${fmtJDate(clause.deadlineDateKey)}`,
+          };
+          const validated = createAssignmentSchema.safeParse(built);
+          if (!validated.success) {
+            errors.push({ row: clause.rowIndex + 2, errors: validated.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`) });
+            return null;
+          }
+          return validated.data;
+        });
       });
     } else {
       payloads = rows.map((row, index) => {
