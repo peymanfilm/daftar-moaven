@@ -4,8 +4,19 @@ import { useCallback, useEffect, useState } from "react";
 import * as XLSX from "xlsx";
 import { ApiClientError, apiRequest, errorMessage } from "@/lib/api";
 import { fetchUsers, type ServerUser } from "@/lib/endpoints";
-import { buildRowPayload, IMPORT_COLS, matchHeaders, type ImportRow, type ImportRowKey } from "@/lib/assignment-import";
-import { ASSIGNMENT_IMPORT_COUNCIL_HEADERS, ASSIGNMENT_IMPORT_GUIDE_LINES, ASSIGNMENT_IMPORT_TEMPLATES, assignmentImportTemplateMarker, validateAssignmentImportTemplate } from "@/lib/assignment-import-templates";
+import { buildDirectiveGroups, buildRowPayload, directiveGroupLabel, IMPORT_COLS, matchHeaders, type ImportRow, type ImportRowKey } from "@/lib/assignment-import";
+import {
+  ASSIGNMENT_IMPORT_DIRECTIVE_GUIDE_LINES,
+  ASSIGNMENT_IMPORT_DIRECTIVE_HEADERS,
+  ASSIGNMENT_IMPORT_TEMPLATES,
+  ASSIGNMENT_IMPORT_COUNCIL_HEADERS,
+  ASSIGNMENT_IMPORT_GUIDE_LINES,
+  assignmentDirectiveTemplateMarker,
+  assignmentImportTemplateMarker,
+  validateAssignmentImportTemplate,
+  validateDirectiveTemplate,
+} from "@/lib/assignment-import-templates";
+import { fmtJDate } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
 import { isNative, saveNativeTemplate } from "@/lib/native";
 import { DOC_TYPE_LABEL, type DocType } from "@/lib/types";
@@ -57,12 +68,20 @@ export function AssignmentImportWorkspace({ initialType, actorId, onDone }: { in
   }, [loadUsers, recoveryKey, storageKey]);
   const download = async () => {
     try {
+      // ابلاغیه → قالب اداره‌کل‌محور (۶ ستون؛ مبنای گروه‌بندی اداره کل)؛
       // مصوبه → تمپلیت رسمی ۹ ستونی (همان فایل ارسالی کاربر)؛ سایر انواع → ستون‌های کامل نوع
-      const columns = [...(type === "council" ? ASSIGNMENT_IMPORT_COUNCIL_HEADERS : ASSIGNMENT_IMPORT_TEMPLATES[type].map((column) => IMPORT_COLS[column]))];
+      const isDirective = type === "memo";
+      const columns = [...(isDirective
+        ? ASSIGNMENT_IMPORT_DIRECTIVE_HEADERS
+        : type === "council"
+          ? ASSIGNMENT_IMPORT_COUNCIL_HEADERS
+          : ASSIGNMENT_IMPORT_TEMPLATES[type].map((column) => IMPORT_COLS[column]))];
+      const guideLines = isDirective ? ASSIGNMENT_IMPORT_DIRECTIVE_GUIDE_LINES : ASSIGNMENT_IMPORT_GUIDE_LINES;
+      const marker = isDirective ? assignmentDirectiveTemplateMarker() : assignmentImportTemplateMarker(type);
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([columns]), "تکالیف");
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([[assignmentImportTemplateMarker(type)], ...ASSIGNMENT_IMPORT_GUIDE_LINES.map((line) => [line])]), "راهنما");
-      const name = `assignment-${type}-v1.xlsx`;
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([[marker], ...guideLines.map((line) => [line])]), "راهنما");
+      const name = isDirective ? "assignment-memo-directive-v1.xlsx" : `assignment-${type}-v1.xlsx`;
       if (isNative()) { await saveNativeTemplate(name, new Uint8Array(XLSX.write(workbook, { type: "array", bookType: "xlsx" }) as ArrayBuffer)); setNotice("قالب ذخیره شد."); }
       else XLSX.writeFile(workbook, name);
     } catch (err) { setError(errorMessage(err)); }
@@ -85,7 +104,11 @@ export function AssignmentImportWorkspace({ initialType, actorId, onDone }: { in
       const matched = matchHeaders(header);
       const columns = Object.keys(matched);
       if (header.filter((item) => item.trim()).length !== columns.length) throw new Error("ستون ناشناخته یا تکراری در فایل وجود دارد.");
-      const issues = validateAssignmentImportTemplate(type, marker, columns);
+      // ابلاغیه — قالب اداره‌کل‌محور با مارکر اختصاصی اعتبارسنجی می‌شود
+      const isDirective = type === "memo" && marker === assignmentDirectiveTemplateMarker();
+      const issues = isDirective
+        ? validateDirectiveTemplate(marker, columns)
+        : validateAssignmentImportTemplate(type, marker, columns);
       if (issues.length) throw new Error(issues.join(" "));
       const data = matrix.slice(1);
       while (data.length && data[data.length - 1].every((value) => !String(value).trim())) data.pop();
@@ -97,9 +120,13 @@ export function AssignmentImportWorkspace({ initialType, actorId, onDone }: { in
       setBatch(next);
     } catch (err) { setBatch(null); setError(errorMessage(err)); }
   };
-  const results = batch && users ? batch.rows.map((row) => buildRowPayload({ ...row, type: batch.type }, users)) : [];
+  // حالت ابلاغیهٔ اداره‌کل‌محور — پیش‌نمایش و گیت ثبت با «گروه‌ها» است نه ردیف‌ها
+  const isDirectiveBatch = batch?.type === "memo" && batch.marker === assignmentDirectiveTemplateMarker();
+  const results = batch && users && !isDirectiveBatch ? batch.rows.map((row) => buildRowPayload({ ...row, type: batch.type }, users)) : [];
+  const directiveGroups = batch && users && isDirectiveBatch ? buildDirectiveGroups(batch.rows, users) : null;
+  const directiveValid = directiveGroups ? directiveGroups.every((group) => group.errors.length === 0 && Boolean(group.directorId)) : false;
   const submit = async () => {
-    if (!batch || (!pending && (!users || results.some((result) => !result.ok)))) return;
+    if (!batch || (!pending && (!users || (isDirectiveBatch ? !directiveValid : results.some((result) => !result.ok))))) return;
     setBusy(true); setError("");
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(batch));
@@ -126,6 +153,6 @@ export function AssignmentImportWorkspace({ initialType, actorId, onDone }: { in
     {pending && <p className="rounded-xl border border-cborder bg-ccard2 p-3 text-sm leading-6">نتیجه درخواست قبلی نامشخص است. {batch ? "همان درخواست را دوباره ارسال کنید." : "فایل اصلی را دوباره انتخاب کنید؛ فقط فایل دارای همان محتوا پذیرفته می‌شود."}</p>}
     <label className="block text-sm text-csoft">نوع تکلیف<select className={field} value={type} disabled={pending || busy} onChange={(event) => { setType(event.target.value as DocType); setBatch(null); }}>{types.map((item) => <option key={item} value={item}>{DOC_TYPE_LABEL[item]}</option>)}</select></label>
     <div className="flex flex-wrap gap-2"><button className={button} type="button" onClick={() => void download()}>دریافت قالب {DOC_TYPE_LABEL[type]}</button><label className={`${button} flex cursor-pointer items-center ${(pending && !!batch) || busy ? "opacity-50" : ""}`}>انتخاب فایل<input type="file" accept=".xlsx" className="sr-only" disabled={(pending && !!batch) || busy || (pending && !recovery)} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void choose(file); }} /></label></div>
-    {batch && <div className="space-y-3"><h3 className="font-bold">پیش‌نمایش {toFa(batch.rows.length)} ردیف</h3>{!users && <p className="text-sm text-cmuted">{usersLoading ? "در حال دریافت فهرست کاربران…" : "فهرست کاربران دریافت نشده است؛ برای ثبت جدید اتصال را بررسی کنید."}</p>}{batch.rows.map((row, index) => <div key={index} className="space-y-1 rounded-xl border border-cborder bg-ccard p-3 text-sm"><p className="font-bold">ردیف <span className="num">{toFa(index + 2)}</span> · {row.subject || "بدون موضوع"}</p><p className="text-cmuted">مجری: {row.executors || "ثبت نشده"} · مهلت: {row.deadlineDate || "ثبت نشده"}</p>{results[index] && !results[index].ok && <p className="leading-6 text-cdanger">{results[index].errors.join("؛ ")}</p>}</div>)}<button type="button" className="min-h-12 w-full rounded-xl bg-cprimary px-4 text-sm font-bold text-white disabled:opacity-50" disabled={busy || (!pending && (!users || results.some((result) => !result.ok)))} onClick={() => void submit()}>{busy ? "در حال ثبت…" : pending ? "بررسی و ارسال دوباره درخواست" : "ثبت همه ردیف‌ها"}</button></div>}
+    {batch && <div className="space-y-3">{directiveGroups ? <><h3 className="font-bold">پیش‌نمایش {toFa(directiveGroups.length)} ابلاغیه از {toFa(batch.rows.length)} ردیف — گروه‌بندی بر مبنای «اداره کل»</h3>{!users && <p className="text-sm text-cmuted">{usersLoading ? "در حال دریافت فهرست کاربران…" : "فهرست کاربران دریافت نشده است؛ برای ثبت جدید اتصال را بررسی کنید."}</p>}{directiveGroups.map((group, index) => <div key={index} className="space-y-1 rounded-xl border border-cborder bg-ccard p-3 text-sm"><p className="font-bold">ابلاغیه <span className="num">{toFa(index + 1)}</span> · {directiveGroupLabel(group)}</p><p className="text-cmuted">بندها: <span className="num">{toFa(group.clauses.length)}</span> · مهلت: {group.deadlineDateKey ? fmtJDate(group.deadlineDateKey) : "ثبت نشده"}</p>{group.errors.length > 0 && <p className="leading-6 text-cdanger">{group.errors.join("؛ ")}</p>}</div>)}</> : <><h3 className="font-bold">پیش‌نمایش {toFa(batch.rows.length)} ردیف</h3>{!users && <p className="text-sm text-cmuted">{usersLoading ? "در حال دریافت فهرست کاربران…" : "فهرست کاربران دریافت نشده است؛ برای ثبت جدید اتصال را بررسی کنید."}</p>}{batch.rows.map((row, index) => <div key={index} className="space-y-1 rounded-xl border border-cborder bg-ccard p-3 text-sm"><p className="font-bold">ردیف <span className="num">{toFa(index + 2)}</span> · {row.subject || "بدون موضوع"}</p><p className="text-cmuted">مجری: {row.executors || "ثبت نشده"} · مهلت: {row.deadlineDate || "ثبت نشده"}</p>{results[index] && !results[index].ok && <p className="leading-6 text-cdanger">{results[index].errors.join("؛ ")}</p>}</div>)}</>}<button type="button" className="min-h-12 w-full rounded-xl bg-cprimary px-4 text-sm font-bold text-white disabled:opacity-50" disabled={busy || (!pending && (!users || (isDirectiveBatch ? !directiveValid : results.some((result) => !result.ok))))} onClick={() => void submit()}>{busy ? "در حال ثبت…" : pending ? "بررسی و ارسال دوباره درخواست" : isDirectiveBatch ? "ثبت همه ابلاغیه‌ها" : "ثبت همه ردیف‌ها"}</button></div>}
   </div>;
 }

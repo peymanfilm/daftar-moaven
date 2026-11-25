@@ -104,9 +104,6 @@ export function DeadlineSection({
           {errors.deadlineDateKey}
         </p>
       )}
-      <p className="mt-1.5 text-[11.5px] leading-4 text-cmuted">
-        گزینه‌های سریع نسبت به تاریخ سند محاسبه می‌شوند؛ موعد پیگیری همان تاریخ مهلت است.
-      </p>
     </section>
   );
 }

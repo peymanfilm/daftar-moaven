@@ -80,6 +80,10 @@ export {
   resolveExtensionSchema,
   resolveClosureSchema,
   memoPlanStepsSchema,
+  directiveClauseSchema,
+  memoDirectiveSchema,
+  memoDirectiveBatchSchema,
+  memoClausesSchema,
 } from "./assignment";
 export { markReadSchema, notifListQuerySchema, createNotifSchema } from "./notif";
 export { updateSettingsSchema } from "./settings";
@@ -101,5 +105,7 @@ export type {
   CreateAssignmentInput,
   UpdateAssignmentInput,
   MemoPlanStepsInput,
+  MemoDirectiveInput,
+  MemoClausesInput,
 } from "./assignment";
 export type { AppReleasePublishInput } from "./app-release";

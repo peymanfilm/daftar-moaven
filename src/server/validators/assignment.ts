@@ -22,6 +22,12 @@ export const councilStepSchema = z.object({
   done: z.boolean().default(false),
 });
 
+/** یک بند ابلاغیه — بندهای مجزای یک ابلاغیه */
+export const directiveClauseSchema = z.object({
+  id: z.string().max(60),
+  text: z.string().trim().min(2, "متن بند را وارد کنید").max(4000),
+});
+
 /** اطلاعات اختصاصی مصوبه (docType=council) */
 export const councilInfoSchema = z.object({
   /** موضوع مصوبه — اگر پر شود عنوان تکلیف هم همین است؛ جدا از عنوان جلسه */
@@ -59,6 +65,8 @@ export const circularInfoSchema = z.object({
   /** ابلاغیه نیازمند تدوین/اجرای طرح است — طرح با مراحل (فازبندی) پیگیری می‌شود */
   planTitle: z.string().trim().max(200).optional(),
   steps: z.array(councilStepSchema).max(50).optional(),
+  /** بندهای ابلاغیه — هر ابلاغیه می‌تواند چند بند مجزا داشته باشد (اختیاری) */
+  clauses: z.array(directiveClauseSchema).max(50, "حداکثر ۵۰ بند در هر ابلاغیه مجاز است").optional(),
   recipients: z.array(circularRecipientSchema).default([]),
 });
 
@@ -237,3 +245,47 @@ export const memoPlanStepsSchema = z.object({
   steps: z.array(councilStepSchema).max(50).default([]),
 });
 export type MemoPlanStepsInput = z.infer<typeof memoPlanStepsSchema>;
+
+/**
+ * یک ابلاغیهٔ اداره‌کل‌محور — فرم «ثبت ابلاغیه» (وب/موبایل) و ورود گروهی اکسل.
+ * هر ابلاغیه منحصراً متعلق به یک «اداره کل» است (کاربر با نقش director) و
+ * بندهای مجزای آن به‌صورت پویا ثبت می‌شوند. تاریخ‌ها dateKey شمسی و بدون ساعت.
+ */
+export const memoDirectiveSchema = z.object({
+  /** اداره کل — شناسه کاربر مدیرکل؛ نخستین و الزامی‌ترین فیلد فرم */
+  directorId: id,
+  /** موضوع ابلاغیه */
+  title: z.string().trim().min(2, "موضوع ابلاغیه را وارد کنید").max(400),
+  /** تاریخ ابلاغ — شمسی، بدون ساعت */
+  publishDateKey: dateKey,
+  /** شرح اقدام مورد انتظار */
+  expectedAction: z.string().trim().min(2, "شرح اقدام مورد انتظار را وارد کنید").max(4000),
+  /** مهلت اقدام — شمسی، بدون ساعت */
+  deadlineDateKey: dateKey,
+  /** بندهای ابلاغیه — حداقل یک بند */
+  clauses: z
+    .array(
+      z.object({
+        text: z.string().trim().min(2, "متن بند را وارد کنید").max(4000),
+      }),
+    )
+    .min(1, "حداقل یک بند برای ابلاغیه وارد کنید")
+    .max(50, "حداکثر ۵۰ بند در هر ابلاغیه مجاز است"),
+});
+
+/** ثبت گروهی ابلاغیه‌ها — هر عضو یک ابلاغیهٔ کامل یک اداره کل است؛ همه در یک تراکنش */
+export const memoDirectiveBatchSchema = z.object({
+  directives: z
+    .array(memoDirectiveSchema)
+    .min(1, "حداقل یک ابلاغیه وارد کنید")
+    .max(50, "حداکثر ۵۰ ابلاغیه در هر بار ثبت مجاز است"),
+});
+
+/** جایگزینی بندهای یک ابلاغیهٔ موجود — ویرایش بندها بدون بازنشانی رسید گیرندگان */
+export const memoClausesSchema = z.object({
+  clauses: z.array(directiveClauseSchema).max(50, "حداکثر ۵۰ بند در هر ابلاغیه مجاز است").default([]),
+  /** به‌روزرسانی اختیاری تاریخ ابلاغ — هم‌زمان با ویرایش بندها */
+  publishDateKey: dateKey.nullish(),
+});
+export type MemoDirectiveInput = z.infer<typeof memoDirectiveSchema>;
+export type MemoClausesInput = z.infer<typeof memoClausesSchema>;

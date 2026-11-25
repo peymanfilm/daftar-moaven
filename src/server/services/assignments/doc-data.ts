@@ -79,6 +79,7 @@ export function memoDocData(
           ...(c.completionDateKey ? { completionDate: keyToDateUTC(c.completionDateKey) } : {}),
           planTitle: c.planTitle || null,
           steps: (c.steps ?? []) as unknown as Prisma.InputJsonValue,
+          ...(c.clauses ? { clauses: c.clauses as unknown as Prisma.InputJsonValue } : {}),
           recipients: { create: recipients ?? [] },
         }
       : {}),

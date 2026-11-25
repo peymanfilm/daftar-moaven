@@ -4,7 +4,7 @@ import type { AssignmentStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "../../http";
 import { keyToDateUTC } from "../../date";
-import type { MemoPlanStepsInput } from "../../validators";
+import type { MemoClausesInput, MemoPlanStepsInput } from "../../validators";
 import type { AuthUser } from "../../auth";
 import { assignmentInclude, type AssignmentWithRelations } from "./includes";
 import { getAssignment } from "./queries";
@@ -126,6 +126,43 @@ export async function updateMemoPlanSteps(
             detail: input.steps.length
               ? `به‌روزرسانی طرح «${planTitle ?? "بدون عنوان"}» — فاز ${doneCount}/${input.steps.length}${progress !== null ? ` — پیشرفت ${progress}٪` : ""}`
               : `به‌روزرسانی طرح «${planTitle ?? "بدون عنوان"}» — مراحل حذف شد`,
+            actorId: user.id,
+          },
+        },
+      },
+      include: assignmentInclude,
+    });
+  });
+}
+
+/**
+ * جایگزینی بندهای ابلاغیه — فرم «ثبت ابلاغیه» (ویرایش بندها).
+ * عمداً از PATCH کامل ابلاغیه جداست: با ارسال دوبارهٔ شیء circular گیرندگان و
+ * وضعیت رسید هر نفر بازنشانی می‌شود؛ این مسیر فقط بندها را می‌نویسد و به‌عنوان
+ * رویداد ثبت می‌کند. دسترسی: همان مجوز ویرایش تکلیف (assignments.update).
+ */
+export async function updateMemoClauses(id: string, input: MemoClausesInput, user: AuthUser) {
+  const a = await getAssignment(id);
+  if (a.docType !== "memo" || !a.memoDoc) {
+    throw ApiError.badRequest("بندها فقط روی ابلاغیه‌ها قابل ویرایش است");
+  }
+  const count = input.clauses.length;
+  return prisma.$transaction(async (tx) => {
+    return tx.assignment.update({
+      where: { id },
+      data: {
+        memoDoc: {
+          update: {
+            clauses: input.clauses as unknown as Prisma.InputJsonValue,
+            ...(input.publishDateKey ? { publishDate: keyToDateUTC(input.publishDateKey) } : {}),
+          },
+        },
+        events: {
+          create: {
+            action: "progress",
+            detail: count
+              ? `بندهای ابلاغیه به‌روزرسانی شد — ${count} بند`
+              : "بندهای ابلاغیه حذف شد",
             actorId: user.id,
           },
         },

@@ -65,9 +65,6 @@ export function AssignmentDeadlineBlock({
         </button>
         <TimeField value={deadlineTime} onChange={setDeadlineTime} ariaLabel="ساعت مهلت اقدام" />
       </div>
-      <p className="mt-2 text-[12px] leading-5 text-cmuted">
-        گزینه‌های سریع نسبت به تاریخ سند محاسبه می‌شوند؛ موعد پیگیری همان تاریخ مهلت است.
-      </p>
     </div>
   );
 }

@@ -40,5 +40,6 @@ export {
   isStakeholder,
   listAttachments,
   listFollowUps,
+  updateMemoClauses,
   updateMemoPlanSteps,
 } from "./mutations.docs";

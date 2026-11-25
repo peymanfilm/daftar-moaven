@@ -1275,6 +1275,8 @@ model MemoDoc {
   planTitle      String?
   /// مراحل طرح (فازبندی) — آرایه‌ای از { id, title, done }؛ پیشرفت از نسبت مراحل انجام‌شده
   steps          Json?
+  /// بندهای ابلاغیه — آرایه‌ای از { id, text }؛ هر ابلاغیه می‌تواند چند بند مجزا داشته باشد
+  clauses        Json?
   recipients     MemoRecipient[]
   assignment     Assignment?
 

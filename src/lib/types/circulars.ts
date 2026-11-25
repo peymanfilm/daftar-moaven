@@ -27,6 +27,12 @@ export interface CircularRecipient {
   isInternal?: boolean;
 }
 
+/** یک بند ابلاغیه — بندهای مجزای یک ابلاغیه که به‌صورت پویا ثبت می‌شوند */
+export interface DirectiveClause {
+  id: string;
+  text: string;
+}
+
 /** اطلاعات اختصاصی ابلاغیه (فقط docType=memo) */
 export interface CircularInfo {
   /** شرح ابلاغیه — فقط در پاسخ جزئیات؛ فهرست آن را نمی‌فرستد */
@@ -42,6 +48,8 @@ export interface CircularInfo {
   planTitle?: string;
   /** مراحل طرح — پیشرفت از نسبت مراحل انجام‌شده؛ هر مجری (مدیرکل) می‌تواند مراحل را بنویسد */
   steps?: CouncilStep[];
+  /** بندهای ابلاغیه — فقط در پاسخ جزئیات؛ ثبت با فرم اداره‌کل‌محور ابلاغیه */
+  clauses?: DirectiveClause[];
 }
 
 export const CIRCULAR_STATUS_LABEL: Record<CircularStatus, string> = {

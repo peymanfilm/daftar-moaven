@@ -36,6 +36,8 @@ export const COL_GUIDE: Record<ImportRowKey, { req: boolean; hint: string; sampl
   issuer: { req: false, hint: "فقط ابلاغیه — صادرکننده ابلاغیه", sample: "معاونت پژوهش" },
   place: { req: false, hint: "فقط دستور شفاهی — محل صدور دستور", sample: "بازدید از سالن کنفرانس" },
   orderTime: { req: false, hint: "فقط دستور شفاهی — ساعت دستور؛ خالی بماند تا ۱۰:۰۰ ثبت شود", sample: "۱۰:۳۰" },
+  director: { req: true, hint: "فقط قالب ابلاغیه — اداره کل (سمت مدیرکل در سامانه)؛ مبنای گروه‌بندی ابلاغیه‌هاست", sample: "مدیرکل برنامه‌ریزی" },
+  clause: { req: true, hint: "فقط قالب ابلاغیه — متن بند؛ هر ردیف متنِ یک بند است", sample: "بازنگری آیین‌نامهٔ ارزیابی و ارائهٔ نسخهٔ نهایی" },
 };
 
 /**

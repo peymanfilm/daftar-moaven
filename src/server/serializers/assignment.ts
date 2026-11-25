@@ -157,6 +157,15 @@ export function serializeAssignment(a: AssignmentWithRelations, opts?: { list?: 
             title: string;
             done: boolean;
           }[],
+          // بندهای ابلاغیه — فقط در نمای جزئیات (مثل شرح)
+          ...(list
+            ? {}
+            : {
+                clauses: (Array.isArray(a.memoDoc.clauses) ? a.memoDoc.clauses : []) as {
+                  id: string;
+                  text: string;
+                }[],
+              }),
           ...(a.memoDoc.result ? { result: a.memoDoc.result } : {}),
           ...(a.memoDoc.completionDate
             ? { completionDateKey: dateUTCToKey(a.memoDoc.completionDate) ?? undefined }

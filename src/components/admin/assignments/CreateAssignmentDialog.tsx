@@ -43,6 +43,7 @@ import { AssignmentDeadlineBlock } from "./AssignmentDeadlineBlock";
 import { AssignmentErrorSummary } from "./AssignmentErrorSummary";
 import { AssignmentDatePickers } from "./AssignmentDatePickers";
 import { CouncilSessionBatchForm, type CouncilSessionBatchHandle } from "./CouncilSessionBatchForm";
+import { MemoDirectiveForm, type MemoDirectiveHandle } from "./MemoDirectiveForm";
 
 export function CreateAssignmentDialog({
   users,
@@ -112,6 +113,11 @@ export function CreateAssignmentDialog({
   const batchCouncil = isCouncil && (!editing || editing.docType === "council");
   const batchRef = useRef<CouncilSessionBatchHandle>(null);
   const [batchBusy, setBatchBusy] = useState(false);
+  // ابلاغیه — شیوهٔ اداره‌کل‌محور (هم‌ساختار فرم مصوبات): اداره کل نخستین فیلد الزامی،
+  // تاریخ ابلاغ/مهلت فقط شمسی و بندهای پویا؛ ثبت اتمیک با /api/assignments/memo-directive
+  const batchMemo = docType === "memo" && (!editing || editing.docType === "memo");
+  const memoRef = useRef<MemoDirectiveHandle>(null);
+  const [memoBusy, setMemoBusy] = useState(false);
 
   const clearError = (key: string) =>
     setErrors((prev) => {
@@ -205,7 +211,9 @@ export function CreateAssignmentDialog({
           ? `${DOC_TYPE_LABEL[editing.docType]} — ${editing.letterNo === "—" ? "بدون شماره" : editing.letterNo}`
           : batchCouncil
             ? "ثبت جلسهٔ شورا — عنوان جلسه و تاریخ یک‌بار، همهٔ مصوبات با یک ثبت"
-            : "ثبت و ارجاع تکلیف به کارتابل مدیران"
+            : batchMemo
+              ? "ثبت ابلاغیه — اداره کل و مشخصات یک‌بار، بندها در همان فرم"
+              : "ثبت و ارجاع تکلیف به کارتابل مدیران"
       }
       footer={
         batchCouncil ? (
@@ -213,6 +221,13 @@ export function CreateAssignmentDialog({
             <AdminButton onClick={onClose}>انصراف</AdminButton>
             <AdminButton tone="primary" busy={batchBusy} onClick={() => batchRef.current?.submit()}>
               {editing ? "ذخیرهٔ تغییرات" : "ثبت مصوبات جلسه"}
+            </AdminButton>
+          </>
+        ) : batchMemo ? (
+          <>
+            <AdminButton onClick={onClose}>انصراف</AdminButton>
+            <AdminButton tone="primary" busy={memoBusy} onClick={() => memoRef.current?.submit()}>
+              {editing ? "ذخیرهٔ تغییرات" : "ثبت ابلاغیه"}
             </AdminButton>
           </>
         ) : (
@@ -243,6 +258,25 @@ export function CreateAssignmentDialog({
             editing={editing}
             onDone={onDone}
             onBusyChange={setBatchBusy}
+          />
+        </div>
+      ) : batchMemo ? (
+        /* ابلاغیه — فرم اداره‌کل‌محور: اداره کل نخستین فیلد الزامی، تاریخ ابلاغ/مهلت
+           شمسی بدون ساعت، بندهای ابلاغیه به‌صورت ردیف جمع‌شونده. ویرایش هم همین فرم. */
+        <div className="space-y-4">
+          {!editing && <AssignmentDocTypeChooser
+            docType={docType}
+            setDocType={setDocType}
+            setLetterNo={setLetterNo}
+            setDocContext={setDocContext}
+            clearError={clearError}
+          />}
+          <MemoDirectiveForm
+            ref={memoRef}
+            users={users}
+            editing={editing}
+            onDone={onDone}
+            onBusyChange={setMemoBusy}
           />
         </div>
       ) : (

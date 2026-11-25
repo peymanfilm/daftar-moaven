@@ -1,13 +1,25 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, ChevronLeft, ClipboardList, MoreHorizontal, Pencil } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, ChevronLeft, ClipboardList, Copy, MoreHorizontal, Pencil } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
+import { toast } from "sonner";
 import { ASSIGNMENT_STATUS_LABEL, DOC_TYPE_LABEL, type Assignment } from "@/lib/types";
 import { deadlineInfo } from "@/lib/deadlines";
 import { fmtJDate } from "@/lib/jalali";
 import { toFa } from "@/lib/format";
 import { AdminPagination, Badge, EmptyState } from "../ui";
 import { STATUS_TONE, type AssignmentSort } from "./AssignmentsTabMeta";
+
+/** شناسهٔ کوتاه خوانا برای نمایش — ۶ نویسهٔ پایانی شناسهٔ سامانه */
+const shortId = (id: string) => id.slice(-6).toUpperCase();
+
+/** کپی شناسهٔ کامل تکلیف در کلیپ‌بورد */
+const copyId = (id: string) => {
+  void navigator.clipboard
+    ?.writeText(id)
+    .then(() => toast.success("شناسه تکلیف کپی شد", { description: id }))
+    .catch(() => toast.error("کپی شناسه ممکن نشد"));
+};
 
 export function AssignmentsTabRows({
   loading, rows, filterCount, query, clearFilters, now, meta, setPage,
@@ -51,7 +63,7 @@ export function AssignmentsTabRows({
                   <span className="num flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cprimary-soft font-bold text-cprimary">{toFa((meta.page - 1) * meta.pageSize + index + 1)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] font-extrabold leading-6 text-ctext">{assignment.title}</span>
-                    <span className="mt-1 block text-xs text-cmuted">{DOC_TYPE_LABEL[assignment.docType]} <span className="num">· {assignment.letterNo}</span></span>
+                    <span className="mt-1 block text-xs text-cmuted">{DOC_TYPE_LABEL[assignment.docType]} <span className="num">· {assignment.letterNo}</span><span className="num"> · شناسه <span dir="ltr">{shortId(assignment.id)}</span></span></span>
                   </span>
                   <ChevronLeft size={18} className="mt-1 shrink-0 text-cmuted" aria-hidden />
                 </span>
@@ -75,10 +87,11 @@ export function AssignmentsTabRows({
       </div>
 
       <div className="hidden overflow-x-auto px-4 pb-4 lg:block">
-        <table className="w-full min-w-[850px] border-separate border-spacing-y-2 text-right">
+        <table className="w-full min-w-[950px] border-separate border-spacing-y-2 text-right">
           <thead>
             <tr className="text-center text-[14px] font-bold text-csoft">
               <th scope="col" className="px-4 py-3">ردیف</th>
+              <th scope="col" className="px-3 py-3">شناسه</th>
               {([
                 ["title", "تکلیف / سند"], ["status", "وضعیت"],
                 ["deadline", "مهلت اقدام"], ["progress", "پیشرفت"],
@@ -100,6 +113,19 @@ export function AssignmentsTabRows({
               return (
                 <tr key={assignment.id} onClick={() => void openDetail(assignment)} className="cursor-pointer bg-ccard2/50 transition-colors hover:bg-cprimary-soft/40">
                   <td className="num rounded-r-xl border-y border-r border-cborder px-4 py-4 text-sm font-bold text-cmuted">{toFa((meta.page - 1) * meta.pageSize + index + 1)}</td>
+                  <td className="border-y border-cborder px-3 py-4">
+                    <button
+                      type="button"
+                      onClick={(event) => { event.stopPropagation(); copyId(assignment.id); }}
+                      title={`کپی شناسهٔ کامل: ${assignment.id}`}
+                      aria-label={`کپی شناسهٔ تکلیف ${shortId(assignment.id)}`}
+                      className="num inline-flex cursor-pointer items-center gap-1 rounded-lg border border-cborder bg-ccard px-2 py-1 text-[12px] font-bold text-cmuted transition-colors duration-200 hover:border-cprimary/50 hover:text-cprimary motion-reduce:transition-none"
+                      dir="ltr"
+                    >
+                      <Copy size={12} aria-hidden />
+                      {shortId(assignment.id)}
+                    </button>
+                  </td>
                   <td className="border-y border-cborder px-4 py-4">
                     <div className="flex min-w-[240px] items-center gap-3">
                       <span className="min-w-0">

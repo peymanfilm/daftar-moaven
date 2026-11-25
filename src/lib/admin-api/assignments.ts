@@ -36,6 +36,49 @@ export async function createCouncilSession(body: {
   return apiPost<CouncilSessionResult>("/api/assignments/council-session", body);
 }
 
+/** یک ابلاغیهٔ اداره‌کل‌محور — هر ابلاغیه منحصراً متعلق به یک اداره کل است */
+export interface MemoDirectiveInput {
+  /** اداره کل — شناسه کاربر مدیرکل (نخستین فیلد الزامی فرم) */
+  directorId: string;
+  title: string;
+  /** تاریخ ابلاغ — شمسی، بدون ساعت */
+  publishDateKey: string;
+  expectedAction: string;
+  /** مهلت اقدام — شمسی، بدون ساعت */
+  deadlineDateKey: string;
+  /** بندهای ابلاغیه — حداقل یک بند */
+  clauses: { text: string }[];
+}
+
+export interface MemoDirectiveResult {
+  ok: boolean;
+  created?: number;
+  ids?: string[];
+  /** خطاهای ردیفی اعتبارسنجی — شاخص ابلاغیهٔ ناقص + پیام‌ها */
+  errors?: { index: number; errors: string[] }[];
+  message?: string;
+}
+
+/** ثبت ابلاغیه (تک یا گروهی) — همه یا هیچ (تراکنش سمت سرور) */
+export async function createMemoDirectives(body: {
+  directives: MemoDirectiveInput[];
+}): Promise<MemoDirectiveResult> {
+  return apiPost<MemoDirectiveResult>("/api/assignments/memo-directive", body);
+}
+
+/** جایگزینی بندهای یک ابلاغیهٔ موجود — بدون بازنشانی رسید گیرندگان؛ تاریخ ابلاغ هم اختیاری */
+export async function updateAssignmentClauses(
+  id: string,
+  clauses: { id: string; text: string }[],
+  publishDateKey?: string,
+): Promise<Assignment> {
+  const data = await apiPost<{ assignment: Assignment }>(`/api/assignments/${id}/clauses`, {
+    clauses,
+    ...(publishDateKey ? { publishDateKey } : {}),
+  });
+  return data.assignment;
+}
+
 export async function updateAssignment(id: string, patch: UpdateAssignmentInput): Promise<Assignment> {
   const data = await apiPatch<{ assignment: Assignment }>(`/api/assignments/${id}`, patch);
   return data.assignment;
