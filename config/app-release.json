@@ -1,8 +1,0 @@
-{
-  "version": "1.8.5",
-  "minVersion": "0.0.0",
-  "apkUrl": "https://ghestet.ir/apk/Karsaz-1.8.5.apk",
-  "notes": "بازطراحی مودال ثبت مصوبات با اسکیل ui-ux-pro-max (ردیف‌های جمع‌شونده + ستون وضعیت) و قالب اکسل جلسه‌محور",
-  "force": false,
-  "publishedAt": "2026-11-23T00:00:00.000Z"
-}
